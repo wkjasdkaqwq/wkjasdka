@@ -273,15 +273,15 @@
       position: absolute;
       z-index: 1005;
       display: grid;
-      width: 40px;
-      height: 40px;
+      width: 34px;
+      height: 34px;
       place-items: center;
       border: 2px solid var(--surface);
       border-radius: 50%;
       background: var(--accent);
       color: #fff;
       box-shadow: 0 8px 20px rgba(32, 44, 54, .24);
-      font-size: .82rem;
+      font-size: .78rem;
       font-variant-numeric: tabular-nums;
       font-weight: 750;
       line-height: 1;
@@ -579,8 +579,8 @@
       if (!toastStackCount.classList.contains('is-visible') || visibleToasts.length < 2) return;
       const stackRect = toastStack.getBoundingClientRect();
       const middleCardRect = visibleToasts[1].element.getBoundingClientRect();
-      toastStackCount.style.left = `${middleCardRect.left + middleCardRect.width / 2 - stackRect.left}px`;
-      toastStackCount.style.top = `${middleCardRect.top + middleCardRect.height / 2 - stackRect.top}px`;
+      toastStackCount.style.left = `${middleCardRect.right - 8 - stackRect.left}px`;
+      toastStackCount.style.top = `${middleCardRect.top + 8 - stackRect.top}px`;
       toastStackCountFrame = window.requestAnimationFrame(updateToastStackCountPosition);
     }
 
