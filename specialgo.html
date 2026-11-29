@@ -269,6 +269,33 @@
       max-width: min(420px, calc(100vw - 96px));
       pointer-events: none;
     }
+    .toast-stack-count {
+      position: absolute;
+      z-index: 1005;
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 2px solid var(--surface);
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(32, 44, 54, .24);
+      font-size: .82rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 750;
+      line-height: 1;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(.78);
+      visibility: hidden;
+      transition: opacity .16s ease, transform .16s ease, visibility .16s ease;
+    }
+    .toast-stack-count.is-visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      visibility: visible;
+    }
     .toast {
       position: absolute;
       top: 0;
@@ -471,6 +498,7 @@
         <span class="toast-message"></span>
       </div>
     </template>
+    <div class="toast-stack-count" id="toastStackCount" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
   </div>
 
   <script>
@@ -478,6 +506,7 @@
     const passwordToggle = document.getElementById('passwordToggle');
     const toastStack = document.getElementById('toastStack');
     const toastTemplate = document.getElementById('toastTemplate');
+    const toastStackCount = document.getElementById('toastStackCount');
     passwordToggle.addEventListener('click', () => {
       const showing = passwordInput.type === 'text';
       passwordInput.type = showing ? 'password' : 'text';
@@ -511,6 +540,7 @@
     let activeToast = null;
     let toastSwipeGesture = null;
     let groupSwipeTimer = null;
+    let toastStackCountFrame = null;
 
     function clearToastProgressReset(state) {
       window.clearTimeout(state.resetTimer);
@@ -544,11 +574,37 @@
       return state.mouseHovering || state.touching || state.textSelected;
     }
 
+    function updateToastStackCountPosition() {
+      toastStackCountFrame = null;
+      if (!toastStackCount.classList.contains('is-visible') || visibleToasts.length < 2) return;
+      const stackRect = toastStack.getBoundingClientRect();
+      const middleCardRect = visibleToasts[1].element.getBoundingClientRect();
+      toastStackCount.style.left = `${middleCardRect.left + middleCardRect.width / 2 - stackRect.left}px`;
+      toastStackCount.style.top = `${middleCardRect.top + middleCardRect.height / 2 - stackRect.top}px`;
+      toastStackCountFrame = window.requestAnimationFrame(updateToastStackCountPosition);
+    }
+
+    function updateToastStackCount() {
+      const totalToasts = visibleToasts.length + queuedToasts.length;
+      const shouldShowCount = totalToasts > MAX_STACKED_TOASTS;
+      toastStackCount.textContent = shouldShowCount ? String(totalToasts) : '';
+      toastStackCount.setAttribute('aria-label', shouldShowCount ? `${totalToasts} notifications in the stack` : '');
+      toastStackCount.setAttribute('aria-hidden', String(!shouldShowCount));
+      toastStackCount.classList.toggle('is-visible', shouldShowCount);
+      if (shouldShowCount && toastStackCountFrame === null) {
+        updateToastStackCountPosition();
+      } else if (!shouldShowCount && toastStackCountFrame !== null) {
+        window.cancelAnimationFrame(toastStackCountFrame);
+        toastStackCountFrame = null;
+      }
+    }
+
     function updateToastStackSlots() {
       visibleToasts.forEach((state, index) => {
         state.element.dataset.stackSlot = String(index);
         state.element.style.zIndex = String(MAX_STACKED_TOASTS - index + 1);
       });
+      updateToastStackCount();
     }
 
     function finishToastProgressReset(state) {
@@ -702,6 +758,7 @@
       visibleToasts.length = 0;
       queuedToasts.length = 0;
       toastSwipeGesture = null;
+      updateToastStackCount();
       for (const state of [...toastStates.values()]) {
         window.clearTimeout(state.dismissTimer);
         window.clearTimeout(state.swipeDismissTimer);
@@ -780,6 +837,7 @@
         if (!activeToast) activateToast(visibleToasts[0]);
       } else {
         queuedToasts.push(state);
+        updateToastStackCount();
       }
     }
 
