@@ -692,7 +692,7 @@
 
     function addToastToStack(state) {
       state.inStack = true;
-      if (activeToast) state.element.classList.add('is-paused');
+      state.element.classList.add('is-paused');
       visibleToasts.push(state);
       toastStack.appendChild(state.element);
       updateToastStackSlots();
