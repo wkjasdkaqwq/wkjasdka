@@ -287,7 +287,7 @@
       transform: translateX(calc(100% + 32px));
       pointer-events: none;
       touch-action: none;
-      transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease, background-size .28s ease-out;
+      transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease, background-size .15s ease-out;
     }
     .toast.is-visible {
       opacity: 1;
@@ -296,7 +296,7 @@
       animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
     .toast.is-visible.is-paused { animation-play-state: paused; }
-    .toast.is-visible.is-swiping { transition: background-size .28s ease-out; transform: translateX(var(--toast-drag-x, 0px)); }
+    .toast.is-visible.is-swiping { transition: background-size .15s ease-out; transform: translateX(var(--toast-drag-x, 0px)); }
     .toast.is-visible.is-swipe-dismissing {
       pointer-events: none;
       opacity: 0;
@@ -484,7 +484,7 @@
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
     const TOAST_DURATION_MS = 5000;
-    const TOAST_RESET_TRANSITION_MS = 280;
+    const TOAST_RESET_TRANSITION_MS = 150;
     let toastDismissTimer;
     let toastClearTimer;
     let toastSwipeDismissTimer;
