@@ -274,6 +274,7 @@
       background-position: right top;
       background-repeat: no-repeat;
       background-size: 0% 100%;
+      isolation: isolate;
       color: var(--text);
       box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
       display: flex;
@@ -287,6 +288,19 @@
       touch-action: none;
       transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease;
     }
+    .toast::before {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(var(--toast-progress), var(--toast-progress));
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+      transform: scaleX(0);
+      transform-origin: left center;
+    }
+    .toast > * { position: relative; z-index: 1; }
     .toast.is-visible {
       opacity: 1;
       transform: translateX(0);
@@ -294,6 +308,7 @@
       animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
     .toast.is-visible.is-paused { animation-play-state: paused; }
+    .toast.is-visible.is-resetting::before { animation: toast-progress-reset 360ms ease-out forwards; }
     .toast.is-visible.is-swiping { transition: none; transform: translateX(var(--toast-drag-x, 0px)); }
     .toast.is-visible.is-swipe-dismissing {
       pointer-events: none;
@@ -301,6 +316,11 @@
       transform: translateX(calc(100vw + 100%));
     }
     @keyframes toast-background-progress { to { background-size: 100% 100%; } }
+    @keyframes toast-progress-reset {
+      0% { opacity: 1; transform: scaleX(0); }
+      78% { opacity: 1; transform: scaleX(1); }
+      100% { opacity: 0; transform: scaleX(1); }
+    }
     .toast[data-state="success"] { --toast-progress: rgba(46, 125, 50, .1); border-color: rgba(46, 125, 50, .28); color: #26713f; }
     .toast[data-state="error"] { --toast-progress: rgba(180, 35, 24, .09); border-color: rgba(180, 35, 24, .24); color: #b42318; }
     .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
@@ -469,9 +489,11 @@
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
     const TOAST_DURATION_MS = 5000;
+    const TOAST_RESET_SWEEP_MS = 360;
     let toastDismissTimer;
     let toastClearTimer;
     let toastSwipeDismissTimer;
+    let toastResetTimer;
     let toastMouseHovering = false;
     let toastTouching = false;
     let toastTextSelected = false;
@@ -482,6 +504,7 @@
     function dismissToast() {
       window.clearTimeout(toastDismissTimer);
       window.clearTimeout(toastSwipeDismissTimer);
+      window.clearTimeout(toastResetTimer);
       toastMouseHovering = false;
       toastTouching = false;
       const selection = window.getSelection();
@@ -498,6 +521,7 @@
       toastTouchStartY = null;
       statusMessage.classList.remove('is-visible');
       statusMessage.classList.remove('is-paused');
+      statusMessage.classList.remove('is-resetting');
       statusMessage.classList.remove('is-swiping');
       statusMessage.style.removeProperty('--toast-drag-x');
       window.clearTimeout(toastClearTimer);
@@ -537,9 +561,14 @@
       window.clearTimeout(toastDismissTimer);
       if (!statusMessage.classList.contains('is-visible')) return;
       statusMessage.classList.add('is-paused');
+      window.clearTimeout(toastResetTimer);
+      statusMessage.classList.remove('is-resetting');
+      void statusMessage.offsetWidth;
       statusMessage.style.animation = 'none';
       void statusMessage.offsetWidth;
       statusMessage.style.removeProperty('animation');
+      statusMessage.classList.add('is-resetting');
+      toastResetTimer = window.setTimeout(() => statusMessage.classList.remove('is-resetting'), TOAST_RESET_SWEEP_MS);
     }
 
     function resumeToastCountdown() {
@@ -585,8 +614,10 @@
       window.clearTimeout(toastDismissTimer);
       window.clearTimeout(toastClearTimer);
       window.clearTimeout(toastSwipeDismissTimer);
+      window.clearTimeout(toastResetTimer);
       statusMessage.classList.remove('is-visible');
       statusMessage.classList.remove('is-paused');
+      statusMessage.classList.remove('is-resetting');
       statusMessage.classList.remove('is-swiping');
       statusMessage.classList.remove('is-swipe-dismissing');
       statusMessage.style.removeProperty('--toast-drag-x');
