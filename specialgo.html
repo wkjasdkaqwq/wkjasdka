@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="A static sign-in page prototype for the W.K.Jasdka community.">
+  <title>Sign in — W.K.Jasdka Community</title>
+  <script>
+    (function () {
+      const themeKey = 'wkjasdka-dark-mode';
+      const root = document.documentElement;
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      const savedTheme = () => {
+        try {
+          const value = localStorage.getItem(themeKey);
+          if (value === 'dark' || value === 'true') return 'dark';
+          if (value === 'light' || value === 'false') return 'light';
+          return 'system';
+        } catch (_) {
+          return 'system';
+        }
+      };
+      const applyTheme = () => {
+        const preference = savedTheme();
+        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      };
+      applyTheme();
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey || event.key === null) applyTheme();
+      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (savedTheme() === 'system') applyTheme();
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f5f7;
+      --surface: #ffffff;
+      --field: #fbfcfd;
+      --text: #263238;
+      --muted: #697780;
+      --line: #e2e7eb;
+      --accent: #ff8000;
+      --accent-hover: #e97100;
+      --focus: rgba(255, 128, 0, .2);
+      --shadow: 0 24px 70px rgba(32, 44, 54, .13);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      background: var(--page);
+      color: var(--text);
+      transition: background-color .22s ease, color .22s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input { font: inherit; }
+    button, a { touch-action: manipulation; }
+    ::selection { background: #e67e22; color: #fff; }
+
+    .login-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(390px, .92fr);
+      width: min(100%, 960px);
+      min-height: 590px;
+      overflow: hidden;
+      border: 1px solid rgba(33, 45, 54, .06);
+      border-radius: 28px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .brand-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      overflow: hidden;
+      padding: 42px 40px 34px;
+      background: linear-gradient(145deg, #ff941f 0%, #ff8000 53%, #e96b00 100%);
+      color: #fff;
+      isolation: isolate;
+    }
+    .brand-panel::before,
+    .brand-panel::after {
+      position: absolute;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+    }
+    .brand-panel::before {
+      right: -108px;
+      bottom: 74px;
+      width: 310px;
+      height: 310px;
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 50%;
+      box-shadow: 0 0 0 32px rgba(255,255,255,.055), 0 0 0 68px rgba(255,255,255,.045);
+    }
+    .brand-panel::after {
+      right: 20px;
+      bottom: 26px;
+      width: 135px;
+      height: 135px;
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 38px;
+      transform: rotate(28deg);
+    }
+    .brand-logo {
+      display: block;
+      width: 170px;
+      max-width: 72%;
+      height: auto;
+      filter: drop-shadow(0 4px 10px rgba(112, 51, 0, .13));
+    }
+    .brand-copy { max-width: 380px; margin: auto 0; padding: 64px 0 46px; }
+    .brand-kicker {
+      margin: 0 0 16px;
+      color: rgba(255, 255, 255, .82);
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .brand-copy h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3.15rem);
+      font-weight: 750;
+      letter-spacing: -.045em;
+      line-height: 1.08;
+    }
+    .brand-copy p {
+      max-width: 31ch;
+      margin: 20px 0 0;
+      color: rgba(255, 255, 255, .88);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    .brand-footnote { margin: 0; color: rgba(255, 255, 255, .78); font-size: .8rem; }
+
+    .login-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      padding: 52px clamp(32px, 6vw, 66px);
+      background: var(--surface);
+    }
+    .login-content { width: 100%; max-width: 360px; }
+    .login-heading { margin-bottom: 34px; }
+    .login-heading .eyebrow {
+      margin: 0 0 10px;
+      color: var(--accent-hover);
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .login-heading h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.2rem); font-weight: 730; letter-spacing: -.04em; line-height: 1.15; }
+    .login-heading p { margin: 12px 0 0; color: var(--muted); font-size: .95rem; line-height: 1.55; }
+    .login-form { display: grid; gap: 19px; }
+    .field { display: grid; gap: 8px; }
+    .field label { font-size: .87rem; font-weight: 650; }
+    .input-wrap { position: relative; }
+    .field input {
+      width: 100%;
+      min-height: 50px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      outline: 0;
+      background: var(--field);
+      color: var(--text);
+      font-size: .95rem;
+      transition: border-color .16s ease, box-shadow .16s ease, background-color .22s ease;
+    }
+    .field input::placeholder { color: #9aa5ac; }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus); }
+    .password-input { padding-right: 54px !important; }
+    .password-toggle {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+    .password-toggle:hover { background: rgba(125, 139, 148, .1); color: var(--text); }
+    .password-toggle:focus-visible, .home-link:focus-visible, .submit-button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+    .password-toggle svg { width: 19px; height: 19px; }
+    .submit-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 52px;
+      margin-top: 5px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: .96rem;
+      font-weight: 720;
+      cursor: pointer;
+      box-shadow: 0 7px 16px rgba(255, 128, 0, .22);
+      transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease;
+    }
+    .submit-button:hover { background: var(--accent-hover); box-shadow: 0 9px 20px rgba(255, 128, 0, .28); }
+    .submit-button:active { transform: translateY(1px) scale(.99); }
+    .submit-button svg { width: 18px; height: 18px; }
+    .status-message {
+      min-height: 0;
+      margin: 0;
+      color: var(--muted);
+      font-size: .84rem;
+      line-height: 1.5;
+    }
+    .status-message:not(:empty) {
+      padding: 11px 13px;
+      border: 1px solid rgba(255, 128, 0, .24);
+      border-radius: 10px;
+      background: rgba(255, 128, 0, .07);
+      color: var(--text);
+    }
+    .prototype-note {
+      margin: 24px 0 0;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .78rem;
+      line-height: 1.55;
+      text-align: center;
+    }
+    .home-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 19px;
+      color: var(--muted);
+      font-size: .84rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: color .15s ease;
+    }
+    .home-link:hover { color: var(--accent-hover); }
+    .home-link span { font-size: 1rem; }
+
+    html.dark-mode {
+      color-scheme: dark;
+      --page: #111920;
+      --surface: #1a252e;
+      --field: #151f27;
+      --text: #e8edf0;
+      --muted: #a5b0b7;
+      --line: #35434d;
+      --accent: #ff922b;
+      --accent-hover: #ffa147;
+      --focus: rgba(255, 146, 43, .24);
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+    html.dark-mode .login-shell { border-color: rgba(255,255,255,.06); }
+    html.dark-mode .field input::placeholder { color: #819099; }
+    html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
+
+    @media (max-width: 760px) {
+      body { place-items: start center; padding: 18px; }
+      .login-shell { grid-template-columns: 1fr; width: min(100%, 500px); min-height: auto; border-radius: 22px; }
+      .brand-panel { min-height: 154px; padding: 23px 25px; }
+      .brand-logo { width: 142px; }
+      .brand-copy { margin: 22px 0 0; padding: 0; }
+      .brand-copy h1 { max-width: 17ch; font-size: 1.7rem; }
+      .brand-copy p, .brand-footnote { display: none; }
+      .brand-kicker { margin-bottom: 8px; font-size: .68rem; }
+      .brand-panel::before { right: -48px; bottom: -130px; width: 225px; height: 225px; }
+      .brand-panel::after { right: 35px; bottom: -62px; width: 100px; height: 100px; border-radius: 28px; }
+      .login-panel { padding: 34px 27px 30px; }
+      .login-heading { margin-bottom: 27px; }
+    }
+    @media (max-width: 380px) {
+      body { padding: 10px; }
+      .login-shell { border-radius: 18px; }
+      .brand-panel { min-height: 140px; padding: 19px 20px; }
+      .brand-copy h1 { font-size: 1.48rem; }
+      .login-panel { padding: 28px 20px 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="login-shell" aria-label="Community sign-in">
+    <section class="brand-panel" aria-label="Community">
+      <img class="brand-logo" src="index/community2.png" alt="Community">
+      <div class="brand-copy">
+        <p class="brand-kicker">W.K.Jasdka Community</p>
+        <h1>Your community, all in one place.</h1>
+        <p>Sign in to continue to your community space.</p>
+      </div>
+      <p class="brand-footnote">A shared space for the things you enjoy.</p>
+    </section>
+
+    <section class="login-panel" aria-labelledby="login-title">
+      <div class="login-content">
+        <header class="login-heading">
+          <p class="eyebrow">Member access</p>
+          <h2 id="login-title">Welcome back</h2>
+          <p>Enter your details to continue.</p>
+        </header>
+
+        <form class="login-form" id="loginForm">
+          <div class="field">
+            <label for="account">Email or username</label>
+            <input id="account" name="account" type="text" autocomplete="username" placeholder="you@example.com" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <input class="password-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button class="password-toggle" id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M2.5 12s3.4-6.25 9.5-6.25 9.5 6.25 9.5 6.25-3.4 6.25-9.5 6.25S2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="12" cy="12" r="2.7" stroke="currentColor" stroke-width="1.7"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button class="submit-button" type="submit">
+            <span>Sign in</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4.75 12h14.5M13 5.75 19.25 12 13 18.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="prototype-note">Static prototype only. Authentication is not connected yet.</p>
+        <a class="home-link" href="index.html"><span aria-hidden="true">←</span> Back to public homepage</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const passwordInput = document.getElementById('password');
+    const passwordToggle = document.getElementById('passwordToggle');
+    const statusMessage = document.getElementById('statusMessage');
+
+    passwordToggle.addEventListener('click', () => {
+      const showing = passwordInput.type === 'text';
+      passwordInput.type = showing ? 'password' : 'text';
+      passwordToggle.setAttribute('aria-pressed', String(!showing));
+      passwordToggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', event => {
+      event.preventDefault();
+      statusMessage.textContent = 'This is a static prototype. Sign-in will be available after authentication is connected.';
+    });
+  </script>
+</body>
+</html>
