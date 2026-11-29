@@ -734,9 +734,9 @@
         .community-comment-card { display: flex; align-items: flex-start; gap: 13px; padding: 18px 2px; border-top: 1px solid var(--comment-border); }
         .community-comment-list > .community-comment-card:first-child { border-top: 0; }
         .community-comment-list > .community-comment-card { box-sizing: border-box; max-width: calc(100% + 16px); margin-right: -16px; overflow-x: hidden; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; container-type: inline-size; }
-        .community-comment-list > .community-comment-card.is-comment-thread-scrollable { overflow-x: auto; }
+        .community-comment-list > .community-comment-card.is-comment-thread-scrollable { position: relative; overflow-x: auto; }
         .community-comment-list > .community-comment-card.is-comment-thread-returning { position: relative; }
-        .community-comment-list > .community-comment-card.is-comment-thread-returning::after { content: ""; position: absolute; top: 0; left: 100%; width: var(--comment-thread-return-space, 0px); height: 1px; visibility: hidden; pointer-events: none; }
+        .community-comment-list > .community-comment-card.is-comment-thread-scrollable::after { content: ""; position: absolute; top: 0; left: 100%; width: max(var(--comment-thread-scroll-space, 0px), var(--comment-thread-return-space, 0px)); height: 1px; visibility: hidden; pointer-events: none; }
         .community-comment-list > .community-comment-card::-webkit-scrollbar { display: none; width: 0; height: 0; }
         .community-comment-card > .community-comment-avatar { flex-basis: 38px; width: 38px; height: 38px; }
         .community-comment-content { flex: 1 1 auto; min-width: 0; }
@@ -3624,6 +3624,7 @@
             if (communityCommentList) {
                 const getCommentThreads = () => Array.from(communityCommentList.children).filter(card => card.matches('.community-comment-card'));
                 const threadScrollReturns = new WeakMap();
+                const threadScrollTargets = new WeakMap();
                 const threadOverflowCandidates = thread => [
                     ...thread.querySelectorAll('.community-comment-replies .community-comment-card'),
                     ...thread.querySelectorAll('[data-comment-reply-form]')
@@ -3640,6 +3641,59 @@
                     Math.max(0, thread.scrollWidth - thread.clientWidth),
                     Math.max(0, getThreadContentRight(thread) - getCommentPanelRight())
                 );
+                const syncThreadScrollSpacer = thread => {
+                    const overflow = Math.max(0, getThreadContentRight(thread) - getCommentPanelRight());
+                    const spacer = Math.ceil(Math.max(overflow, thread.scrollLeft));
+                    if (spacer > 0.5) {
+                        thread.classList.add('is-comment-thread-scrollable');
+                        thread.style.setProperty('--comment-thread-scroll-space', `${spacer}px`);
+                    } else {
+                        thread.style.removeProperty('--comment-thread-scroll-space');
+                    }
+                    return overflow > 0.5;
+                };
+                const stopSmoothThreadScroll = thread => {
+                    if (!threadScrollTargets.has(thread)) return;
+                    threadScrollTargets.delete(thread);
+                    if (typeof thread.scrollTo === 'function') thread.scrollTo({ left: thread.scrollLeft, behavior: 'auto' });
+                };
+                const smoothThreadScroll = (thread, value, additive = false) => {
+                    const maxScrollLeft = Math.max(0, thread.scrollWidth - thread.clientWidth);
+                    const currentState = threadScrollTargets.get(thread);
+                    const baseLeft = currentState?.targetLeft ?? thread.scrollLeft;
+                    const targetLeft = Math.max(0, Math.min(maxScrollLeft, additive ? baseLeft + value : value));
+                    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                        threadScrollTargets.delete(thread);
+                        thread.scrollLeft = targetLeft;
+                        const stillExceeds = syncThreadScrollSpacer(thread);
+                        thread.classList.toggle('is-comment-thread-scrollable', stillExceeds || thread.scrollLeft > 0.5);
+                        return;
+                    }
+                    if (currentState) {
+                        currentState.targetLeft = targetLeft;
+                        return;
+                    }
+                    const state = { targetLeft };
+                    threadScrollTargets.set(thread, state);
+                    const animate = () => {
+                        if (threadScrollTargets.get(thread) !== state) return;
+                        if (!thread.isConnected) {
+                            threadScrollTargets.delete(thread);
+                            return;
+                        }
+                        const distance = state.targetLeft - thread.scrollLeft;
+                        if (Math.abs(distance) <= 0.45) {
+                            thread.scrollLeft = state.targetLeft;
+                            threadScrollTargets.delete(thread);
+                            const stillExceeds = syncThreadScrollSpacer(thread);
+                            thread.classList.toggle('is-comment-thread-scrollable', stillExceeds || thread.scrollLeft > 0.5);
+                            return;
+                        }
+                        thread.scrollLeft += distance * 0.24;
+                        requestAnimationFrame(animate);
+                    };
+                    requestAnimationFrame(animate);
+                };
                 const clearThreadScrollReturn = (thread, returnState) => {
                     if (threadScrollReturns.get(thread) !== returnState) return;
                     threadScrollReturns.delete(thread);
@@ -3647,6 +3701,7 @@
                     thread.style.removeProperty('--comment-thread-return-space');
                 };
                 const startThreadScrollReturn = (thread, targetLeft = 0) => {
+                    stopSmoothThreadScroll(thread);
                     const maxScrollLeft = Math.max(0, thread.scrollWidth - thread.clientWidth);
                     const safeTargetLeft = Math.max(0, Math.min(maxScrollLeft, targetLeft));
                     if (thread.scrollLeft <= safeTargetLeft + 0.5) return;
@@ -3657,7 +3712,8 @@
                     }
                     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                         thread.scrollLeft = safeTargetLeft;
-                        thread.classList.toggle('is-comment-thread-scrollable', threadExceedsScreen(thread));
+                        const stillExceeds = syncThreadScrollSpacer(thread);
+                        thread.classList.toggle('is-comment-thread-scrollable', stillExceeds || thread.scrollLeft > 0.5);
                         return;
                     }
                     const returnState = { startedAt: performance.now(), startLeft: thread.scrollLeft, targetLeft: safeTargetLeft };
@@ -3682,12 +3738,14 @@
                         }
                         thread.scrollLeft = safeTargetLeft;
                         clearThreadScrollReturn(thread, returnState);
-                        thread.classList.toggle('is-comment-thread-scrollable', threadExceedsScreen(thread));
+                        const stillExceeds = syncThreadScrollSpacer(thread);
+                        thread.classList.toggle('is-comment-thread-scrollable', stillExceeds || thread.scrollLeft > 0.5);
                     };
                     requestAnimationFrame(animateScrollReturn);
                 };
                 const syncCommentThreadOverflow = thread => {
                     const exceedsScreen = threadExceedsScreen(thread);
+                    syncThreadScrollSpacer(thread);
                     if (exceedsScreen) {
                         thread.classList.add('is-comment-thread-scrollable');
                         return;
@@ -3709,15 +3767,15 @@
                     const maxScrollLeft = Math.max(0, thread.scrollWidth - thread.clientWidth);
                     const targetLeft = Math.min(maxScrollLeft, thread.scrollLeft + overflow + 10);
                     if (targetLeft <= thread.scrollLeft + 0.5) return;
+                    stopSmoothThreadScroll(thread);
                     const pendingReturn = threadScrollReturns.get(thread);
                     if (pendingReturn) clearThreadScrollReturn(thread, pendingReturn);
                     thread.classList.add('is-comment-thread-scrollable');
-                    const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-                    if (typeof thread.scrollTo === 'function') thread.scrollTo({ left: targetLeft, behavior });
-                    else thread.scrollLeft = targetLeft;
+                    smoothThreadScroll(thread, targetLeft);
                 };
                 const reconcileThreadAfterReplyClose = thread => {
                     if (!thread?.isConnected || thread.querySelector('[data-comment-reply-form]:not(.is-closing)')) return;
+                    stopSmoothThreadScroll(thread);
                     const targetLeft = getThreadReturnTarget(thread);
                     const pendingReturn = threadScrollReturns.get(thread);
                     if (pendingReturn && Math.abs(pendingReturn.targetLeft - targetLeft) <= 0.5) return;
@@ -3740,12 +3798,13 @@
                     const thread = event.target.closest('.community-comment-list > .community-comment-card');
                     if (!thread?.classList.contains('is-comment-thread-scrollable')) return;
                     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+                    syncThreadScrollSpacer(thread);
                     const maxScrollLeft = Math.max(0, thread.scrollWidth - thread.clientWidth);
                     if (!delta || maxScrollLeft <= 0.5) return;
                     event.preventDefault();
                     const pendingReturn = threadScrollReturns.get(thread);
                     if (pendingReturn) clearThreadScrollReturn(thread, pendingReturn);
-                    thread.scrollLeft = Math.max(0, Math.min(maxScrollLeft, thread.scrollLeft + delta));
+                    smoothThreadScroll(thread, delta, true);
                 }, { passive: false });
                 const commentReplyButtonSelector = '.community-comment-reply-form button';
                 const commentReplyPressedPointers = new Map();
@@ -4003,16 +4062,6 @@
                     input.setAttribute('enterkeyhint', 'enter');
                     input.placeholder = window.communityI18nText('replyPlaceholder', 'Reply to {author}…', { author: authorName });
                     input.setAttribute('aria-label', window.communityI18nText('replyToAuthor', 'Reply to {author}', { author: authorName }));
-                    input.addEventListener('keydown', event => {
-                        if (event.key !== 'Enter') return;
-                        event.stopPropagation();
-                        // Let IME use Enter to confirm its current candidate; don't publish mid-composition.
-                        if (event.isComposing || event.keyCode === 229) return;
-                        // Shift+Enter is a textarea-native line break; only plain Enter submits.
-                        if (event.shiftKey) return;
-                        event.preventDefault();
-                        submitCommentReply(form);
-                    });
                     const footer = document.createElement('div');
                     footer.className = 'community-comment-reply-form-footer';
                     const cancel = document.createElement('button');
@@ -4345,6 +4394,23 @@
                         syncLowerDividerHeight();
                     });
                 };
+                window.addEventListener('keydown', event => {
+                    const input = event.target;
+                    if (!(input instanceof HTMLTextAreaElement) || !input.matches('.community-comment-reply-input') || event.key !== 'Enter') return;
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                    // Preserve Enter for IME candidate confirmation; never publish mid-composition.
+                    if (event.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    if (event.shiftKey) {
+                        const start = input.selectionStart ?? input.value.length;
+                        const end = input.selectionEnd ?? start;
+                        input.setRangeText('\n', start, end, 'end');
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        return;
+                    }
+                    submitCommentReply(input.closest('[data-comment-reply-form]'));
+                }, true);
             }
             function syncDescriptionEndDivider() {
                 if (!descriptionPanel || descriptionPanel.hidden || !descriptionEndAnchor || !descriptionEndDivider) return;
