@@ -456,7 +456,7 @@
         } else {
           statusMessage.dataset.state = 'error';
           statusMessage.textContent = response.status === 401
-            ? '某些信息可能不对'
+            ? 'Some information may be incorrect.'
             : (result.message || '登录服务暂时不可用，请稍后重试。');
         }
       } catch (_) {
