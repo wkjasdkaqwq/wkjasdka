@@ -34,12 +34,17 @@ async function initializeDatabase() {
         )
     `);
 
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS login_users_username_case_insensitive_idx
+        ON login_users (LOWER(username))
+    `);
+
     const seedUsername = (process.env.BOOTSTRAP_LOGIN_USERNAME || "").trim();
     const seedPassword = process.env.BOOTSTRAP_LOGIN_PASSWORD || "";
     if (!seedUsername || !seedPassword) return;
 
     const existing = await pool.query(
-        "SELECT 1 FROM login_users WHERE username = $1",
+        "SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)",
         [seedUsername]
     );
     if (existing.rowCount > 0) return;
@@ -48,7 +53,7 @@ async function initializeDatabase() {
     const inserted = await pool.query(
         `INSERT INTO login_users (username, password_salt, password_hash)
          VALUES ($1, $2, $3)
-         ON CONFLICT (username) DO NOTHING`,
+         ON CONFLICT DO NOTHING`,
         [seedUsername, salt, hash]
     );
     if (inserted.rowCount > 0) {
@@ -113,7 +118,7 @@ app.post("/api/login", async (req, res) => {
     try {
         await ensureDatabaseInitialized();
         const result = await pool.query(
-            "SELECT password_salt, password_hash FROM login_users WHERE username = $1",
+            "SELECT password_salt, password_hash FROM login_users WHERE LOWER(username) = LOWER($1)",
             [username]
         );
         if (result.rowCount !== 1) {
