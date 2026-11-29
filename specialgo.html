@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f5f7">
   <meta name="description" content="A static sign-in page prototype for the W.K.Jasdka community.">
-  <title>Sign in — W.K.Jasdka Community</title>
+  <title>Login SpecialGo to gain access</title>
   <script>
     (function () {
       const themeKey = 'wkjasdka-dark-mode';
@@ -455,7 +455,7 @@
         } else {
           statusMessage.dataset.state = 'error';
           statusMessage.textContent = response.status === 401
-            ? '某些数据可能不对'
+            ? '某些信息可能不对'
             : (result.message || '登录服务暂时不可用，请稍后重试。');
         }
       } catch (_) {
