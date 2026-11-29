@@ -505,8 +505,6 @@
     </template>
     <div class="toast-stack-count" id="toastStackCount" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
       <span class="toast-stack-count-dot" aria-hidden="true"></span>
-      <span class="toast-stack-count-dot" aria-hidden="true"></span>
-      <span class="toast-stack-count-dot" aria-hidden="true"></span>
     </div>
   </div>
 
@@ -588,14 +586,13 @@
       toastStackCountFrame = null;
       if (!toastStackCount.classList.contains('is-visible') || !visibleToasts.length) return;
       const stackRect = toastStack.getBoundingClientRect();
-      toastStackCountDots.forEach((dot, index) => {
-        const state = visibleToasts[index];
-        if (!state) return;
-        const cardRect = state.element.getBoundingClientRect();
-        dot.style.left = `${cardRect.right - 6 - stackRect.left}px`;
-        dot.style.top = `${cardRect.top + 6 - stackRect.top}px`;
-        dot.style.zIndex = String(MAX_STACKED_TOASTS - index + 1);
-      });
+      const middleToast = visibleToasts[Math.floor(MAX_STACKED_TOASTS / 2)];
+      if (!middleToast) return;
+      const dot = toastStackCountDots[0];
+      const cardRect = middleToast.element.getBoundingClientRect();
+      dot.style.left = `${cardRect.right - 6 - stackRect.left}px`;
+      dot.style.top = `${cardRect.top + 6 - stackRect.top}px`;
+      dot.style.zIndex = String(MAX_STACKED_TOASTS + 2);
       toastStackCountFrame = window.requestAnimationFrame(updateToastStackCountPosition);
     }
 
@@ -606,7 +603,7 @@
       toastStackCount.setAttribute('aria-hidden', String(!shouldShowCount));
       toastStackCount.classList.toggle('is-visible', shouldShowCount);
       toastStackCountDots.forEach((dot, index) => {
-        const showDot = shouldShowCount && index < visibleToasts.length;
+        const showDot = shouldShowCount && index === 0;
         dot.textContent = showDot ? String(totalToasts) : '';
         dot.classList.toggle('is-visible', showDot);
       });
@@ -958,7 +955,6 @@
         showToast('Fields cannot be empty.', 'error');
         return;
       }
-      dismissAllToasts();
       submitButton.disabled = true;
       let redirectScheduled = false;
 
