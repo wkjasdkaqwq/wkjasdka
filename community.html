@@ -4051,6 +4051,7 @@
                     ensureCommentVisibilityControls(comment);
                     return comment;
                 };
+                const manuallyInsertedReplyBreaks = new WeakSet();
                 const makeReplyForm = authorName => {
                     const form = document.createElement('form');
                     form.className = 'community-comment-reply-form';
@@ -4063,6 +4064,13 @@
                     input.setAttribute('enterkeyhint', 'enter');
                     input.placeholder = window.communityI18nText('replyPlaceholder', 'Reply to {author}…', { author: authorName });
                     input.setAttribute('aria-label', window.communityI18nText('replyToAuthor', 'Reply to {author}', { author: authorName }));
+                    input.addEventListener('input', event => {
+                        const isNativeLineBreak = event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph' || (event.inputType === 'insertText' && event.data === '\n');
+                        if (!manuallyInsertedReplyBreaks.has(input) || !event.isTrusted || !isNativeLineBreak) return;
+                        manuallyInsertedReplyBreaks.delete(input);
+                        const caret = input.selectionStart ?? input.value.length;
+                        if (caret > 0 && input.value.charAt(caret - 1) === '\n') input.setRangeText('', caret - 1, caret, 'end');
+                    });
                     const footer = document.createElement('div');
                     footer.className = 'community-comment-reply-form-footer';
                     const cancel = document.createElement('button');
@@ -4406,8 +4414,10 @@
                     if (event.shiftKey) {
                         const start = input.selectionStart ?? input.value.length;
                         const end = input.selectionEnd ?? start;
+                        manuallyInsertedReplyBreaks.add(input);
                         input.setRangeText('\n', start, end, 'end');
                         input.dispatchEvent(new Event('input', { bubbles: true }));
+                        window.setTimeout(() => manuallyInsertedReplyBreaks.delete(input), 0);
                         return;
                     }
                     submitCommentReply(input.closest('[data-comment-reply-form]'));
