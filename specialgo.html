@@ -954,8 +954,8 @@
         else field.removeAttribute('aria-invalid');
       });
       if (emptyRequiredFields.length) {
+        emptyRequiredFields[0].focus();
         showToast('Fields cannot be empty.', 'error');
-        emptyRequiredFields[0].focus({ preventScroll: true });
         return;
       }
       dismissAllToasts();
