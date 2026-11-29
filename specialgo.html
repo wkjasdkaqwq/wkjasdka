@@ -276,6 +276,9 @@
       background-size: 0% 100%;
       color: var(--text);
       box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-size: .88rem;
       line-height: 1.5;
       opacity: 0;
@@ -286,12 +289,32 @@
     .toast.is-visible {
       opacity: 1;
       transform: translateX(0);
+      pointer-events: auto;
       animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
+    .toast.is-visible.is-paused { animation-play-state: paused; }
     @keyframes toast-background-progress { to { background-size: 100% 100%; } }
     .toast[data-state="success"] { --toast-progress: rgba(46, 125, 50, .1); border-color: rgba(46, 125, 50, .28); color: #26713f; }
     .toast[data-state="error"] { --toast-progress: rgba(180, 35, 24, .09); border-color: rgba(180, 35, 24, .24); color: #b42318; }
     .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
+    .toast-close {
+      display: grid;
+      flex: 0 0 28px;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color .16s ease, color .16s ease;
+    }
+    .toast-close:hover { background: rgba(125, 139, 148, .14); color: var(--text); }
+    .toast-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .toast-close svg { width: 16px; height: 16px; }
+    .toast-message { min-width: 0; }
     .prototype-note {
       margin: 24px 0 0;
       padding-top: 18px;
@@ -411,12 +434,20 @@
       </div>
     </section>
   </main>
-  <div class="toast" id="statusMessage" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div class="toast" id="statusMessage" role="status" aria-live="polite" aria-atomic="true">
+    <button class="toast-close" id="toastClose" type="button" aria-label="Dismiss notification">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <span class="toast-message" id="toastMessage"></span>
+  </div>
 
   <script>
     const passwordInput = document.getElementById('password');
     const passwordToggle = document.getElementById('passwordToggle');
     const statusMessage = document.getElementById('statusMessage');
+    const toastMessage = document.getElementById('toastMessage');
     passwordToggle.addEventListener('click', () => {
       const showing = passwordInput.type === 'text';
       passwordInput.type = showing ? 'password' : 'text';
@@ -433,30 +464,84 @@
     const TOAST_DURATION_MS = 5000;
     let toastDismissTimer;
     let toastClearTimer;
+    let toastMouseHovering = false;
+    let toastTouching = false;
     statusMessage.style.setProperty('--toast-duration', `${TOAST_DURATION_MS}ms`);
 
     function dismissToast() {
       window.clearTimeout(toastDismissTimer);
+      toastMouseHovering = false;
+      toastTouching = false;
       statusMessage.classList.remove('is-visible');
+      statusMessage.classList.remove('is-paused');
       window.clearTimeout(toastClearTimer);
       toastClearTimer = window.setTimeout(() => {
         if (!statusMessage.classList.contains('is-visible')) {
-          statusMessage.textContent = '';
+          toastMessage.textContent = '';
           statusMessage.dataset.state = '';
         }
       }, 360);
+    }
+
+    function toastInteractionActive() {
+      return toastMouseHovering || toastTouching;
+    }
+
+    function pauseAndResetToastCountdown() {
+      window.clearTimeout(toastDismissTimer);
+      if (!statusMessage.classList.contains('is-visible')) return;
+      statusMessage.classList.add('is-paused');
+      statusMessage.style.animation = 'none';
+      void statusMessage.offsetWidth;
+      statusMessage.style.removeProperty('animation');
+    }
+
+    function resumeToastCountdown() {
+      if (!statusMessage.classList.contains('is-visible') || toastInteractionActive()) return;
+      window.clearTimeout(toastDismissTimer);
+      statusMessage.classList.remove('is-paused');
+      toastDismissTimer = window.setTimeout(dismissToast, TOAST_DURATION_MS);
+    }
+
+    function setToastInteraction(kind, active) {
+      const wasActive = toastInteractionActive();
+      if (kind === 'mouse') toastMouseHovering = active;
+      if (kind === 'touch') toastTouching = active;
+      const isActive = toastInteractionActive();
+      if (!statusMessage.classList.contains('is-visible') || wasActive === isActive) return;
+      if (isActive) pauseAndResetToastCountdown();
+      else resumeToastCountdown();
     }
 
     function showToast(message, state) {
       window.clearTimeout(toastDismissTimer);
       window.clearTimeout(toastClearTimer);
       statusMessage.classList.remove('is-visible');
-      statusMessage.textContent = message;
+      statusMessage.classList.remove('is-paused');
+      toastMessage.textContent = message;
       statusMessage.dataset.state = state;
       void statusMessage.offsetWidth;
       statusMessage.classList.add('is-visible');
-      toastDismissTimer = window.setTimeout(dismissToast, TOAST_DURATION_MS);
+      if (toastInteractionActive()) pauseAndResetToastCountdown();
+      else toastDismissTimer = window.setTimeout(dismissToast, TOAST_DURATION_MS);
     }
+
+    statusMessage.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') setToastInteraction('mouse', true);
+    });
+    statusMessage.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') setToastInteraction('mouse', false);
+    });
+    statusMessage.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') setToastInteraction('touch', true);
+    });
+    document.addEventListener('pointerup', event => {
+      if (event.pointerType === 'touch') setToastInteraction('touch', false);
+    });
+    document.addEventListener('pointercancel', event => {
+      if (event.pointerType === 'touch') setToastInteraction('touch', false);
+    });
+    document.getElementById('toastClose').addEventListener('click', dismissToast);
 
     document.getElementById('registerButton').addEventListener('click', () => {
       showToast('Registration is not connected yet.', 'info');
