@@ -285,7 +285,7 @@
       border: 2px solid var(--surface);
       border-radius: 50%;
       background: var(--accent);
-      color: #fff;
+      color: #000;
       box-shadow: 0 8px 20px rgba(32, 44, 54, .24);
       font-size: .78rem;
       font-variant-numeric: tabular-nums;
@@ -310,13 +310,13 @@
       padding: 14px 16px;
       border: 1px solid rgba(255, 128, 0, .24);
       border-radius: 12px;
-      --toast-progress: rgba(255, 128, 0, .1);
+      --toast-progress: rgba(220, 38, 38, .12);
       background-color: var(--surface);
       background-image: linear-gradient(var(--toast-progress), var(--toast-progress));
       background-position: right top;
       background-repeat: no-repeat;
       background-size: 0% 100%;
-      color: var(--text);
+      color: #000;
       box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
       display: flex;
       align-items: center;
@@ -350,8 +350,8 @@
       transform: translate(calc(100vw + 100%), var(--toast-stack-y, 0px));
     }
     @keyframes toast-background-progress { to { background-size: 100% 100%; } }
-    .toast[data-state="success"] { --toast-progress: rgba(46, 125, 50, .1); border-color: rgba(46, 125, 50, .28); color: #26713f; }
-    .toast[data-state="error"] { --toast-progress: rgba(180, 35, 24, .09); border-color: rgba(180, 35, 24, .24); color: #b42318; }
+    .toast[data-state="success"] { border-color: rgba(46, 125, 50, .28); }
+    .toast[data-state="error"] { border-color: rgba(180, 35, 24, .24); }
     .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
     .toast-close {
       display: grid;
@@ -363,11 +363,11 @@
       border: 0;
       border-radius: 50%;
       background: transparent;
-      color: var(--muted);
+      color: inherit;
       cursor: pointer;
       transition: background-color .16s ease, color .16s ease;
     }
-    .toast-close:hover { background: rgba(125, 139, 148, .14); color: var(--text); }
+    .toast-close:hover { background: rgba(125, 139, 148, .14); color: inherit; }
     .toast-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .toast-close svg { width: 16px; height: 16px; }
     .toast-message { min-width: 0; }
@@ -412,9 +412,8 @@
     html.dark-mode .field input.is-empty-invalid,
     html.dark-mode .field input.is-empty-invalid:focus { border-color: #ff938b; box-shadow: 0 0 0 4px rgba(255, 147, 139, .16); }
     html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
-    html.dark-mode .toast { --toast-progress: rgba(255, 146, 43, .14); box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
-    html.dark-mode .toast[data-state="success"] { --toast-progress: rgba(138, 203, 146, .14); color: #8acb92; }
-    html.dark-mode .toast[data-state="error"] { --toast-progress: rgba(255, 147, 139, .13); color: #ff938b; }
+    html.dark-mode .toast { --toast-progress: rgba(255, 69, 58, .2); color: #fff; box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
+    html.dark-mode .toast-stack-count-dot { color: #fff; }
 
     @media (max-width: 760px) {
       body { place-items: start center; padding: 18px; }
