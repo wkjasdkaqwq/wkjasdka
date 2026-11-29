@@ -40,10 +40,12 @@
     html.dark-mode, html.dark-mode body { background: #07121C; }
     body { color: #263238; }
     html.dark-mode body { color: #d7e0e7; }
-    .community-session-loader { position: fixed; inset: 0 0 auto; z-index: 10002; pointer-events: none; }
+    .community-session-loader { position: fixed; inset: 0 0 auto; z-index: 10002; pointer-events: none; transition: opacity .3s ease; }
+    .community-session-loader.is-fading { opacity: 0; }
     .loading-progress { width: 100%; height: 8px; overflow: hidden; }
     .loading-progress-fill { width: 0%; min-width: 4px; height: 8px; border-radius: 4px; background: #ff8000; transition: width .15s linear; }
     @media (prefers-reduced-motion: reduce) {
+      .community-session-loader { transition: none; }
       .loading-progress-fill { transition: none; }
     }
   </style>
@@ -95,9 +97,60 @@
         window.clearInterval(authProgressTimer);
         fill.style.width = '5%';
         progress.setAttribute('aria-valuenow', '5');
-        document.open();
-        document.write(html);
-        document.close();
+
+        const protectedDocument = new DOMParser().parseFromString(html, 'text/html');
+        const baseTarget = document.createElement('base');
+        baseTarget.target = '_top';
+        protectedDocument.head.prepend(baseTarget);
+
+        const communityFrame = document.createElement('iframe');
+        communityFrame.title = 'Community';
+        communityFrame.setAttribute('aria-label', 'Community');
+        communityFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1;visibility:hidden;background:transparent';
+
+        const loaderShell = progress.parentElement;
+        let transferComplete = false;
+        let progressMonitor = 0;
+        let fallbackTimer = 0;
+
+        function finishTransfer() {
+          if (transferComplete) return;
+          transferComplete = true;
+          window.clearInterval(progressMonitor);
+          window.clearTimeout(fallbackTimer);
+          communityFrame.style.visibility = 'visible';
+          loaderShell.classList.add('is-fading');
+          window.setTimeout(() => loaderShell.remove(), 350);
+        }
+
+        function syncProtectedProgress() {
+          let protectedPage;
+          try { protectedPage = communityFrame.contentDocument; } catch (_) { return; }
+          if (!protectedPage) return;
+
+          const protectedProgress = protectedPage.getElementById('loadingProgress');
+          const protectedFill = protectedPage.getElementById('loadingProgressFill');
+          if (protectedFill && protectedFill.style.width) {
+            fill.style.width = protectedFill.style.width;
+            const value = protectedProgress?.getAttribute('aria-valuenow');
+            if (value !== null && value !== undefined) progress.setAttribute('aria-valuenow', value);
+          }
+
+          const protectedLoader = protectedPage.getElementById('loadingScreen');
+          const protectedError = protectedPage.getElementById('loadingError');
+          if (protectedError && !protectedError.hidden) {
+            finishTransfer();
+            return;
+          }
+          if (protectedLoader?.classList.contains('loading-ready')) finishTransfer();
+        }
+
+        communityFrame.addEventListener('load', syncProtectedProgress);
+        document.body.appendChild(communityFrame);
+        communityFrame.srcdoc = `<!doctype html>\n${protectedDocument.documentElement.outerHTML}`;
+        progressMonitor = window.setInterval(syncProtectedProgress, 60);
+        fallbackTimer = window.setTimeout(finishTransfer, 30000);
+        syncProtectedProgress();
       }).catch(() => {
         window.clearInterval(authProgressTimer);
         redirectToLogin();

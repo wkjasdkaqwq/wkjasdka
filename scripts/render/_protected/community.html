@@ -8,14 +8,15 @@
         (function () {
             const storageKey = 'wkjasdka-auth-session';
             const apiUrl = 'https://wkjasdka.onrender.com/api/session';
-            const loginUrl = new URL('specialgo.html', window.location.href);
+            const loginUrl = new URL('specialgo.html', document.baseURI);
             loginUrl.searchParams.set('next', 'community.html');
             let token = '';
             let expiryTimer = 0;
 
             function redirectToLogin() {
                 try { sessionStorage.removeItem(storageKey); } catch (_) { }
-                window.location.replace(loginUrl.href);
+                const destination = window.top !== window.self ? window.top : window;
+                destination.location.replace(loginUrl.href);
             }
 
             try { token = sessionStorage.getItem(storageKey) || ''; } catch (_) { }
@@ -6120,13 +6121,29 @@
                 if (softRefreshInProgress) return;
                 softRefreshInProgress = true;
                 try {
-                    const pageUrl = window.location.href.split('#')[0];
-                    const response = await fetch(pageUrl, { cache: 'no-store', credentials: 'same-origin' });
+                    const pageUrl = 'https://wkjasdka.onrender.com/api/community-page';
+                    const token = sessionStorage.getItem('wkjasdka-auth-session') || '';
+                    const response = await fetch(pageUrl, {
+                        cache: 'no-store',
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    if (response.status === 401) {
+                        try { sessionStorage.removeItem('wkjasdka-auth-session'); } catch (_) { }
+                        const loginUrl = new URL('specialgo.html', document.baseURI);
+                        loginUrl.searchParams.set('next', 'community.html');
+                        const destination = window.top !== window.self ? window.top : window;
+                        destination.location.replace(loginUrl.href);
+                        return;
+                    }
                     if (!response.ok) throw new Error(`Soft refresh request failed: ${response.status}`);
                     const pageMarkup = await response.text();
+                    const refreshedDocument = new DOMParser().parseFromString(pageMarkup, 'text/html');
+                    const baseTarget = document.createElement('base');
+                    baseTarget.target = '_top';
+                    refreshedDocument.head.prepend(baseTarget);
                     window.dispatchEvent(new Event('community-before-soft-refresh'));
                     document.open();
-                    document.write(pageMarkup);
+                    document.write(`<!doctype html>\n${refreshedDocument.documentElement.outerHTML}`);
                     document.close();
                 } catch (error) {
                     softRefreshInProgress = false;
@@ -7127,7 +7144,10 @@
                 }
             }
 
-            retry.addEventListener('click', () => window.location.reload());
+            retry.addEventListener('click', () => {
+                const destination = window.top !== window.self ? window.top : window;
+                destination.location.reload();
+            });
             function releaseObjectUrls() {
                 objectUrls.forEach(url => URL.revokeObjectURL(url));
                 objectUrls.clear();
