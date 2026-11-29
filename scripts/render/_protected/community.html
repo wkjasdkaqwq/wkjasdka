@@ -20,7 +20,8 @@
 
             try { token = sessionStorage.getItem(storageKey) || ''; } catch (_) { }
             if (!token) {
-                window.location.replace(loginUrl.href);
+                window.communityAuthReady = Promise.reject(new Error('No community session token.'));
+                window.communityAuthReady.catch(redirectToLogin);
                 return;
             }
 
@@ -47,7 +48,8 @@
                 return pendingCheck;
             }
 
-            validateSession().catch(redirectToLogin);
+            window.communityAuthReady = validateSession();
+            window.communityAuthReady.catch(redirectToLogin);
             window.addEventListener('pageshow', event => {
                 if (!event.persisted) return;
                 document.documentElement.classList.add('community-auth-pending');
@@ -189,7 +191,7 @@
             overscroll-behavior-x: none;
             padding: 40px;
         }
-        .loading-screen { position: fixed; inset: 0; width: auto; height: auto; background-color: transparent; display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 1; visibility: visible; }
+        .loading-screen { position: fixed; inset: 0; width: auto; height: auto; background-color: #fff; display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 1; visibility: visible; }
         @keyframes community-loader-zoom {
             0% { transform: scale(1); animation-timing-function: cubic-bezier(.55, 0, .8, .3714286); }
             30% { transform: scale(var(--community-loader-scale-30)); animation-timing-function: linear; }
@@ -267,6 +269,7 @@
         .loading-footer-image { display: block; width: 5.85rem; max-width: 54vw; max-height: 2.6625rem; height: auto; object-fit: contain; }
         html.dark-mode .loading-footer-image { filter: invert(1); }
         html.dark-mode .loading-backdrop-cell, html.dark-mode .loading-backdrop-center { background-color: #07121C; }
+        html.dark-mode .loading-screen { background-color: #07121C; }
 
         .loading-progress {
             position: fixed;
@@ -7045,6 +7048,10 @@
 
             async function start() {
                 try {
+                    // Keep the loader at its authentication boundary until the
+                    // protected page has passed its client-side session check.
+                    await window.communityAuthReady;
+
                     // Phase one: load the community logo and footer in order;
                     // only reveal them once both have decoded.
                     for (let i = 0; i < logoImages.length; i++) {
