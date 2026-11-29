@@ -263,41 +263,34 @@
       z-index: 1000;
       top: 24px;
       right: 24px;
-      width: min(420px, calc(100vw - 48px));
+      width: fit-content;
+      max-width: min(420px, calc(100vw - 48px));
       padding: 14px 16px;
       border: 1px solid rgba(255, 128, 0, .24);
       border-radius: 12px;
-      background: var(--surface);
+      --toast-progress: rgba(255, 128, 0, .1);
+      background-color: var(--surface);
+      background-image: linear-gradient(var(--toast-progress), var(--toast-progress));
+      background-position: left top;
+      background-repeat: no-repeat;
+      background-size: 0% 100%;
       color: var(--text);
       box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
       font-size: .88rem;
       line-height: 1.5;
-      overflow: hidden;
       opacity: 0;
       transform: translateX(calc(100% + 32px));
       pointer-events: none;
       transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease;
     }
-    .toast::before,
-    .toast::after {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      height: 3px;
-      content: "";
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(0);
+      animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
-    .toast::before { right: 0; background: rgba(125, 139, 148, .18); }
-    .toast::after {
-      width: 100%;
-      background: var(--accent);
-      transform: scaleX(1);
-      transform-origin: left center;
-    }
-    .toast.is-visible { opacity: 1; transform: translateX(0); }
-    .toast.is-visible::after { animation: toast-countdown var(--toast-duration, 4500ms) linear forwards; }
-    @keyframes toast-countdown { to { transform: scaleX(0); } }
-    .toast[data-state="success"] { border-color: rgba(46, 125, 50, .28); color: #26713f; }
-    .toast[data-state="error"] { border-color: rgba(180, 35, 24, .24); color: #b42318; }
+    @keyframes toast-background-progress { to { background-size: 100% 100%; } }
+    .toast[data-state="success"] { --toast-progress: rgba(46, 125, 50, .1); border-color: rgba(46, 125, 50, .28); color: #26713f; }
+    .toast[data-state="error"] { --toast-progress: rgba(180, 35, 24, .09); border-color: rgba(180, 35, 24, .24); color: #b42318; }
     .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
     .prototype-note {
       margin: 24px 0 0;
@@ -338,9 +331,9 @@
     html.dark-mode .login-shell { border-color: rgba(255,255,255,.06); }
     html.dark-mode .field input::placeholder { color: #819099; }
     html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
-    html.dark-mode .toast { box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
-    html.dark-mode .toast[data-state="success"] { color: #8acb92; }
-    html.dark-mode .toast[data-state="error"] { color: #ff938b; }
+    html.dark-mode .toast { --toast-progress: rgba(255, 146, 43, .14); box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
+    html.dark-mode .toast[data-state="success"] { --toast-progress: rgba(138, 203, 146, .14); color: #8acb92; }
+    html.dark-mode .toast[data-state="error"] { --toast-progress: rgba(255, 147, 139, .13); color: #ff938b; }
 
     @media (max-width: 760px) {
       body { place-items: start center; padding: 18px; }
@@ -355,7 +348,7 @@
       .brand-panel::after { right: 35px; bottom: -62px; width: 100px; height: 100px; border-radius: 28px; }
       .login-panel { padding: 34px 27px 30px; }
       .login-heading { margin-bottom: 27px; }
-      .toast { top: 14px; right: 14px; width: min(420px, calc(100vw - 28px)); }
+      .toast { top: 14px; right: 14px; max-width: min(420px, calc(100vw - 28px)); }
     }
     @media (max-width: 380px) {
       body { padding: 10px; }
@@ -366,7 +359,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
-      .toast.is-visible::after { animation: none !important; transform: scaleX(1); }
+      .toast.is-visible { animation: none !important; background-size: 0% 100%; }
     }
   </style>
 </head>
@@ -437,7 +430,7 @@
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
-    const TOAST_DURATION_MS = 4500;
+    const TOAST_DURATION_MS = 5000;
     let toastDismissTimer;
     let toastClearTimer;
     statusMessage.style.setProperty('--toast-duration', `${TOAST_DURATION_MS}ms`);
