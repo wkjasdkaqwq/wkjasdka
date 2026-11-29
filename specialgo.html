@@ -234,8 +234,15 @@
       transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease;
     }
     .submit-button:hover { background: var(--accent-hover); box-shadow: 0 9px 20px rgba(255, 128, 0, .28); }
+    .submit-button:disabled,
+    .submit-button:disabled:hover {
+      background: #aeb6bc;
+      color: #f7f8f9;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
     .submit-button:active { transform: translateY(1px) scale(.99); }
-    .submit-button svg { width: 18px; height: 18px; }
     .register-button {
       width: 100%;
       min-height: 50px;
@@ -380,9 +387,6 @@
           </div>
           <button class="submit-button" type="submit">
             <span>Sign in</span>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4.75 12h14.5M13 5.75 19.25 12 13 18.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
           </button>
           <button class="register-button" id="registerButton" type="button">Register</button>
           <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
@@ -407,7 +411,6 @@
 
     const loginForm = document.getElementById('loginForm');
     const submitButton = loginForm.querySelector('.submit-button');
-    const submitLabel = submitButton.querySelector('span');
     const API_BASE = 'https://wkjasdka.onrender.com';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
@@ -423,7 +426,6 @@
       statusMessage.textContent = '';
       statusMessage.dataset.state = '';
       submitButton.disabled = true;
-      submitLabel.textContent = 'Checking...';
       let redirectScheduled = false;
 
       try {
@@ -449,7 +451,6 @@
           statusMessage.textContent = result.message || 'Login success';
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
-            submitLabel.textContent = 'Opening community...';
             window.setTimeout(() => window.location.replace(communityUrl), 450);
           }
         } else {
@@ -464,7 +465,6 @@
       } finally {
         if (!redirectScheduled) {
           submitButton.disabled = false;
-          submitLabel.textContent = 'Sign in';
         }
       }
     });
