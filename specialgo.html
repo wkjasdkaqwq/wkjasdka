@@ -975,11 +975,9 @@
           } catch (_) {
             throw new Error('This browser could not store the sign-in session. Please enable session storage and try again.');
           }
-          dismissAllToasts();
-          showToast(result.message || 'Login success', 'success');
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(communityUrl), 1800);
+            window.setTimeout(() => window.location.replace(communityUrl), 450);
           }
         } else {
           showToast(response.status === 401
