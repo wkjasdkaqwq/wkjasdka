@@ -284,6 +284,7 @@
       opacity: 0;
       transform: translateX(calc(100% + 32px));
       pointer-events: none;
+      touch-action: pan-y;
       transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease;
     }
     .toast.is-visible {
@@ -293,6 +294,12 @@
       animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
     .toast.is-visible.is-paused { animation-play-state: paused; }
+    .toast.is-visible.is-swiping { transition: none; transform: translateX(var(--toast-drag-x, 0px)); }
+    .toast.is-visible.is-swipe-dismissing {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateX(calc(100vw + 100%));
+    }
     @keyframes toast-background-progress { to { background-size: 100% 100%; } }
     .toast[data-state="success"] { --toast-progress: rgba(46, 125, 50, .1); border-color: rgba(46, 125, 50, .28); color: #26713f; }
     .toast[data-state="error"] { --toast-progress: rgba(180, 35, 24, .09); border-color: rgba(180, 35, 24, .24); color: #b42318; }
@@ -464,16 +471,24 @@
     const TOAST_DURATION_MS = 5000;
     let toastDismissTimer;
     let toastClearTimer;
+    let toastSwipeDismissTimer;
     let toastMouseHovering = false;
     let toastTouching = false;
+    let toastTouchStartX = null;
+    let toastTouchStartY = null;
     statusMessage.style.setProperty('--toast-duration', `${TOAST_DURATION_MS}ms`);
 
     function dismissToast() {
       window.clearTimeout(toastDismissTimer);
+      window.clearTimeout(toastSwipeDismissTimer);
       toastMouseHovering = false;
       toastTouching = false;
+      toastTouchStartX = null;
+      toastTouchStartY = null;
       statusMessage.classList.remove('is-visible');
       statusMessage.classList.remove('is-paused');
+      statusMessage.classList.remove('is-swiping');
+      statusMessage.style.removeProperty('--toast-drag-x');
       window.clearTimeout(toastClearTimer);
       toastClearTimer = window.setTimeout(() => {
         if (!statusMessage.classList.contains('is-visible')) {
@@ -497,10 +512,31 @@
     }
 
     function resumeToastCountdown() {
-      if (!statusMessage.classList.contains('is-visible') || toastInteractionActive()) return;
+      if (!statusMessage.classList.contains('is-visible') || toastInteractionActive() || statusMessage.classList.contains('is-swipe-dismissing')) return;
       window.clearTimeout(toastDismissTimer);
       statusMessage.classList.remove('is-paused');
       toastDismissTimer = window.setTimeout(dismissToast, TOAST_DURATION_MS);
+    }
+
+    function finishToastTouch(event, cancelled = false) {
+      if (event.pointerType !== 'touch') return;
+      const deltaX = toastTouchStartX === null ? 0 : event.clientX - toastTouchStartX;
+      const deltaY = toastTouchStartY === null ? 0 : event.clientY - toastTouchStartY;
+      const dismissBySwipe = !cancelled
+        && statusMessage.classList.contains('is-visible')
+        && deltaX >= Math.max(72, statusMessage.offsetWidth * .25)
+        && deltaX > Math.abs(deltaY) * 1.15;
+
+      toastTouchStartX = null;
+      toastTouchStartY = null;
+      statusMessage.classList.remove('is-swiping');
+      statusMessage.style.removeProperty('--toast-drag-x');
+      if (dismissBySwipe) {
+        statusMessage.classList.add('is-swipe-dismissing');
+        window.clearTimeout(toastDismissTimer);
+        toastSwipeDismissTimer = window.setTimeout(dismissToast, 340);
+      }
+      setToastInteraction('touch', false);
     }
 
     function setToastInteraction(kind, active) {
@@ -516,8 +552,12 @@
     function showToast(message, state) {
       window.clearTimeout(toastDismissTimer);
       window.clearTimeout(toastClearTimer);
+      window.clearTimeout(toastSwipeDismissTimer);
       statusMessage.classList.remove('is-visible');
       statusMessage.classList.remove('is-paused');
+      statusMessage.classList.remove('is-swiping');
+      statusMessage.classList.remove('is-swipe-dismissing');
+      statusMessage.style.removeProperty('--toast-drag-x');
       toastMessage.textContent = message;
       statusMessage.dataset.state = state;
       void statusMessage.offsetWidth;
@@ -533,14 +573,27 @@
       if (event.pointerType !== 'touch') setToastInteraction('mouse', false);
     });
     statusMessage.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'touch') setToastInteraction('touch', true);
+      if (event.pointerType === 'touch') {
+        toastTouchStartX = event.clientX;
+        toastTouchStartY = event.clientY;
+        try { event.target.setPointerCapture(event.pointerId); } catch (_) {}
+        setToastInteraction('touch', true);
+      }
     });
-    document.addEventListener('pointerup', event => {
-      if (event.pointerType === 'touch') setToastInteraction('touch', false);
+    document.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'touch' || toastTouchStartX === null || !statusMessage.classList.contains('is-visible')) return;
+      const deltaX = event.clientX - toastTouchStartX;
+      const deltaY = event.clientY - toastTouchStartY;
+      if (deltaX > 8 && deltaX > Math.abs(deltaY) * 1.1) {
+        statusMessage.classList.add('is-swiping');
+        statusMessage.style.setProperty('--toast-drag-x', `${deltaX}px`);
+      } else {
+        statusMessage.classList.remove('is-swiping');
+        statusMessage.style.removeProperty('--toast-drag-x');
+      }
     });
-    document.addEventListener('pointercancel', event => {
-      if (event.pointerType === 'touch') setToastInteraction('touch', false);
-    });
+    document.addEventListener('pointerup', event => finishToastTouch(event));
+    document.addEventListener('pointercancel', event => finishToastTouch(event, true));
     document.getElementById('toastClose').addEventListener('click', dismissToast);
 
     document.getElementById('registerButton').addEventListener('click', () => {
