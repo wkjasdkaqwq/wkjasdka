@@ -258,30 +258,29 @@
     }
     .register-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .06); color: var(--accent-hover); }
     .register-button:active { transform: translateY(1px) scale(.99); }
-    .status-message {
-      min-height: 0;
-      margin: 0;
-      color: var(--muted);
-      font-size: .84rem;
-      line-height: 1.5;
-    }
-    .status-message:not(:empty) {
-      padding: 11px 13px;
+    .toast {
+      position: fixed;
+      z-index: 1000;
+      top: 24px;
+      right: 24px;
+      width: min(420px, calc(100vw - 48px));
+      padding: 14px 16px;
       border: 1px solid rgba(255, 128, 0, .24);
-      border-radius: 10px;
-      background: rgba(255, 128, 0, .07);
+      border-radius: 12px;
+      background: var(--surface);
       color: var(--text);
+      box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
+      font-size: .88rem;
+      line-height: 1.5;
+      opacity: 0;
+      transform: translateX(calc(100% + 32px));
+      pointer-events: none;
+      transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease;
     }
-    .status-message[data-state="success"]:not(:empty) {
-      border-color: rgba(46, 125, 50, .28);
-      background: rgba(46, 125, 50, .08);
-      color: #26713f;
-    }
-    .status-message[data-state="error"]:not(:empty) {
-      border-color: rgba(180, 35, 24, .24);
-      background: rgba(180, 35, 24, .07);
-      color: #b42318;
-    }
+    .toast.is-visible { opacity: 1; transform: translateX(0); }
+    .toast[data-state="success"] { border-color: rgba(46, 125, 50, .28); color: #26713f; }
+    .toast[data-state="error"] { border-color: rgba(180, 35, 24, .24); color: #b42318; }
+    .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
     .prototype-note {
       margin: 24px 0 0;
       padding-top: 18px;
@@ -321,6 +320,9 @@
     html.dark-mode .login-shell { border-color: rgba(255,255,255,.06); }
     html.dark-mode .field input::placeholder { color: #819099; }
     html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
+    html.dark-mode .toast { box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
+    html.dark-mode .toast[data-state="success"] { color: #8acb92; }
+    html.dark-mode .toast[data-state="error"] { color: #ff938b; }
 
     @media (max-width: 760px) {
       body { place-items: start center; padding: 18px; }
@@ -335,6 +337,7 @@
       .brand-panel::after { right: 35px; bottom: -62px; width: 100px; height: 100px; border-radius: 28px; }
       .login-panel { padding: 34px 27px 30px; }
       .login-heading { margin-bottom: 27px; }
+      .toast { top: 14px; right: 14px; width: min(420px, calc(100vw - 28px)); }
     }
     @media (max-width: 380px) {
       body { padding: 10px; }
@@ -389,7 +392,6 @@
             <span>Sign in</span>
           </button>
           <button class="register-button" id="registerButton" type="button">Register</button>
-          <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
         </form>
 
         <p class="prototype-note">A successful sign-in opens a server-validated community session. Registration is not connected yet.</p>
@@ -397,6 +399,7 @@
       </div>
     </section>
   </main>
+  <div class="toast" id="statusMessage" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script>
     const passwordInput = document.getElementById('password');
@@ -415,16 +418,39 @@
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
+    let toastDismissTimer;
+    let toastClearTimer;
+
+    function dismissToast() {
+      window.clearTimeout(toastDismissTimer);
+      statusMessage.classList.remove('is-visible');
+      window.clearTimeout(toastClearTimer);
+      toastClearTimer = window.setTimeout(() => {
+        if (!statusMessage.classList.contains('is-visible')) {
+          statusMessage.textContent = '';
+          statusMessage.dataset.state = '';
+        }
+      }, 360);
+    }
+
+    function showToast(message, state) {
+      window.clearTimeout(toastDismissTimer);
+      window.clearTimeout(toastClearTimer);
+      statusMessage.classList.remove('is-visible');
+      statusMessage.textContent = message;
+      statusMessage.dataset.state = state;
+      void statusMessage.offsetWidth;
+      statusMessage.classList.add('is-visible');
+      toastDismissTimer = window.setTimeout(dismissToast, 4500);
+    }
 
     document.getElementById('registerButton').addEventListener('click', () => {
-      statusMessage.dataset.state = 'info';
-      statusMessage.textContent = 'Registration is not connected yet.';
+      showToast('Registration is not connected yet.', 'info');
     });
 
     loginForm.addEventListener('submit', async event => {
       event.preventDefault();
-      statusMessage.textContent = '';
-      statusMessage.dataset.state = '';
+      dismissToast();
       submitButton.disabled = true;
       let redirectScheduled = false;
 
@@ -447,21 +473,18 @@
           } catch (_) {
             throw new Error('This browser could not store the sign-in session. Please enable session storage and try again.');
           }
-          statusMessage.dataset.state = 'success';
-          statusMessage.textContent = result.message || 'Login success';
+          showToast(result.message || 'Login success', 'success');
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
             window.setTimeout(() => window.location.replace(communityUrl), 450);
           }
         } else {
-          statusMessage.dataset.state = 'error';
-          statusMessage.textContent = response.status === 401
+          showToast(response.status === 401
             ? 'Some information may be incorrect.'
-            : (result.message || '登录服务暂时不可用，请稍后重试。');
+            : (result.message || '登录服务暂时不可用，请稍后重试。'), 'error');
         }
       } catch (_) {
-        statusMessage.dataset.state = 'error';
-        statusMessage.textContent = _.message || '登录服务暂时无法连接，请稍后重试。';
+        showToast(_.message || '登录服务暂时无法连接，请稍后重试。', 'error');
       } finally {
         if (!redirectScheduled) {
           submitButton.disabled = false;
