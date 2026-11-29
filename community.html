@@ -3682,7 +3682,8 @@
                             return;
                         }
                         const distance = state.targetLeft - thread.scrollLeft;
-                        if (Math.abs(distance) <= 0.45) {
+                        // scrollLeft may be rounded to whole CSS pixels; snap the final couple of pixels to avoid stalling.
+                        if (Math.abs(distance) <= 2.5) {
                             thread.scrollLeft = state.targetLeft;
                             threadScrollTargets.delete(thread);
                             const stillExceeds = syncThreadScrollSpacer(thread);
