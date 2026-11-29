@@ -388,7 +388,7 @@
           <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
         </form>
 
-        <p class="prototype-note">Demo login only. No session or protected pages are enabled yet.</p>
+        <p class="prototype-note">A successful sign-in opens a server-validated community session. Registration is not connected yet.</p>
         <a class="home-link" href="index.html"><span aria-hidden="true">←</span> Back to public homepage</a>
       </div>
     </section>
@@ -408,6 +408,10 @@
     const loginForm = document.getElementById('loginForm');
     const submitButton = loginForm.querySelector('.submit-button');
     const submitLabel = submitButton.querySelector('span');
+    const API_BASE = 'https://wkjasdka.onrender.com';
+    const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
+    const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
+    const communityUrl = new URL('community.html', window.location.href).href;
 
     document.getElementById('registerButton').addEventListener('click', () => {
       statusMessage.dataset.state = 'info';
@@ -420,9 +424,10 @@
       statusMessage.dataset.state = '';
       submitButton.disabled = true;
       submitLabel.textContent = 'Checking...';
+      let redirectScheduled = false;
 
       try {
-        const response = await fetch('https://wkjasdka.onrender.com/api/login', {
+        const response = await fetch(`${API_BASE}/api/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -432,8 +437,21 @@
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
+          if (typeof result.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(result.sessionToken)) {
+            throw new Error('The server did not issue a valid sign-in session. Please try again.');
+          }
+          try {
+            sessionStorage.setItem(SESSION_STORAGE_KEY, result.sessionToken);
+          } catch (_) {
+            throw new Error('This browser could not store the sign-in session. Please enable session storage and try again.');
+          }
           statusMessage.dataset.state = 'success';
           statusMessage.textContent = result.message || 'Login success';
+          if (COMMUNITY_RETURN_REQUESTED) {
+            redirectScheduled = true;
+            submitLabel.textContent = 'Opening community...';
+            window.setTimeout(() => window.location.replace(communityUrl), 450);
+          }
         } else {
           statusMessage.dataset.state = 'error';
           statusMessage.textContent = response.status === 401
@@ -442,10 +460,12 @@
         }
       } catch (_) {
         statusMessage.dataset.state = 'error';
-        statusMessage.textContent = '登录服务暂时无法连接，请稍后重试。';
+        statusMessage.textContent = _.message || '登录服务暂时无法连接，请稍后重试。';
       } finally {
-        submitButton.disabled = false;
-        submitLabel.textContent = 'Sign in';
+        if (!redirectScheduled) {
+          submitButton.disabled = false;
+          submitLabel.textContent = 'Sign in';
+        }
       }
     });
   </script>
