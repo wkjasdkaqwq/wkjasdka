@@ -1654,7 +1654,7 @@
         </div>
         <div class="loading-logo-cover" aria-hidden="true"></div>
         <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><clipPath id="communityPortalClip" clipPathUnits="userSpaceOnUse"><path id="communityPortalPath" fill-rule="evenodd" clip-rule="evenodd"></path></clipPath></defs></svg>
-        <div class="loading-progress" id="loadingProgress" role="progressbar" aria-label="Loading page" data-i18n-aria-label="loadingProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loading-progress-fill" id="loadingProgressFill"></div></div>
+        <div class="loading-progress" id="loadingProgress" role="progressbar" aria-label="Loading page" data-i18n-aria-label="loadingProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5"><div class="loading-progress-fill" id="loadingProgressFill" style="width:5%"></div></div>
         <!-- Change this image source to replace both the loading and page logos. -->
         <img data-src="/wkjasdka/index/community2.png" data-community-light-src="/wkjasdka/index/community2.png" data-community-dark-src="/wkjasdka/index/community%20dark.png" alt="Liuyanlin Community" data-i18n-alt="logoAlt" class="loading-logo" id="loadingLogo">
         <div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="index/under%20logo.png" alt="from - Wkjasdka -"></div>
@@ -6352,6 +6352,10 @@
             const contentImageProgressShare = contentImages.length ? 0.5 : 0;
             const scriptProgressShare = contentImages.length ? 0.25 : 0.5;
             const dictionaryProgressShare = 1 - contentImageProgressShare - scriptProgressShare;
+            const authenticationProgressShare = 5;
+            const logoProgressShare = 15;
+            const contentProgressStart = authenticationProgressShare + logoProgressShare;
+            const contentProgressShare = 100 - contentProgressStart;
             const objectUrls = new Set();
             const timeoutMs = 45000;
             const dictionaryProgress = new Map();
@@ -6366,7 +6370,7 @@
                 }
             }
             const expectedDictionaryCount = dictionaryTaskCount();
-            let value = 0;
+            let value = authenticationProgressShare;
 
             // Older browsers may not implement inert; do not let keyboard or
             // pointer events reach the page before the interaction unlock.
@@ -6385,7 +6389,8 @@
                 });
             }
 
-            // Percentages represent the two stages, with equal weight per item.
+            // The session is already verified before this page is returned.
+            // Logo loading occupies 15%, followed by content loading at 80%.
             // For responses without a usable length, an item advances on completion.
             function setProgress(next) {
                 value = Math.max(value, Math.min(100, next));
@@ -6571,7 +6576,7 @@
                                 if (part.done) break;
                                 chunks.push(part.value);
                                 received += part.value.byteLength;
-                                if (measurable) setProgress(20 + 80 * (contentImageProgressShare + scriptProgressShare * Math.min(0.99, received / length)));
+                                if (measurable) setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare * Math.min(0.99, received / length)));
                             }
                             blob = new Blob(chunks, { type: response.headers.get('content-type') || 'text/javascript' });
                         } else {
@@ -6586,7 +6591,7 @@
                     } finally {
                         if (timer !== null) window.clearTimeout(timer);
                     }
-                    setProgress(20 + 80 * (contentImageProgressShare + scriptProgressShare));
+                    setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare));
                 })();
             }
 
@@ -6594,7 +6599,7 @@
                 window.__communityProgressObserver = (locale, fraction) => {
                     dictionaryProgress.set(locale, Math.max(dictionaryProgress.get(locale) || 0, fraction));
                     const aggregate = Array.from(dictionaryProgress.values()).reduce((sum, part) => sum + part, 0) / expectedDictionaryCount;
-                    setProgress(20 + 80 * (contentImageProgressShare + scriptProgressShare + dictionaryProgressShare * Math.min(1, aggregate)));
+                    setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare + dictionaryProgressShare * Math.min(1, aggregate)));
                 };
                 await loadI18nScript();
                 if (!window.SiteI18n) throw new Error('Language script did not initialize');
@@ -7042,7 +7047,7 @@
                     // Phase one: load the community logo and footer in order;
                     // only reveal them once both have decoded.
                     for (let i = 0; i < logoImages.length; i++) {
-                        await loadImage(logoImages[i], fraction => setProgress(20 * (i + fraction) / logoImages.length));
+                        await loadImage(logoImages[i], fraction => setProgress(authenticationProgressShare + logoProgressShare * (i + fraction) / logoImages.length));
                     }
                     syncLogoGeometry();
                     const centerBackdrop = loading.querySelector('.loading-backdrop-center');
@@ -7080,7 +7085,7 @@
                     // Phase two: page images, then the language script and its
                     // dictionaries. Nothing in this phase starts before the logos.
                     for (let i = 0; i < contentImages.length; i++) {
-                        await loadImage(contentImages[i], fraction => setProgress(20 + 80 * contentImageProgressShare * (i + fraction) / contentImages.length));
+                        await loadImage(contentImages[i], fraction => setProgress(contentProgressStart + contentProgressShare * contentImageProgressShare * (i + fraction) / contentImages.length));
                     }
                     await initializeLanguage();
                     main.style.display = 'flex';

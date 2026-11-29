@@ -11,13 +11,27 @@
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     * { box-sizing: border-box; }
     html, body { min-height: 100%; margin: 0; }
-    body { display: grid; place-items: center; padding: 24px; background: #f3f5f7; color: #263238; }
-    main { font-size: 0.95rem; color: #697780; text-align: center; }
+    body { background: #f3f5f7; color: #263238; }
+    .community-session-loader { position: fixed; inset: 0 0 auto; z-index: 10002; pointer-events: none; }
+    .loading-progress { width: 100%; height: 8px; overflow: hidden; }
+    .loading-progress-fill { width: 0%; min-width: 4px; height: 8px; border-radius: 4px; background: #ff8000; transition: width .15s linear; }
+    .community-session-status { margin: 14px 16px 0; color: #697780; font-size: .9rem; line-height: 1.4; text-align: center; }
     @media (prefers-color-scheme: dark) {
       body { background: #111a21; color: #d7e0e7; }
-      main { color: #aab8c2; }
+      .community-session-status { color: #aab8c2; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loading-progress-fill { transition: none; }
     }
   </style>
+</head>
+<body>
+  <div class="community-session-loader" aria-live="polite">
+    <div class="loading-progress" id="sessionProgress" role="progressbar" aria-label="Checking your community session" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="loading-progress-fill" id="sessionProgressFill"></div>
+    </div>
+    <p class="community-session-status" id="sessionStatus">Checking your community session…</p>
+  </div>
   <script>
     (function () {
       const storageKey = 'wkjasdka-auth-session';
@@ -37,6 +51,15 @@
         return;
       }
 
+      const progress = document.getElementById('sessionProgress');
+      const fill = document.getElementById('sessionProgressFill');
+      let authProgress = 0;
+      const authProgressTimer = window.setInterval(() => {
+        authProgress = Math.min(4.5, authProgress + 0.6);
+        fill.style.width = `${authProgress}%`;
+        progress.setAttribute('aria-valuenow', String(Math.floor(authProgress)));
+      }, 120);
+
       fetch(pageUrl, {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
@@ -47,14 +70,17 @@
         if (!html.includes('<html') || !html.includes('id="mainContent"')) {
           throw new Error('The protected community page response was invalid.');
         }
+        window.clearInterval(authProgressTimer);
+        fill.style.width = '5%';
+        progress.setAttribute('aria-valuenow', '5');
         document.open();
         document.write(html);
         document.close();
-      }).catch(redirectToLogin);
+      }).catch(() => {
+        window.clearInterval(authProgressTimer);
+        redirectToLogin();
+      });
     })();
   </script>
-</head>
-<body>
-  <main role="status" aria-live="polite">Checking your community session…</main>
 </body>
 </html>
