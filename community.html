@@ -4051,7 +4051,7 @@
                     ensureCommentVisibilityControls(comment);
                     return comment;
                 };
-                const manuallyInsertedReplyBreaks = new WeakSet();
+                const suppressedShiftEnter = new WeakSet();
                 const makeReplyForm = authorName => {
                     const form = document.createElement('form');
                     form.className = 'community-comment-reply-form';
@@ -4066,8 +4066,8 @@
                     input.setAttribute('aria-label', window.communityI18nText('replyToAuthor', 'Reply to {author}', { author: authorName }));
                     input.addEventListener('input', event => {
                         const isNativeLineBreak = event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph' || (event.inputType === 'insertText' && event.data === '\n');
-                        if (!manuallyInsertedReplyBreaks.has(input) || !event.isTrusted || !isNativeLineBreak) return;
-                        manuallyInsertedReplyBreaks.delete(input);
+                        if (!suppressedShiftEnter.has(input) || !event.isTrusted || !isNativeLineBreak) return;
+                        suppressedShiftEnter.delete(input);
                         const caret = input.selectionStart ?? input.value.length;
                         if (caret > 0 && input.value.charAt(caret - 1) === '\n') input.setRangeText('', caret - 1, caret, 'end');
                     });
@@ -4408,18 +4408,16 @@
                     if (!(input instanceof HTMLTextAreaElement) || !input.matches('.community-comment-reply-input') || event.key !== 'Enter') return;
                     event.stopPropagation();
                     event.stopImmediatePropagation();
+                    if (event.shiftKey) {
+                        // Shift+Enter is intentionally a no-op: neither insert a line break nor submit.
+                        event.preventDefault();
+                        suppressedShiftEnter.add(input);
+                        window.setTimeout(() => suppressedShiftEnter.delete(input), 0);
+                        return;
+                    }
                     // Preserve Enter for IME candidate confirmation; never publish mid-composition.
                     if (event.isComposing || event.keyCode === 229) return;
                     event.preventDefault();
-                    if (event.shiftKey) {
-                        const start = input.selectionStart ?? input.value.length;
-                        const end = input.selectionEnd ?? start;
-                        manuallyInsertedReplyBreaks.add(input);
-                        input.setRangeText('\n', start, end, 'end');
-                        input.dispatchEvent(new Event('input', { bubbles: true }));
-                        window.setTimeout(() => manuallyInsertedReplyBreaks.delete(input), 0);
-                        return;
-                    }
                     submitCommentReply(input.closest('[data-comment-reply-form]'));
                 }, true);
             }
