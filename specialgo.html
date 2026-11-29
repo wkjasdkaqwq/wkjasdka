@@ -191,6 +191,8 @@
     }
     .field input::placeholder { color: #9aa5ac; }
     .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--focus); }
+    .field input.is-empty-invalid,
+    .field input.is-empty-invalid:focus { border-color: #b42318; box-shadow: 0 0 0 4px rgba(180, 35, 24, .13); }
     .password-input { padding-right: 54px !important; }
     .password-toggle {
       position: absolute;
@@ -380,6 +382,8 @@
     }
     html.dark-mode .login-shell { border-color: rgba(255,255,255,.06); }
     html.dark-mode .field input::placeholder { color: #819099; }
+    html.dark-mode .field input.is-empty-invalid,
+    html.dark-mode .field input.is-empty-invalid:focus { border-color: #ff938b; box-shadow: 0 0 0 4px rgba(255, 147, 139, .16); }
     html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
     html.dark-mode .toast { --toast-progress: rgba(255, 146, 43, .14); box-shadow: 0 12px 32px rgba(0, 0, 0, .38); }
     html.dark-mode .toast[data-state="success"] { --toast-progress: rgba(138, 203, 146, .14); color: #8acb92; }
@@ -433,7 +437,7 @@
           <p>Enter your details to continue.</p>
         </header>
 
-        <form class="login-form" id="loginForm">
+        <form class="login-form" id="loginForm" novalidate>
           <div class="field">
             <label for="account">Email or username</label>
             <input id="account" name="account" type="text" autocomplete="username" placeholder="you@example.com" required>
@@ -484,6 +488,17 @@
 
     const loginForm = document.getElementById('loginForm');
     const submitButton = loginForm.querySelector('.submit-button');
+    const requiredLoginFields = [...loginForm.querySelectorAll('input[required]')];
+    let loginValidationAttempted = false;
+    requiredLoginFields.forEach(field => {
+      field.addEventListener('input', () => {
+        if (!loginValidationAttempted) return;
+        const isEmpty = !field.value.trim();
+        field.classList.toggle('is-empty-invalid', isEmpty);
+        if (isEmpty) field.setAttribute('aria-invalid', 'true');
+        else field.removeAttribute('aria-invalid');
+      });
+    });
     const API_BASE = 'https://wkjasdka.onrender.com';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
@@ -671,6 +686,19 @@
 
     loginForm.addEventListener('submit', async event => {
       event.preventDefault();
+      loginValidationAttempted = true;
+      const emptyRequiredFields = requiredLoginFields.filter(field => !field.value.trim());
+      requiredLoginFields.forEach(field => {
+        const isEmpty = !field.value.trim();
+        field.classList.toggle('is-empty-invalid', isEmpty);
+        if (isEmpty) field.setAttribute('aria-invalid', 'true');
+        else field.removeAttribute('aria-invalid');
+      });
+      if (emptyRequiredFields.length) {
+        showToast('Fields cannot be empty.', 'error');
+        emptyRequiredFields[0].focus({ preventScroll: true });
+        return;
+      }
       dismissToast();
       submitButton.disabled = true;
       let redirectScheduled = false;
