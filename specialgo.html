@@ -272,9 +272,15 @@
     .toast-stack-count {
       position: absolute;
       z-index: 1005;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    .toast-stack-count-dot {
+      position: absolute;
       display: grid;
-      width: 34px;
-      height: 34px;
+      width: 24px;
+      height: 24px;
       place-items: center;
       border: 2px solid var(--surface);
       border-radius: 50%;
@@ -286,12 +292,11 @@
       font-weight: 750;
       line-height: 1;
       opacity: 0;
-      pointer-events: none;
       transform: translate(-50%, -50%) scale(.78);
       visibility: hidden;
       transition: opacity .16s ease, transform .16s ease, visibility .16s ease;
     }
-    .toast-stack-count.is-visible {
+    .toast-stack-count-dot.is-visible {
       opacity: 1;
       transform: translate(-50%, -50%) scale(1);
       visibility: visible;
@@ -498,7 +503,11 @@
         <span class="toast-message"></span>
       </div>
     </template>
-    <div class="toast-stack-count" id="toastStackCount" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
+    <div class="toast-stack-count" id="toastStackCount" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
+      <span class="toast-stack-count-dot" aria-hidden="true"></span>
+      <span class="toast-stack-count-dot" aria-hidden="true"></span>
+      <span class="toast-stack-count-dot" aria-hidden="true"></span>
+    </div>
   </div>
 
   <script>
@@ -507,6 +516,7 @@
     const toastStack = document.getElementById('toastStack');
     const toastTemplate = document.getElementById('toastTemplate');
     const toastStackCount = document.getElementById('toastStackCount');
+    const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
     passwordToggle.addEventListener('click', () => {
       const showing = passwordInput.type === 'text';
       passwordInput.type = showing ? 'password' : 'text';
@@ -576,21 +586,30 @@
 
     function updateToastStackCountPosition() {
       toastStackCountFrame = null;
-      if (!toastStackCount.classList.contains('is-visible') || visibleToasts.length < 2) return;
+      if (!toastStackCount.classList.contains('is-visible') || !visibleToasts.length) return;
       const stackRect = toastStack.getBoundingClientRect();
-      const middleCardRect = visibleToasts[1].element.getBoundingClientRect();
-      toastStackCount.style.left = `${middleCardRect.right - 8 - stackRect.left}px`;
-      toastStackCount.style.top = `${middleCardRect.top + 8 - stackRect.top}px`;
+      toastStackCountDots.forEach((dot, index) => {
+        const state = visibleToasts[index];
+        if (!state) return;
+        const cardRect = state.element.getBoundingClientRect();
+        dot.style.left = `${cardRect.right - 6 - stackRect.left}px`;
+        dot.style.top = `${cardRect.top + 6 - stackRect.top}px`;
+        dot.style.zIndex = String(MAX_STACKED_TOASTS - index + 1);
+      });
       toastStackCountFrame = window.requestAnimationFrame(updateToastStackCountPosition);
     }
 
     function updateToastStackCount() {
       const totalToasts = visibleToasts.length + queuedToasts.length;
       const shouldShowCount = totalToasts > MAX_STACKED_TOASTS;
-      toastStackCount.textContent = shouldShowCount ? String(totalToasts) : '';
       toastStackCount.setAttribute('aria-label', shouldShowCount ? `${totalToasts} notifications in the stack` : '');
       toastStackCount.setAttribute('aria-hidden', String(!shouldShowCount));
       toastStackCount.classList.toggle('is-visible', shouldShowCount);
+      toastStackCountDots.forEach((dot, index) => {
+        const showDot = shouldShowCount && index < visibleToasts.length;
+        dot.textContent = showDot ? String(totalToasts) : '';
+        dot.classList.toggle('is-visible', showDot);
+      });
       if (shouldShowCount && toastStackCountFrame === null) {
         updateToastStackCountPosition();
       } else if (!shouldShowCount && toastStackCountFrame !== null) {
