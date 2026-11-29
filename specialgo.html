@@ -272,12 +272,30 @@
       box-shadow: 0 12px 32px rgba(32, 44, 54, .16);
       font-size: .88rem;
       line-height: 1.5;
+      overflow: hidden;
       opacity: 0;
       transform: translateX(calc(100% + 32px));
       pointer-events: none;
       transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease;
     }
+    .toast::before,
+    .toast::after {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      content: "";
+    }
+    .toast::before { right: 0; background: rgba(125, 139, 148, .18); }
+    .toast::after {
+      width: 100%;
+      background: var(--accent);
+      transform: scaleX(1);
+      transform-origin: left center;
+    }
     .toast.is-visible { opacity: 1; transform: translateX(0); }
+    .toast.is-visible::after { animation: toast-countdown var(--toast-duration, 4500ms) linear forwards; }
+    @keyframes toast-countdown { to { transform: scaleX(0); } }
     .toast[data-state="success"] { border-color: rgba(46, 125, 50, .28); color: #26713f; }
     .toast[data-state="error"] { border-color: rgba(180, 35, 24, .24); color: #b42318; }
     .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
@@ -348,6 +366,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+      .toast.is-visible::after { animation: none !important; transform: scaleX(1); }
     }
   </style>
 </head>
@@ -418,8 +437,10 @@
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
+    const TOAST_DURATION_MS = 4500;
     let toastDismissTimer;
     let toastClearTimer;
+    statusMessage.style.setProperty('--toast-duration', `${TOAST_DURATION_MS}ms`);
 
     function dismissToast() {
       window.clearTimeout(toastDismissTimer);
@@ -441,7 +462,7 @@
       statusMessage.dataset.state = state;
       void statusMessage.offsetWidth;
       statusMessage.classList.add('is-visible');
-      toastDismissTimer = window.setTimeout(dismissToast, 4500);
+      toastDismissTimer = window.setTimeout(dismissToast, TOAST_DURATION_MS);
     }
 
     document.getElementById('registerButton').addEventListener('click', () => {
