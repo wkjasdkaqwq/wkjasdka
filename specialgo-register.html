@@ -187,7 +187,9 @@
     .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .next-button:active { transform: translateY(1px) scale(.99); }
     .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .next-button:disabled, .previous-button:disabled { cursor: default; pointer-events: none; }
+    .next-button:disabled, .previous-button:disabled { cursor: default; pointer-events: none; transition: none; }
+    .next-button:disabled { background: #9ca3af; color: #fff; box-shadow: none; }
+    .previous-button:disabled { color: #9ca3af; }
     .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden], .verification-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
