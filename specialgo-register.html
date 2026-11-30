@@ -185,7 +185,7 @@
     .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .next-button:active { transform: translateY(1px) scale(.99); }
     .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden] { display: none !important; }
+    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden], .verification-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
       grid-template-columns: max-content max-content max-content;
@@ -219,6 +219,19 @@
     .password-fields input { width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; transition: border-color .18s ease, box-shadow .18s ease; }
     .password-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .password-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+    .verification-fields { width: 100%; }
+    .verification-input-row { display: flex; align-items: center; width: 100%; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
+    .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+    .verification-input-row input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; }
+    .verification-input-row input::placeholder { color: #9aa5ab; opacity: 1; }
+    .verification-send { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; margin: 0 0 2px 8px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
+    .verification-send:hover { background: var(--focus); transform: scale(1.06); }
+    .verification-send:active { transform: scale(.96); }
+    .verification-send:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .verification-send-icon { display: block; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; pointer-events: none; }
+    .verification-mode-toggle { margin: 9px 0 0; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; transition: color .16s ease; }
+    .verification-mode-toggle:hover { color: var(--accent-hover); }
+    .verification-mode-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -395,6 +408,15 @@
       <div class="password-fields" id="passwordFields" hidden>
         <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
       </div>
+      <div class="verification-fields" id="verificationFields" hidden>
+        <div class="verification-input-row">
+          <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
+          <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
+            <span class="verification-send-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+        <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
+      </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
         <button class="next-button" id="nextButton" type="button">Next</button>
@@ -423,6 +445,10 @@
     const genderFields = document.getElementById('genderFields');
     const passwordFields = document.getElementById('passwordFields');
     const passwordInput = document.getElementById('accountPassword');
+    const verificationFields = document.getElementById('verificationFields');
+    const verificationInput = document.getElementById('verificationTarget');
+    const verificationModeToggle = document.getElementById('verificationModeToggle');
+    const sendVerificationButton = document.getElementById('sendVerificationButton');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
     const genderInputs = [...genderFields.querySelectorAll('input[type="radio"]')];
     const previousButton = document.getElementById('previousButton');
@@ -432,6 +458,8 @@
     const toastStackCount = document.getElementById('toastStackCount');
     const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
     let currentStep = 'name';
+    let verificationMode = 'phone';
+    const verificationValues = { phone: '', email: '' };
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;
@@ -865,6 +893,34 @@
       });
     });
 
+    function setVerificationMode(mode) {
+      verificationValues[verificationMode] = verificationInput.value;
+      verificationMode = mode;
+      const isEmail = mode === 'email';
+      verificationInput.type = isEmail ? 'email' : 'tel';
+      verificationInput.inputMode = isEmail ? 'email' : 'tel';
+      verificationInput.autocomplete = isEmail ? 'email' : 'tel';
+      verificationInput.placeholder = isEmail ? 'Enter email address' : 'Enter phone number';
+      verificationInput.setAttribute('aria-label', isEmail ? 'Email address' : 'Phone number');
+      verificationModeToggle.textContent = isEmail ? 'Use phone number instead' : 'Use email instead';
+      verificationModeToggle.setAttribute('aria-pressed', String(isEmail));
+      verificationInput.value = verificationValues[mode];
+    }
+
+    verificationInput.addEventListener('input', () => {
+      verificationValues[verificationMode] = verificationInput.value;
+    });
+    verificationModeToggle.addEventListener('click', () => {
+      setVerificationMode(verificationMode === 'phone' ? 'email' : 'phone');
+    });
+    sendVerificationButton.addEventListener('click', () => {
+      if (!verificationInput.value.trim()) {
+        showToast('Fields cannot be empty.', 'error');
+        return;
+      }
+      showToast('Verification is not connected in this static example.', 'info');
+    });
+
     nextButton.addEventListener('click', () => {
       const fieldsToCheck = currentStep === 'name'
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
@@ -872,7 +928,9 @@
           ? dateInputs
           : currentStep === 'gender'
             ? genderInputs.filter(input => input.checked)
-            : [passwordInput];
+            : currentStep === 'password'
+              ? [passwordInput]
+              : [verificationInput];
       const missingGenderSelection = currentStep === 'gender' && !genderInputs.some(input => input.checked);
       if (currentStep === 'password' && passwordInput.value.trim() && passwordInput.value.length < 8) {
         showToast('Password must be at least 8 characters.', 'error');
@@ -899,11 +957,23 @@
         genderFields.hidden = true;
         passwordFields.hidden = false;
         stepHeading.textContent = 'Set a password for your account';
+      } else if (currentStep === 'password') {
+        currentStep = 'verification';
+        passwordFields.hidden = true;
+        verificationFields.hidden = false;
+        stepHeading.textContent = 'Complete account verification';
       }
     });
 
     previousButton.addEventListener('click', () => {
       if (currentStep === 'name') return;
+      if (currentStep === 'verification') {
+        currentStep = 'password';
+        verificationFields.hidden = true;
+        passwordFields.hidden = false;
+        stepHeading.textContent = 'Set a password for your account';
+        return;
+      }
       if (currentStep === 'password') {
         currentStep = 'gender';
         passwordFields.hidden = true;
