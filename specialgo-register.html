@@ -925,7 +925,7 @@
 
     function isValidBirthDate() {
       const [yearText, monthText, dayText] = dateInputs.map(input => input.value.trim());
-      if (!/^\d{4}$/.test(yearText) || !/^\d{2}$/.test(monthText) || !/^\d{2}$/.test(dayText)) return false;
+      if (!/^\d{4}$/.test(yearText) || !/^\d{1,2}$/.test(monthText) || !/^\d{1,2}$/.test(dayText)) return false;
       const year = Number(yearText);
       const month = Number(monthText);
       const day = Number(dayText);
