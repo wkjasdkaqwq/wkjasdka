@@ -156,6 +156,20 @@
     .name-field input::placeholder { color: #9aa5ab; opacity: 1; }
     .name-field input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .register-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 48px; }
+    .previous-button {
+      margin-right: auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: .95rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: color .16s ease;
+    }
+    .previous-button:hover { color: var(--accent-hover); }
+    .previous-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+    .previous-button[hidden] { display: none !important; }
     .next-button {
       min-width: 120px;
       min-height: 48px;
@@ -369,6 +383,7 @@
         <input id="birthDay" name="birthDay" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
       </div>
       <div class="register-actions">
+        <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
         <button class="next-button" id="nextButton" type="button">Next</button>
       </div>
     </section>
@@ -393,6 +408,7 @@
     const nameFields = document.getElementById('nameFields');
     const birthDateFields = document.getElementById('birthDateFields');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
+    const previousButton = document.getElementById('previousButton');
     const nextButton = document.getElementById('nextButton');
     const toastStack = document.getElementById('toastStack');
     const toastTemplate = document.getElementById('toastTemplate');
@@ -817,8 +833,18 @@
         currentStep = 'birth-date';
         nameFields.hidden = true;
         birthDateFields.hidden = false;
+        previousButton.hidden = false;
         stepHeading.textContent = 'Your date of birth';
       }
+    });
+
+    previousButton.addEventListener('click', () => {
+      if (currentStep === 'name') return;
+      currentStep = 'name';
+      nameFields.hidden = false;
+      birthDateFields.hidden = true;
+      previousButton.hidden = true;
+      stepHeading.textContent = 'Your name';
     });
   </script>
 </body>
