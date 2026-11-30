@@ -120,8 +120,8 @@
       min-width: 0;
       padding: clamp(38px, 6vw, 66px);
     }
-    .step-stage-viewport { width: 100%; min-width: 0; overflow: hidden; }
-    .step-stage { width: 100%; min-width: 0; transform-origin: center center; }
+    .step-stage-viewport { display: flex; flex: 1; flex-direction: column; min-height: 0; width: 100%; overflow: hidden; }
+    .step-stage { display: flex; flex: 1; flex-direction: column; width: 100%; min-width: 0; transform-origin: center center; }
     .register-heading h2 {
       margin: 0;
       color: var(--text);
@@ -392,43 +392,43 @@
         <div class="step-stage" id="stepStage">
           <div class="register-heading">
             <h2 id="stepHeading">Your name</h2>
-        </div>
-        <hr class="section-divider">
-        <div class="name-fields" id="nameFields">
-          <div class="name-field">
-            <input id="lastName" name="lastName" type="text" autocomplete="family-name" aria-label="Last name" placeholder="Last name">
           </div>
-          <div class="name-field">
-            <input id="firstName" name="firstName" type="text" autocomplete="given-name" aria-label="First name" placeholder="First name">
+          <hr class="section-divider">
+          <div class="name-fields" id="nameFields">
+            <div class="name-field">
+              <input id="lastName" name="lastName" type="text" autocomplete="family-name" aria-label="Last name" placeholder="Last name">
+            </div>
+            <div class="name-field">
+              <input id="firstName" name="firstName" type="text" autocomplete="given-name" aria-label="First name" placeholder="First name">
+            </div>
+          </div>
+          <div class="date-fields" id="birthDateFields" hidden>
+            <input id="birthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
+            <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
+            <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
+          </div>
+          <div class="gender-fields" id="genderFields" role="radiogroup" aria-labelledby="stepHeading" hidden>
+            <label class="gender-option" for="genderMale"><input id="genderMale" name="gender" type="radio" value="male"><span>Male</span></label>
+            <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
+            <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
+          </div>
+          <div class="password-fields" id="passwordFields" hidden>
+            <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
+          </div>
+          <div class="verification-fields" id="verificationFields" hidden>
+            <div class="verification-input-row">
+              <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
+              <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
+                <span class="verification-send-icon" aria-hidden="true"></span>
+              </button>
+            </div>
+            <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
+          </div>
+          <div class="register-actions">
+            <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
+            <button class="next-button" id="nextButton" type="button">Next</button>
           </div>
         </div>
-        <div class="date-fields" id="birthDateFields" hidden>
-          <input id="birthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
-          <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
-          <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
-        </div>
-        <div class="gender-fields" id="genderFields" role="radiogroup" aria-labelledby="stepHeading" hidden>
-          <label class="gender-option" for="genderMale"><input id="genderMale" name="gender" type="radio" value="male"><span>Male</span></label>
-          <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
-          <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
-        </div>
-        <div class="password-fields" id="passwordFields" hidden>
-          <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
-        </div>
-        <div class="verification-fields" id="verificationFields" hidden>
-          <div class="verification-input-row">
-            <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
-            <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
-              <span class="verification-send-icon" aria-hidden="true"></span>
-            </button>
-          </div>
-          <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
-        </div>
-        </div>
-      </div>
-      <div class="register-actions">
-        <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
-        <button class="next-button" id="nextButton" type="button">Next</button>
       </div>
     </section>
   </main>
@@ -940,6 +940,7 @@
       genderFields.hidden = step !== 'gender';
       passwordFields.hidden = step !== 'password';
       verificationFields.hidden = step !== 'verification';
+      previousButton.hidden = step === 'name';
       stepHeading.textContent = {
         name: 'Your name',
         'birth-date': 'Your date of birth',
@@ -954,7 +955,6 @@
       isStepTransitioning = true;
       nextButton.disabled = true;
       previousButton.disabled = true;
-      if (nextStep === 'name') previousButton.hidden = true;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reducedMotion || typeof stepStage.animate !== 'function') {
         updateStepState(nextStep);
