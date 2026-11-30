@@ -980,7 +980,10 @@
       });
       input.addEventListener('keydown', event => {
         if (event.key === 'Backspace' && !input.value && index > 0) {
-          verificationCodeInputs[index - 1].focus();
+          event.preventDefault();
+          const previousInput = verificationCodeInputs[index - 1];
+          previousInput.value = '';
+          previousInput.focus();
         } else if (event.key === 'ArrowLeft' && index > 0) {
           event.preventDefault();
           verificationCodeInputs[index - 1].focus();
