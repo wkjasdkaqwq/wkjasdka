@@ -819,7 +819,8 @@
       const visibleText = input.placeholder;
       const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       const horizontalBorders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
-      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders)}px`;
+      const sideExtension = 8;
+      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders + sideExtension * 2)}px`;
     }
 
     function sizeDateInputsToText() {
