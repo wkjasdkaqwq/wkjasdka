@@ -188,13 +188,14 @@
     .name-fields[hidden], .date-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: max-content max-content max-content;
+      justify-content: center;
       align-items: end;
       gap: 18px;
       max-width: 500px;
     }
     .date-fields input {
-      width: 100%;
+      width: 4.5ch;
       min-width: 0;
       padding: 11px 0 5px;
       border: 0;
@@ -206,8 +207,9 @@
       font-size: 1rem;
       font-variant-numeric: tabular-nums;
       text-align: center;
-      transition: border-color .18s ease, box-shadow .18s ease;
+      transition: width .12s ease, border-color .18s ease, box-shadow .18s ease;
     }
+    .date-fields #birthMonth, .date-fields #birthDay { width: 2.5ch; }
     .date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .toast-stack {
@@ -810,10 +812,29 @@
       }
     });
 
+    const dateTextMeasurer = document.createElement('canvas').getContext('2d');
+
+    function sizeDateInputToText(input) {
+      if (!dateTextMeasurer) return;
+      const style = window.getComputedStyle(input);
+      dateTextMeasurer.font = style.font;
+      const visibleText = input.value || input.placeholder;
+      const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding)}px`;
+    }
+
+    function sizeDateInputsToText() {
+      dateInputs.forEach(sizeDateInputToText);
+    }
+
+    sizeDateInputsToText();
+    window.addEventListener('resize', sizeDateInputsToText);
+
     dateInputs.forEach(input => {
       input.addEventListener('input', () => {
         const limit = Number(input.maxLength);
         input.value = input.value.replace(/[^0-9]/g, '').slice(0, limit);
+        sizeDateInputToText(input);
       });
     });
 
