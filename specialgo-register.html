@@ -206,6 +206,38 @@
       max-width: min(420px, calc(100vw - 96px));
       pointer-events: none;
     }
+    .toast-stack-count {
+      position: absolute;
+      z-index: 1005;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    .toast-stack-count-dot {
+      position: absolute;
+      display: grid;
+      width: 24px;
+      height: 24px;
+      place-items: center;
+      border: 2px solid var(--surface);
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(32, 44, 54, .24);
+      font-size: .78rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 750;
+      line-height: 1;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(.78);
+      visibility: hidden;
+      transition: opacity .16s ease, transform .16s ease, visibility .16s ease;
+    }
+    .toast-stack-count-dot.is-visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      visibility: visible;
+    }
     .toast {
       position: absolute;
       top: 0;
@@ -213,7 +245,7 @@
       width: fit-content;
       max-width: 100%;
       padding: 14px 16px;
-      border: 1px solid rgba(180, 35, 24, .24);
+      border: 1px solid rgba(255, 128, 0, .24);
       border-radius: 12px;
       --toast-progress: rgba(220, 38, 38, .12);
       background-color: var(--surface);
@@ -235,13 +267,29 @@
       transition: transform .32s cubic-bezier(.22, .75, .25, 1), opacity .24s ease, background-size .15s ease-out;
     }
     .toast.is-entering { transition: background-size .15s ease-out; }
+    .toast[data-stack-slot="0"] { --toast-stack-x: 0px; --toast-stack-y: 0px; }
+    .toast[data-stack-slot="1"] { --toast-stack-x: 12px; --toast-stack-y: 12px; }
+    .toast[data-stack-slot="2"] { --toast-stack-x: 24px; --toast-stack-y: 24px; }
     .toast.is-visible {
       opacity: 1;
-      transform: translateX(0);
+      transform: translate(var(--toast-stack-x, 0px), var(--toast-stack-y, 0px));
       pointer-events: auto;
       animation: toast-background-progress var(--toast-duration, 5000ms) linear forwards;
     }
+    .toast.is-visible.is-paused { animation-play-state: paused; }
+    .toast.is-visible.is-swiping {
+      transition: background-size .15s ease-out;
+      transform: translate(calc(var(--toast-stack-x, 0px) + var(--toast-drag-x, 0px)), var(--toast-stack-y, 0px));
+    }
+    .toast.is-swipe-dismissing {
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(calc(100vw + 100%), var(--toast-stack-y, 0px));
+    }
     @keyframes toast-background-progress { to { background-size: 100% 100%; } }
+    .toast[data-state="success"] { border-color: rgba(46, 125, 50, .28); }
+    .toast[data-state="error"] { border-color: rgba(180, 35, 24, .24); }
+    .toast[data-state="info"] { border-color: rgba(255, 128, 0, .24); }
     .toast-close {
       display: grid;
       flex: 0 0 28px;
@@ -326,13 +374,18 @@
     </section>
   </main>
   <div class="toast-stack" id="toastStack">
-    <div class="toast" id="validationToast" data-state="error" role="status" aria-atomic="true" aria-hidden="true">
-      <button class="toast-close" id="toastClose" type="button" aria-label="Dismiss notification">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-      </button>
-      <span class="toast-message" id="toastMessage"></span>
+    <template id="toastTemplate">
+      <div class="toast" role="status" aria-atomic="true">
+        <button class="toast-close" type="button" aria-label="Dismiss notification">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <span class="toast-message"></span>
+      </div>
+    </template>
+    <div class="toast-stack-count" id="toastStackCount" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
+      <span class="toast-stack-count-dot" aria-hidden="true"></span>
     </div>
   </div>
   <script>
@@ -341,62 +394,408 @@
     const birthDateFields = document.getElementById('birthDateFields');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
     const nextButton = document.getElementById('nextButton');
-    const validationToast = document.getElementById('validationToast');
-    const toastMessage = document.getElementById('toastMessage');
+    const toastStack = document.getElementById('toastStack');
+    const toastTemplate = document.getElementById('toastTemplate');
+    const toastStackCount = document.getElementById('toastStackCount');
+    const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
     let currentStep = 'name';
-    let toastDismissTimer = null;
-    let toastEntryAnimation = null;
+    const TOAST_DURATION_MS = 5000;
+    const TOAST_RESET_TRANSITION_MS = 150;
+    const MAX_STACKED_TOASTS = 3;
+    const toastStates = new Map();
+    const visibleToasts = [];
+    const queuedToasts = [];
+    let activeToast = null;
+    let toastSwipeGesture = null;
+    let groupSwipeTimer = null;
+    let toastStackCountFrame = null;
 
-    function hideValidationToast() {
-      window.clearTimeout(toastDismissTimer);
-      toastDismissTimer = null;
-      if (toastEntryAnimation) {
-        toastEntryAnimation.onfinish = null;
-        toastEntryAnimation.cancel();
-        toastEntryAnimation = null;
-      }
-      validationToast.classList.remove('is-entering', 'is-visible');
-      validationToast.setAttribute('aria-hidden', 'true');
+    function clearToastProgressReset(state) {
+      window.clearTimeout(state.resetTimer);
+      state.resetTimer = null;
+      state.element.style.removeProperty('background-size');
+      state.element.style.removeProperty('animation');
     }
 
-    function showValidationToast(message) {
-      window.clearTimeout(toastDismissTimer);
-      if (toastEntryAnimation) {
-        toastEntryAnimation.onfinish = null;
-        toastEntryAnimation.cancel();
-        toastEntryAnimation = null;
+    function finishToastEntry(state) {
+      const animation = state.entryAnimation;
+      state.entryAnimation = null;
+      if (animation) {
+        animation.onfinish = null;
+        animation.cancel();
       }
-      validationToast.classList.remove('is-entering', 'is-visible');
-      validationToast.style.removeProperty('animation');
-      validationToast.style.backgroundSize = '0% 100%';
-      toastMessage.textContent = message;
-      validationToast.setAttribute('aria-hidden', 'false');
-      void validationToast.offsetWidth;
-      validationToast.classList.add('is-entering', 'is-visible');
+      state.element.classList.remove('is-entering');
+    }
 
-      const canAnimateEntry = typeof validationToast.animate === 'function'
-        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (canAnimateEntry) {
-        const animation = validationToast.animate([
-          { opacity: 0, transform: 'translateX(calc(100% + 32px))' },
-          { opacity: 1, transform: 'translateX(0)' }
-        ], { duration: 320, easing: 'cubic-bezier(.22, .75, .25, 1)', fill: 'both' });
-        toastEntryAnimation = animation;
-        animation.onfinish = () => {
-          if (toastEntryAnimation === animation) {
-            toastEntryAnimation = null;
-            animation.cancel();
-            validationToast.classList.remove('is-entering');
-          }
-        };
+    function toastHasSelectedText(state) {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return false;
+      for (let index = 0; index < selection.rangeCount; index++) {
+        try {
+          if (selection.getRangeAt(index).intersectsNode(state.element)) return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    function toastInteractionActive(state) {
+      return state.mouseHovering || state.touching || state.textSelected;
+    }
+
+    function updateToastStackCountPosition() {
+      toastStackCountFrame = null;
+      if (!toastStackCount.classList.contains('is-visible') || !visibleToasts.length) return;
+      const stackRect = toastStack.getBoundingClientRect();
+      const middleToast = visibleToasts[Math.floor(MAX_STACKED_TOASTS / 2)];
+      if (!middleToast) return;
+      const dot = toastStackCountDots[0];
+      const cardRect = middleToast.element.getBoundingClientRect();
+      dot.style.left = `${cardRect.right - 6 - stackRect.left}px`;
+      dot.style.top = `${cardRect.top + 6 - stackRect.top}px`;
+      dot.style.zIndex = String(MAX_STACKED_TOASTS + 2);
+      toastStackCountFrame = window.requestAnimationFrame(updateToastStackCountPosition);
+    }
+
+    function updateToastStackCount() {
+      const totalToasts = visibleToasts.length + queuedToasts.length;
+      const shouldShowCount = totalToasts > MAX_STACKED_TOASTS;
+      toastStackCount.setAttribute('aria-label', shouldShowCount ? `${totalToasts} notifications in the stack` : '');
+      toastStackCount.setAttribute('aria-hidden', String(!shouldShowCount));
+      toastStackCount.classList.toggle('is-visible', shouldShowCount);
+      toastStackCountDots.forEach((dot, index) => {
+        const showDot = shouldShowCount && index === 0;
+        dot.textContent = showDot ? String(totalToasts) : '';
+        dot.classList.toggle('is-visible', showDot);
+      });
+      if (shouldShowCount && toastStackCountFrame === null) {
+        updateToastStackCountPosition();
+      } else if (!shouldShowCount && toastStackCountFrame !== null) {
+        window.cancelAnimationFrame(toastStackCountFrame);
+        toastStackCountFrame = null;
+      }
+    }
+
+    function updateToastStackSlots() {
+      visibleToasts.forEach((state, index) => {
+        state.element.dataset.stackSlot = String(index);
+        state.element.style.zIndex = String(MAX_STACKED_TOASTS - index + 1);
+      });
+      updateToastStackCount();
+    }
+
+    function finishToastProgressReset(state) {
+      clearToastProgressReset(state);
+      if (activeToast !== state || !state.element.classList.contains('is-visible')
+        || toastInteractionActive(state) || state.element.classList.contains('is-swipe-dismissing')) return;
+      state.element.classList.remove('is-paused');
+      state.dismissTimer = window.setTimeout(() => dismissToast(state), TOAST_DURATION_MS);
+    }
+
+    function pauseAndResetToastCountdown(state) {
+      if (activeToast !== state) return;
+      window.clearTimeout(state.dismissTimer);
+      if (!state.element.classList.contains('is-visible')) return;
+      const element = state.element;
+      const progressWidth = window.getComputedStyle(element).backgroundSize.split(/\s+/)[0];
+      const progressValue = Number.parseFloat(progressWidth);
+      const progressPercent = progressWidth.endsWith('%')
+        ? progressValue
+        : (element.clientWidth ? progressValue / element.clientWidth * 100 : 0);
+      const currentProgressPercent = Math.min(100, Math.max(0, Number.isFinite(progressPercent) ? progressPercent : 0));
+      element.classList.add('is-paused');
+      window.clearTimeout(state.resetTimer);
+      state.resetTimer = null;
+      element.style.animation = 'none';
+      element.style.backgroundSize = `${currentProgressPercent}% 100%`;
+      void element.offsetWidth;
+      element.style.backgroundSize = '0% 100%';
+      state.resetTimer = window.setTimeout(() => finishToastProgressReset(state), TOAST_RESET_TRANSITION_MS);
+    }
+
+    function resumeToastCountdown(state) {
+      const element = state.element;
+      if (activeToast !== state || !element.classList.contains('is-visible')
+        || toastInteractionActive(state) || element.classList.contains('is-swipe-dismissing') || state.resetTimer) return;
+      clearToastProgressReset(state);
+      window.clearTimeout(state.dismissTimer);
+      element.classList.remove('is-paused');
+      state.dismissTimer = window.setTimeout(() => dismissToast(state), TOAST_DURATION_MS);
+    }
+
+    function setToastInteraction(state, kind, active) {
+      const wasActive = toastInteractionActive(state);
+      if (kind === 'mouse') state.mouseHovering = active;
+      if (kind === 'touch') state.touching = active;
+      if (kind === 'selection') state.textSelected = active;
+      const isActive = toastInteractionActive(state);
+      if (activeToast !== state || !state.element.classList.contains('is-visible') || wasActive === isActive) return;
+      if (isActive) pauseAndResetToastCountdown(state);
+      else resumeToastCountdown(state);
+    }
+
+    function activateToast(state) {
+      if (!state || activeToast || !visibleToasts.includes(state)) return;
+      activeToast = state;
+      if (toastInteractionActive(state)) {
+        state.element.classList.add('is-paused');
+        pauseAndResetToastCountdown(state);
       } else {
-        validationToast.classList.remove('is-entering');
+        state.element.classList.remove('is-paused');
+        state.dismissTimer = window.setTimeout(() => dismissToast(state), TOAST_DURATION_MS);
       }
-
-      toastDismissTimer = window.setTimeout(hideValidationToast, 5000);
     }
 
-    document.getElementById('toastClose').addEventListener('click', hideValidationToast);
+    function animateToastEntry(state) {
+      const element = state.element;
+      const canAnimateEntry = typeof element.animate === 'function'
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!canAnimateEntry) {
+        element.classList.add('is-visible');
+        return;
+      }
+      element.classList.add('is-entering');
+      void element.offsetWidth;
+      element.classList.add('is-visible');
+      const entryAnimation = element.animate([
+        { opacity: 0, transform: 'translateX(calc(100% + 32px)) translate(var(--toast-stack-x, 0px), var(--toast-stack-y, 0px))' },
+        { opacity: 1, transform: 'translate(var(--toast-stack-x, 0px), var(--toast-stack-y, 0px))' }
+      ], { duration: 320, easing: 'cubic-bezier(.22, .75, .25, 1)', fill: 'both' });
+      state.entryAnimation = entryAnimation;
+      entryAnimation.onfinish = () => {
+        if (state.entryAnimation === entryAnimation) finishToastEntry(state);
+      };
+    }
+
+    function addToastToStack(state) {
+      state.inStack = true;
+      state.element.classList.add('is-paused');
+      visibleToasts.push(state);
+      toastStack.appendChild(state.element);
+      updateToastStackSlots();
+      animateToastEntry(state);
+    }
+
+    function fillToastStack() {
+      while (visibleToasts.length < MAX_STACKED_TOASTS && queuedToasts.length) {
+        const state = queuedToasts.shift();
+        if (!toastStates.has(state.element)) continue;
+        addToastToStack(state);
+      }
+      updateToastStackSlots();
+    }
+
+    function removeToastState(state) {
+      window.clearTimeout(state.removeTimer);
+      state.element.remove();
+      toastStates.delete(state.element);
+    }
+
+    function dismissToast(state) {
+      if (!state || !toastStates.has(state.element) || state.closing) return;
+      state.closing = true;
+      const wasActive = activeToast === state;
+      window.clearTimeout(state.dismissTimer);
+      window.clearTimeout(state.swipeDismissTimer);
+      clearToastProgressReset(state);
+      finishToastEntry(state);
+      state.mouseHovering = false;
+      state.touching = false;
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount && toastHasSelectedText(state)) selection.removeAllRanges();
+      state.textSelected = false;
+      state.touchStartX = null;
+      state.touchStartY = null;
+      state.touchPointerId = null;
+      const stackIndex = visibleToasts.indexOf(state);
+      if (stackIndex >= 0) visibleToasts.splice(stackIndex, 1);
+      else {
+        const queuedIndex = queuedToasts.indexOf(state);
+        if (queuedIndex >= 0) queuedToasts.splice(queuedIndex, 1);
+      }
+      state.inStack = false;
+      if (wasActive) activeToast = null;
+      state.element.classList.remove('is-visible', 'is-paused', 'is-swiping');
+      state.element.dataset.stackSlot = '3';
+      state.element.style.zIndex = '0';
+      state.element.style.removeProperty('--toast-drag-x');
+      if (!state.element.isConnected) {
+        removeToastState(state);
+      } else {
+        state.removeTimer = window.setTimeout(() => removeToastState(state), 360);
+      }
+      fillToastStack();
+      if (wasActive || !activeToast) activateToast(visibleToasts[0]);
+    }
+
+    function dismissAllToasts(preserveSwipeExit = false) {
+      window.clearTimeout(groupSwipeTimer);
+      groupSwipeTimer = null;
+      activeToast = null;
+      visibleToasts.length = 0;
+      queuedToasts.length = 0;
+      toastSwipeGesture = null;
+      updateToastStackCount();
+      for (const state of [...toastStates.values()]) {
+        window.clearTimeout(state.dismissTimer);
+        window.clearTimeout(state.swipeDismissTimer);
+        clearToastProgressReset(state);
+        finishToastEntry(state);
+        state.mouseHovering = false;
+        state.touching = false;
+        state.textSelected = false;
+        state.inStack = false;
+        state.element.classList.remove('is-visible', 'is-paused', 'is-swiping');
+        if (!preserveSwipeExit) state.element.classList.remove('is-swipe-dismissing');
+        if (!preserveSwipeExit) state.element.dataset.stackSlot = '3';
+        state.element.style.zIndex = '0';
+        state.element.style.removeProperty('--toast-drag-x');
+        if (state.element.isConnected) {
+          state.removeTimer = window.setTimeout(() => removeToastState(state), 360);
+        } else {
+          removeToastState(state);
+        }
+      }
+    }
+
+    function showToast(message, toastType) {
+      const element = toastTemplate.content.firstElementChild.cloneNode(true);
+      const state = {
+        element,
+        dismissTimer: null,
+        removeTimer: null,
+        swipeDismissTimer: null,
+        resetTimer: null,
+        entryAnimation: null,
+        mouseHovering: false,
+        touching: false,
+        textSelected: false,
+        touchStartX: null,
+        touchStartY: null,
+        touchPointerId: null,
+        inStack: false,
+        closing: false
+      };
+      element.dataset.state = toastType;
+      element.dataset.stackSlot = '3';
+      element.querySelector('.toast-message').textContent = message;
+      element.style.setProperty('--toast-duration', `${TOAST_DURATION_MS}ms`);
+      toastStates.set(element, state);
+      element.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'touch') setToastInteraction(state, 'mouse', true);
+      });
+      element.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'touch') setToastInteraction(state, 'mouse', false);
+      });
+      element.addEventListener('pointerdown', event => {
+        finishToastEntry(state);
+        if (event.pointerType !== 'touch') return;
+        state.touchStartX = event.clientX;
+        state.touchStartY = event.clientY;
+        state.touchPointerId = event.pointerId;
+        toastSwipeGesture = { state, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, swiping: false };
+        try { event.target.setPointerCapture(event.pointerId); } catch (_) {}
+        if (activeToast && activeToast !== state) {
+          activeToast.touching = true;
+          pauseAndResetToastCountdown(activeToast);
+        }
+        setToastInteraction(state, 'touch', true);
+      });
+      element.querySelector('.toast-close').addEventListener('click', event => {
+        event.stopPropagation();
+        dismissToast(state);
+      });
+      element.addEventListener('select', () => setToastInteraction(state, 'selection', toastHasSelectedText(state)));
+      element.addEventListener('keyup', () => setToastInteraction(state, 'selection', toastHasSelectedText(state)));
+      element.addEventListener('focusin', () => setToastInteraction(state, 'selection', toastHasSelectedText(state)));
+      element.addEventListener('focusout', () => setToastInteraction(state, 'selection', toastHasSelectedText(state)));
+      if (visibleToasts.length < MAX_STACKED_TOASTS) {
+        addToastToStack(state);
+        if (!activeToast) activateToast(visibleToasts[0]);
+      } else {
+        queuedToasts.push(state);
+        updateToastStackCount();
+      }
+    }
+
+    document.addEventListener('pointermove', event => {
+      const gesture = toastSwipeGesture;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - gesture.startX;
+      const deltaY = event.clientY - gesture.startY;
+      if (deltaX > 8 && deltaX > Math.abs(deltaY) * 1.1) {
+        gesture.swiping = true;
+        visibleToasts.forEach(state => {
+          state.element.classList.add('is-swiping');
+          state.element.style.setProperty('--toast-drag-x', `${deltaX}px`);
+        });
+      } else {
+        gesture.swiping = false;
+        visibleToasts.forEach(state => {
+          state.element.classList.remove('is-swiping');
+          state.element.style.removeProperty('--toast-drag-x');
+        });
+      }
+    });
+
+    document.addEventListener('pointerup', event => {
+      const gesture = toastSwipeGesture;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const { state } = gesture;
+      const deltaX = event.clientX - gesture.startX;
+      const deltaY = event.clientY - gesture.startY;
+      const dismissBySwipe = gesture.swiping
+        && deltaX >= Math.max(72, state.element.offsetWidth * .25)
+        && deltaX > Math.abs(deltaY) * 1.15;
+      toastSwipeGesture = null;
+      state.touchStartX = null;
+      state.touchStartY = null;
+      state.touchPointerId = null;
+      if (dismissBySwipe) {
+        activeToast && window.clearTimeout(activeToast.dismissTimer);
+        activeToast && window.clearTimeout(activeToast.resetTimer);
+        visibleToasts.forEach(item => {
+          item.element.classList.remove('is-swiping');
+          item.element.classList.add('is-swipe-dismissing');
+          item.element.style.removeProperty('--toast-drag-x');
+        });
+        window.clearTimeout(groupSwipeTimer);
+        groupSwipeTimer = window.setTimeout(() => dismissAllToasts(true), 340);
+      } else {
+        visibleToasts.forEach(item => {
+          item.element.classList.remove('is-swiping');
+          item.element.style.removeProperty('--toast-drag-x');
+        });
+        if (activeToast && activeToast !== state) {
+          activeToast.touching = false;
+          resumeToastCountdown(activeToast);
+        }
+        setToastInteraction(state, 'touch', false);
+      }
+    });
+
+    document.addEventListener('pointercancel', event => {
+      const gesture = toastSwipeGesture;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      toastSwipeGesture = null;
+      gesture.state.touchStartX = null;
+      gesture.state.touchStartY = null;
+      gesture.state.touchPointerId = null;
+      visibleToasts.forEach(state => {
+        state.element.classList.remove('is-swiping');
+        state.element.style.removeProperty('--toast-drag-x');
+      });
+      if (activeToast && activeToast !== gesture.state) {
+        activeToast.touching = false;
+        resumeToastCountdown(activeToast);
+      }
+      setToastInteraction(gesture.state, 'touch', false);
+    });
+
+    document.addEventListener('selectionchange', () => {
+      for (const state of toastStates.values()) {
+        setToastInteraction(state, 'selection', toastHasSelectedText(state));
+      }
+    });
 
     dateInputs.forEach(input => {
       input.addEventListener('input', () => {
@@ -410,11 +809,10 @@
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
         : dateInputs;
       if (fieldsToCheck.some(input => !input.value.trim())) {
-        showValidationToast('Fields cannot be empty.');
+        showToast('Fields cannot be empty.', 'error');
         return;
       }
 
-      hideValidationToast();
       if (currentStep === 'name') {
         currentStep = 'birth-date';
         nameFields.hidden = true;
