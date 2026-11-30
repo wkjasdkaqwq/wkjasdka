@@ -140,7 +140,6 @@
       gap: 30px;
     }
     .name-field { display: flex; flex-direction: column; min-width: 0; gap: 10px; }
-    .name-field label { color: var(--muted); font-size: .87rem; font-weight: 650; }
     .name-field input {
       width: 100%;
       min-width: 0;
@@ -216,12 +215,10 @@
       <hr class="section-divider">
       <div class="name-fields">
         <div class="name-field">
-          <label for="lastName">Last name</label>
-          <input id="lastName" name="lastName" type="text" autocomplete="family-name" placeholder="Last name">
+          <input id="lastName" name="lastName" type="text" autocomplete="family-name" aria-label="Last name" placeholder="Last name">
         </div>
         <div class="name-field">
-          <label for="firstName">First name</label>
-          <input id="firstName" name="firstName" type="text" autocomplete="given-name" placeholder="First name">
+          <input id="firstName" name="firstName" type="text" autocomplete="given-name" aria-label="First name" placeholder="First name">
         </div>
       </div>
       <div class="register-actions">
