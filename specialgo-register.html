@@ -393,7 +393,7 @@
         <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
       </div>
       <div class="password-fields" id="passwordFields" hidden>
-        <input id="accountPassword" name="password" type="password" autocomplete="new-password" aria-label="Password" placeholder="Password">
+        <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
       </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
@@ -874,6 +874,10 @@
             ? genderInputs.filter(input => input.checked)
             : [passwordInput];
       const missingGenderSelection = currentStep === 'gender' && !genderInputs.some(input => input.checked);
+      if (currentStep === 'password' && passwordInput.value.length < 8) {
+        showToast('至少输入8位密码', 'error');
+        return;
+      }
       if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
         showToast('Fields cannot be empty.', 'error');
         return;
