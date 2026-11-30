@@ -815,10 +815,11 @@
     function sizeDateInputToText(input) {
       if (!dateTextMeasurer) return;
       const style = window.getComputedStyle(input);
-      dateTextMeasurer.font = style.font;
+      dateTextMeasurer.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const visibleText = input.placeholder;
       const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
-      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding)}px`;
+      const horizontalBorders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders)}px`;
     }
 
     function sizeDateInputsToText() {
