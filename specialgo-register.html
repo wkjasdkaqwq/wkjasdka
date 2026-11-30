@@ -227,7 +227,7 @@
     .verification-fields { width: 100%; }
     .verification-input-row { display: flex; align-items: center; width: 100%; padding-inline-end: 6px; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
     .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
-    .verification-input-row input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; }
+    .verification-input-row input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; ime-mode: disabled; }
     .verification-input-row input::placeholder { color: #9aa5ab; opacity: 1; }
     .verification-send { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; margin: 0 0 2px 8px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
     .verification-send:hover { background: var(--focus); transform: scale(1.06); }
@@ -240,7 +240,7 @@
     .verification-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
     .verification-code-label { color: var(--text); font-size: 1rem; font-weight: 650; white-space: nowrap; }
     .verification-code-inputs { display: flex; gap: 8px; }
-    .verification-code-input { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 7px; outline: 0; background: var(--surface); color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; text-align: center; text-transform: uppercase; transition: border-color .18s ease, box-shadow .18s ease; }
+    .verification-code-input { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 7px; outline: 0; background: var(--surface); color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; text-align: center; text-transform: uppercase; ime-mode: disabled; transition: border-color .18s ease, box-shadow .18s ease; }
     .verification-code-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
     .toast-stack {
       position: fixed;
@@ -425,7 +425,7 @@
           </div>
           <div class="verification-fields" id="verificationFields" hidden>
             <div class="verification-input-row">
-              <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
+              <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" lang="en" autocapitalize="none" spellcheck="false" aria-label="Phone number" placeholder="Enter phone number">
               <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
                 <span class="verification-send-icon" aria-hidden="true"></span>
               </button>
@@ -433,7 +433,7 @@
             <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
             <div class="verification-code-row">
               <label class="verification-code-label" for="verificationCode1">Verification code:</label>
-              <div class="verification-code-inputs" role="group" aria-label="Verification code, 5 characters">
+              <div class="verification-code-inputs" lang="en" role="group" aria-label="Verification code, 5 characters">
                 <input class="verification-code-input" id="verificationCode1" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 1 of 5">
                 <input class="verification-code-input" id="verificationCode2" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 2 of 5">
                 <input class="verification-code-input" id="verificationCode3" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 3 of 5">
@@ -945,13 +945,38 @@
     });
     const verificationCodeInputs = [...document.querySelectorAll('.verification-code-input')];
     verificationCodeInputs.forEach((input, index) => {
-      input.addEventListener('input', event => {
+      let isComposing = false;
+      let skipNextCompositionInput = false;
+      let compositionFallbackTimer = null;
+      const commitVerificationCharacter = inputEvent => {
         input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-1);
         if (input.value && index < verificationCodeInputs.length - 1) {
           verificationCodeInputs[index + 1].focus();
-        } else if (!input.value && event.inputType === 'deleteContentBackward' && index > 0) {
+        } else if (!input.value && inputEvent.inputType === 'deleteContentBackward' && index > 0) {
           verificationCodeInputs[index - 1].focus();
         }
+      };
+      input.addEventListener('compositionstart', () => {
+        isComposing = true;
+        window.clearTimeout(compositionFallbackTimer);
+      });
+      input.addEventListener('compositionend', () => {
+        isComposing = false;
+        skipNextCompositionInput = true;
+        window.clearTimeout(compositionFallbackTimer);
+        compositionFallbackTimer = window.setTimeout(() => {
+          if (!skipNextCompositionInput) return;
+          skipNextCompositionInput = false;
+          commitVerificationCharacter({ inputType: '' });
+        }, 0);
+      });
+      input.addEventListener('input', event => {
+        if (isComposing || event.isComposing) return;
+        if (skipNextCompositionInput) {
+          skipNextCompositionInput = false;
+          window.clearTimeout(compositionFallbackTimer);
+        }
+        commitVerificationCharacter(event);
       });
       input.addEventListener('keydown', event => {
         if (event.key === 'Backspace' && !input.value && index > 0) {
@@ -969,7 +994,8 @@
         const pastedCharacters = event.clipboardData.getData('text').toUpperCase().replace(/[^A-Z0-9]/g, '');
         const acceptedCharacters = [...pastedCharacters].slice(0, verificationCodeInputs.length - index);
         acceptedCharacters.forEach((character, offset) => {
-          verificationCodeInputs[index + offset].value = character;
+          const targetInput = verificationCodeInputs[index + offset];
+          targetInput.value = character;
         });
         if (acceptedCharacters.length) {
           verificationCodeInputs[Math.min(index + acceptedCharacters.length, verificationCodeInputs.length - 1)].focus();
