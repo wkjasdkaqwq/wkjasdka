@@ -956,6 +956,11 @@
           verificationCodeInputs[index - 1].focus();
         }
       };
+      const selectExistingCharacter = () => {
+        if (input.value) input.select();
+      };
+      input.addEventListener('focus', selectExistingCharacter);
+      input.addEventListener('click', selectExistingCharacter);
       input.addEventListener('compositionstart', () => {
         isComposing = true;
         window.clearTimeout(compositionFallbackTimer);
