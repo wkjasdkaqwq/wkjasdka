@@ -964,10 +964,16 @@
         : stageRect.right - viewportRect.left + 12;
       const zoomedScale = 0.5;
       try {
-        const exitAnimation = stepStage.animate([
+        const shrinkAnimation = stepStage.animate([
           { transform: 'translateX(0px) scale(1)' },
+          { transform: `translateX(0px) scale(${zoomedScale})` }
+        ], { duration: 360, easing: 'cubic-bezier(.33, 0, .67, .2)', fill: 'forwards' });
+        await shrinkAnimation.finished;
+        shrinkAnimation.cancel();
+        const exitAnimation = stepStage.animate([
+          { transform: `translateX(0px) scale(${zoomedScale})` },
           { transform: `translateX(${direction * travelDistance}px) scale(${zoomedScale})` }
-        ], { duration: 420, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
+        ], { duration: 360, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
         await exitAnimation.finished;
         exitAnimation.cancel();
         updateStepState(nextStep);
