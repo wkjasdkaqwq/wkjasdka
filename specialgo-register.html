@@ -923,6 +923,25 @@
       });
     });
 
+    function isValidBirthDate() {
+      const [yearText, monthText, dayText] = dateInputs.map(input => input.value.trim());
+      if (!/^\d{4}$/.test(yearText) || !/^\d{2}$/.test(monthText) || !/^\d{2}$/.test(dayText)) return false;
+      const year = Number(yearText);
+      const month = Number(monthText);
+      const day = Number(dayText);
+      if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+
+      const isLeapYear = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+      const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      if (day > daysInMonth[month - 1]) return false;
+
+      const today = new Date();
+      const currentMonth = today.getMonth() + 1;
+      return year < today.getFullYear()
+        || (year === today.getFullYear() && month < currentMonth)
+        || (year === today.getFullYear() && month === currentMonth && day <= today.getDate());
+    }
+
     function setVerificationMode(mode) {
       verificationValues[verificationMode] = verificationInput.value;
       verificationMode = mode;
@@ -1119,6 +1138,10 @@
       }
       if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
         showToast('Fields cannot be empty.', 'error');
+        return;
+      }
+      if (currentStep === 'birth-date' && !isValidBirthDate()) {
+        showToast('Please enter a valid date of birth.', 'error');
         return;
       }
 
