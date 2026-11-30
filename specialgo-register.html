@@ -185,7 +185,7 @@
     .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .next-button:active { transform: translateY(1px) scale(.99); }
     .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden] { display: none !important; }
+    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
       grid-template-columns: max-content max-content max-content;
@@ -215,6 +215,10 @@
     .gender-option { display: flex; align-items: center; gap: 12px; min-height: 24px; color: var(--text); font-size: 1rem; cursor: pointer; }
     .gender-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
     .gender-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .password-fields { display: flex; width: 100%; }
+    .password-fields input { width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; transition: border-color .18s ease, box-shadow .18s ease; }
+    .password-fields input::placeholder { color: #9aa5ab; opacity: 1; }
+    .password-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -388,6 +392,9 @@
         <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
         <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
       </div>
+      <div class="password-fields" id="passwordFields" hidden>
+        <input id="accountPassword" name="password" type="password" autocomplete="new-password" aria-label="Password" placeholder="Password">
+      </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
         <button class="next-button" id="nextButton" type="button">Next</button>
@@ -414,6 +421,8 @@
     const nameFields = document.getElementById('nameFields');
     const birthDateFields = document.getElementById('birthDateFields');
     const genderFields = document.getElementById('genderFields');
+    const passwordFields = document.getElementById('passwordFields');
+    const passwordInput = document.getElementById('accountPassword');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
     const genderInputs = [...genderFields.querySelectorAll('input[type="radio"]')];
     const previousButton = document.getElementById('previousButton');
@@ -861,8 +870,11 @@
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
         : currentStep === 'birth-date'
           ? dateInputs
-          : genderInputs.filter(input => input.checked);
-      if (fieldsToCheck.some(input => !input.value.trim())) {
+          : currentStep === 'gender'
+            ? genderInputs.filter(input => input.checked)
+            : [passwordInput];
+      const missingGenderSelection = currentStep === 'gender' && !genderInputs.some(input => input.checked);
+      if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
         showToast('Fields cannot be empty.', 'error');
         return;
       }
@@ -878,11 +890,23 @@
         birthDateFields.hidden = true;
         genderFields.hidden = false;
         stepHeading.textContent = 'Your gender';
+      } else if (currentStep === 'gender') {
+        currentStep = 'password';
+        genderFields.hidden = true;
+        passwordFields.hidden = false;
+        stepHeading.textContent = 'Set a password for your account';
       }
     });
 
     previousButton.addEventListener('click', () => {
       if (currentStep === 'name') return;
+      if (currentStep === 'password') {
+        currentStep = 'gender';
+        passwordFields.hidden = true;
+        genderFields.hidden = false;
+        stepHeading.textContent = 'Your gender';
+        return;
+      }
       if (currentStep === 'gender') {
         currentStep = 'birth-date';
         genderFields.hidden = true;
