@@ -237,6 +237,11 @@
     .verification-mode-toggle { margin: 9px 0 0; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: calc(.88rem * .8); cursor: pointer; transition: color .16s ease; }
     .verification-mode-toggle:hover { color: var(--accent-hover); }
     .verification-mode-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .verification-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+    .verification-code-label { color: var(--text); font-size: 1rem; font-weight: 650; white-space: nowrap; }
+    .verification-code-inputs { display: flex; gap: 8px; }
+    .verification-code-input { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 7px; outline: 0; background: var(--surface); color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; text-align: center; text-transform: uppercase; transition: border-color .18s ease, box-shadow .18s ease; }
+    .verification-code-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -375,6 +380,9 @@
     @media (max-width: 440px) {
       .name-fields { gap: 14px; }
       .register-panel { min-height: 410px; }
+      .verification-code-row { gap: 6px; }
+      .verification-code-inputs { gap: 4px; }
+      .verification-code-input { width: 24px; height: 34px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -423,6 +431,16 @@
               </button>
             </div>
             <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
+            <div class="verification-code-row">
+              <label class="verification-code-label" for="verificationCode1">Verification code:</label>
+              <div class="verification-code-inputs" role="group" aria-label="Verification code, 5 characters">
+                <input class="verification-code-input" id="verificationCode1" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 1 of 5">
+                <input class="verification-code-input" id="verificationCode2" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 2 of 5">
+                <input class="verification-code-input" id="verificationCode3" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 3 of 5">
+                <input class="verification-code-input" id="verificationCode4" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 4 of 5">
+                <input class="verification-code-input" id="verificationCode5" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 5 of 5">
+              </div>
+            </div>
           </div>
           <div class="register-actions">
             <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
@@ -924,6 +942,39 @@
     });
     verificationModeToggle.addEventListener('click', () => {
       setVerificationMode(verificationMode === 'phone' ? 'email' : 'phone');
+    });
+    const verificationCodeInputs = [...document.querySelectorAll('.verification-code-input')];
+    verificationCodeInputs.forEach((input, index) => {
+      input.addEventListener('input', event => {
+        input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-1);
+        if (input.value && index < verificationCodeInputs.length - 1) {
+          verificationCodeInputs[index + 1].focus();
+        } else if (!input.value && event.inputType === 'deleteContentBackward' && index > 0) {
+          verificationCodeInputs[index - 1].focus();
+        }
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Backspace' && !input.value && index > 0) {
+          verificationCodeInputs[index - 1].focus();
+        } else if (event.key === 'ArrowLeft' && index > 0) {
+          event.preventDefault();
+          verificationCodeInputs[index - 1].focus();
+        } else if (event.key === 'ArrowRight' && index < verificationCodeInputs.length - 1) {
+          event.preventDefault();
+          verificationCodeInputs[index + 1].focus();
+        }
+      });
+      input.addEventListener('paste', event => {
+        event.preventDefault();
+        const pastedCharacters = event.clipboardData.getData('text').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const acceptedCharacters = [...pastedCharacters].slice(0, verificationCodeInputs.length - index);
+        acceptedCharacters.forEach((character, offset) => {
+          verificationCodeInputs[index + offset].value = character;
+        });
+        if (acceptedCharacters.length) {
+          verificationCodeInputs[Math.min(index + acceptedCharacters.length, verificationCodeInputs.length - 1)].focus();
+        }
+      });
     });
     sendVerificationButton.addEventListener('click', () => {
       if (!verificationInput.value.trim()) {
