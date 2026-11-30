@@ -120,6 +120,7 @@
       min-width: 0;
       padding: clamp(38px, 6vw, 66px);
     }
+    .step-stage { width: 100%; min-width: 0; transform-origin: center center; }
     .register-heading h2 {
       margin: 0;
       color: var(--text);
@@ -383,8 +384,9 @@
       <h1>Create a SpecialGo account</h1>
     </aside>
     <section class="register-panel" aria-labelledby="stepHeading">
-      <div class="register-heading">
-        <h2 id="stepHeading">Your name</h2>
+      <div class="step-stage" id="stepStage">
+        <div class="register-heading">
+          <h2 id="stepHeading">Your name</h2>
       </div>
       <hr class="section-divider">
       <div class="name-fields" id="nameFields">
@@ -417,6 +419,7 @@
         </div>
         <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
       </div>
+      </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
         <button class="next-button" id="nextButton" type="button">Next</button>
@@ -439,6 +442,8 @@
     </div>
   </div>
   <script>
+    const registerPanel = document.querySelector('.register-panel');
+    const stepStage = document.getElementById('stepStage');
     const stepHeading = document.getElementById('stepHeading');
     const nameFields = document.getElementById('nameFields');
     const birthDateFields = document.getElementById('birthDateFields');
@@ -458,6 +463,7 @@
     const toastStackCount = document.getElementById('toastStackCount');
     const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
     let currentStep = 'name';
+    let isStepTransitioning = false;
     let verificationMode = 'phone';
     const verificationValues = { phone: '', email: '' };
     const TOAST_DURATION_MS = 5000;
@@ -921,6 +927,60 @@
       showToast('Verification is not connected in this static example.', 'info');
     });
 
+    function updateStepState(step) {
+      currentStep = step;
+      nameFields.hidden = step !== 'name';
+      birthDateFields.hidden = step !== 'birth-date';
+      genderFields.hidden = step !== 'gender';
+      passwordFields.hidden = step !== 'password';
+      verificationFields.hidden = step !== 'verification';
+      previousButton.hidden = step === 'name';
+      stepHeading.textContent = {
+        name: 'Your name',
+        'birth-date': 'Your date of birth',
+        gender: 'Your gender',
+        password: 'Set a password for your account',
+        verification: 'Complete account verification'
+      }[step];
+    }
+
+    async function transitionToStep(nextStep, direction) {
+      if (isStepTransitioning) return;
+      isStepTransitioning = true;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion || typeof stepStage.animate !== 'function') {
+        updateStepState(nextStep);
+        isStepTransitioning = false;
+        return;
+      }
+
+      const panelRect = registerPanel.getBoundingClientRect();
+      const stageRect = stepStage.getBoundingClientRect();
+      const travelDistance = direction > 0
+        ? panelRect.right - stageRect.left + 12
+        : stageRect.right - panelRect.left + 12;
+      try {
+        const exitAnimation = stepStage.animate([
+          { transform: 'translateX(0px) scale(1)', opacity: 1 },
+          { transform: `translateX(${direction * travelDistance}px) scale(.88)`, opacity: 0 }
+        ], { duration: 300, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
+        await exitAnimation.finished;
+        exitAnimation.cancel();
+        updateStepState(nextStep);
+        const enterAnimation = stepStage.animate([
+          { transform: `translateX(${direction * travelDistance}px) scale(.88)`, opacity: 0 },
+          { transform: 'translateX(0px) scale(1)', opacity: 1 }
+        ], { duration: 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+        await enterAnimation.finished;
+        enterAnimation.cancel();
+      } catch (_) {
+        updateStepState(nextStep);
+        stepStage.getAnimations().forEach(animation => animation.cancel());
+      } finally {
+        isStepTransitioning = false;
+      }
+    }
+
     nextButton.addEventListener('click', () => {
       const fieldsToCheck = currentStep === 'name'
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
@@ -941,58 +1001,23 @@
         return;
       }
 
-      if (currentStep === 'name') {
-        currentStep = 'birth-date';
-        nameFields.hidden = true;
-        birthDateFields.hidden = false;
-        previousButton.hidden = false;
-        stepHeading.textContent = 'Your date of birth';
-      } else if (currentStep === 'birth-date') {
-        currentStep = 'gender';
-        birthDateFields.hidden = true;
-        genderFields.hidden = false;
-        stepHeading.textContent = 'Your gender';
-      } else if (currentStep === 'gender') {
-        currentStep = 'password';
-        genderFields.hidden = true;
-        passwordFields.hidden = false;
-        stepHeading.textContent = 'Set a password for your account';
-      } else if (currentStep === 'password') {
-        currentStep = 'verification';
-        passwordFields.hidden = true;
-        verificationFields.hidden = false;
-        stepHeading.textContent = 'Complete account verification';
-      }
+      const nextStep = {
+        name: 'birth-date',
+        'birth-date': 'gender',
+        gender: 'password',
+        password: 'verification'
+      }[currentStep];
+      if (nextStep) transitionToStep(nextStep, 1);
     });
 
     previousButton.addEventListener('click', () => {
-      if (currentStep === 'name') return;
-      if (currentStep === 'verification') {
-        currentStep = 'password';
-        verificationFields.hidden = true;
-        passwordFields.hidden = false;
-        stepHeading.textContent = 'Set a password for your account';
-        return;
-      }
-      if (currentStep === 'password') {
-        currentStep = 'gender';
-        passwordFields.hidden = true;
-        genderFields.hidden = false;
-        stepHeading.textContent = 'Your gender';
-        return;
-      }
-      if (currentStep === 'gender') {
-        currentStep = 'birth-date';
-        genderFields.hidden = true;
-        birthDateFields.hidden = false;
-        stepHeading.textContent = 'Your date of birth';
-        return;
-      }
-      currentStep = 'name';
-      nameFields.hidden = false;
-      birthDateFields.hidden = true;
-      previousButton.hidden = true;
-      stepHeading.textContent = 'Your name';
+      const previousStep = {
+        'birth-date': 'name',
+        gender: 'birth-date',
+        password: 'gender',
+        verification: 'password'
+      }[currentStep];
+      if (previousStep) transitionToStep(previousStep, -1);
     });
   </script>
 </body>
