@@ -959,16 +959,17 @@
       const travelDistance = direction > 0
         ? panelRect.right - stageRect.left + 12
         : stageRect.right - panelRect.left + 12;
+      const zoomedScale = 0.78;
       try {
         const exitAnimation = stepStage.animate([
           { transform: 'translateX(0px) scale(1)', opacity: 1 },
-          { transform: `translateX(${direction * travelDistance}px) scale(.88)`, opacity: 0 }
+          { transform: `translateX(${direction * travelDistance}px) scale(${zoomedScale})`, opacity: 0 }
         ], { duration: 300, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
         await exitAnimation.finished;
         exitAnimation.cancel();
         updateStepState(nextStep);
         const enterAnimation = stepStage.animate([
-          { transform: `translateX(${direction * travelDistance}px) scale(.88)`, opacity: 0 },
+          { transform: `translateX(${-direction * travelDistance}px) scale(${zoomedScale})`, opacity: 0 },
           { transform: 'translateX(0px) scale(1)', opacity: 1 }
         ], { duration: 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
         await enterAnimation.finished;
