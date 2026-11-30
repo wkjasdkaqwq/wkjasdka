@@ -812,19 +812,28 @@
 
     const dateTextMeasurer = document.createElement('canvas').getContext('2d');
 
-    function sizeDateInputToText(input) {
-      if (!dateTextMeasurer) return;
+    function measureDateInputWidth(input) {
       const style = window.getComputedStyle(input);
       dateTextMeasurer.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const visibleText = input.placeholder;
       const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       const horizontalBorders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
       const sideExtension = 8;
-      input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders + sideExtension * 2)}px`;
+      return Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders + sideExtension * 2);
     }
 
     function sizeDateInputsToText() {
-      dateInputs.forEach(sizeDateInputToText);
+      if (!dateTextMeasurer) return;
+      const monthDayWidth = Math.max(
+        measureDateInputWidth(document.getElementById('birthMonth')),
+        measureDateInputWidth(document.getElementById('birthDay'))
+      );
+      dateInputs.forEach(input => {
+        const width = input.id === 'birthMonth' || input.id === 'birthDay'
+          ? monthDayWidth
+          : measureDateInputWidth(input);
+        input.style.width = `${width}px`;
+      });
     }
 
     sizeDateInputsToText();
