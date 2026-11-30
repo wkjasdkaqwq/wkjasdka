@@ -187,6 +187,7 @@
     .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .next-button:active { transform: translateY(1px) scale(.99); }
     .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .next-button:disabled, .previous-button:disabled { cursor: default; pointer-events: none; }
     .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden], .verification-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
@@ -937,7 +938,6 @@
       genderFields.hidden = step !== 'gender';
       passwordFields.hidden = step !== 'password';
       verificationFields.hidden = step !== 'verification';
-      previousButton.hidden = step === 'name';
       stepHeading.textContent = {
         name: 'Your name',
         'birth-date': 'Your date of birth',
@@ -950,9 +950,15 @@
     async function transitionToStep(nextStep, direction) {
       if (isStepTransitioning) return;
       isStepTransitioning = true;
+      nextButton.disabled = true;
+      previousButton.disabled = true;
+      if (nextStep === 'name') previousButton.hidden = true;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reducedMotion || typeof stepStage.animate !== 'function') {
         updateStepState(nextStep);
+        previousButton.hidden = nextStep === 'name';
+        nextButton.disabled = false;
+        previousButton.disabled = false;
         isStepTransitioning = false;
         return;
       }
@@ -993,6 +999,9 @@
         updateStepState(nextStep);
         stepStage.getAnimations().forEach(animation => animation.cancel());
       } finally {
+        previousButton.hidden = nextStep === 'name';
+        nextButton.disabled = false;
+        previousButton.disabled = false;
         isStepTransitioning = false;
       }
     }
