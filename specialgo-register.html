@@ -158,6 +158,16 @@
     .name-field input::placeholder { color: #9aa5ab; opacity: 1; }
     .name-field input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .register-actions { display: flex; justify-content: flex-end; gap: 16px; margin-top: auto; padding-top: 48px; }
+    .recovery-link {
+      align-self: flex-start;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: .88rem;
+      text-decoration: none;
+      transition: color .16s ease;
+    }
+    .recovery-link:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+    .recovery-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
     .previous-button {
       padding: 0;
       border: 0;
@@ -448,6 +458,7 @@
           </div>
         </div>
       </div>
+      <a class="recovery-link" href="specialgo-recovery.html">Account recovery</a>
     </section>
   </main>
   <div class="toast-stack" id="toastStack">
