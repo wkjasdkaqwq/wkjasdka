@@ -1007,7 +1007,7 @@
         gender: 'password',
         password: 'verification'
       }[currentStep];
-      if (nextStep) transitionToStep(nextStep, 1);
+      if (nextStep) transitionToStep(nextStep, -1);
     });
 
     previousButton.addEventListener('click', () => {
@@ -1017,7 +1017,7 @@
         password: 'gender',
         verification: 'password'
       }[currentStep];
-      if (previousStep) transitionToStep(previousStep, -1);
+      if (previousStep) transitionToStep(previousStep, 1);
     });
   </script>
 </body>
