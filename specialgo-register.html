@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="A static SpecialGo account registration prototype.">
+  <title>Create a SpecialGo account</title>
+  <script>
+    (function () {
+      const themeKey = 'wkjasdka-dark-mode';
+      const root = document.documentElement;
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      const savedTheme = () => {
+        try {
+          const value = localStorage.getItem(themeKey);
+          if (value === 'dark' || value === 'true') return 'dark';
+          if (value === 'light' || value === 'false') return 'light';
+          return 'system';
+        } catch (_) {
+          return 'system';
+        }
+      };
+      const applyTheme = () => {
+        const preference = savedTheme();
+        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      };
+      applyTheme();
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey || event.key === null) applyTheme();
+      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (savedTheme() === 'system') applyTheme();
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f5f7;
+      --surface: #ffffff;
+      --field: #fbfcfd;
+      --text: #263238;
+      --muted: #697780;
+      --line: #e2e7eb;
+      --accent: #ff8000;
+      --accent-hover: #e97100;
+      --focus: rgba(255, 128, 0, .2);
+      --shadow: 0 24px 70px rgba(32, 44, 54, .13);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      background: var(--page);
+      color: var(--text);
+      transition: background-color .22s ease, color .22s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input { font: inherit; }
+    button, a { touch-action: manipulation; }
+    ::selection { background: #e67e22; color: #fff; }
+    .register-shell {
+      display: grid;
+      grid-template-columns: minmax(280px, .82fr) minmax(420px, 1.18fr);
+      width: min(100%, 960px);
+      min-height: 540px;
+      overflow: hidden;
+      border: 1px solid rgba(33, 45, 54, .06);
+      border-radius: 28px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .register-brand {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow: hidden;
+      padding: 48px 42px;
+      isolation: isolate;
+      background: linear-gradient(145deg, #ff941f 0%, #ff8000 53%, #e96b00 100%);
+      color: #fff;
+    }
+    .register-brand::before,
+    .register-brand::after {
+      position: absolute;
+      z-index: -1;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .register-brand::before { width: 360px; height: 360px; right: -190px; top: -105px; }
+    .register-brand::after { width: 250px; height: 250px; right: -105px; top: -50px; }
+    .register-brand h1 {
+      max-width: 8ch;
+      margin: 0;
+      font-size: clamp(2.2rem, 4.6vw, 3.35rem);
+      font-weight: 760;
+      letter-spacing: -.055em;
+      line-height: 1.05;
+      text-wrap: balance;
+    }
+    .register-panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: clamp(38px, 6vw, 66px);
+    }
+    .register-heading h2 {
+      margin: 0;
+      color: var(--text);
+      font-size: 1.55rem;
+      font-weight: 720;
+      letter-spacing: -.035em;
+      line-height: 1.25;
+    }
+    .section-divider {
+      width: 100%;
+      margin: 24px 0 34px;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    .name-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 30px;
+    }
+    .name-field { display: flex; flex-direction: column; min-width: 0; gap: 10px; }
+    .name-field label { color: var(--muted); font-size: .87rem; font-weight: 650; }
+    .name-field input {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 0 12px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 1rem;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .name-field input::placeholder { color: #9aa5ab; opacity: 1; }
+    .name-field input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+    .register-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 48px; }
+    .next-button {
+      min-width: 120px;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: .95rem;
+      font-weight: 720;
+      cursor: pointer;
+      transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
+    .next-button:active { transform: translateY(1px) scale(.99); }
+    .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    html.dark-mode {
+      color-scheme: dark;
+      --page: #111920;
+      --surface: #1a252e;
+      --field: #151f27;
+      --text: #e8edf0;
+      --muted: #a5b0b7;
+      --line: #35434d;
+      --accent: #ff922b;
+      --accent-hover: #ffa147;
+      --focus: rgba(255, 146, 43, .24);
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+    html.dark-mode .register-shell { border-color: rgba(255, 255, 255, .06); }
+    html.dark-mode .register-brand { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
+    @media (max-width: 760px) {
+      body { place-items: start center; padding: 18px; }
+      .register-shell { grid-template-columns: 1fr; width: min(100%, 520px); min-height: auto; border-radius: 22px; }
+      .register-brand { min-height: 172px; padding: 28px 30px; }
+      .register-brand h1 { max-width: 12ch; font-size: clamp(2rem, 8vw, 2.6rem); }
+      .register-panel { min-height: 340px; padding: 34px 30px 28px; }
+    }
+    @media (max-width: 440px) {
+      .name-fields { grid-template-columns: 1fr; gap: 24px; }
+      .register-panel { min-height: 410px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="register-shell" aria-label="SpecialGo account registration example">
+    <aside class="register-brand">
+      <h1>Create a SpecialGo account</h1>
+    </aside>
+    <section class="register-panel" aria-labelledby="name-heading">
+      <div class="register-heading">
+        <h2 id="name-heading">Your name</h2>
+      </div>
+      <hr class="section-divider">
+      <div class="name-fields">
+        <div class="name-field">
+          <label for="lastName">Last name</label>
+          <input id="lastName" name="lastName" type="text" autocomplete="family-name" placeholder="Enter your last name">
+        </div>
+        <div class="name-field">
+          <label for="firstName">First name</label>
+          <input id="firstName" name="firstName" type="text" autocomplete="given-name" placeholder="Enter your first name">
+        </div>
+      </div>
+      <div class="register-actions">
+        <button class="next-button" type="button">Next</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
