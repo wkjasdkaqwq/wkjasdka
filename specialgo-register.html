@@ -188,9 +188,9 @@
     .name-fields[hidden], .date-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) auto minmax(0, .8fr) auto minmax(0, .8fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       align-items: end;
-      gap: 12px;
+      gap: 18px;
       max-width: 500px;
     }
     .date-fields input {
@@ -205,11 +205,11 @@
       color: var(--text);
       font-size: 1rem;
       font-variant-numeric: tabular-nums;
+      text-align: center;
       transition: border-color .18s ease, box-shadow .18s ease;
     }
     .date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
-    .date-separator { padding-bottom: 5px; color: var(--muted); }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -376,9 +376,7 @@
       </div>
       <div class="date-fields" id="birthDateFields" hidden>
         <input id="birthYear" name="birthYear" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
-        <span class="date-separator" aria-hidden="true">/</span>
         <input id="birthMonth" name="birthMonth" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
-        <span class="date-separator" aria-hidden="true">/</span>
         <input id="birthDay" name="birthDay" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
       </div>
       <div class="register-actions">
