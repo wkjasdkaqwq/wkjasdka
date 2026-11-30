@@ -185,7 +185,7 @@
     .next-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .next-button:active { transform: translateY(1px) scale(.99); }
     .next-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .name-fields[hidden], .date-fields[hidden] { display: none !important; }
+    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
       grid-template-columns: max-content max-content max-content;
@@ -211,6 +211,10 @@
     }
     .date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+    .gender-fields { display: flex; flex-direction: column; gap: 20px; }
+    .gender-option { display: flex; align-items: center; gap: 12px; min-height: 24px; color: var(--text); font-size: 1rem; cursor: pointer; }
+    .gender-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .gender-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -379,6 +383,11 @@
         <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
         <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
       </div>
+      <div class="gender-fields" id="genderFields" role="radiogroup" aria-labelledby="stepHeading" hidden>
+        <label class="gender-option" for="genderMale"><input id="genderMale" name="gender" type="radio" value="male"><span>Male</span></label>
+        <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
+        <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
+      </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
         <button class="next-button" id="nextButton" type="button">Next</button>
@@ -404,7 +413,9 @@
     const stepHeading = document.getElementById('stepHeading');
     const nameFields = document.getElementById('nameFields');
     const birthDateFields = document.getElementById('birthDateFields');
+    const genderFields = document.getElementById('genderFields');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
+    const genderInputs = [...genderFields.querySelectorAll('input[type="radio"]')];
     const previousButton = document.getElementById('previousButton');
     const nextButton = document.getElementById('nextButton');
     const toastStack = document.getElementById('toastStack');
@@ -848,7 +859,9 @@
     nextButton.addEventListener('click', () => {
       const fieldsToCheck = currentStep === 'name'
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
-        : dateInputs;
+        : currentStep === 'birth-date'
+          ? dateInputs
+          : genderInputs.filter(input => input.checked);
       if (fieldsToCheck.some(input => !input.value.trim())) {
         showToast('Fields cannot be empty.', 'error');
         return;
@@ -860,11 +873,23 @@
         birthDateFields.hidden = false;
         previousButton.hidden = false;
         stepHeading.textContent = 'Your date of birth';
+      } else if (currentStep === 'birth-date') {
+        currentStep = 'gender';
+        birthDateFields.hidden = true;
+        genderFields.hidden = false;
+        stepHeading.textContent = 'Your gender';
       }
     });
 
     previousButton.addEventListener('click', () => {
       if (currentStep === 'name') return;
+      if (currentStep === 'gender') {
+        currentStep = 'birth-date';
+        genderFields.hidden = true;
+        birthDateFields.hidden = false;
+        stepHeading.textContent = 'Your date of birth';
+        return;
+      }
       currentStep = 'name';
       nameFields.hidden = false;
       birthDateFields.hidden = true;
