@@ -952,7 +952,8 @@
         input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-1);
         if (input.value && index < verificationCodeInputs.length - 1) {
           verificationCodeInputs[index + 1].focus();
-        } else if (!input.value && inputEvent.inputType === 'deleteContentBackward' && index > 0) {
+        } else if (!input.value && typeof inputEvent.inputType === 'string'
+          && inputEvent.inputType.startsWith('delete') && index > 0) {
           verificationCodeInputs[index - 1].focus();
         }
       };
@@ -984,7 +985,11 @@
         commitVerificationCharacter(event);
       });
       input.addEventListener('keydown', event => {
-        if (event.key === 'Backspace' && !input.value && index > 0) {
+        if (event.key === 'Backspace' && input.value) {
+          event.preventDefault();
+          input.value = '';
+          if (index > 0) verificationCodeInputs[index - 1].focus();
+        } else if (event.key === 'Backspace' && index > 0) {
           event.preventDefault();
           const previousInput = verificationCodeInputs[index - 1];
           previousInput.value = '';
