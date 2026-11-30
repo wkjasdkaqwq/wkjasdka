@@ -812,13 +812,12 @@
 
     const dateTextMeasurer = document.createElement('canvas').getContext('2d');
 
-    function measureDateInputWidth(input) {
+    function measureDateInputWidth(input, sideExtension = 8) {
       const style = window.getComputedStyle(input);
       dateTextMeasurer.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const visibleText = input.placeholder;
       const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       const horizontalBorders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
-      const sideExtension = 8;
       return Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding + horizontalBorders + sideExtension * 2);
     }
 
@@ -831,7 +830,7 @@
       dateInputs.forEach(input => {
         const width = input.id === 'birthMonth' || input.id === 'birthDay'
           ? monthDayWidth
-          : measureDateInputWidth(input);
+          : measureDateInputWidth(input, 12);
         input.style.width = `${width}px`;
       });
     }
