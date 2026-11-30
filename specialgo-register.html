@@ -453,53 +453,14 @@
                 <span class="verification-country-name" id="verificationCountryName">China (+86)</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
                 <select class="verification-country-select" id="verificationCountrySelect" name="countryCallingCode" aria-label="Country calling code">
-                  <option value="CN" data-flag="🇨🇳" selected>China (+86)</option>
-                  <option value="AR" data-flag="🇦🇷">Argentina (+54)</option>
-                  <option value="AU" data-flag="🇦🇺">Australia (+61)</option>
-                  <option value="BD" data-flag="🇧🇩">Bangladesh (+880)</option>
-                  <option value="BR" data-flag="🇧🇷">Brazil (+55)</option>
-                  <option value="CA" data-flag="🇨🇦">Canada (+1)</option>
-                  <option value="CL" data-flag="🇨🇱">Chile (+56)</option>
-                  <option value="CO" data-flag="🇨🇴">Colombia (+57)</option>
-                  <option value="DK" data-flag="🇩🇰">Denmark (+45)</option>
-                  <option value="EG" data-flag="🇪🇬">Egypt (+20)</option>
-                  <option value="FI" data-flag="🇫🇮">Finland (+358)</option>
-                  <option value="FR" data-flag="🇫🇷">France (+33)</option>
-                  <option value="DE" data-flag="🇩🇪">Germany (+49)</option>
-                  <option value="GR" data-flag="🇬🇷">Greece (+30)</option>
-                  <option value="HK" data-flag="🇭🇰">Hong Kong (+852)</option>
-                  <option value="IN" data-flag="🇮🇳">India (+91)</option>
-                  <option value="ID" data-flag="🇮🇩">Indonesia (+62)</option>
-                  <option value="IE" data-flag="🇮🇪">Ireland (+353)</option>
-                  <option value="IL" data-flag="🇮🇱">Israel (+972)</option>
-                  <option value="IT" data-flag="🇮🇹">Italy (+39)</option>
-                  <option value="JP" data-flag="🇯🇵">Japan (+81)</option>
-                  <option value="MY" data-flag="🇲🇾">Malaysia (+60)</option>
-                  <option value="MX" data-flag="🇲🇽">Mexico (+52)</option>
-                  <option value="NL" data-flag="🇳🇱">Netherlands (+31)</option>
-                  <option value="NZ" data-flag="🇳🇿">New Zealand (+64)</option>
-                  <option value="NG" data-flag="🇳🇬">Nigeria (+234)</option>
-                  <option value="NO" data-flag="🇳🇴">Norway (+47)</option>
-                  <option value="PK" data-flag="🇵🇰">Pakistan (+92)</option>
-                  <option value="PH" data-flag="🇵🇭">Philippines (+63)</option>
-                  <option value="PL" data-flag="🇵🇱">Poland (+48)</option>
-                  <option value="PT" data-flag="🇵🇹">Portugal (+351)</option>
-                  <option value="RU" data-flag="🇷🇺">Russia (+7)</option>
-                  <option value="SA" data-flag="🇸🇦">Saudi Arabia (+966)</option>
-                  <option value="SG" data-flag="🇸🇬">Singapore (+65)</option>
-                  <option value="ZA" data-flag="🇿🇦">South Africa (+27)</option>
-                  <option value="KR" data-flag="🇰🇷">South Korea (+82)</option>
-                  <option value="ES" data-flag="🇪🇸">Spain (+34)</option>
-                  <option value="SE" data-flag="🇸🇪">Sweden (+46)</option>
-                  <option value="CH" data-flag="🇨🇭">Switzerland (+41)</option>
-                  <option value="TW" data-flag="🇹🇼">Taiwan (+886)</option>
-                  <option value="TH" data-flag="🇹🇭">Thailand (+66)</option>
-                  <option value="TR" data-flag="🇹🇷">Türkiye (+90)</option>
-                  <option value="UA" data-flag="🇺🇦">Ukraine (+380)</option>
-                  <option value="AE" data-flag="🇦🇪">United Arab Emirates (+971)</option>
-                  <option value="GB" data-flag="🇬🇧">United Kingdom (+44)</option>
-                  <option value="US" data-flag="🇺🇸">United States (+1)</option>
-                  <option value="VN" data-flag="🇻🇳">Vietnam (+84)</option>
+                  <option value="+44" data-locale="en" data-flag="🇬🇧">United Kingdom (+44)</option>
+                  <option value="+86" data-locale="zh-CN" data-flag="🇨🇳" selected>China (+86)</option>
+                  <option value="+7" data-locale="ru" data-flag="🇷🇺">Russia (+7)</option>
+                  <option value="+49" data-locale="de" data-flag="🇩🇪">Germany (+49)</option>
+                  <option value="+33" data-locale="fr" data-flag="🇫🇷">France (+33)</option>
+                  <option value="+852" data-locale="zh-HK" data-flag="🇭🇰">Hong Kong (+852)</option>
+                  <option value="+886" data-locale="zh-TW" data-flag="🇹🇼">Taiwan (+886)</option>
+                  <option value="+853" data-locale="zh-MO" data-flag="🇲🇴">Macao (+853)</option>
                 </select>
               </label>
               <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" lang="en" autocapitalize="none" spellcheck="false" aria-label="Phone number" placeholder="Enter phone number">
@@ -1031,8 +992,41 @@
       verificationCountryName.textContent = selectedOption.textContent.trim();
     }
 
+    // Keep this locale matcher aligned with matchSupportedLocale() in scripts/i18n.js.
+    function matchSupportedRegistrationLocale(locale) {
+      const tag = String(locale || '').trim().replace(/_/g, '-').toLowerCase();
+      const parts = tag.split('-');
+      if (parts[0] === 'zh') {
+        if (parts.includes('hans')) return 'zh-CN';
+        for (const region of ['hk', 'tw', 'mo']) {
+          if (parts.includes(region)) return `zh-${region.toUpperCase()}`;
+        }
+        return parts.includes('hant') ? 'zh-TW' : 'zh-CN';
+      }
+      return ['en', 'ru', 'de', 'fr'].includes(parts[0]) ? parts[0] : null;
+    }
+
+    function detectSupportedBrowserLocale() {
+      const preferences = [];
+      if (window.navigator && window.navigator.languages) preferences.push(...window.navigator.languages);
+      if (window.navigator && window.navigator.language) preferences.push(window.navigator.language);
+      for (const preference of preferences) {
+        const locale = matchSupportedRegistrationLocale(preference);
+        if (locale) return locale;
+      }
+      return null;
+    }
+
+    function applyBrowserLocaleToCountry() {
+      const locale = detectSupportedBrowserLocale();
+      const matchingOption = Array.from(verificationCountrySelect.options)
+        .find(option => option.dataset.locale === locale);
+      verificationCountrySelect.value = matchingOption ? matchingOption.value : '+86';
+      updateVerificationCountryDisplay();
+    }
+
     verificationCountrySelect.addEventListener('change', updateVerificationCountryDisplay);
-    updateVerificationCountryDisplay();
+    applyBrowserLocaleToCountry();
 
     function setVerificationMode(mode) {
       verificationValues[verificationMode] = verificationInput.value;
