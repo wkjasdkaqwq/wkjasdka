@@ -874,8 +874,8 @@
             ? genderInputs.filter(input => input.checked)
             : [passwordInput];
       const missingGenderSelection = currentStep === 'gender' && !genderInputs.some(input => input.checked);
-      if (currentStep === 'password' && passwordInput.value.length < 8) {
-        showToast('至少输入8位密码', 'error');
+      if (currentStep === 'password' && passwordInput.value.trim() && passwordInput.value.length < 8) {
+        showToast('Password must be at least 8 characters.', 'error');
         return;
       }
       if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
