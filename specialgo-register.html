@@ -195,7 +195,7 @@
       max-width: 500px;
     }
     .date-fields input {
-      width: 4.5ch;
+      width: auto;
       min-width: 0;
       padding: 11px 0 5px;
       border: 0;
@@ -209,7 +209,6 @@
       text-align: center;
       transition: width .12s ease, border-color .18s ease, box-shadow .18s ease;
     }
-    .date-fields #birthMonth, .date-fields #birthDay { width: 2.5ch; }
     .date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .toast-stack {
@@ -376,9 +375,9 @@
         </div>
       </div>
       <div class="date-fields" id="birthDateFields" hidden>
-        <input id="birthYear" name="birthYear" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
-        <input id="birthMonth" name="birthMonth" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
-        <input id="birthDay" name="birthDay" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
+        <input id="birthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
+        <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
+        <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
       </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
@@ -817,7 +816,7 @@
       if (!dateTextMeasurer) return;
       const style = window.getComputedStyle(input);
       dateTextMeasurer.font = style.font;
-      const visibleText = input.value || input.placeholder;
+      const visibleText = input.placeholder;
       const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       input.style.width = `${Math.ceil(dateTextMeasurer.measureText(visibleText).width + horizontalPadding)}px`;
     }
@@ -833,7 +832,6 @@
       input.addEventListener('input', () => {
         const limit = Number(input.maxLength);
         input.value = input.value.replace(/[^0-9]/g, '').slice(0, limit);
-        sizeDateInputToText(input);
       });
     });
 
