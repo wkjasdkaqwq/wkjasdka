@@ -1031,12 +1031,14 @@
       passwordFields.hidden = step !== 'password';
       verificationFields.hidden = step !== 'verification';
       previousButton.hidden = step === 'name';
+      nextButton.textContent = step === 'agreement' ? 'I agree' : 'Next';
       stepHeading.textContent = {
         name: 'Your name',
         'birth-date': 'Your date of birth',
         gender: 'Your gender',
         password: 'Set a password for your account',
-        verification: 'Complete account verification'
+        verification: 'Complete account verification',
+        agreement: 'Agree to the Terms and Agreements of Echo or its affiliated brands'
       }[step];
     }
 
@@ -1107,7 +1109,9 @@
             ? genderInputs.filter(input => input.checked)
             : currentStep === 'password'
               ? [passwordInput]
-              : [verificationInput];
+              : currentStep === 'verification'
+                ? [verificationInput, ...verificationCodeInputs]
+                : [];
       const missingGenderSelection = currentStep === 'gender' && !genderInputs.some(input => input.checked);
       if (currentStep === 'password' && passwordInput.value.trim() && passwordInput.value.length < 8) {
         showToast('Password must be at least 8 characters.', 'error');
@@ -1122,7 +1126,8 @@
         name: 'birth-date',
         'birth-date': 'gender',
         gender: 'password',
-        password: 'verification'
+        password: 'verification',
+        verification: 'agreement'
       }[currentStep];
       if (nextStep) transitionToStep(nextStep, -1);
     });
@@ -1132,7 +1137,8 @@
         'birth-date': 'name',
         gender: 'birth-date',
         password: 'gender',
-        verification: 'password'
+        verification: 'password',
+        agreement: 'verification'
       }[currentStep];
       if (previousStep) transitionToStep(previousStep, 1);
     });
