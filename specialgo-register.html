@@ -241,7 +241,7 @@
     .password-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .password-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .verification-fields { width: 100%; }
-    .verification-input-row { display: flex; align-items: center; width: 100%; padding-inline-end: 6px; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
+    .verification-input-row { display: flex; align-items: center; width: 100%; padding-inline-start: 6px; padding-inline-end: 6px; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
     .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .verification-country { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; max-width: 58%; min-width: 0; margin: 0 12px 2px 0; color: var(--text); cursor: pointer; }
     .verification-country[hidden] { display: none !important; }
@@ -450,7 +450,7 @@
             <div class="verification-input-row">
               <label class="verification-country" for="verificationCountrySelect">
                 <span class="verification-country-flag" id="verificationCountryFlag" aria-hidden="true">🇨🇳</span>
-                <span class="verification-country-name" id="verificationCountryName">China (+86)</span>
+                <span class="verification-country-name" id="verificationCountryName">+86</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
                 <select class="verification-country-select" id="verificationCountrySelect" name="countryCallingCode" aria-label="Country calling code">
                   <option value="+44" data-locale="en" data-flag="🇬🇧">United Kingdom (+44)</option>
@@ -989,7 +989,7 @@
       const selectedOption = verificationCountrySelect.selectedOptions[0];
       if (!selectedOption) return;
       verificationCountryFlag.textContent = selectedOption.dataset.flag || '';
-      verificationCountryName.textContent = selectedOption.textContent.trim();
+      verificationCountryName.textContent = selectedOption.value;
     }
 
     // Keep this locale matcher aligned with matchSupportedLocale() in scripts/i18n.js.
