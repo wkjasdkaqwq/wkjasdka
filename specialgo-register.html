@@ -120,6 +120,7 @@
       min-width: 0;
       padding: clamp(38px, 6vw, 66px);
     }
+    .step-stage-viewport { width: 100%; min-width: 0; overflow: hidden; }
     .step-stage { width: 100%; min-width: 0; transform-origin: center center; }
     .register-heading h2 {
       margin: 0;
@@ -384,41 +385,43 @@
       <h1>Create a SpecialGo account</h1>
     </aside>
     <section class="register-panel" aria-labelledby="stepHeading">
-      <div class="step-stage" id="stepStage">
-        <div class="register-heading">
-          <h2 id="stepHeading">Your name</h2>
-      </div>
-      <hr class="section-divider">
-      <div class="name-fields" id="nameFields">
-        <div class="name-field">
-          <input id="lastName" name="lastName" type="text" autocomplete="family-name" aria-label="Last name" placeholder="Last name">
+      <div class="step-stage-viewport" id="stepStageViewport">
+        <div class="step-stage" id="stepStage">
+          <div class="register-heading">
+            <h2 id="stepHeading">Your name</h2>
         </div>
-        <div class="name-field">
-          <input id="firstName" name="firstName" type="text" autocomplete="given-name" aria-label="First name" placeholder="First name">
+        <hr class="section-divider">
+        <div class="name-fields" id="nameFields">
+          <div class="name-field">
+            <input id="lastName" name="lastName" type="text" autocomplete="family-name" aria-label="Last name" placeholder="Last name">
+          </div>
+          <div class="name-field">
+            <input id="firstName" name="firstName" type="text" autocomplete="given-name" aria-label="First name" placeholder="First name">
+          </div>
         </div>
-      </div>
-      <div class="date-fields" id="birthDateFields" hidden>
-        <input id="birthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
-        <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
-        <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
-      </div>
-      <div class="gender-fields" id="genderFields" role="radiogroup" aria-labelledby="stepHeading" hidden>
-        <label class="gender-option" for="genderMale"><input id="genderMale" name="gender" type="radio" value="male"><span>Male</span></label>
-        <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
-        <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
-      </div>
-      <div class="password-fields" id="passwordFields" hidden>
-        <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
-      </div>
-      <div class="verification-fields" id="verificationFields" hidden>
-        <div class="verification-input-row">
-          <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
-          <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
-            <span class="verification-send-icon" aria-hidden="true"></span>
-          </button>
+        <div class="date-fields" id="birthDateFields" hidden>
+          <input id="birthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY">
+          <input id="birthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM">
+          <input id="birthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD">
         </div>
-        <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
-      </div>
+        <div class="gender-fields" id="genderFields" role="radiogroup" aria-labelledby="stepHeading" hidden>
+          <label class="gender-option" for="genderMale"><input id="genderMale" name="gender" type="radio" value="male"><span>Male</span></label>
+          <label class="gender-option" for="genderFemale"><input id="genderFemale" name="gender" type="radio" value="female"><span>Female</span></label>
+          <label class="gender-option" for="genderPreferNotToSay"><input id="genderPreferNotToSay" name="gender" type="radio" value="prefer-not-to-say"><span>Prefer not to say</span></label>
+        </div>
+        <div class="password-fields" id="passwordFields" hidden>
+          <input id="accountPassword" name="password" type="password" minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password">
+        </div>
+        <div class="verification-fields" id="verificationFields" hidden>
+          <div class="verification-input-row">
+            <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" aria-label="Phone number" placeholder="Enter phone number">
+            <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
+              <span class="verification-send-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+          <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
+        </div>
+        </div>
       </div>
       <div class="register-actions">
         <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
@@ -442,7 +445,7 @@
     </div>
   </div>
   <script>
-    const registerPanel = document.querySelector('.register-panel');
+    const stepStageViewport = document.getElementById('stepStageViewport');
     const stepStage = document.getElementById('stepStage');
     const stepHeading = document.getElementById('stepHeading');
     const nameFields = document.getElementById('nameFields');
@@ -954,26 +957,32 @@
         return;
       }
 
-      const panelRect = registerPanel.getBoundingClientRect();
+      const viewportRect = stepStageViewport.getBoundingClientRect();
       const stageRect = stepStage.getBoundingClientRect();
       const travelDistance = direction > 0
-        ? panelRect.right - stageRect.left + 12
-        : stageRect.right - panelRect.left + 12;
-      const zoomedScale = 0.78;
+        ? viewportRect.right - stageRect.left + 12
+        : stageRect.right - viewportRect.left + 12;
+      const zoomedScale = 0.5;
       try {
         const exitAnimation = stepStage.animate([
-          { transform: 'translateX(0px) scale(1)', opacity: 1 },
-          { transform: `translateX(${direction * travelDistance}px) scale(${zoomedScale})`, opacity: 0 }
-        ], { duration: 300, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
+          { transform: 'translateX(0px) scale(1)' },
+          { transform: `translateX(${direction * travelDistance}px) scale(${zoomedScale})` }
+        ], { duration: 420, easing: 'cubic-bezier(.58, 0, .92, .35)', fill: 'forwards' });
         await exitAnimation.finished;
         exitAnimation.cancel();
         updateStepState(nextStep);
         const enterAnimation = stepStage.animate([
-          { transform: `translateX(${-direction * travelDistance}px) scale(${zoomedScale})`, opacity: 0 },
-          { transform: 'translateX(0px) scale(1)', opacity: 1 }
-        ], { duration: 460, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+          { transform: `translateX(${-direction * travelDistance}px) scale(${zoomedScale})` },
+          { transform: `translateX(0px) scale(${zoomedScale})` }
+        ], { duration: 360, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
         await enterAnimation.finished;
         enterAnimation.cancel();
+        const zoomAnimation = stepStage.animate([
+          { transform: `translateX(0px) scale(${zoomedScale})` },
+          { transform: 'translateX(0px) scale(1)' }
+        ], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+        await zoomAnimation.finished;
+        zoomAnimation.cancel();
       } catch (_) {
         updateStepState(nextStep);
         stepStage.getAnimations().forEach(animation => animation.cancel());
