@@ -130,7 +130,7 @@
     }
     .section-divider {
       width: 100%;
-      margin: 24px 0 34px;
+      margin: 8px 0 34px;
       border: 0;
       border-top: 1px solid var(--line);
     }
@@ -196,7 +196,7 @@
       .register-panel { min-height: 340px; padding: 34px 30px 28px; }
     }
     @media (max-width: 440px) {
-      .name-fields { grid-template-columns: 1fr; gap: 24px; }
+      .name-fields { gap: 14px; }
       .register-panel { min-height: 410px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -217,11 +217,11 @@
       <div class="name-fields">
         <div class="name-field">
           <label for="lastName">Last name</label>
-          <input id="lastName" name="lastName" type="text" autocomplete="family-name" placeholder="Enter your last name">
+          <input id="lastName" name="lastName" type="text" autocomplete="family-name" placeholder="Last name">
         </div>
         <div class="name-field">
           <label for="firstName">First name</label>
-          <input id="firstName" name="firstName" type="text" autocomplete="given-name" placeholder="Enter your first name">
+          <input id="firstName" name="firstName" type="text" autocomplete="given-name" placeholder="First name">
         </div>
       </div>
       <div class="register-actions">
