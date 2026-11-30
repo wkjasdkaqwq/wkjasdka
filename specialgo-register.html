@@ -245,7 +245,7 @@
     .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .verification-country { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: max-content; min-width: max-content; margin: 0 12px 2px 0; color: var(--text); cursor: pointer; }
     .verification-country[hidden] { display: none !important; }
-    .verification-country-flag { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--field); font-size: 1rem; line-height: 1; }
+    .verification-country-flag { display: block; flex: 0 0 30px; width: 30px; height: 30px; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--field); object-fit: cover; }
     .verification-country-name { flex: 0 0 auto; min-width: max-content; overflow: visible; color: var(--text); font-size: .88rem; font-weight: 600; white-space: nowrap; }
     .verification-country-caret { flex: 0 0 7px; width: 7px; height: 7px; margin: -4px 2px 0 1px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
     .verification-country:focus-within { border-radius: 999px; outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -449,18 +449,18 @@
           <div class="verification-fields" id="verificationFields" hidden>
             <div class="verification-input-row">
               <label class="verification-country" for="verificationCountrySelect">
-                <span class="verification-country-flag" id="verificationCountryFlag" aria-hidden="true">🇨🇳</span>
+                <img class="verification-country-flag" id="verificationCountryFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true">
                 <span class="verification-country-name" id="verificationCountryName">+86</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
                 <select class="verification-country-select" id="verificationCountrySelect" name="countryCallingCode" aria-label="Country calling code">
-                  <option value="+44" data-locale="en" data-flag="🇬🇧">United Kingdom (+44)</option>
-                  <option value="+86" data-locale="zh-CN" data-flag="🇨🇳" selected>China (+86)</option>
-                  <option value="+7" data-locale="ru" data-flag="🇷🇺">Russia (+7)</option>
-                  <option value="+49" data-locale="de" data-flag="🇩🇪">Germany (+49)</option>
-                  <option value="+33" data-locale="fr" data-flag="🇫🇷">France (+33)</option>
-                  <option value="+852" data-locale="zh-HK" data-flag="🇭🇰">Hong Kong (+852)</option>
-                  <option value="+886" data-locale="zh-TW" data-flag="🇹🇼">Taiwan (+886)</option>
-                  <option value="+853" data-locale="zh-MO" data-flag="🇲🇴">Macao (+853)</option>
+                  <option value="+44" data-locale="en" data-flag-src="resource/circle-flags-2.8.0/flags/gb.svg">United Kingdom (+44)</option>
+                  <option value="+86" data-locale="zh-CN" data-flag-src="resource/circle-flags-2.8.0/flags/cn.svg" selected>China (+86)</option>
+                  <option value="+7" data-locale="ru" data-flag-src="resource/circle-flags-2.8.0/flags/ru.svg">Russia (+7)</option>
+                  <option value="+49" data-locale="de" data-flag-src="resource/circle-flags-2.8.0/flags/de.svg">Germany (+49)</option>
+                  <option value="+33" data-locale="fr" data-flag-src="resource/circle-flags-2.8.0/flags/fr.svg">France (+33)</option>
+                  <option value="+852" data-locale="zh-HK" data-flag-src="resource/circle-flags-2.8.0/flags/hk.svg">Hong Kong (+852)</option>
+                  <option value="+886" data-locale="zh-TW" data-flag-src="resource/circle-flags-2.8.0/flags/tw.svg">Taiwan (+886)</option>
+                  <option value="+853" data-locale="zh-MO" data-flag-src="resource/circle-flags-2.8.0/flags/mo.svg">Macao (+853)</option>
                 </select>
               </label>
               <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" lang="en" autocapitalize="none" spellcheck="false" aria-label="Phone number" placeholder="Enter phone number">
@@ -988,7 +988,7 @@
     function updateVerificationCountryDisplay() {
       const selectedOption = verificationCountrySelect.selectedOptions[0];
       if (!selectedOption) return;
-      verificationCountryFlag.textContent = selectedOption.dataset.flag || '';
+      verificationCountryFlag.src = selectedOption.dataset.flagSrc || '';
       verificationCountryName.textContent = selectedOption.value;
     }
 
