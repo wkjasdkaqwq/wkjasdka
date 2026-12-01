@@ -243,7 +243,8 @@
     .verification-fields { width: 100%; }
     .verification-input-row { display: flex; align-items: center; width: 100%; padding-inline-start: 6px; padding-inline-end: 6px; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
     .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
-    .verification-country { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: max-content; min-width: max-content; margin: 0 12px 2px 0; color: var(--text); cursor: pointer; }
+    .verification-country { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: max-content; min-width: max-content; margin: 0 12px 2px 0; color: var(--text); cursor: pointer; transition: transform .16s ease; }
+    .verification-country:active { transform: translateY(1px) scale(.99); }
     .verification-country[hidden] { display: none !important; }
     .verification-country-flag { display: block; flex: 0 0 30px; width: 30px; height: 30px; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--field); object-fit: cover; }
     .verification-country-name { flex: 0 0 auto; min-width: max-content; overflow: visible; color: var(--text); font-size: .88rem; font-weight: 600; white-space: nowrap; }
