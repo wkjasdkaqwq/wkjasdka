@@ -11,6 +11,7 @@
   const closeButton = document.getElementById('verificationCountryClose');
   const picker = document.getElementById('verificationCountryPicker');
   const selectCard = document.getElementById('verificationCountrySelectCard');
+  const searchFlag = document.getElementById('verificationCountrySearchFlag');
   const search = document.getElementById('verificationCountrySearch');
   const dropdown = document.getElementById('verificationCountryDropdown');
   const options = document.getElementById('verificationCountryOptions');
@@ -18,7 +19,7 @@
   const actions = modal && modal.querySelector('.country-actions');
   const confirmButton = document.getElementById('verificationCountryConfirm');
 
-  if (!trigger || !select || !flag || !callingCode || !modal || !dialog || !closeButton || !picker || !selectCard || !search || !dropdown || !options || !noResults || !actions || !confirmButton) return;
+  if (!trigger || !select || !flag || !callingCode || !modal || !dialog || !closeButton || !picker || !selectCard || !searchFlag || !search || !dropdown || !options || !noResults || !actions || !confirmButton) return;
 
   const choices = [];
   const optionPresses = new Map();
@@ -61,6 +62,11 @@
   function labelForValue(value) {
     const option = optionForValue(value);
     return option ? option.textContent.trim() : 'China (+86)';
+  }
+
+  function syncSearchFlag(value) {
+    const option = optionForValue(value);
+    if (option) searchFlag.src = option.dataset.flagSrc || '';
   }
 
   function syncTrigger() {
@@ -229,6 +235,7 @@
   function chooseChoice(choice, restoreSearchFocus = true) {
     if (!choice || choice.hidden) return;
     draft = choice.dataset.value;
+    syncSearchFlag(draft);
     updateSelectedChoices(draft);
     search.value = labelForValue(draft);
     inputIsPreview = true;
@@ -244,6 +251,7 @@
     returnFocus = document.activeElement;
     previousBodyOverflow = document.body.style.overflow;
     draft = select.value || '+86';
+    syncSearchFlag(draft);
     updateSelectedChoices(draft);
     search.readOnly = true;
     search.placeholder = '';
@@ -279,6 +287,7 @@
     document.body.style.overflow = previousBodyOverflow;
     restoreBackground();
     draft = select.value || '+86';
+    syncSearchFlag(draft);
     updateSelectedChoices(draft);
     search.readOnly = true;
     search.placeholder = '';
@@ -318,6 +327,7 @@
 
   createChoices();
   syncTrigger();
+  syncSearchFlag(draft);
   updateSelectedChoices(draft);
   search.value = labelForValue(draft);
   search.readOnly = true;

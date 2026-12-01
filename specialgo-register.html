@@ -263,6 +263,7 @@
     .country-picker { position: relative; }
     .country-picker.is-open { z-index: 3; }
     .country-select-card { position: relative; display: flex; flex: 0 1 auto; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 46px; gap: .8rem; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .95rem; font-weight: 600; line-height: 1.2; text-align: left; cursor: text; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .country-search-flag { display: block; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid rgba(185,93,22,.2); border-radius: 50%; object-fit: cover; pointer-events: none; }
     .country-search { position: static; flex: 1 1 auto; width: 100%; min-width: 0; height: 1.5em; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; line-height: 1.5; opacity: 1; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
     .country-search[readonly] { cursor: pointer; }
     .country-search::placeholder { color: #888; opacity: 1; }
@@ -608,6 +609,7 @@
         <label class="country-label" id="verificationCountryLabel" for="verificationCountrySearch">Country or region</label>
         <div class="country-picker" id="verificationCountryPicker">
           <div class="country-select-card" id="verificationCountrySelectCard">
+            <img class="country-search-flag" id="verificationCountrySearchFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true">
             <input class="country-search" id="verificationCountrySearch" type="search" role="combobox" value="China (+86)" readonly autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="verificationCountryOptions" aria-labelledby="verificationCountryLabel">
             <svg class="country-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
           </div>
