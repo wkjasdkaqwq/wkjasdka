@@ -262,6 +262,9 @@
     .main-project-relation-page-size-option[aria-pressed="true"] { background: #dedede; color: #4c4c4c; font-weight: 735; }
     .main-project-relation-page-size-control[data-expanded="true"] .main-project-relation-page-size-reveal { grid-template-rows: 1fr; }
     .main-project-relation-page-size-control[data-expanded="true"] .main-project-relation-page-size-options { transform: translateY(0); }
+    .verification-country-control .main-project-relation-page-size-options { transform: none; transition: none; }
+    .verification-country-control[data-expanded="true"] .main-project-relation-page-size-options { animation: verification-country-options-enter .25s ease both; }
+    @keyframes verification-country-options-enter { from { transform: translateY(-100%); } to { transform: translateY(0); } }
     .main-project-relation-page-size-current:focus-visible, .main-project-relation-page-size-toggle:focus-visible, .main-project-relation-page-size-option:focus-visible { outline: 2.1px solid #64b5f6; outline-offset: 1.2px; }
     @media (hover: hover) and (pointer: fine) {
       .main-project-relation-page-size-control[data-expanded="false"] .main-project-relation-page-size-pill:has(.main-project-relation-page-size-header:hover) { transform: translateY(-2px) scale(1.035); border-color: #ff9966; box-shadow: 0 8px 20px rgba(255, 218, 185, .65); }
@@ -281,6 +284,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .main-project-relation-page-size-pill, .main-project-relation-page-size-header, .main-project-relation-page-size-reveal, .main-project-relation-page-size-options { transition: none; }
+      .verification-country-control[data-expanded="true"] .main-project-relation-page-size-options { animation: none; }
     }
     html.dark-mode .main-project-relation-page-size-pill { border-color: #9a623d; background: #30251e; color: #f2b27f; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
     html.dark-mode .main-project-relation-page-size-toggle { border-left-color: #9a623d; }
@@ -1158,15 +1162,32 @@
       clearVerificationCountryPressedPointers();
       clearVerificationCountryOptionPresses();
       if (verificationCountry.dataset.expanded === 'true') {
+        freezeVerificationCountryOptions();
         verificationCountry.dataset.expanded = 'false';
         renderVerificationCountryControl({ restoreFocus: false });
       }
     });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || verificationCountry.dataset.expanded !== 'true') return;
+      freezeVerificationCountryOptions();
       verificationCountry.dataset.expanded = 'false';
       renderVerificationCountryControl({ restoreFocus: false });
     });
+    function getVerificationCountryOptionsContainer() {
+      return verificationCountryReveal?.querySelector('.main-project-relation-page-size-options');
+    }
+    function freezeVerificationCountryOptions() {
+      const options = getVerificationCountryOptionsContainer();
+      if (!options) return;
+      const currentTransform = getComputedStyle(options).transform;
+      options.style.animation = 'none';
+      options.style.transform = currentTransform;
+    }
+    function resetVerificationCountryOptionsPosition() {
+      const options = getVerificationCountryOptionsContainer();
+      options?.style.removeProperty('animation');
+      options?.style.removeProperty('transform');
+    }
     function syncVerificationCountryMenuWidth() {
       // offsetWidth ignores the pill's hover scale; visual rect width would bake that scale into the CSS width.
       const menuWidth = verificationCountryReveal?.offsetWidth || 0;
@@ -1185,7 +1206,12 @@
     verificationCountryToggleButtons.forEach(button => {
       button.addEventListener('click', () => {
         const expanding = verificationCountry.dataset.expanded !== 'true';
-        if (expanding) syncVerificationCountryMenuWidth();
+        if (expanding) {
+          resetVerificationCountryOptionsPosition();
+          syncVerificationCountryMenuWidth();
+        } else {
+          freezeVerificationCountryOptions();
+        }
         verificationCountry.dataset.expanded = String(expanding);
         renderVerificationCountryControl();
       });
@@ -1200,6 +1226,7 @@
         const countryValue = button.dataset.countryValue;
         if (!countryValue || countryValue === verificationCountryValue.value) return;
         verificationCountryValue.value = countryValue;
+        freezeVerificationCountryOptions();
         verificationCountry.dataset.expanded = 'false';
         updateVerificationCountryDisplay();
       });
