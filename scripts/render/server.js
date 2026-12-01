@@ -17,7 +17,10 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 app.use(express.json({ limit: "10kb" }));
 app.use(cors({
-    origin: "https://wkjasdkaqwq.github.io",
+    origin: [
+        "https://wkjasdkaqwq.github.io",
+        "https://wkjasdka.net"
+    ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
 }));
