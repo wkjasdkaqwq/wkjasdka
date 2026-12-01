@@ -270,7 +270,7 @@
     .country-label { display: block; margin-bottom: .4rem; font-size: .9rem; font-weight: 700; }
     .country-picker { position: relative; }
     .country-picker.is-open { z-index: 3; }
-    .country-select-card { position: relative; display: flex; flex: 0 1 auto; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 46px; gap: .8rem; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .95rem; font-weight: 600; line-height: 1.2; text-align: left; cursor: text; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .country-select-card { position: relative; display: flex; flex: 0 1 auto; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 46px; gap: .8rem; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: var(--country-select-card-shadow, 0 4px 12px rgba(255,218,185,.38)); font-size: .95rem; font-weight: 600; line-height: 1.2; text-align: left; cursor: text; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
     .country-search-flag { display: block; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid rgba(185,93,22,.2); border-radius: 50%; object-fit: cover; pointer-events: none; }
     .country-search { position: static; flex: 1 1 auto; width: 100%; min-width: 0; height: 1.5em; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; line-height: 1.5; opacity: 1; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
     .country-search[readonly] { cursor: pointer; }
@@ -474,6 +474,7 @@
     html.dark-mode .country-header { border-color: #26394d; }
     html.dark-mode .country-close { background: #1a2a3a; }
     html.dark-mode .country-select-card, html.dark-mode .country-picker.is-open .country-select-card { border-color: #9A623D; background: #30251E; color: #F2B27F; }
+    html.dark-mode .country-select-card { --country-select-card-shadow: 0 4px 12px rgba(0,0,0,.18); }
     html.dark-mode .country-confirm { border-color: #9A623D; background: #30251E; color: #F2B27F; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
     html.dark-mode .country-dropdown { border-color: #9A623D; background: #30251E; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
     html.dark-mode .country-options .country-choice { color: #F2B27F; }
