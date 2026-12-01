@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f5f7">
   <meta name="description" content="A static SpecialGo account registration prototype.">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/cn.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/fr.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/de.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/hk.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/mo.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/ru.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/tw.svg">
+  <link rel="preload" as="image" type="image/svg+xml" href="resource/circle-flags-2.8.0/flags/gb.svg">
   <title>Create a SpecialGo account</title>
   <script>
     (function () {
@@ -544,7 +552,7 @@
           <div class="verification-fields" id="verificationFields" hidden>
             <div class="verification-input-row">
               <button class="verification-country" id="verificationCountryTrigger" type="button" aria-haspopup="dialog" aria-controls="verificationCountryModal" aria-expanded="false" aria-label="Country calling code +86. Open country and region selector">
-                <img class="verification-country-flag" id="verificationCountryFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true">
+                <img class="verification-country-flag" id="verificationCountryFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true" decoding="sync">
                 <span class="verification-country-name" id="verificationCountryName">+86</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
               </button>
