@@ -1158,11 +1158,75 @@
       updateVerificationCountryDisplay();
     }
 
-    verificationCountrySelect.addEventListener('change', updateVerificationCountryDisplay);
+    verificationCountrySelect.addEventListener('change', () => {
+      updateVerificationCountryDisplay();
+      if (verificationMode === 'phone') formatVerificationPhoneInput();
+    });
     applyBrowserLocaleToCountry();
 
+    function phoneGroupSizes(digits, callingCode) {
+      if (callingCode === '+86') return [3, 4, 4];
+      if (callingCode === '+33') return digits.startsWith('0') ? [2, 2, 2, 2, 2] : [1, 2, 2, 2, 2];
+      if (callingCode === '+49') return digits.startsWith('01') ? [4, 4, 4] : [3, 4, 4];
+      if (callingCode === '+852' || callingCode === '+853') return [4, 4];
+      if (callingCode === '+7') return [3, 3, 2, 2];
+      if (callingCode === '+886') return digits.startsWith('0') ? [4, 3, 3] : [3, 3, 3];
+      if (callingCode === '+44') {
+        if (digits.startsWith('07')) return [5, 6];
+        if (digits.startsWith('7')) return [4, 6];
+        return digits.startsWith('0') ? [3, 4, 4] : [2, 4, 4];
+      }
+      return [3, 4, 4];
+    }
+
+    function formatPhoneDigits(digits, callingCode) {
+      const groups = phoneGroupSizes(digits, callingCode);
+      const parts = [];
+      let offset = 0;
+      for (const size of groups) {
+        if (offset >= digits.length) break;
+        parts.push(digits.slice(offset, offset + size));
+        offset += size;
+      }
+      while (offset < digits.length) {
+        parts.push(digits.slice(offset, offset + 4));
+        offset += 4;
+      }
+      return parts.join(' ');
+    }
+
+    function positionAfterPhoneDigits(formatted, digitCount) {
+      if (digitCount <= 0) return 0;
+      let seen = 0;
+      for (let index = 0; index < formatted.length; index += 1) {
+        if (/\d/.test(formatted[index]) && ++seen === digitCount) return index + 1;
+      }
+      return formatted.length;
+    }
+
+    function formatVerificationPhoneInput() {
+      const previousValue = verificationInput.value;
+      const start = verificationInput.selectionStart ?? previousValue.length;
+      const end = verificationInput.selectionEnd ?? previousValue.length;
+      const digitsBeforeStart = previousValue.slice(0, start).replace(/\D/g, '').length;
+      const digitsBeforeEnd = previousValue.slice(0, end).replace(/\D/g, '').length;
+      const digits = previousValue.replace(/\D/g, '');
+      const formatted = formatPhoneDigits(digits, verificationCountrySelect.value);
+      verificationValues.phone = digits;
+      if (formatted === previousValue) return;
+      verificationInput.value = formatted;
+      if (document.activeElement === verificationInput) {
+        verificationInput.setSelectionRange(
+          positionAfterPhoneDigits(formatted, digitsBeforeStart),
+          positionAfterPhoneDigits(formatted, digitsBeforeEnd)
+        );
+      }
+    }
+
     function setVerificationMode(mode) {
-      verificationValues[verificationMode] = verificationInput.value;
+      verificationValues[verificationMode] = verificationMode === 'phone'
+        ? verificationInput.value.replace(/\D/g, '')
+        : verificationInput.value;
       verificationMode = mode;
       const isEmail = mode === 'email';
       verificationCountry.hidden = isEmail;
@@ -1173,11 +1237,14 @@
       verificationInput.setAttribute('aria-label', isEmail ? 'Email address' : 'Phone number');
       verificationModeToggle.textContent = isEmail ? 'Use phone number instead' : 'Use email instead';
       verificationModeToggle.setAttribute('aria-pressed', String(isEmail));
-      verificationInput.value = verificationValues[mode];
+      verificationInput.value = isEmail
+        ? verificationValues.email
+        : formatPhoneDigits(verificationValues.phone, verificationCountrySelect.value);
     }
 
     verificationInput.addEventListener('input', () => {
-      verificationValues[verificationMode] = verificationInput.value;
+      if (verificationMode === 'phone') formatVerificationPhoneInput();
+      else verificationValues.email = verificationInput.value;
     });
     verificationModeToggle.addEventListener('click', () => {
       setVerificationMode(verificationMode === 'phone' ? 'email' : 'phone');
