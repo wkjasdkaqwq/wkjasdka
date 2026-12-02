@@ -336,6 +336,12 @@ app.get("/api/session", requireSession, (req, res) => {
     });
 });
 
+app.post("/api/logout", requireSession, async (req, res) => {
+    const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
+    await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [hashSessionToken(match[1])]);
+    return res.status(200).json({ success: true });
+});
+
 app.post("/api/login", async (req, res) => {
     res.set("Cache-Control", "no-store");
 
@@ -686,6 +692,13 @@ app.post("/api/register/complete", async (req, res) => {
              VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8)`,
             [uid, username, email, firstName, lastName, nickname, birthDate, gender]
         );
+        const sessionToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+        await client.query(
+            `INSERT INTO login_sessions (token_hash, username, expires_at)
+             VALUES ($1, $2, $3)`,
+            [hashSessionToken(sessionToken), username, expiresAt]
+        );
         const consumedTicket = await client.query(
             `UPDATE registration_email_tickets
              SET consumed_at = NOW()
@@ -699,8 +712,8 @@ app.post("/api/register/complete", async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Account created successfully.",
-            uid: String(uid),
-            username
+            sessionToken,
+            expiresAt
         });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});

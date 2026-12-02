@@ -7,6 +7,7 @@ const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
   "/specialgo-register.html",
   "/specialgo-recovery.html",
+  "/specialgo-accountcentre.html",
 ]);
 
 function redirectToHttps(url) {
@@ -90,6 +91,7 @@ export default {
         "/": "/specialgo.html",
         "/register": "/specialgo-register.html",
         "/recovery": "/specialgo-recovery.html",
+        "/accountcentre": "/specialgo-accountcentre.html",
       };
       const assetPath =
         incoming.pathname.startsWith("/index/") ||

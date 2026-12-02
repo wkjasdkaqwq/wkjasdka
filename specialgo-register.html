@@ -218,7 +218,7 @@
     .next-button:disabled, .previous-button:disabled { cursor: default; pointer-events: none; transition: none; }
     .next-button:disabled { background: #9ca3af; color: #fff; box-shadow: none; }
     .previous-button:disabled { color: #9ca3af; }
-    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden], .verification-fields[hidden], .agreement-fields[hidden], .registration-success[hidden] { display: none !important; }
+    .name-fields[hidden], .date-fields[hidden], .gender-fields[hidden], .password-fields[hidden], .verification-fields[hidden], .agreement-fields[hidden] { display: none !important; }
     .date-fields {
       display: grid;
       grid-template-columns: max-content max-content max-content;
@@ -358,11 +358,10 @@
     .verification-status { min-height: 1.25em; margin: 10px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
     .verification-status.is-error { color: #b42318; }
     .verification-status.is-success { color: #218457; }
-    .agreement-fields, .registration-success { display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: .94rem; line-height: 1.65; }
-    .agreement-fields p, .registration-success p { margin: 0; }
+    .agreement-fields { display: flex; flex-direction: column; gap: 14px; color: var(--muted); font-size: .94rem; line-height: 1.65; }
+    .agreement-fields p { margin: 0; }
     .agreement-status { min-height: 1.25em; margin: 4px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
     .agreement-status.is-error { color: #b42318; }
-    .registration-success strong { color: var(--text); overflow-wrap: anywhere; }
     html.dark-mode .verification-status.is-error { color: #ff9384; }
     html.dark-mode .verification-status.is-success { color: #78d3a5; }
     html.dark-mode .agreement-status.is-error { color: #ff9384; }
@@ -616,12 +615,6 @@
             <p>Your verified email, name, date of birth, gender, and password will be used to create your SpecialGo account. Your password is stored as a secure hash.</p>
             <p class="agreement-status" id="agreementStatus" role="status" aria-live="polite" hidden></p>
           </div>
-          <div class="registration-success" id="registrationSuccess" role="status" aria-live="polite" hidden>
-            <p>Your SpecialGo account has been created.</p>
-            <p>Username: <strong id="createdUsername"></strong></p>
-            <p>UID: <strong id="createdUid"></strong></p>
-            <p>You can sign in with your username or verified email address.</p>
-          </div>
           <div class="register-actions">
             <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
             <button class="next-button" id="nextButton" type="button">Next</button>
@@ -684,9 +677,6 @@
     const verificationFields = document.getElementById('verificationFields');
     const agreementFields = document.getElementById('agreementFields');
     const agreementStatus = document.getElementById('agreementStatus');
-    const registrationSuccess = document.getElementById('registrationSuccess');
-    const createdUsername = document.getElementById('createdUsername');
-    const createdUid = document.getElementById('createdUid');
     const verificationInput = document.getElementById('verificationTarget');
     const verificationCountry = document.querySelector('.verification-country');
     const verificationCountrySelect = document.getElementById('verificationCountrySelect');
@@ -711,7 +701,6 @@
     let sentVerificationEmail = '';
     let registrationToken = '';
     let verifiedEmail = '';
-    let registrationCompleted = false;
     const verificationValues = { phone: '', email: '' };
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
@@ -1487,17 +1476,15 @@
       passwordFields.hidden = step !== 'password';
       verificationFields.hidden = step !== 'verification';
       agreementFields.hidden = step !== 'agreement';
-      registrationSuccess.hidden = step !== 'complete';
-      previousButton.hidden = step === 'name' || step === 'complete';
-      nextButton.textContent = step === 'agreement' ? 'I agree' : step === 'complete' ? 'Sign in' : 'Next';
+      previousButton.hidden = step === 'name';
+      nextButton.textContent = step === 'agreement' ? 'I agree' : 'Next';
       stepHeading.textContent = {
         name: 'Your name',
         'birth-date': 'Your date of birth',
         gender: 'Your gender',
         password: 'Set a password for your account',
         verification: 'Complete account verification',
-        agreement: 'Agree to the Terms and Agreements of Echo and its affiliated brands',
-        complete: 'Your account is ready'
+        agreement: 'Agree to the Terms and Agreements of Echo and its affiliated brands'
       }[step];
     }
 
@@ -1566,10 +1553,6 @@
     }
 
     async function completeRegistration() {
-      if (registrationCompleted) {
-        window.location.href = 'specialgo.html';
-        return;
-      }
       const email = verificationInput.value.trim().toLowerCase();
       if (!registrationToken || !verifiedEmail || verifiedEmail !== email) {
         setAgreementStatus('Your email verification is missing or has changed. Please verify your email again.', 'error');
@@ -1585,6 +1568,7 @@
       nextButton.disabled = true;
       nextButton.setAttribute('aria-busy', 'true');
       setAgreementStatus('Creating your account…');
+      let redirecting = false;
       try {
         const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/complete`, {
           method: 'POST',
@@ -1601,33 +1585,33 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || 'Unable to create your account right now.');
-        if (typeof result.username !== 'string' || !result.username || !/^\d+$/.test(String(result.uid))) {
-          throw new Error('The server did not return a valid account confirmation.');
+        if (typeof result.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(result.sessionToken)) {
+          throw new Error('The server did not return a valid sign-in session.');
         }
-
-        registrationCompleted = true;
-        createdUsername.textContent = result.username;
-        createdUid.textContent = String(result.uid);
+        try {
+          sessionStorage.setItem('wkjasdka-auth-session', result.sessionToken);
+        } catch (_) {
+          throw new Error('Your account was created, but this browser could not save the sign-in session. Please sign in manually.');
+        }
         registrationToken = '';
         verifiedEmail = '';
         sentVerificationEmail = '';
         passwordInput.value = '';
         setAgreementStatus('');
-        updateStepState('complete');
+        redirecting = true;
+        window.location.replace('specialgo-accountcentre.html');
       } catch (error) {
         const message = getRegistrationErrorMessage(error, 'Unable to create your account right now. Please try again later.');
         setAgreementStatus(message, 'error');
       } finally {
-        nextButton.disabled = false;
-        nextButton.removeAttribute('aria-busy');
+        if (!redirecting) {
+          nextButton.disabled = false;
+          nextButton.removeAttribute('aria-busy');
+        }
       }
     }
 
     nextButton.addEventListener('click', async () => {
-      if (currentStep === 'complete') {
-        window.location.href = 'specialgo.html';
-        return;
-      }
       if (currentStep === 'agreement') {
         await completeRegistration();
         return;

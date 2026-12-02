@@ -536,7 +536,9 @@
     const API_BASE = 'https://wkjasdka.onrender.com';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
+    const ACCOUNT_CENTRE_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'specialgo-accountcentre.html';
     const communityUrl = new URL('community.html', window.location.href).href;
+    const accountCentreUrl = new URL('specialgo-accountcentre.html', window.location.href).href;
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;
@@ -980,6 +982,9 @@
             const destination = new URL(communityUrl);
             destination.hash = `wkjasdka-session=${encodeURIComponent(result.sessionToken)}`;
             window.setTimeout(() => window.location.replace(destination.href), 450);
+          } else if (ACCOUNT_CENTRE_RETURN_REQUESTED) {
+            redirectScheduled = true;
+            window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
           }
         } else {
           showToast(response.status === 401
