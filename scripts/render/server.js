@@ -19,7 +19,9 @@ app.use(express.json({ limit: "10kb" }));
 app.use(cors({
     origin: [
         "https://wkjasdkaqwq.github.io",
-        "https://wkjasdka.net"
+        "https://wkjasdka.net",
+        "https://liuyanlin.wkjasdka.net",
+        "https://about.wkjasdka.net"
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
