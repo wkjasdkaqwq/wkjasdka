@@ -73,6 +73,22 @@ function normalizeRegistrationName(value) {
     return name;
 }
 
+function normalizeAccountUsername(value) {
+    if (typeof value !== "string") return "";
+    const username = value.trim().normalize("NFKC");
+    const length = Array.from(username).length;
+    if (length < 1 || length > 128 || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(username)) return "";
+    return username;
+}
+
+function normalizeAccountNickname(value) {
+    if (typeof value !== "string") return "";
+    const nickname = value.trim().replace(/\s+/gu, " ");
+    const length = Array.from(nickname).length;
+    if (!length || length > 161 || /[\x00-\x1f\x7f]/u.test(nickname)) return "";
+    return nickname;
+}
+
 function normalizeRegistrationBirthDate(value, timezoneOffsetMinutes) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
     const timezoneOffset = Number(timezoneOffsetMinutes);
@@ -430,6 +446,99 @@ app.post("/api/logout", requireSession, async (req, res) => {
     const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
     await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [hashSessionToken(match[1])]);
     return res.status(200).json({ success: true });
+});
+
+app.get("/api/account/profile", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT profile.uid, profile.username, profile.nickname
+             FROM account_profiles profile
+             WHERE profile.username = $1
+             LIMIT 1`,
+            [req.loginSession.username]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "Account profile not found." });
+        }
+        return res.status(200).json({
+            success: true,
+            uid: String(result.rows[0].uid),
+            username: result.rows[0].username,
+            nickname: result.rows[0].nickname
+        });
+    } catch (error) {
+        console.error("Account profile read failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your account profile right now." });
+    }
+});
+
+app.put("/api/account/profile", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = normalizeAccountUsername(req.body?.username);
+    const nickname = normalizeAccountNickname(req.body?.nickname);
+    if (!username || !nickname) {
+        return res.status(400).json({ success: false, message: "Enter a valid username and nickname." });
+    }
+
+    const currentUsername = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [
+            `account-profile:${currentUsername.toLowerCase()}`,
+            `account-username:${username.toLowerCase()}`
+        ]);
+        const current = await client.query(
+            `SELECT users.password_salt, users.password_hash
+             FROM login_users users
+             JOIN account_profiles profile ON profile.username = users.username
+             WHERE users.username = $1
+             FOR UPDATE OF users, profile`,
+            [currentUsername]
+        );
+        if (current.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "Account profile not found." });
+        }
+
+        let updatedUsername = currentUsername;
+        if (username.toLowerCase() !== currentUsername.toLowerCase()) {
+            await client.query(
+                `INSERT INTO login_users (username, password_salt, password_hash)
+                 VALUES ($1, $2, $3)`,
+                [username, current.rows[0].password_salt, current.rows[0].password_hash]
+            );
+            await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [username, currentUsername]);
+            await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [username, currentUsername]);
+            await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
+            updatedUsername = username;
+        }
+
+        const updatedProfile = await client.query(
+            `UPDATE account_profiles
+             SET nickname = $1
+             WHERE username = $2
+             RETURNING uid, username, nickname`,
+            [nickname, updatedUsername]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({
+            success: true,
+            uid: String(updatedProfile.rows[0].uid),
+            username: updatedProfile.rows[0].username,
+            nickname: updatedProfile.rows[0].nickname
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (error.code === "23505") {
+            return res.status(409).json({ success: false, message: "That username is already in use." });
+        }
+        console.error("Account profile update failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to save your account profile right now." });
+    } finally {
+        if (client) client.release();
+    }
 });
 
 app.post("/api/login", async (req, res) => {
