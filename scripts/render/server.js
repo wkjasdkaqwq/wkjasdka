@@ -699,6 +699,61 @@ app.post("/api/register/complete", async (req, res) => {
     }
 });
 
+let temporaryTestDatabasePurgeUsed = false;
+app.post("/api/admin/temporary-test-database-purge", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const expectedToken = process.env.TEMP_TEST_DATABASE_PURGE_TOKEN || "";
+    const authorization = req.get("Authorization") || "";
+    const tokenMatch = authorization.match(/^Bearer ([a-f0-9]{64})$/i);
+    if (!expectedToken || !tokenMatch || !safeHexEqual(expectedToken, tokenMatch[1])) {
+        return res.status(404).json({ success: false, message: "Not found." });
+    }
+    if (temporaryTestDatabasePurgeUsed) {
+        return res.status(410).json({ success: false, message: "This one-time maintenance operation has already run." });
+    }
+    if (req.body?.confirmation !== "CLEAR_ALL_TEST_DATABASE_DATA") {
+        return res.status(400).json({ success: false, message: "Explicit maintenance confirmation is required." });
+    }
+
+    let client;
+    try {
+        await ensureDatabaseInitialized();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await client.query(`
+            TRUNCATE TABLE
+                account_profiles,
+                login_sessions,
+                login_users,
+                registration_email_challenges,
+                registration_email_send_events,
+                registration_email_tickets
+            RESTART IDENTITY CASCADE
+        `);
+        await client.query("COMMIT");
+        temporaryTestDatabasePurgeUsed = true;
+        process.env.TEMP_TEST_DATABASE_PURGE_TOKEN = "";
+        return res.status(200).json({
+            success: true,
+            message: "All test data was cleared; database schema and resource were preserved.",
+            clearedTables: [
+                "account_profiles",
+                "login_sessions",
+                "login_users",
+                "registration_email_challenges",
+                "registration_email_send_events",
+                "registration_email_tickets"
+            ]
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Temporary test-data purge failed:", error.message);
+        return res.status(503).json({ success: false, message: "The test database could not be cleared." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 const PORT = process.env.PORT || 10000;
 app.get("/api/community-page", requireSession, async (req, res) => {
     res.set("Cache-Control", "no-store");
