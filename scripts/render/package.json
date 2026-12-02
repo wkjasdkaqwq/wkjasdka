@@ -5,6 +5,7 @@
   "description": "Backend API for wkjasdka",
   "main": "server.js",
   "scripts": {
+    "test": "node --test",
     "start": "node server.js"
   },
   "dependencies": {

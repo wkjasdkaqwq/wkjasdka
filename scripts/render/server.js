@@ -5,6 +5,21 @@ const cors = require("cors");
 const { Pool } = require("pg");
 const crypto = require("crypto");
 const { promisify } = require("util");
+const {
+    COMMUNITY_ORIGIN,
+    COMMUNITY_URL,
+    COMMUNITY_SSO_CALLBACK_URL,
+    COMMUNITY_SSO_CLIENT_ID,
+    COMMUNITY_SSO_STATE_COOKIE,
+    COMMUNITY_SSO_VERIFIER_COOKIE,
+    COMMUNITY_SESSION_COOKIE,
+    COMMUNITY_SSO_CODE_TTL_MS,
+    COMMUNITY_SESSION_TTL_MS,
+    COMMUNITY_SSO_CALLBACK_PATH,
+    s256Challenge,
+    safeStringEqual,
+    getRequestCookie
+} = require("./community-sso");
 
 const app = express();
 const pool = new Pool({
@@ -185,14 +200,8 @@ function clearSessionCookie(res) {
 }
 
 function getSessionCookieToken(req) {
-    const cookieHeader = req.get("Cookie") || "";
-    for (const part of cookieHeader.split(";")) {
-        const separator = part.indexOf("=");
-        if (separator < 0 || part.slice(0, separator).trim() !== SESSION_COOKIE_NAME) continue;
-        const value = part.slice(separator + 1).trim();
-        return /^[a-f0-9]{64}$/i.test(value) ? value : "";
-    }
-    return "";
+    const value = getRequestCookie(req, SESSION_COOKIE_NAME);
+    return /^[a-f0-9]{64}$/i.test(value) ? value : "";
 }
 
 async function requireSession(req, res, next) {
@@ -254,6 +263,68 @@ async function requireSession(req, res, next) {
     }
 }
 
+function setCommunitySessionCookie(res, token, expiresAt) {
+    const maxAge = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+    res.cookie(COMMUNITY_SESSION_COOKIE, token, {
+        path: "/",
+        maxAge,
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+    });
+}
+
+function clearCommunityCookies(res) {
+    const commonOptions = { path: COMMUNITY_SSO_CALLBACK_PATH, httpOnly: true, secure: true, sameSite: "lax" };
+    res.clearCookie(COMMUNITY_SSO_STATE_COOKIE, commonOptions);
+    res.clearCookie(COMMUNITY_SSO_VERIFIER_COOKIE, commonOptions);
+}
+
+function clearCommunitySessionCookie(res) {
+    res.clearCookie(COMMUNITY_SESSION_COOKIE, {
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+    });
+}
+
+async function requireCommunitySession(req, res, next) {
+    res.set("Cache-Control", "no-store");
+    const token = getRequestCookie(req, COMMUNITY_SESSION_COOKIE);
+    const unsafeMethod = !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+    if (unsafeMethod && req.get("Origin") !== COMMUNITY_ORIGIN) {
+        return res.status(403).json({ success: false, message: "Request origin is not allowed." });
+    }
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+        clearCommunitySessionCookie(res);
+        return res.status(401).json({ success: false, message: "Unauthenticated" });
+    }
+    try {
+        await ensureDatabaseInitialized();
+        const result = await pool.query(
+            `SELECT u.username, community.expires_at, community.token_hash
+             FROM community_sessions community
+             JOIN login_users u ON u.username = community.username
+             JOIN login_sessions source ON source.token_hash = community.source_session_hash
+             WHERE community.token_hash = $1
+               AND community.expires_at > NOW()
+               AND source.expires_at > NOW()
+             LIMIT 1`,
+            [hashSessionToken(token)]
+        );
+        if (result.rowCount !== 1) {
+            clearCommunitySessionCookie(res);
+            return res.status(401).json({ success: false, message: "Unauthenticated" });
+        }
+        req.communitySession = result.rows[0];
+        return next();
+    } catch (error) {
+        console.error("Community session validation failed:", error.message);
+        return res.status(503).json({ success: false, message: "Community authentication is temporarily unavailable." });
+    }
+}
+
 async function initializeDatabase() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS login_users (
@@ -291,6 +362,38 @@ async function initializeDatabase() {
             expires_at TIMESTAMPTZ NOT NULL,
             consumed_at TIMESTAMPTZ
         )
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_sso_codes (
+            code_hash TEXT PRIMARY KEY,
+            state_hash TEXT NOT NULL,
+            code_challenge TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            redirect_uri TEXT NOT NULL,
+            source_session_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL,
+            consumed_at TIMESTAMPTZ
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_sso_codes_expires_at_idx
+        ON community_sso_codes (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_sessions (
+            token_hash TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            source_session_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_sessions_expires_at_idx
+        ON community_sessions (expires_at)
     `);
 
     await pool.query(`
@@ -426,6 +529,148 @@ app.get("/api/session", requireSession, (req, res) => {
         username: req.loginSession.username,
         expiresAt: req.loginSession.expires_at
     });
+});
+
+app.get("/api/sso/community/authorize", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
+    const { client_id: clientId, redirect_uri: redirectUri, state, code_challenge: codeChallenge,
+        code_challenge_method: codeChallengeMethod } = req.query;
+    if (clientId !== COMMUNITY_SSO_CLIENT_ID || redirectUri !== COMMUNITY_SSO_CALLBACK_URL
+        || typeof state !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(state)
+        || typeof codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)
+        || codeChallengeMethod !== "S256") {
+        return res.status(400).json({ success: false, message: "Invalid Community sign-in request." });
+    }
+
+    const sourceToken = getSessionCookieToken(req);
+    if (!sourceToken) {
+        const loginUrl = new URL("https://specialgo.net/specialgo.html");
+        loginUrl.searchParams.set("next", "wkjasdka-community");
+        clearSessionCookie(res);
+        return res.redirect(302, loginUrl.toString());
+    }
+
+    try {
+        await ensureDatabaseInitialized();
+        const source = await pool.query(
+            `SELECT sessions.token_hash, sessions.username, sessions.expires_at
+             FROM login_sessions sessions
+             JOIN login_users users ON users.username = sessions.username
+             WHERE sessions.token_hash = $1 AND sessions.expires_at > NOW()
+             LIMIT 1`,
+            [hashSessionToken(sourceToken)]
+        );
+        if (source.rowCount !== 1) {
+            const loginUrl = new URL("https://specialgo.net/specialgo.html");
+            loginUrl.searchParams.set("next", "wkjasdka-community");
+            clearSessionCookie(res);
+            return res.redirect(302, loginUrl.toString());
+        }
+
+        await pool.query("DELETE FROM community_sso_codes WHERE expires_at <= NOW() OR consumed_at IS NOT NULL");
+        const authorizationCode = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + COMMUNITY_SSO_CODE_TTL_MS).toISOString();
+        await pool.query(
+            `INSERT INTO community_sso_codes
+                (code_hash, state_hash, code_challenge, client_id, redirect_uri, source_session_hash, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [hashSessionToken(authorizationCode), hashSessionToken(state), codeChallenge,
+                COMMUNITY_SSO_CLIENT_ID, COMMUNITY_SSO_CALLBACK_URL, source.rows[0].token_hash, expiresAt]
+        );
+        const callback = new URL(COMMUNITY_SSO_CALLBACK_URL);
+        callback.searchParams.set("code", authorizationCode);
+        callback.searchParams.set("state", state);
+        return res.redirect(302, callback.toString());
+    } catch (error) {
+        console.error("Community SSO authorization failed:", error.message);
+        return res.status(503).json({ success: false, message: "Community sign-in is temporarily unavailable." });
+    }
+});
+
+app.get("/api/sso/community/callback", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Pragma", "no-cache");
+    res.set("Referrer-Policy", "no-referrer");
+    const reject = (status = 401) => {
+        clearCommunityCookies(res);
+        return res.status(status).json({ success: false, message: "The Community sign-in link is invalid or has expired. Please try again." });
+    };
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+    const stateCookie = getRequestCookie(req, COMMUNITY_SSO_STATE_COOKIE);
+    const verifier = getRequestCookie(req, COMMUNITY_SSO_VERIFIER_COOKIE);
+    if (!/^[a-f0-9]{64}$/i.test(code) || !/^[A-Za-z0-9_-]{43}$/.test(state)
+        || !/^[A-Za-z0-9_-]{43}$/.test(verifier) || !safeStringEqual(state, stateCookie)) {
+        return reject(400);
+    }
+
+    let client;
+    try {
+        await ensureDatabaseInitialized();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const authorization = await client.query(
+            `SELECT codes.code_hash, codes.state_hash, codes.code_challenge,
+                    codes.client_id, codes.redirect_uri, codes.source_session_hash,
+                    source.username, source.expires_at AS source_expires_at
+             FROM community_sso_codes codes
+             JOIN login_sessions source ON source.token_hash = codes.source_session_hash
+             WHERE codes.code_hash = $1
+               AND codes.state_hash = $2
+               AND codes.client_id = $3
+               AND codes.redirect_uri = $4
+               AND codes.expires_at > NOW()
+               AND codes.consumed_at IS NULL
+               AND source.expires_at > NOW()
+             LIMIT 1
+             FOR UPDATE OF codes, source`,
+            [hashSessionToken(code), hashSessionToken(state), COMMUNITY_SSO_CLIENT_ID, COMMUNITY_SSO_CALLBACK_URL]
+        );
+        if (authorization.rowCount !== 1
+            || !safeStringEqual(authorization.rows[0].code_challenge, s256Challenge(verifier))) {
+            await client.query("ROLLBACK");
+            client.release();
+            client = null;
+            return reject();
+        }
+
+        const consumed = await client.query(
+            `UPDATE community_sso_codes
+             SET consumed_at = NOW()
+             WHERE code_hash = $1 AND consumed_at IS NULL AND expires_at > NOW()
+             RETURNING code_hash`,
+            [hashSessionToken(code)]
+        );
+        if (consumed.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            client.release();
+            client = null;
+            return reject();
+        }
+
+        const communityToken = crypto.randomBytes(32).toString("hex");
+        const communityExpiresAt = new Date(authorization.rows[0].source_expires_at).toISOString();
+        await client.query(
+            `INSERT INTO community_sessions (token_hash, username, source_session_hash, expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [hashSessionToken(communityToken), authorization.rows[0].username,
+                authorization.rows[0].source_session_hash, communityExpiresAt]
+        );
+        await client.query("COMMIT");
+        client.release();
+        client = null;
+
+        setCommunitySessionCookie(res, communityToken, communityExpiresAt);
+        clearCommunityCookies(res);
+        return res.redirect(303, COMMUNITY_URL);
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Community SSO code exchange failed:", error.message);
+        return res.status(503).json({ success: false, message: "Community sign-in is temporarily unavailable." });
+    } finally {
+        if (client) client.release();
+    }
 });
 
 app.post("/api/session/handoff", requireSession, async (req, res) => {
@@ -999,6 +1244,26 @@ app.post("/api/register/complete", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 10000;
+app.get("/api/community/session", requireCommunitySession, (req, res) => {
+    return res.status(200).json({
+        success: true,
+        username: req.communitySession.username,
+        expiresAt: req.communitySession.expires_at
+    });
+});
+
+app.get("/api/community/community-page", requireCommunitySession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const pagePath = path.resolve(__dirname, "_protected/community.html");
+        const html = await fs.readFile(pagePath, "utf8");
+        return res.status(200).type("html").send(html);
+    } catch (error) {
+        console.error("Protected community page could not be read:", error.message);
+        return res.status(503).json({ success: false, message: "Community page is temporarily unavailable." });
+    }
+});
+
 app.get("/api/community-page", requireSession, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {

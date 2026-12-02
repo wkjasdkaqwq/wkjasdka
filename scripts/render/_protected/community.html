@@ -6,9 +6,8 @@
     <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
     <script>
         (function () {
-            const apiUrl = 'https://specialgo.net/api/session';
-            const loginUrl = new URL('/specialgo.html', document.baseURI);
-            loginUrl.searchParams.set('next', 'community.html');
+            const apiUrl = '/community-api/session';
+            const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
             const sessionSyncStorageKey = 'specialgo-auth-session-sync';
             let expiryTimer = 0;
             let sessionSyncChannel = null;
@@ -16,9 +15,9 @@
                 if ('BroadcastChannel' in window) sessionSyncChannel = new BroadcastChannel('specialgo-auth-session');
             } catch (_) {}
 
-            function redirectToLogin() {
+            function redirectToSso() {
                 const destination = window.top !== window.self ? window.top : window;
-                destination.location.replace(loginUrl.href);
+                destination.location.replace(ssoStartUrl.href);
             }
 
             let pendingCheck = null;
@@ -36,7 +35,7 @@
                         throw new Error('Session is not valid.');
                     }
                     window.clearTimeout(expiryTimer);
-                    expiryTimer = window.setTimeout(redirectToLogin, expiresAt - Date.now());
+                    expiryTimer = window.setTimeout(redirectToSso, expiresAt - Date.now());
                     document.documentElement.classList.remove('community-auth-pending');
                 }).finally(() => {
                     pendingCheck = null;
@@ -45,15 +44,15 @@
             }
 
             window.communityAuthReady = validateSession();
-            window.communityAuthReady.catch(redirectToLogin);
+            window.communityAuthReady.catch(redirectToSso);
             window.addEventListener('pageshow', event => {
                 if (!event.persisted) return;
                 document.documentElement.classList.add('community-auth-pending');
-                validateSession().catch(redirectToLogin);
+                validateSession().catch(redirectToSso);
             });
             function recheckVisibleSession() {
                 if (document.visibilityState === 'hidden') return;
-                validateSession().catch(redirectToLogin);
+                validateSession().catch(redirectToSso);
             }
             window.setInterval(recheckVisibleSession, 10000);
             window.addEventListener('focus', recheckVisibleSession);
@@ -6127,16 +6126,15 @@
                 if (softRefreshInProgress) return;
                 softRefreshInProgress = true;
                 try {
-                    const pageUrl = 'https://specialgo.net/api/community-page';
+                    const pageUrl = '/community-api/community-page';
                     const response = await fetch(pageUrl, {
                         cache: 'no-store',
                         credentials: 'include'
                     });
                     if (response.status === 401) {
-                        const loginUrl = new URL('specialgo.html', document.baseURI);
-                        loginUrl.searchParams.set('next', 'community.html');
+                        const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
                         const destination = window.top !== window.self ? window.top : window;
-                        destination.location.replace(loginUrl.href);
+                        destination.location.replace(ssoStartUrl.href);
                         return;
                     }
                     if (!response.ok) throw new Error(`Soft refresh request failed: ${response.status}`);

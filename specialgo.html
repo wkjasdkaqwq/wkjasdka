@@ -544,8 +544,9 @@
       try { sessionSyncChannel?.postMessage('session-changed'); } catch (_) {}
       try { localStorage.setItem(SESSION_SYNC_STORAGE_KEY, String(Date.now())); } catch (_) {}
     }
-    const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
-    const communityUrl = new URL('community.html', window.location.href).href;
+    const requestedDestination = new URLSearchParams(window.location.search).get('next');
+    const COMMUNITY_RETURN_REQUESTED = requestedDestination === 'community.html' || requestedDestination === 'wkjasdka-community';
+    const communityUrl = 'https://liuyanlin.wkjasdka.net/community.html';
     const accountCentreUrl = 'https://account.specialgo.net/';
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;

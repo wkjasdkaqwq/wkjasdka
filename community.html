@@ -58,16 +58,11 @@
   </div>
   <script>
     (function () {
-      const storageKey = 'wkjasdka-auth-session';
-      const pageUrl = 'https://specialgo.net/api/community-page';
-      const loginUrl = new URL('specialgo.html', window.location.href);
-      loginUrl.searchParams.set('next', 'community.html');
-      let legacyToken = '';
-      try { legacyToken = sessionStorage.getItem(storageKey) || ''; } catch (_) {}
-      const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
+      const pageUrl = '/community-api/community-page';
+      const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
 
-      function redirectToLogin() {
-        window.location.replace(loginUrl.href);
+      function redirectToSso() {
+        window.location.replace(ssoStartUrl.href);
       }
 
       const progress = document.getElementById('sessionProgress');
@@ -81,18 +76,14 @@
 
       fetch(pageUrl, {
         method: 'GET',
-        headers,
         credentials: 'include',
         cache: 'no-store'
       }).then(async response => {
         if (response.status === 401) {
-          try { sessionStorage.removeItem(storageKey); } catch (_) {}
-          throw new Error('The server did not authorize this session.');
+          redirectToSso();
+          return;
         }
         if (!response.ok) throw new Error('The server did not authorize this session.');
-        if (legacyToken) {
-          try { sessionStorage.removeItem(storageKey); } catch (_) {}
-        }
         const html = await response.text();
         if (!html.includes('<html') || !html.includes('id="mainContent"')) {
           throw new Error('The protected community page response was invalid.');
@@ -156,7 +147,7 @@
         syncProtectedProgress();
       }).catch(() => {
         window.clearInterval(authProgressTimer);
-        redirectToLogin();
+        redirectToSso();
       });
     })();
   </script>

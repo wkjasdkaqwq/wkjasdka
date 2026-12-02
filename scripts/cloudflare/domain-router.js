@@ -5,6 +5,8 @@ const SPECIALGO_HOST = "specialgo.net";
 const ACCOUNT_HOST = "account.specialgo.net";
 const API_HOST = "wkjasdka.onrender.com";
 const SPECIALGO_PROXY_HEADER = "X-Specialgo-Origin-Proxy";
+const COMMUNITY_ORIGIN = `https://${MAIN_HOST}`;
+const COMMUNITY_CALLBACK_PATH = "/community/sso/callback";
 const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
   "/specialgo-register.html",
@@ -16,6 +18,17 @@ function redirectToHttps(url) {
   secure.protocol = "https:";
   secure.port = "";
   return Response.redirect(secure.toString(), 301);
+}
+
+function randomBase64Url() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createS256Challenge(verifier) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 export default {
@@ -52,6 +65,56 @@ export default {
         destination.hostname = SPECIALGO_HOST;
         destination.port = "";
         return Response.redirect(destination.toString(), 301);
+      }
+
+      if (incoming.pathname === "/community/sso/start") {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const state = randomBase64Url();
+        const verifier = randomBase64Url();
+        const challenge = await createS256Challenge(verifier);
+        const destination = new URL("https://specialgo.net/api/sso/community/authorize");
+        destination.searchParams.set("client_id", "wkjasdka-community");
+        destination.searchParams.set("redirect_uri", `${COMMUNITY_ORIGIN}${COMMUNITY_CALLBACK_PATH}`);
+        destination.searchParams.set("state", state);
+        destination.searchParams.set("code_challenge", challenge);
+        destination.searchParams.set("code_challenge_method", "S256");
+        const headers = new Headers({
+          Location: destination.toString(),
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+        });
+        headers.append("Set-Cookie", `wkjasdka_community_sso_state=${state}; Path=${COMMUNITY_CALLBACK_PATH}; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        headers.append("Set-Cookie", `wkjasdka_community_sso_verifier=${verifier}; Path=${COMMUNITY_CALLBACK_PATH}; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        return new Response(null, { status: 302, headers });
+      }
+
+      if (incoming.pathname === COMMUNITY_CALLBACK_PATH) {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const upstream = new URL(`https://${API_HOST}/api/sso/community/callback`);
+        upstream.search = incoming.search;
+        const headers = new Headers(request.headers);
+        headers.set("Cache-Control", "no-store");
+        return fetch(new Request(upstream.toString(), {
+          method: "GET",
+          headers,
+          redirect: "manual",
+        }));
+      }
+
+      if (incoming.pathname.startsWith("/community-api/")) {
+        const upstream = new URL(`https://${API_HOST}/api/community${incoming.pathname.slice("/community-api".length)}`);
+        upstream.search = incoming.search;
+        return fetch(new Request(upstream.toString(), request));
       }
 
       const upstream = new URL(incoming.href);
@@ -105,6 +168,23 @@ export default {
     if (incoming.hostname === SPECIALGO_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
+      if (incoming.pathname === "/api/sso/community/authorize") {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const upstream = new URL(incoming.href);
+        upstream.hostname = API_HOST;
+        upstream.port = "";
+        return fetch(new Request(upstream.toString(), {
+          method: "GET",
+          headers: new Headers(request.headers),
+          redirect: "manual",
+        }));
+      }
+
       if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/")) {
         const upstream = new URL(incoming.href);
         upstream.hostname = API_HOST;
@@ -126,16 +206,10 @@ export default {
       }
 
       if (incoming.pathname === "/community.html") {
-        const upstream = new URL(incoming.href);
-        upstream.hostname = MAIN_HOST;
-        upstream.port = "";
-        const headers = new Headers(request.headers);
-        headers.set(SPECIALGO_PROXY_HEADER, "1");
-        return fetch(new Request(upstream.toString(), {
-          method: request.method,
-          headers,
-          redirect: "manual",
-        }));
+        const destination = new URL(incoming.href);
+        destination.hostname = MAIN_HOST;
+        destination.port = "";
+        return Response.redirect(destination.toString(), 301);
       }
 
       if (
