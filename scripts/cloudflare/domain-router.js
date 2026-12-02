@@ -8,7 +8,6 @@ const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
   "/specialgo-register.html",
   "/specialgo-recovery.html",
-  "/specialgo-accountcentre.html",
 ]);
 
 function redirectToHttps(url) {
@@ -126,8 +125,7 @@ export default {
 
       if (
         incoming.pathname === "/accountcentre" ||
-        incoming.pathname === "/specialgo-accountcentre" ||
-        incoming.pathname === "/specialgo-accountcentre.html"
+        incoming.pathname === "/specialgo-accountcentre"
       ) {
         const destination = new URL(incoming.href);
         destination.hostname = ACCOUNT_HOST;
