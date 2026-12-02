@@ -13,7 +13,8 @@ const pool = new Pool({
 const scryptAsync = promisify(crypto.scrypt);
 const PASSWORD_KEY_LENGTH = 64;
 
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 64 * 24 * 60 * 60 * 1000;
+const SESSION_COOKIE_NAME = "specialgo_session";
 const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
@@ -148,7 +149,8 @@ app.use(cors({
         "https://account.specialgo.net"
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"]
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
 }));
 
 async function createPasswordHash(password) {
@@ -161,29 +163,83 @@ function hashSessionToken(token) {
     return crypto.createHash("sha256").update(token, "utf8").digest("hex");
 }
 
+function setSessionCookie(res, token) {
+    res.cookie(SESSION_COOKIE_NAME, token, {
+        domain: ".specialgo.net",
+        path: "/",
+        maxAge: SESSION_TTL_MS,
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+    });
+}
+
+function clearSessionCookie(res) {
+    res.clearCookie(SESSION_COOKIE_NAME, {
+        domain: ".specialgo.net",
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+    });
+}
+
+function getSessionCookieToken(req) {
+    const cookieHeader = req.get("Cookie") || "";
+    for (const part of cookieHeader.split(";")) {
+        const separator = part.indexOf("=");
+        if (separator < 0 || part.slice(0, separator).trim() !== SESSION_COOKIE_NAME) continue;
+        const value = part.slice(separator + 1).trim();
+        return /^[a-f0-9]{64}$/i.test(value) ? value : "";
+    }
+    return "";
+}
+
 async function requireSession(req, res, next) {
     res.set("Cache-Control", "no-store");
-    const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
-    if (!match) {
+    const bearerMatch = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
+    const candidates = [
+        { token: getSessionCookieToken(req), source: "cookie" },
+        { token: bearerMatch?.[1] || "", source: "bearer" }
+    ].filter(candidate => candidate.token);
+
+    if (!candidates.length) {
+        clearSessionCookie(res);
         return res.status(401).json({ success: false, message: "Unauthenticated" });
     }
-
     try {
         await ensureDatabaseInitialized();
-        const result = await pool.query(
-            `SELECT u.username, s.expires_at
-             FROM login_sessions s
-             JOIN login_users u ON u.username = s.username
-             WHERE s.token_hash = $1 AND s.expires_at > NOW()
-             LIMIT 1`,
-            [hashSessionToken(match[1])]
-        );
-        if (result.rowCount !== 1) {
-            return res.status(401).json({ success: false, message: "Unauthenticated" });
+        for (const candidate of candidates) {
+            const tokenHash = hashSessionToken(candidate.token);
+            const result = await pool.query(
+                `SELECT u.username, s.expires_at, s.token_hash
+                 FROM login_sessions s
+                 JOIN login_users u ON u.username = s.username
+                 WHERE s.token_hash = $1 AND s.expires_at > NOW()
+                 LIMIT 1`,
+                [tokenHash]
+            );
+            if (result.rowCount !== 1) continue;
+
+            req.loginSession = result.rows[0];
+            if (candidate.source === "bearer") {
+                const migratedExpiry = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+                const migrated = await pool.query(
+                    `UPDATE login_sessions
+                     SET expires_at = $2
+                     WHERE token_hash = $1 AND expires_at > NOW()
+                     RETURNING expires_at`,
+                    [tokenHash, migratedExpiry]
+                );
+                if (migrated.rowCount !== 1) continue;
+                req.loginSession.expires_at = migrated.rows[0].expires_at;
+                setSessionCookie(res, candidate.token);
+            }
+            return next();
         }
 
-        req.loginSession = result.rows[0];
-        return next();
+        clearSessionCookie(res);
+        return res.status(401).json({ success: false, message: "Unauthenticated" });
     } catch (error) {
         console.error("Session validation failed:", error.message);
         return res.status(503).json({ success: false, message: "登录服务暂时不可用，请稍后重试。" });
@@ -365,7 +421,6 @@ app.get("/api/session", requireSession, (req, res) => {
 });
 
 app.post("/api/session/handoff", requireSession, async (req, res) => {
-    const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
     const handoffCode = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + SESSION_HANDOFF_TTL_MS).toISOString();
     try {
@@ -376,7 +431,7 @@ app.post("/api/session/handoff", requireSession, async (req, res) => {
              FROM login_sessions
              WHERE token_hash = $2 AND expires_at > NOW()
              RETURNING handoff_token_hash`,
-            [hashSessionToken(handoffCode), hashSessionToken(match[1]), expiresAt]
+            [hashSessionToken(handoffCode), req.loginSession.token_hash, expiresAt]
         );
         if (result.rowCount !== 1) return res.status(401).json({ success: false, message: "Unauthenticated" });
         return res.status(201).json({ success: true, handoffCode, expiresAt });
@@ -432,6 +487,7 @@ app.post("/api/session/exchange", async (req, res) => {
             [hashSessionToken(sessionToken), handoff.rows[0].username, expiresAt]
         );
         await client.query("COMMIT");
+        setSessionCookie(res, sessionToken);
         return res.status(201).json({ success: true, sessionToken, expiresAt });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
@@ -443,8 +499,8 @@ app.post("/api/session/exchange", async (req, res) => {
 });
 
 app.post("/api/logout", requireSession, async (req, res) => {
-    const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
-    await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [hashSessionToken(match[1])]);
+    await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [req.loginSession.token_hash]);
+    clearSessionCookie(res);
     return res.status(200).json({ success: true });
 });
 
@@ -581,10 +637,10 @@ app.post("/api/login", async (req, res) => {
             [hashSessionToken(sessionToken), result.rows[0].username, expiresAt]
         );
 
+        setSessionCookie(res, sessionToken);
         return res.status(200).json({
             success: true,
             message: "Login success",
-            sessionToken,
             expiresAt
         });
     } catch (error) {
@@ -915,6 +971,7 @@ app.post("/api/register/complete", async (req, res) => {
         if (consumedTicket.rowCount !== 1) throw new Error("Registration ticket expired while the account was being created.");
 
         await client.query("COMMIT");
+        setSessionCookie(res, sessionToken);
         return res.status(201).json({
             success: true,
             message: "Account created successfully.",

@@ -694,7 +694,8 @@
     const toastTemplate = document.getElementById('toastTemplate');
     const toastStackCount = document.getElementById('toastStackCount');
     const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
-    const REGISTRATION_API_BASE_URL = 'https://wkjasdka.onrender.com';
+    const REGISTRATION_API_BASE_URL = 'https://specialgo.net';
+    const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     let currentStep = 'name';
     let isStepTransitioning = false;
     let verificationMode = 'phone';
@@ -1444,6 +1445,7 @@
         const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/send-code`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({ email })
         });
         const result = await response.json().catch(() => ({}));
@@ -1573,6 +1575,7 @@
         const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/complete`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             registrationToken,
             firstName: document.getElementById('firstName').value,
@@ -1585,18 +1588,13 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || 'Unable to create your account right now.');
-        if (typeof result.handoffCode !== 'string' || !/^[a-f0-9]{64}$/i.test(result.handoffCode)) {
-          throw new Error('The server did not return a valid account sign-in handoff.');
-        }
         registrationToken = '';
         verifiedEmail = '';
         sentVerificationEmail = '';
         passwordInput.value = '';
         setAgreementStatus('');
         redirecting = true;
-        const accountCentreUrl = new URL('https://account.specialgo.net/');
-        accountCentreUrl.hash = `handoff=${encodeURIComponent(result.handoffCode)}`;
-        window.location.replace(accountCentreUrl.href);
+        window.location.replace('https://account.specialgo.net/');
       } catch (error) {
         const message = getRegistrationErrorMessage(error, 'Unable to create your account right now. Please try again later.');
         setAgreementStatus(message, 'error');
@@ -1669,6 +1667,7 @@
             const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/verify-code`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
               body: JSON.stringify({ email, code })
             });
             const result = await response.json().catch(() => ({}));
@@ -1709,9 +1708,32 @@
         verification: 'password',
         agreement: 'verification'
       }[currentStep];
-      if (previousStep) transitionToStep(previousStep, 1);
-    });
-  </script>
+        if (previousStep) transitionToStep(previousStep, 1);
+      });
+
+      async function redirectIfAlreadySignedIn() {
+        let legacyToken = '';
+        try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
+        const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
+        try {
+          const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/session`, {
+            method: 'GET',
+            headers,
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.ok) {
+            window.location.replace('https://account.specialgo.net/');
+            return;
+          }
+          if (response.status === 401 && legacyToken) {
+            try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
+          }
+        } catch (_) {}
+      }
+
+      redirectIfAlreadySignedIn();
+    </script>
   <script src="./scripts/registration-country-picker.js"></script>
 </body>
 </html>

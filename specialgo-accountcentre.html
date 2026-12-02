@@ -363,7 +363,7 @@
   </main>
   <script>
     (() => {
-      const API_BASE = 'https://wkjasdka.onrender.com';
+      const API_BASE = 'https://specialgo.net';
       const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
       const ACCOUNT_CENTRE_PATH = 'accountcentre';
       const welcomeCard = document.getElementById('welcomeCard');
@@ -410,7 +410,6 @@
       }
 
       async function loadAccount() {
-        let sessionToken = '';
         const handoffCode = takeHandoffCode();
         try {
           if (handoffCode) {
@@ -422,6 +421,7 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ handoffCode }),
+              credentials: 'include',
               cache: 'no-store'
             });
             const exchange = await exchangeResponse.json().catch(() => ({}));
@@ -430,27 +430,23 @@
               window.location.replace(getLoginUrl());
               return;
             }
-            if (!exchangeResponse.ok || typeof exchange.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(exchange.sessionToken)) {
+            if (!exchangeResponse.ok) {
               throw new Error(exchange.message || 'Unable to complete your sign-in. Please try again.');
             }
-            sessionToken = exchange.sessionToken;
-            sessionStorage.setItem(SESSION_STORAGE_KEY, sessionToken);
-          } else {
-            sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
           }
-        } catch (_) {
-          setStatus('This browser could not access your sign-in session. Please enable session storage and sign in again.', 'error');
-          return;
-        }
-        if (!/^[a-f0-9]{64}$/i.test(sessionToken)) {
-          window.location.replace(getLoginUrl());
+        } catch (error) {
+          setStatus(error.message || 'Unable to complete your sign-in. Please try again.', 'error');
           return;
         }
 
         try {
+          let legacyToken = '';
+          try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
+          const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
           const response = await fetch(`${API_BASE}/api/account/profile`, {
             method: 'GET',
-            headers: { Authorization: `Bearer ${sessionToken}` },
+            headers,
+            credentials: 'include',
             cache: 'no-store'
           });
           const result = await response.json().catch(() => ({}));
@@ -462,6 +458,7 @@
           if (!response.ok || typeof result.username !== 'string' || !result.username || typeof result.nickname !== 'string') {
             throw new Error(result.message || 'We could not load your account profile. Please try again.');
           }
+          clearSession();
           accountUsername.textContent = result.username;
           profileUsername.value = result.username;
           profileNickname.value = result.nickname;
@@ -480,13 +477,6 @@
       profileForm.addEventListener('submit', async event => {
         event.preventDefault();
         if (!profileForm.reportValidity()) return;
-        let sessionToken = '';
-        try { sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
-        if (!/^[a-f0-9]{64}$/i.test(sessionToken)) {
-          clearSession();
-          window.location.replace(getLoginUrl());
-          return;
-        }
         saveProfileButton.disabled = true;
         saveProfileButton.setAttribute('aria-busy', 'true');
         setProfileStatus('Saving…');
@@ -494,10 +484,10 @@
           const response = await fetch(`${API_BASE}/api/account/profile`, {
             method: 'PUT',
             headers: {
-              Authorization: `Bearer ${sessionToken}`,
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value }),
+            credentials: 'include',
             cache: 'no-store'
           });
           const result = await response.json().catch(() => ({}));
@@ -522,19 +512,12 @@
       });
 
       signoutButton.addEventListener('click', async () => {
-        let sessionToken = '';
-        try { sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
-        if (!sessionToken) {
-          clearSession();
-          window.location.replace('https://specialgo.net/');
-          return;
-        }
         signoutButton.disabled = true;
         signoutButton.setAttribute('aria-busy', 'true');
         try {
           const response = await fetch(`${API_BASE}/api/logout`, {
             method: 'POST',
-            headers: { Authorization: `Bearer ${sessionToken}` },
+            credentials: 'include',
             cache: 'no-store'
           });
           if (!response.ok && response.status !== 401) throw new Error('We could not sign you out. Please try again.');

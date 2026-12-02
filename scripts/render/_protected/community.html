@@ -6,24 +6,14 @@
     <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
     <script>
         (function () {
-            const storageKey = 'wkjasdka-auth-session';
-            const apiUrl = 'https://wkjasdka.onrender.com/api/session';
-            const loginUrl = new URL('specialgo.html', document.baseURI);
+            const apiUrl = 'https://specialgo.net/api/session';
+            const loginUrl = new URL('/specialgo.html', document.baseURI);
             loginUrl.searchParams.set('next', 'community.html');
-            let token = '';
             let expiryTimer = 0;
 
             function redirectToLogin() {
-                try { sessionStorage.removeItem(storageKey); } catch (_) { }
                 const destination = window.top !== window.self ? window.top : window;
                 destination.location.replace(loginUrl.href);
-            }
-
-            try { token = sessionStorage.getItem(storageKey) || ''; } catch (_) { }
-            if (!token) {
-                window.communityAuthReady = Promise.reject(new Error('No community session token.'));
-                window.communityAuthReady.catch(redirectToLogin);
-                return;
             }
 
             let pendingCheck = null;
@@ -31,7 +21,7 @@
                 if (pendingCheck) return pendingCheck;
                 pendingCheck = fetch(apiUrl, {
                     method: 'GET',
-                    headers: { Authorization: `Bearer ${token}` },
+                    credentials: 'include',
                     cache: 'no-store'
                 }).then(async response => {
                     if (!response.ok) throw new Error('Session is not valid.');
@@ -6121,14 +6111,12 @@
                 if (softRefreshInProgress) return;
                 softRefreshInProgress = true;
                 try {
-                    const pageUrl = 'https://wkjasdka.onrender.com/api/community-page';
-                    const token = sessionStorage.getItem('wkjasdka-auth-session') || '';
+                    const pageUrl = 'https://specialgo.net/api/community-page';
                     const response = await fetch(pageUrl, {
                         cache: 'no-store',
-                        headers: { Authorization: `Bearer ${token}` }
+                        credentials: 'include'
                     });
                     if (response.status === 401) {
-                        try { sessionStorage.removeItem('wkjasdka-auth-session'); } catch (_) { }
                         const loginUrl = new URL('specialgo.html', document.baseURI);
                         loginUrl.searchParams.set('next', 'community.html');
                         const destination = window.top !== window.self ? window.top : window;

@@ -533,10 +533,9 @@
         else field.removeAttribute('aria-invalid');
       });
     });
-    const API_BASE = 'https://wkjasdka.onrender.com';
+    const API_BASE = 'https://specialgo.net';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
-    const ACCOUNT_CENTRE_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'accountcentre';
     const communityUrl = new URL('community.html', window.location.href).href;
     const accountCentreUrl = 'https://account.specialgo.net/';
     const TOAST_DURATION_MS = 5000;
@@ -962,6 +961,7 @@
         const response = await fetch(`${API_BASE}/api/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             username: document.getElementById('account').value.trim(),
             password: passwordInput.value
@@ -969,33 +969,12 @@
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
-          if (typeof result.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(result.sessionToken)) {
-            throw new Error('The server did not issue a valid sign-in session. Please try again.');
-          }
-          try {
-            sessionStorage.setItem(SESSION_STORAGE_KEY, result.sessionToken);
-          } catch (_) {
-            throw new Error('This browser could not store the sign-in session. Please enable session storage and try again.');
-          }
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
-            const destination = new URL(communityUrl);
-            destination.hash = `wkjasdka-session=${encodeURIComponent(result.sessionToken)}`;
-            window.setTimeout(() => window.location.replace(destination.href), 450);
-          } else if (ACCOUNT_CENTRE_RETURN_REQUESTED) {
-            const handoffResponse = await fetch(`${API_BASE}/api/session/handoff`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${result.sessionToken}` },
-              cache: 'no-store'
-            });
-            const handoff = await handoffResponse.json().catch(() => ({}));
-            if (!handoffResponse.ok || typeof handoff.handoffCode !== 'string' || !/^[a-f0-9]{64}$/i.test(handoff.handoffCode)) {
-              throw new Error(handoff.message || 'Unable to continue to your account right now.');
-            }
-            const destination = new URL(accountCentreUrl);
-            destination.hash = `handoff=${encodeURIComponent(handoff.handoffCode)}`;
+            window.setTimeout(() => window.location.replace(communityUrl), 450);
+          } else {
             redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(destination.href), 450);
+            window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
           }
         } else {
           showToast(response.status === 401
@@ -1010,6 +989,29 @@
         }
       }
     });
+
+    async function redirectIfAlreadySignedIn() {
+      let legacyToken = '';
+      try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
+      const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
+      try {
+        const response = await fetch(`${API_BASE}/api/session`, {
+          method: 'GET',
+          headers,
+          credentials: 'include',
+          cache: 'no-store'
+        });
+        if (response.ok) {
+          window.location.replace(accountCentreUrl);
+          return;
+        }
+        if (response.status === 401 && legacyToken) {
+          try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    redirectIfAlreadySignedIn();
   </script>
 </body>
 </html>

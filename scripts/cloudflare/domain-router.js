@@ -3,6 +3,7 @@ const MAIN_HOST = "liuyanlin.wkjasdka.net";
 const ABOUT_HOST = "about.wkjasdka.net";
 const SPECIALGO_HOST = "specialgo.net";
 const ACCOUNT_HOST = "account.specialgo.net";
+const API_HOST = "wkjasdka.onrender.com";
 const SPECIALGO_PROXY_HEADER = "X-Specialgo-Origin-Proxy";
 const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
@@ -103,6 +104,14 @@ export default {
 
     if (incoming.hostname === SPECIALGO_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+
+      if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/")) {
+        const upstream = new URL(incoming.href);
+        upstream.hostname = API_HOST;
+        upstream.port = "";
+        return fetch(new Request(upstream.toString(), request));
+      }
+
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", {
           status: 405,
@@ -117,10 +126,16 @@ export default {
       }
 
       if (incoming.pathname === "/community.html") {
-        const destination = new URL(incoming.href);
-        destination.hostname = MAIN_HOST;
-        destination.port = "";
-        return Response.redirect(destination.toString(), 302);
+        const upstream = new URL(incoming.href);
+        upstream.hostname = MAIN_HOST;
+        upstream.port = "";
+        const headers = new Headers(request.headers);
+        headers.set(SPECIALGO_PROXY_HEADER, "1");
+        return fetch(new Request(upstream.toString(), {
+          method: request.method,
+          headers,
+          redirect: "manual",
+        }));
       }
 
       if (

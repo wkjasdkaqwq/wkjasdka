@@ -59,31 +59,15 @@
   <script>
     (function () {
       const storageKey = 'wkjasdka-auth-session';
-      const pageUrl = 'https://wkjasdka.onrender.com/api/community-page';
+      const pageUrl = 'https://specialgo.net/api/community-page';
       const loginUrl = new URL('specialgo.html', window.location.href);
       loginUrl.searchParams.set('next', 'community.html');
-
-      const handoffMatch = window.location.hash.match(/^#wkjasdka-session=([a-f0-9]{64})$/i);
-      if (handoffMatch) {
-        try {
-          sessionStorage.setItem(storageKey, handoffMatch[1]);
-          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-        } catch (_) {
-          window.location.replace(loginUrl.href);
-          return;
-        }
-      }
+      let legacyToken = '';
+      try { legacyToken = sessionStorage.getItem(storageKey) || ''; } catch (_) {}
+      const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
 
       function redirectToLogin() {
-        try { sessionStorage.removeItem(storageKey); } catch (_) { }
         window.location.replace(loginUrl.href);
-      }
-
-      let token = '';
-      try { token = sessionStorage.getItem(storageKey) || ''; } catch (_) { }
-      if (!token) {
-        window.location.replace(loginUrl.href);
-        return;
       }
 
       const progress = document.getElementById('sessionProgress');
@@ -97,10 +81,18 @@
 
       fetch(pageUrl, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
+        credentials: 'include',
         cache: 'no-store'
       }).then(async response => {
+        if (response.status === 401) {
+          try { sessionStorage.removeItem(storageKey); } catch (_) {}
+          throw new Error('The server did not authorize this session.');
+        }
         if (!response.ok) throw new Error('The server did not authorize this session.');
+        if (legacyToken) {
+          try { sessionStorage.removeItem(storageKey); } catch (_) {}
+        }
         const html = await response.text();
         if (!html.includes('<html') || !html.includes('id="mainContent"')) {
           throw new Error('The protected community page response was invalid.');
