@@ -314,7 +314,7 @@
       </div>
       <p class="page-status" id="pageStatus" role="status" aria-live="polite">Checking your sign-in session…</p>
       <div class="account-actions" id="accountActions" hidden>
-        <a class="home-link" href="specialgo.html">Back to sign in</a>
+        <a class="home-link" href="https://specialgo.net/">Back to sign in</a>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
       </div>
     </section>
@@ -323,7 +323,7 @@
     (() => {
       const API_BASE = 'https://wkjasdka.onrender.com';
       const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
-      const ACCOUNT_CENTRE_PATH = 'specialgo-accountcentre.html';
+      const ACCOUNT_CENTRE_PATH = 'accountcentre';
       const welcomeCard = document.getElementById('welcomeCard');
       const accountStatusCard = document.getElementById('accountStatusCard');
       const accountUsername = document.getElementById('accountUsername');
@@ -337,7 +337,7 @@
       }
 
       function getLoginUrl() {
-        const loginUrl = new URL('specialgo.html', window.location.href);
+        const loginUrl = new URL('https://specialgo.net/');
         loginUrl.searchParams.set('next', ACCOUNT_CENTRE_PATH);
         return loginUrl.href;
       }
@@ -346,10 +346,43 @@
         try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
       }
 
+      function takeHandoffCode() {
+        const handoffCode = new URLSearchParams(window.location.hash.slice(1)).get('handoff') || '';
+        if (handoffCode) {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        return handoffCode;
+      }
+
       async function loadAccount() {
         let sessionToken = '';
+        const handoffCode = takeHandoffCode();
         try {
-          sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
+          if (handoffCode) {
+            if (!/^[a-f0-9]{64}$/i.test(handoffCode)) {
+              window.location.replace(getLoginUrl());
+              return;
+            }
+            const exchangeResponse = await fetch(`${API_BASE}/api/session/exchange`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ handoffCode }),
+              cache: 'no-store'
+            });
+            const exchange = await exchangeResponse.json().catch(() => ({}));
+            if (exchangeResponse.status === 401 || exchangeResponse.status === 400) {
+              clearSession();
+              window.location.replace(getLoginUrl());
+              return;
+            }
+            if (!exchangeResponse.ok || typeof exchange.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(exchange.sessionToken)) {
+              throw new Error(exchange.message || 'Unable to complete your sign-in. Please try again.');
+            }
+            sessionToken = exchange.sessionToken;
+            sessionStorage.setItem(SESSION_STORAGE_KEY, sessionToken);
+          } else {
+            sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || '';
+          }
         } catch (_) {
           setStatus('This browser could not access your sign-in session. Please enable session storage and sign in again.', 'error');
           return;
@@ -389,7 +422,7 @@
         try { sessionToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
         if (!sessionToken) {
           clearSession();
-          window.location.replace('specialgo.html');
+          window.location.replace('https://specialgo.net/');
           return;
         }
         signoutButton.disabled = true;
@@ -402,7 +435,7 @@
           });
           if (!response.ok && response.status !== 401) throw new Error('We could not sign you out. Please try again.');
           clearSession();
-          window.location.replace('specialgo.html');
+          window.location.replace('https://specialgo.net/');
         } catch (error) {
           setStatus(error.message || 'We could not sign you out. Please try again.', 'error');
           signoutButton.disabled = false;

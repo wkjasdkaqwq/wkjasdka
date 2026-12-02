@@ -2,6 +2,7 @@ const APEX_HOST = "wkjasdka.net";
 const MAIN_HOST = "liuyanlin.wkjasdka.net";
 const ABOUT_HOST = "about.wkjasdka.net";
 const SPECIALGO_HOST = "specialgo.net";
+const ACCOUNT_HOST = "account.specialgo.net";
 const SPECIALGO_PROXY_HEADER = "X-Specialgo-Origin-Proxy";
 const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
@@ -33,6 +34,17 @@ export default {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
       if (
+        incoming.pathname === "/specialgo-accountcentre.html" &&
+        request.headers.get(SPECIALGO_PROXY_HEADER) !== "1"
+      ) {
+        const destination = new URL(incoming.href);
+        destination.hostname = ACCOUNT_HOST;
+        destination.pathname = "/";
+        destination.port = "";
+        return Response.redirect(destination.toString(), 301);
+      }
+
+      if (
         SPECIALGO_PAGES.has(incoming.pathname) &&
         request.headers.get(SPECIALGO_PROXY_HEADER) !== "1"
       ) {
@@ -57,6 +69,39 @@ export default {
       return fetch(new Request(upstream.toString(), request));
     }
 
+    if (incoming.hostname === ACCOUNT_HOST) {
+      if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { Allow: "GET, HEAD" },
+        });
+      }
+
+      const pagePaths = {
+        "/": "/specialgo-accountcentre.html",
+        "/accountcentre": "/specialgo-accountcentre.html",
+      };
+      const upstreamPath = pagePaths[incoming.pathname] ||
+        (incoming.pathname === "/specialgo-accountcentre.html" ? incoming.pathname : null);
+
+      if (upstreamPath) {
+        const upstream = new URL(incoming.href);
+        upstream.hostname = MAIN_HOST;
+        upstream.pathname = upstreamPath;
+        upstream.port = "";
+        const headers = new Headers(request.headers);
+        headers.set(SPECIALGO_PROXY_HEADER, "1");
+        return fetch(new Request(upstream.toString(), {
+          method: request.method,
+          headers,
+          redirect: "manual",
+        }));
+      }
+
+      return new Response("Not Found", { status: 404 });
+    }
+
     if (incoming.hostname === SPECIALGO_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -79,6 +124,14 @@ export default {
         return Response.redirect(destination.toString(), 302);
       }
 
+      if (incoming.pathname === "/accountcentre" || incoming.pathname === "/specialgo-accountcentre.html") {
+        const destination = new URL(incoming.href);
+        destination.hostname = ACCOUNT_HOST;
+        destination.pathname = "/";
+        destination.port = "";
+        return Response.redirect(destination.toString(), 301);
+      }
+
       if (incoming.pathname === "/index.html") {
         const destination = new URL(incoming.href);
         destination.hostname = MAIN_HOST;
@@ -91,7 +144,6 @@ export default {
         "/": "/specialgo.html",
         "/register": "/specialgo-register.html",
         "/recovery": "/specialgo-recovery.html",
-        "/accountcentre": "/specialgo-accountcentre.html",
       };
       const assetPath =
         incoming.pathname.startsWith("/index/") ||

@@ -14,6 +14,7 @@ const scryptAsync = promisify(crypto.scrypt);
 const PASSWORD_KEY_LENGTH = 64;
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
@@ -127,7 +128,8 @@ app.use(cors({
         "https://wkjasdka.net",
         "https://liuyanlin.wkjasdka.net",
         "https://about.wkjasdka.net",
-        "https://specialgo.net"
+        "https://specialgo.net",
+        "https://account.specialgo.net"
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]
@@ -199,6 +201,16 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE INDEX IF NOT EXISTS login_sessions_expires_at_idx
         ON login_sessions (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS login_session_handoffs (
+            handoff_token_hash TEXT PRIMARY KEY,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL,
+            consumed_at TIMESTAMPTZ
+        )
     `);
 
     await pool.query(`
@@ -334,6 +346,84 @@ app.get("/api/session", requireSession, (req, res) => {
         username: req.loginSession.username,
         expiresAt: req.loginSession.expires_at
     });
+});
+
+app.post("/api/session/handoff", requireSession, async (req, res) => {
+    const match = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
+    const handoffCode = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + SESSION_HANDOFF_TTL_MS).toISOString();
+    try {
+        await pool.query("DELETE FROM login_session_handoffs WHERE expires_at <= NOW() OR consumed_at IS NOT NULL");
+        const result = await pool.query(
+            `INSERT INTO login_session_handoffs (handoff_token_hash, session_token_hash, expires_at)
+             SELECT $1, token_hash, $3
+             FROM login_sessions
+             WHERE token_hash = $2 AND expires_at > NOW()
+             RETURNING handoff_token_hash`,
+            [hashSessionToken(handoffCode), hashSessionToken(match[1]), expiresAt]
+        );
+        if (result.rowCount !== 1) return res.status(401).json({ success: false, message: "Unauthenticated" });
+        return res.status(201).json({ success: true, handoffCode, expiresAt });
+    } catch (error) {
+        console.error("Session handoff creation failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to continue to your account right now." });
+    }
+});
+
+app.post("/api/session/exchange", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const handoffCode = typeof req.body?.handoffCode === "string" ? req.body.handoffCode.trim() : "";
+    if (!/^[a-f0-9]{64}$/i.test(handoffCode)) {
+        return res.status(400).json({ success: false, message: "The sign-in handoff has expired. Please sign in again." });
+    }
+    let client;
+    try {
+        await ensureDatabaseInitialized();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const handoffHash = hashSessionToken(handoffCode);
+        const handoff = await client.query(
+            `SELECT h.handoff_token_hash, s.username
+             FROM login_session_handoffs h
+             JOIN login_sessions s ON s.token_hash = h.session_token_hash
+             WHERE h.handoff_token_hash = $1
+               AND h.expires_at > NOW()
+               AND h.consumed_at IS NULL
+               AND s.expires_at > NOW()
+             LIMIT 1 FOR UPDATE OF h`,
+            [handoffHash]
+        );
+        if (handoff.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(401).json({ success: false, message: "The sign-in handoff has expired. Please sign in again." });
+        }
+        const sessionToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+        const consumedHandoff = await client.query(
+            `UPDATE login_session_handoffs
+             SET consumed_at = NOW()
+             WHERE handoff_token_hash = $1 AND consumed_at IS NULL AND expires_at > NOW()
+             RETURNING handoff_token_hash`,
+            [handoffHash]
+        );
+        if (consumedHandoff.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(401).json({ success: false, message: "The sign-in handoff has expired. Please sign in again." });
+        }
+        await client.query(
+            `INSERT INTO login_sessions (token_hash, username, expires_at)
+             VALUES ($1, $2, $3)`,
+            [hashSessionToken(sessionToken), handoff.rows[0].username, expiresAt]
+        );
+        await client.query("COMMIT");
+        return res.status(201).json({ success: true, sessionToken, expiresAt });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Session handoff exchange failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify your sign-in session right now." });
+    } finally {
+        if (client) client.release();
+    }
 });
 
 app.post("/api/logout", requireSession, async (req, res) => {
@@ -694,10 +784,17 @@ app.post("/api/register/complete", async (req, res) => {
         );
         const sessionToken = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+        const handoffCode = crypto.randomBytes(32).toString("hex");
+        const handoffExpiresAt = new Date(Date.now() + SESSION_HANDOFF_TTL_MS).toISOString();
         await client.query(
             `INSERT INTO login_sessions (token_hash, username, expires_at)
              VALUES ($1, $2, $3)`,
             [hashSessionToken(sessionToken), username, expiresAt]
+        );
+        await client.query(
+            `INSERT INTO login_session_handoffs (handoff_token_hash, session_token_hash, expires_at)
+             VALUES ($1, $2, $3)`,
+            [hashSessionToken(handoffCode), hashSessionToken(sessionToken), handoffExpiresAt]
         );
         const consumedTicket = await client.query(
             `UPDATE registration_email_tickets
@@ -712,7 +809,7 @@ app.post("/api/register/complete", async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Account created successfully.",
-            sessionToken,
+            handoffCode,
             expiresAt
         });
     } catch (error) {

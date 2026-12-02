@@ -1585,13 +1585,8 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || 'Unable to create your account right now.');
-        if (typeof result.sessionToken !== 'string' || !/^[a-f0-9]{64}$/i.test(result.sessionToken)) {
-          throw new Error('The server did not return a valid sign-in session.');
-        }
-        try {
-          sessionStorage.setItem('wkjasdka-auth-session', result.sessionToken);
-        } catch (_) {
-          throw new Error('Your account was created, but this browser could not save the sign-in session. Please sign in manually.');
+        if (typeof result.handoffCode !== 'string' || !/^[a-f0-9]{64}$/i.test(result.handoffCode)) {
+          throw new Error('The server did not return a valid account sign-in handoff.');
         }
         registrationToken = '';
         verifiedEmail = '';
@@ -1599,7 +1594,9 @@
         passwordInput.value = '';
         setAgreementStatus('');
         redirecting = true;
-        window.location.replace('specialgo-accountcentre.html');
+        const accountCentreUrl = new URL('https://account.specialgo.net/');
+        accountCentreUrl.hash = `handoff=${encodeURIComponent(result.handoffCode)}`;
+        window.location.replace(accountCentreUrl.href);
       } catch (error) {
         const message = getRegistrationErrorMessage(error, 'Unable to create your account right now. Please try again later.');
         setAgreementStatus(message, 'error');

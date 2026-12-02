@@ -536,9 +536,9 @@
     const API_BASE = 'https://wkjasdka.onrender.com';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
-    const ACCOUNT_CENTRE_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'specialgo-accountcentre.html';
+    const ACCOUNT_CENTRE_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'accountcentre';
     const communityUrl = new URL('community.html', window.location.href).href;
-    const accountCentreUrl = new URL('specialgo-accountcentre.html', window.location.href).href;
+    const accountCentreUrl = 'https://account.specialgo.net/';
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;
@@ -983,8 +983,19 @@
             destination.hash = `wkjasdka-session=${encodeURIComponent(result.sessionToken)}`;
             window.setTimeout(() => window.location.replace(destination.href), 450);
           } else if (ACCOUNT_CENTRE_RETURN_REQUESTED) {
+            const handoffResponse = await fetch(`${API_BASE}/api/session/handoff`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${result.sessionToken}` },
+              cache: 'no-store'
+            });
+            const handoff = await handoffResponse.json().catch(() => ({}));
+            if (!handoffResponse.ok || typeof handoff.handoffCode !== 'string' || !/^[a-f0-9]{64}$/i.test(handoff.handoffCode)) {
+              throw new Error(handoff.message || 'Unable to continue to your account right now.');
+            }
+            const destination = new URL(accountCentreUrl);
+            destination.hash = `handoff=${encodeURIComponent(handoff.handoffCode)}`;
             redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
+            window.setTimeout(() => window.location.replace(destination.href), 450);
           }
         } else {
           showToast(response.status === 401
