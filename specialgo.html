@@ -535,6 +535,15 @@
     });
     const API_BASE = 'https://specialgo.net';
     const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
+    const SESSION_SYNC_STORAGE_KEY = 'specialgo-auth-session-sync';
+    let sessionSyncChannel = null;
+    try {
+      if ('BroadcastChannel' in window) sessionSyncChannel = new BroadcastChannel('specialgo-auth-session');
+    } catch (_) {}
+    function announceSessionChange() {
+      try { sessionSyncChannel?.postMessage('session-changed'); } catch (_) {}
+      try { localStorage.setItem(SESSION_SYNC_STORAGE_KEY, String(Date.now())); } catch (_) {}
+    }
     const COMMUNITY_RETURN_REQUESTED = new URLSearchParams(window.location.search).get('next') === 'community.html';
     const communityUrl = new URL('community.html', window.location.href).href;
     const accountCentreUrl = 'https://account.specialgo.net/';
@@ -969,6 +978,7 @@
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
+          announceSessionChange();
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
             window.setTimeout(() => window.location.replace(communityUrl), 450);
@@ -990,27 +1000,46 @@
       }
     });
 
+    let sessionCheckInFlight = null;
+    let sessionRedirecting = false;
     async function redirectIfAlreadySignedIn() {
-      let legacyToken = '';
-      try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
-      const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
-      try {
-        const response = await fetch(`${API_BASE}/api/session`, {
-          method: 'GET',
-          headers,
-          credentials: 'include',
-          cache: 'no-store'
-        });
-        if (response.ok) {
-          window.location.replace(accountCentreUrl);
-          return;
-        }
-        if (response.status === 401 && legacyToken) {
-          try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
-        }
-      } catch (_) {}
+      if (sessionRedirecting) return;
+      if (sessionCheckInFlight) return sessionCheckInFlight;
+      sessionCheckInFlight = (async () => {
+        let legacyToken = '';
+        try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
+        const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
+        try {
+          const response = await fetch(`${API_BASE}/api/session`, {
+            method: 'GET',
+            headers,
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.ok) {
+            sessionRedirecting = true;
+            window.location.replace(COMMUNITY_RETURN_REQUESTED ? communityUrl : accountCentreUrl);
+            return;
+          }
+          if (response.status === 401 && legacyToken) {
+            try { sessionStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
+          }
+        } catch (_) {}
+      })().finally(() => { sessionCheckInFlight = null; });
+      return sessionCheckInFlight;
     }
 
+    function checkSessionWhenActive() {
+      if (document.visibilityState !== 'hidden') void redirectIfAlreadySignedIn();
+    }
+    window.setInterval(checkSessionWhenActive, 5000);
+    window.addEventListener('focus', checkSessionWhenActive);
+    window.addEventListener('pageshow', checkSessionWhenActive);
+    document.addEventListener('visibilitychange', checkSessionWhenActive);
+    sessionSyncChannel?.addEventListener('message', checkSessionWhenActive);
+    window.addEventListener('storage', event => {
+      if (event.key === SESSION_SYNC_STORAGE_KEY) checkSessionWhenActive();
+    });
     redirectIfAlreadySignedIn();
   </script>
 </body>

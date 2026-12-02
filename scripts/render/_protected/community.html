@@ -9,7 +9,12 @@
             const apiUrl = 'https://specialgo.net/api/session';
             const loginUrl = new URL('/specialgo.html', document.baseURI);
             loginUrl.searchParams.set('next', 'community.html');
+            const sessionSyncStorageKey = 'specialgo-auth-session-sync';
             let expiryTimer = 0;
+            let sessionSyncChannel = null;
+            try {
+                if ('BroadcastChannel' in window) sessionSyncChannel = new BroadcastChannel('specialgo-auth-session');
+            } catch (_) {}
 
             function redirectToLogin() {
                 const destination = window.top !== window.self ? window.top : window;
@@ -45,6 +50,17 @@
                 if (!event.persisted) return;
                 document.documentElement.classList.add('community-auth-pending');
                 validateSession().catch(redirectToLogin);
+            });
+            function recheckVisibleSession() {
+                if (document.visibilityState === 'hidden') return;
+                validateSession().catch(redirectToLogin);
+            }
+            window.setInterval(recheckVisibleSession, 10000);
+            window.addEventListener('focus', recheckVisibleSession);
+            document.addEventListener('visibilitychange', recheckVisibleSession);
+            sessionSyncChannel?.addEventListener('message', recheckVisibleSession);
+            window.addEventListener('storage', event => {
+                if (event.key === sessionSyncStorageKey) recheckVisibleSession();
             });
         })();
     </script>
