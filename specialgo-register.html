@@ -1424,6 +1424,10 @@
         verificationSendIconTimer = null;
       }, 3000);
     }
+    function getRegistrationErrorMessage(error, fallback) {
+      const message = typeof error?.message === 'string' ? error.message.trim() : '';
+      return message.toLowerCase() === 'load failed' ? 'Connection timeout' : message || fallback;
+    }
     sendVerificationButton.addEventListener('click', async () => {
       if (verificationMode !== 'email') {
         showVerificationSendIconState('failure');
@@ -1469,8 +1473,9 @@
         verificationCodeInputs[0].focus();
       } catch (error) {
         showVerificationSendIconState(error.status === 429 ? 'cooldown' : 'failure');
-        setVerificationStatus(error.message || 'Email verification is temporarily unavailable.', 'error');
-        showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
+        const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
+        setVerificationStatus(message, 'error');
+        showToast(message, 'error');
       } finally {
         sendVerificationButton.disabled = false;
         sendVerificationButton.removeAttribute('aria-busy');
@@ -1615,7 +1620,7 @@
         updateStepState('complete');
         showToast('Account created successfully. You can now sign in.', 'success');
       } catch (error) {
-        const message = error.message || 'Unable to create your account right now. Please try again later.';
+        const message = getRegistrationErrorMessage(error, 'Unable to create your account right now. Please try again later.');
         setAgreementStatus(message, 'error');
         showToast(message, 'error');
       } finally {
@@ -1704,8 +1709,9 @@
             setVerificationStatus('Email verified successfully.', 'success');
             showToast('Email verified successfully.', 'success');
           } catch (error) {
-            setVerificationStatus(error.message || 'Email verification is temporarily unavailable.', 'error');
-            showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
+            const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
+            setVerificationStatus(message, 'error');
+            showToast(message, 'error');
             return;
           } finally {
             nextButton.disabled = false;
