@@ -330,6 +330,7 @@
     }
     .verification-input-row input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; ime-mode: disabled; }
     .verification-input-row input::placeholder { color: #9aa5ab; font-size: 80%; opacity: 1; }
+    .verification-country[hidden] { display: none !important; }
     .verification-send { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; margin: 0 0 2px 8px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
     .verification-send:hover { background: var(--focus); transform: scale(1.06); }
     .verification-send:active { transform: scale(.96); }
@@ -344,6 +345,11 @@
     .verification-code-inputs { display: flex; gap: 8px; }
     .verification-code-input { width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 7px; outline: 0; background: var(--surface); color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; text-align: center; text-transform: uppercase; ime-mode: disabled; transition: border-color .18s ease, box-shadow .18s ease; }
     .verification-code-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .verification-status { min-height: 1.25em; margin: 10px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+    .verification-status.is-error { color: #b42318; }
+    .verification-status.is-success { color: #218457; }
+    html.dark-mode .verification-status.is-error { color: #ff9384; }
+    html.dark-mode .verification-status.is-success { color: #78d3a5; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -556,7 +562,7 @@
           </div>
           <div class="verification-fields" id="verificationFields" hidden>
             <div class="verification-input-row">
-              <button class="verification-country" id="verificationCountryTrigger" type="button" aria-haspopup="dialog" aria-controls="verificationCountryModal" aria-expanded="false" aria-label="Country calling code +86. Open country and region selector">
+              <button class="verification-country" id="verificationCountryTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="verificationCountryModal" aria-expanded="false" aria-label="Country calling code +86. Open country and region selector">
                 <img class="verification-country-flag" id="verificationCountryFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true" decoding="sync">
                 <span class="verification-country-name" id="verificationCountryName">+86</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
@@ -571,12 +577,12 @@
                 <option value="+886" data-locale="zh-TW" data-flag-src="resource/circle-flags-2.8.0/flags/tw.svg">Taiwan (+886)</option>
                 <option value="+44" data-locale="en" data-flag-src="resource/circle-flags-2.8.0/flags/gb.svg">United Kingdom (+44)</option>
               </select>
-              <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" lang="en" autocapitalize="none" spellcheck="false" aria-label="Phone number" placeholder="Enter phone number">
+              <input id="verificationTarget" name="verificationTarget" type="email" inputmode="email" autocomplete="email" lang="en" autocapitalize="none" spellcheck="false" aria-label="Email address" placeholder="Enter email address">
               <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
                 <span class="verification-send-icon" aria-hidden="true"></span>
               </button>
             </div>
-            <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Use email instead</button>
+            <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="true">Use phone number instead</button>
             <div class="verification-code-row">
               <label class="verification-code-label" for="verificationCode1">Verification code:</label>
               <div class="verification-code-inputs" lang="en" role="group" aria-label="Verification code, 5 characters">
@@ -587,6 +593,7 @@
                 <input class="verification-code-input" id="verificationCode5" name="verificationCode" type="text" inputmode="text" pattern="[A-Za-z0-9]" maxlength="1" autocapitalize="characters" spellcheck="false" aria-label="Verification code character 5 of 5">
               </div>
             </div>
+            <p class="verification-status" id="verificationStatus" role="status" aria-live="polite" hidden></p>
           </div>
           <div class="register-actions">
             <button class="previous-button" id="previousButton" type="button" hidden>Previous</button>
@@ -655,6 +662,7 @@
     const verificationCountryName = document.getElementById('verificationCountryName');
     const verificationModeToggle = document.getElementById('verificationModeToggle');
     const sendVerificationButton = document.getElementById('sendVerificationButton');
+    const verificationStatus = document.getElementById('verificationStatus');
     const dateInputs = [...birthDateFields.querySelectorAll('input')];
     const genderInputs = [...genderFields.querySelectorAll('input[type="radio"]')];
     const previousButton = document.getElementById('previousButton');
@@ -1246,9 +1254,16 @@
         ? verificationValues.email
         : formatPhoneDigits(verificationValues.phone, verificationCountrySelect.value);
     }
+    setVerificationMode('email');
 
     function clearVerificationCodeInputs() {
       verificationCodeInputs.forEach(input => { input.value = ''; });
+    }
+
+    function setVerificationStatus(message, state = '') {
+      verificationStatus.textContent = message;
+      verificationStatus.className = `verification-status${state ? ` is-${state}` : ''}`;
+      verificationStatus.hidden = !message;
     }
 
     verificationInput.addEventListener('input', () => {
@@ -1260,11 +1275,13 @@
           registrationToken = '';
           verifiedEmail = '';
           clearVerificationCodeInputs();
+          setVerificationStatus('');
         }
       }
     });
     verificationModeToggle.addEventListener('click', () => {
       setVerificationMode(verificationMode === 'phone' ? 'email' : 'phone');
+      setVerificationStatus('');
     });
     const verificationCodeInputs = [...document.querySelectorAll('.verification-code-input')];
     verificationCodeInputs.forEach((input, index) => {
@@ -1340,11 +1357,13 @@
     });
     sendVerificationButton.addEventListener('click', async () => {
       if (verificationMode !== 'email') {
+        setVerificationStatus('Phone verification is not connected yet. Switch to email verification.', 'error');
         showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
         return;
       }
       const email = verificationInput.value.trim().toLowerCase();
       if (!email || !verificationInput.checkValidity()) {
+        setVerificationStatus('Please enter a valid email address.', 'error');
         showToast('Please enter a valid email address.', 'error');
         verificationInput.focus();
         return;
@@ -1356,6 +1375,7 @@
       registrationToken = '';
       verifiedEmail = '';
       clearVerificationCodeInputs();
+      setVerificationStatus('Sending verification code…');
       try {
         const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/send-code`, {
           method: 'POST',
@@ -1365,9 +1385,11 @@
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || 'Unable to send the verification email.');
         sentVerificationEmail = email;
+        setVerificationStatus(`Code sent to ${email}. Check your inbox and spam folder.`);
         showToast(result.message || 'Verification code sent. Check your inbox.', 'success');
         verificationCodeInputs[0].focus();
       } catch (error) {
+        setVerificationStatus(error.message || 'Email verification is temporarily unavailable.', 'error');
         showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
       } finally {
         sendVerificationButton.disabled = false;
@@ -1470,6 +1492,9 @@
         return;
       }
       if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
+        if (currentStep === 'verification') {
+          setVerificationStatus('Enter your email address and the 5-character verification code.', 'error');
+        }
         showToast('Fields cannot be empty.', 'error');
         return;
       }
@@ -1479,27 +1504,32 @@
       }
       if (currentStep === 'verification') {
         if (verificationMode !== 'email') {
+          setVerificationStatus('Phone verification is not connected yet. Switch to email verification.', 'error');
           showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
           return;
         }
         const email = verificationInput.value.trim().toLowerCase();
         if (!verificationInput.checkValidity()) {
+          setVerificationStatus('Please enter a valid email address.', 'error');
           showToast('Please enter a valid email address.', 'error');
           verificationInput.focus();
           return;
         }
         if (!sentVerificationEmail || email !== sentVerificationEmail) {
+          setVerificationStatus('Send a new verification code to this email first.', 'error');
           showToast('Send a new verification code to this email first.', 'error');
           return;
         }
         const code = verificationCodeInputs.map(input => input.value.trim()).join('').toUpperCase();
         if (!/^[A-Z0-9]{5}$/.test(code)) {
+          setVerificationStatus('Enter the complete 5-character verification code.', 'error');
           showToast('Enter the complete 5-character verification code.', 'error');
           return;
         }
 
         if (!(registrationToken && verifiedEmail === email)) {
           nextButton.disabled = true;
+          setVerificationStatus('Checking verification code…');
           try {
             const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/verify-code`, {
               method: 'POST',
@@ -1513,13 +1543,17 @@
             }
             registrationToken = result.registrationToken;
             verifiedEmail = email;
+            setVerificationStatus('Email verified successfully.', 'success');
             showToast('Email verified successfully.', 'success');
           } catch (error) {
+            setVerificationStatus(error.message || 'Email verification is temporarily unavailable.', 'error');
             showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
             return;
           } finally {
             nextButton.disabled = false;
           }
+        } else {
+          setVerificationStatus('Email verified successfully.', 'success');
         }
       }
 
