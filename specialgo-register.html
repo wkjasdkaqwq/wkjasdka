@@ -337,6 +337,9 @@
     .verification-send:disabled { opacity: .55; cursor: wait; transform: none; }
     .verification-send:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .verification-send-icon { display: block; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; pointer-events: none; }
+    .verification-send.is-send-success .verification-send-icon { -webkit-mask-image: url("resource/icon/bootstrap-icons/send-check.svg"); mask-image: url("resource/icon/bootstrap-icons/send-check.svg"); }
+    .verification-send.is-send-failure .verification-send-icon { -webkit-mask-image: url("resource/icon/bootstrap-icons/send-exclamation.svg"); mask-image: url("resource/icon/bootstrap-icons/send-exclamation.svg"); }
+    .verification-send.is-send-cooldown .verification-send-icon { -webkit-mask-image: url("resource/icon/bootstrap-icons/send-dash.svg"); mask-image: url("resource/icon/bootstrap-icons/send-dash.svg"); }
     .verification-mode-toggle { margin: 9px 0 0; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: calc(.88rem * .8); cursor: pointer; transition: color .16s ease; }
     .verification-mode-toggle:hover { color: var(--accent-hover); }
     .verification-mode-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -1400,14 +1403,33 @@
         }
       });
     });
+    let verificationSendIconTimer = null;
+    function showVerificationSendIconState(state) {
+      const stateClasses = ['is-send-success', 'is-send-failure', 'is-send-cooldown'];
+      window.clearTimeout(verificationSendIconTimer);
+      sendVerificationButton.classList.remove(...stateClasses);
+      const stateClass = {
+        success: 'is-send-success',
+        failure: 'is-send-failure',
+        cooldown: 'is-send-cooldown'
+      }[state];
+      if (!stateClass) return;
+      sendVerificationButton.classList.add(stateClass);
+      verificationSendIconTimer = window.setTimeout(() => {
+        sendVerificationButton.classList.remove(stateClass);
+        verificationSendIconTimer = null;
+      }, 3000);
+    }
     sendVerificationButton.addEventListener('click', async () => {
       if (verificationMode !== 'email') {
+        showVerificationSendIconState('failure');
         setVerificationStatus('Phone verification is not connected yet. Switch to email verification.', 'error');
         showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
         return;
       }
       const email = verificationInput.value.trim().toLowerCase();
       if (!email || !verificationInput.checkValidity()) {
+        showVerificationSendIconState('failure');
         setVerificationStatus('Please enter a valid email address.', 'error');
         showToast('Please enter a valid email address.', 'error');
         verificationInput.focus();
@@ -1430,13 +1452,19 @@
           body: JSON.stringify({ email })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to send the verification email.');
+        if (!response.ok || result.success !== true) {
+          const error = new Error(result.message || 'Unable to send the verification email.');
+          error.status = response.status;
+          throw error;
+        }
+        showVerificationSendIconState('success');
         sentVerificationEmail = email;
         syncVerificationCodeRow(true);
         setVerificationStatus(`Code sent to ${email}. Check your inbox and spam folder.`);
         showToast(result.message || 'Verification code sent. Check your inbox.', 'success');
         verificationCodeInputs[0].focus();
       } catch (error) {
+        showVerificationSendIconState(error.status === 429 ? 'cooldown' : 'failure');
         setVerificationStatus(error.message || 'Email verification is temporarily unavailable.', 'error');
         showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
       } finally {
