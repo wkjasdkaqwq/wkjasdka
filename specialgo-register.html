@@ -568,7 +568,7 @@
           </div>
           <div class="verification-fields" id="verificationFields" hidden>
             <div class="verification-input-row">
-              <button class="verification-country" id="verificationCountryTrigger" type="button" hidden aria-haspopup="dialog" aria-controls="verificationCountryModal" aria-expanded="false" aria-label="Country calling code +86. Open country and region selector">
+              <button class="verification-country" id="verificationCountryTrigger" type="button" aria-haspopup="dialog" aria-controls="verificationCountryModal" aria-expanded="false" aria-label="Country calling code +86. Open country and region selector">
                 <img class="verification-country-flag" id="verificationCountryFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true" decoding="sync">
                 <span class="verification-country-name" id="verificationCountryName">+86</span>
                 <span class="verification-country-caret" aria-hidden="true"></span>
@@ -583,12 +583,12 @@
                 <option value="+886" data-locale="zh-TW" data-flag-src="resource/circle-flags-2.8.0/flags/tw.svg">Taiwan (+886)</option>
                 <option value="+44" data-locale="en" data-flag-src="resource/circle-flags-2.8.0/flags/gb.svg">United Kingdom (+44)</option>
               </select>
-              <input id="verificationTarget" name="verificationTarget" type="email" inputmode="email" autocomplete="email" lang="en" autocapitalize="none" spellcheck="false" aria-label="Email address" placeholder="Enter email address">
+              <input id="verificationTarget" name="verificationTarget" type="tel" inputmode="tel" autocomplete="tel" lang="en" autocapitalize="none" spellcheck="false" aria-label="Phone number" placeholder="Enter phone number">
               <button class="verification-send" id="sendVerificationButton" type="button" aria-label="Send verification code" title="Send verification code">
                 <span class="verification-send-icon" aria-hidden="true"></span>
               </button>
             </div>
-            <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="true">Switch to phone verification</button>
+            <button class="verification-mode-toggle" id="verificationModeToggle" type="button" aria-pressed="false">Switch to email verification</button>
             <div class="verification-code-row">
               <label class="verification-code-label" for="verificationCode1">Verification code:</label>
               <div class="verification-code-inputs" lang="en" role="group" aria-label="Verification code, 5 characters">
@@ -696,7 +696,7 @@
     const REGISTRATION_API_BASE_URL = 'https://wkjasdka.onrender.com';
     let currentStep = 'name';
     let isStepTransitioning = false;
-    let verificationMode = 'email';
+    let verificationMode = 'phone';
     let sentVerificationEmail = '';
     let registrationToken = '';
     let verifiedEmail = '';
@@ -1277,7 +1277,7 @@
         ? verificationValues.email
         : formatPhoneDigits(verificationValues.phone, verificationCountrySelect.value);
     }
-    setVerificationMode('email');
+    setVerificationMode('phone');
 
     function clearVerificationCodeInputs() {
       verificationCodeInputs.forEach(input => { input.value = ''; });
