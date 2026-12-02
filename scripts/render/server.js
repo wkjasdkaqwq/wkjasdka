@@ -197,9 +197,17 @@ function getSessionCookieToken(req) {
 
 async function requireSession(req, res, next) {
     res.set("Cache-Control", "no-store");
+    const cookieToken = getSessionCookieToken(req);
+    const unsafeMethod = !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+    const requestOrigin = req.get("Origin");
+    if (cookieToken && unsafeMethod
+        && requestOrigin !== "https://specialgo.net"
+        && requestOrigin !== "https://account.specialgo.net") {
+        return res.status(403).json({ success: false, message: "Request origin is not allowed." });
+    }
     const bearerMatch = (req.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/i);
     const candidates = [
-        { token: getSessionCookieToken(req), source: "cookie" },
+        { token: cookieToken, source: "cookie" },
         { token: bearerMatch?.[1] || "", source: "bearer" }
     ].filter(candidate => candidate.token);
 
