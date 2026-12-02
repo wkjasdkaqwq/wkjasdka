@@ -1432,14 +1432,12 @@
       if (verificationMode !== 'email') {
         showVerificationSendIconState('failure');
         setVerificationStatus('Phone verification is not connected yet. Switch to email verification.', 'error');
-        showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
         return;
       }
       const email = verificationInput.value.trim().toLowerCase();
       if (!email || !verificationInput.checkValidity()) {
         showVerificationSendIconState('failure');
         setVerificationStatus('Please enter a valid email address.', 'error');
-        showToast('Please enter a valid email address.', 'error');
         verificationInput.focus();
         return;
       }
@@ -1469,13 +1467,11 @@
         sentVerificationEmail = email;
         syncVerificationCodeRow(true);
         setVerificationStatus(`Code sent to ${email}. Check your inbox and spam folder.`);
-        showToast(result.message || 'Verification code sent. Check your inbox.', 'success');
         verificationCodeInputs[0].focus();
       } catch (error) {
         showVerificationSendIconState(error.status === 429 ? 'cooldown' : 'failure');
         const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
         setVerificationStatus(message, 'error');
-        showToast(message, 'error');
       } finally {
         sendVerificationButton.disabled = false;
         sendVerificationButton.removeAttribute('aria-busy');
@@ -1618,11 +1614,9 @@
         passwordInput.value = '';
         setAgreementStatus('');
         updateStepState('complete');
-        showToast('Account created successfully. You can now sign in.', 'success');
       } catch (error) {
         const message = getRegistrationErrorMessage(error, 'Unable to create your account right now. Please try again later.');
         setAgreementStatus(message, 'error');
-        showToast(message, 'error');
       } finally {
         nextButton.disabled = false;
         nextButton.removeAttribute('aria-busy');
@@ -1657,8 +1651,9 @@
       if (missingGenderSelection || fieldsToCheck.some(input => !input.value.trim())) {
         if (currentStep === 'verification') {
           setVerificationStatus('Enter your email address and the 5-character verification code.', 'error');
+        } else {
+          showToast('Fields cannot be empty.', 'error');
         }
-        showToast('Fields cannot be empty.', 'error');
         return;
       }
       if (currentStep === 'birth-date' && !isValidBirthDate()) {
@@ -1668,25 +1663,21 @@
       if (currentStep === 'verification') {
         if (verificationMode !== 'email') {
           setVerificationStatus('Phone verification is not connected yet. Switch to email verification.', 'error');
-          showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
           return;
         }
         const email = verificationInput.value.trim().toLowerCase();
         if (!verificationInput.checkValidity()) {
           setVerificationStatus('Please enter a valid email address.', 'error');
-          showToast('Please enter a valid email address.', 'error');
           verificationInput.focus();
           return;
         }
         if (!sentVerificationEmail || email !== sentVerificationEmail) {
           setVerificationStatus('Send a new verification code to this email first.', 'error');
-          showToast('Send a new verification code to this email first.', 'error');
           return;
         }
         const code = verificationCodeInputs.map(input => input.value.trim()).join('').toUpperCase();
         if (!/^[A-Z0-9]{5}$/.test(code)) {
           setVerificationStatus('Enter the complete 5-character verification code.', 'error');
-          showToast('Enter the complete 5-character verification code.', 'error');
           return;
         }
 
@@ -1707,11 +1698,9 @@
             registrationToken = result.registrationToken;
             verifiedEmail = email;
             setVerificationStatus('Email verified successfully.', 'success');
-            showToast('Email verified successfully.', 'success');
           } catch (error) {
             const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
             setVerificationStatus(message, 'error');
-            showToast(message, 'error');
             return;
           } finally {
             nextButton.disabled = false;
