@@ -416,6 +416,21 @@ app.post("/api/register/send-code", async (req, res) => {
             await client.query("BEGIN");
             await acquireRegistrationLocks(client, [`registration-email:${email}`, `registration-ip:${ipHash}`]);
 
+            const existingEmail = await client.query(
+                `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
+                 UNION ALL
+                 SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
+                 LIMIT 1`,
+                [email]
+            );
+            if (existingEmail.rowCount > 0) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    success: false,
+                    message: "An account already exists for this email. Please sign in or use Account recovery."
+                });
+            }
+
             const emailRate = await client.query(
                 `SELECT COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 hour') AS hourly_count,
                         MAX(created_at) AS latest_at
