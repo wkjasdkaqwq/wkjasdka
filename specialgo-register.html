@@ -333,6 +333,7 @@
     .verification-send { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; margin: 0 0 2px 8px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
     .verification-send:hover { background: var(--focus); transform: scale(1.06); }
     .verification-send:active { transform: scale(.96); }
+    .verification-send:disabled { opacity: .55; cursor: wait; transform: none; }
     .verification-send:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .verification-send-icon { display: block; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; mask: url("resource/icon/bootstrap-icons/send.svg") center / contain no-repeat; pointer-events: none; }
     .verification-mode-toggle { margin: 9px 0 0; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: calc(.88rem * .8); cursor: pointer; transition: color .16s ease; }
@@ -662,9 +663,13 @@
     const toastTemplate = document.getElementById('toastTemplate');
     const toastStackCount = document.getElementById('toastStackCount');
     const toastStackCountDots = [...toastStackCount.querySelectorAll('.toast-stack-count-dot')];
+    const REGISTRATION_API_BASE_URL = 'https://wkjasdka.onrender.com';
     let currentStep = 'name';
     let isStepTransitioning = false;
     let verificationMode = 'phone';
+    let sentVerificationEmail = '';
+    let registrationToken = '';
+    let verifiedEmail = '';
     const verificationValues = { phone: '', email: '' };
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
@@ -1242,9 +1247,21 @@
         : formatPhoneDigits(verificationValues.phone, verificationCountrySelect.value);
     }
 
+    function clearVerificationCodeInputs() {
+      verificationCodeInputs.forEach(input => { input.value = ''; });
+    }
+
     verificationInput.addEventListener('input', () => {
       if (verificationMode === 'phone') formatVerificationPhoneInput();
-      else verificationValues.email = verificationInput.value;
+      else {
+        verificationValues.email = verificationInput.value;
+        if (sentVerificationEmail && verificationInput.value.trim().toLowerCase() !== sentVerificationEmail) {
+          sentVerificationEmail = '';
+          registrationToken = '';
+          verifiedEmail = '';
+          clearVerificationCodeInputs();
+        }
+      }
     });
     verificationModeToggle.addEventListener('click', () => {
       setVerificationMode(verificationMode === 'phone' ? 'email' : 'phone');
@@ -1321,12 +1338,41 @@
         }
       });
     });
-    sendVerificationButton.addEventListener('click', () => {
-      if (!verificationInput.value.trim()) {
-        showToast('Fields cannot be empty.', 'error');
+    sendVerificationButton.addEventListener('click', async () => {
+      if (verificationMode !== 'email') {
+        showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
         return;
       }
-      showToast('Verification is not connected in this static example.', 'info');
+      const email = verificationInput.value.trim().toLowerCase();
+      if (!email || !verificationInput.checkValidity()) {
+        showToast('Please enter a valid email address.', 'error');
+        verificationInput.focus();
+        return;
+      }
+
+      sendVerificationButton.disabled = true;
+      sendVerificationButton.setAttribute('aria-busy', 'true');
+      sentVerificationEmail = '';
+      registrationToken = '';
+      verifiedEmail = '';
+      clearVerificationCodeInputs();
+      try {
+        const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/send-code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Unable to send the verification email.');
+        sentVerificationEmail = email;
+        showToast(result.message || 'Verification code sent. Check your inbox.', 'success');
+        verificationCodeInputs[0].focus();
+      } catch (error) {
+        showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
+      } finally {
+        sendVerificationButton.disabled = false;
+        sendVerificationButton.removeAttribute('aria-busy');
+      }
     });
 
     function updateStepState(step) {
@@ -1406,7 +1452,7 @@
       }
     }
 
-    nextButton.addEventListener('click', () => {
+    nextButton.addEventListener('click', async () => {
       const fieldsToCheck = currentStep === 'name'
         ? [document.getElementById('lastName'), document.getElementById('firstName')]
         : currentStep === 'birth-date'
@@ -1430,6 +1476,51 @@
       if (currentStep === 'birth-date' && !isValidBirthDate()) {
         showToast('Please enter a valid date of birth.', 'error');
         return;
+      }
+      if (currentStep === 'verification') {
+        if (verificationMode !== 'email') {
+          showToast('Phone verification is not connected yet. Switch to email verification.', 'info');
+          return;
+        }
+        const email = verificationInput.value.trim().toLowerCase();
+        if (!verificationInput.checkValidity()) {
+          showToast('Please enter a valid email address.', 'error');
+          verificationInput.focus();
+          return;
+        }
+        if (!sentVerificationEmail || email !== sentVerificationEmail) {
+          showToast('Send a new verification code to this email first.', 'error');
+          return;
+        }
+        const code = verificationCodeInputs.map(input => input.value.trim()).join('').toUpperCase();
+        if (!/^[A-Z0-9]{5}$/.test(code)) {
+          showToast('Enter the complete 5-character verification code.', 'error');
+          return;
+        }
+
+        if (!(registrationToken && verifiedEmail === email)) {
+          nextButton.disabled = true;
+          try {
+            const response = await fetch(`${REGISTRATION_API_BASE_URL}/api/register/verify-code`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, code })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || 'The verification code could not be verified.');
+            if (typeof result.registrationToken !== 'string' || !/^[a-f0-9]{64}$/i.test(result.registrationToken)) {
+              throw new Error('The server did not return a valid registration ticket.');
+            }
+            registrationToken = result.registrationToken;
+            verifiedEmail = email;
+            showToast('Email verified successfully.', 'success');
+          } catch (error) {
+            showToast(error.message || 'Email verification is temporarily unavailable.', 'error');
+            return;
+          } finally {
+            nextButton.disabled = false;
+          }
+        }
       }
 
       const nextStep = {
