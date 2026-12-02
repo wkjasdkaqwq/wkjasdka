@@ -65,6 +65,54 @@ function normalizeRegistrationEmail(value) {
     return email;
 }
 
+function normalizeRegistrationName(value) {
+    if (typeof value !== "string") return "";
+    const name = value.trim().replace(/\s+/gu, " ");
+    if (!name || name.length > 80 || /[\x00-\x1f\x7f]/u.test(name)) return "";
+    return name;
+}
+
+function normalizeRegistrationBirthDate(value, timezoneOffsetMinutes) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+    const timezoneOffset = Number(timezoneOffsetMinutes);
+    if (!Number.isInteger(timezoneOffset) || timezoneOffset < -840 || timezoneOffset > 840) return "";
+    const [year, month, day] = value.split("-").map(Number);
+    if (year < 1 || month < 1 || month > 12 || day < 1) return "";
+    const leapYear = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+    const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (day > daysInMonth[month - 1]) return "";
+    const today = new Date(Date.now() - timezoneOffset * 60_000).toISOString().slice(0, 10);
+    return value <= today ? value : "";
+}
+
+function generateRegistrationUsername(firstName, lastName) {
+    const nameBase = `${firstName}${lastName}`
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, "")
+        .slice(0, 48) || "user";
+    const digitCount = crypto.randomInt(2, 7);
+    const digits = String(crypto.randomInt(10 ** (digitCount - 1), 10 ** digitCount));
+    return `${nameBase}${digits}`;
+}
+
+async function getNextReusableRegistrationUid(client) {
+    const result = await client.query(`
+        SELECT candidate.uid
+        FROM generate_series(
+            0::bigint,
+            COALESCE((SELECT MAX(uid) + 1 FROM account_profiles), 0::bigint)
+        ) AS candidate(uid)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM account_profiles profile WHERE profile.uid = candidate.uid
+        )
+        ORDER BY candidate.uid
+        LIMIT 1
+    `);
+    if (result.rowCount !== 1) throw new Error("Could not allocate a registration UID.");
+    return result.rows[0].uid;
+}
+
 async function acquireRegistrationLocks(client, keys) {
     for (const key of [...new Set(keys)].sort()) {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
@@ -151,6 +199,24 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE INDEX IF NOT EXISTS login_sessions_expires_at_idx
         ON login_sessions (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_profiles (
+            uid BIGINT PRIMARY KEY CHECK (uid >= 0),
+            username TEXT NOT NULL UNIQUE REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            first_name TEXT NOT NULL,
+            last_name TEXT NOT NULL,
+            nickname TEXT NOT NULL,
+            birth_date DATE NOT NULL,
+            gender TEXT NOT NULL CHECK (gender IN ('male', 'female', 'prefer-not-to-say')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS account_profiles_email_case_insensitive_idx
+        ON account_profiles (LOWER(email))
     `);
 
     await pool.query(`
@@ -282,7 +348,12 @@ app.post("/api/login", async (req, res) => {
     try {
         await ensureDatabaseInitialized();
         const result = await pool.query(
-            "SELECT username, password_salt, password_hash FROM login_users WHERE LOWER(username) = LOWER($1)",
+            `SELECT users.username, users.password_salt, users.password_hash
+             FROM login_users users
+             LEFT JOIN account_profiles profiles ON profiles.username = users.username
+             WHERE LOWER(users.username) = LOWER($1) OR LOWER(profiles.email) = LOWER($1)
+             ORDER BY (LOWER(users.username) = LOWER($1)) DESC
+             LIMIT 1`,
             [username]
         );
         if (result.rowCount !== 1) {
@@ -500,6 +571,131 @@ app.post("/api/register/verify-code", async (req, res) => {
     } catch (error) {
         console.error("Registration verification check failed:", error.message);
         return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable. Please try again later." });
+    }
+});
+
+app.post("/api/register/complete", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const registrationToken = typeof req.body?.registrationToken === "string"
+        ? req.body.registrationToken.trim()
+        : "";
+    const firstName = normalizeRegistrationName(req.body?.firstName);
+    const lastName = normalizeRegistrationName(req.body?.lastName);
+    const birthDate = normalizeRegistrationBirthDate(req.body?.birthDate, req.body?.timezoneOffsetMinutes);
+    const gender = typeof req.body?.gender === "string" ? req.body.gender : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+    if (!/^[a-f0-9]{64}$/i.test(registrationToken)) {
+        return res.status(400).json({ success: false, message: "Email verification has expired. Please verify your email again." });
+    }
+    if (!firstName || !lastName || !birthDate || !["male", "female", "prefer-not-to-say"].includes(gender)) {
+        return res.status(400).json({ success: false, message: "Please check your name, date of birth, and gender." });
+    }
+    if (!password.trim() || password.length < 8 || password.length > 1024) {
+        return res.status(400).json({ success: false, message: "Password must be between 8 and 1024 characters." });
+    }
+
+    let client;
+    try {
+        const tokenHash = hmacRegistrationValue(`registration-ticket:${registrationToken}`);
+        await ensureDatabaseInitialized();
+        const activeTicket = await pool.query(
+            `SELECT email
+             FROM registration_email_tickets
+             WHERE token_hash = $1 AND expires_at > NOW() AND consumed_at IS NULL
+             LIMIT 1`,
+            [tokenHash]
+        );
+        if (activeTicket.rowCount !== 1) {
+            return res.status(400).json({ success: false, message: "Email verification has expired. Please verify your email again." });
+        }
+
+        const email = activeTicket.rows[0].email;
+        const { salt, hash } = await createPasswordHash(password);
+        const nickname = `${firstName} ${lastName}`;
+        client = await pool.connect();
+        await client.query("BEGIN");
+
+        const ticketResult = await client.query(
+            `SELECT email
+             FROM registration_email_tickets
+             WHERE token_hash = $1 AND expires_at > NOW() AND consumed_at IS NULL
+             FOR UPDATE`,
+            [tokenHash]
+        );
+        if (ticketResult.rowCount !== 1 || ticketResult.rows[0].email !== email) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "Email verification has expired. Please verify your email again." });
+        }
+
+        await acquireRegistrationLocks(client, [`registration-email:${email}`, "registration-uid-allocation"]);
+        const existingEmail = await client.query(
+            `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
+             LIMIT 1`,
+            [email]
+        );
+        if (existingEmail.rowCount > 0) {
+            await client.query(
+                "UPDATE registration_email_tickets SET consumed_at = NOW() WHERE token_hash = $1 AND consumed_at IS NULL",
+                [tokenHash]
+            );
+            await client.query("COMMIT");
+            return res.status(409).json({
+                success: false,
+                message: "An account already exists for this email. Please sign in or use Account recovery."
+            });
+        }
+
+        let username = "";
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const candidate = generateRegistrationUsername(firstName, lastName);
+            const insertedUser = await client.query(
+                `INSERT INTO login_users (username, password_salt, password_hash)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT DO NOTHING
+                 RETURNING username`,
+                [candidate, salt, hash]
+            );
+            if (insertedUser.rowCount === 1) {
+                username = insertedUser.rows[0].username;
+                break;
+            }
+        }
+        if (!username) throw new Error("Could not generate a unique registration username.");
+
+        const uid = await getNextReusableRegistrationUid(client);
+        await client.query(
+            `INSERT INTO account_profiles (uid, username, email, first_name, last_name, nickname, birth_date, gender)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8)`,
+            [uid, username, email, firstName, lastName, nickname, birthDate, gender]
+        );
+        const consumedTicket = await client.query(
+            `UPDATE registration_email_tickets
+             SET consumed_at = NOW()
+             WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > NOW()
+             RETURNING token_hash`,
+            [tokenHash]
+        );
+        if (consumedTicket.rowCount !== 1) throw new Error("Registration ticket expired while the account was being created.");
+
+        await client.query("COMMIT");
+        return res.status(201).json({
+            success: true,
+            message: "Account created successfully.",
+            uid: String(uid),
+            username
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (error.code === "23505") {
+            return res.status(409).json({ success: false, message: "An account already exists for this email. Please sign in or use Account recovery." });
+        }
+        console.error("Registration completion failed:", error.message);
+        return res.status(503).json({ success: false, message: "We could not create your account right now. Please try again later." });
+    } finally {
+        if (client) client.release();
     }
 });
 
