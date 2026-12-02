@@ -1264,8 +1264,7 @@
     }
 
     function syncVerificationCodeRow(animate = false) {
-      const email = verificationInput.value.trim().toLowerCase();
-      const shouldShow = verificationMode === 'email' && Boolean(sentVerificationEmail) && email === sentVerificationEmail;
+      const shouldShow = verificationMode === 'email' && Boolean(sentVerificationEmail);
       if (!shouldShow) {
         verificationCodeRow.hidden = true;
         verificationCodeRow.classList.remove('is-revealing');
@@ -1417,6 +1416,7 @@
 
       sendVerificationButton.disabled = true;
       sendVerificationButton.setAttribute('aria-busy', 'true');
+      verificationInput.readOnly = true;
       sentVerificationEmail = '';
       registrationToken = '';
       verifiedEmail = '';
@@ -1442,6 +1442,7 @@
       } finally {
         sendVerificationButton.disabled = false;
         sendVerificationButton.removeAttribute('aria-busy');
+        verificationInput.readOnly = false;
       }
     });
 
