@@ -124,7 +124,11 @@ export default {
         return Response.redirect(destination.toString(), 302);
       }
 
-      if (incoming.pathname === "/accountcentre" || incoming.pathname === "/specialgo-accountcentre.html") {
+      if (
+        incoming.pathname === "/accountcentre" ||
+        incoming.pathname === "/specialgo-accountcentre" ||
+        incoming.pathname === "/specialgo-accountcentre.html"
+      ) {
         const destination = new URL(incoming.href);
         destination.hostname = ACCOUNT_HOST;
         destination.pathname = "/";
