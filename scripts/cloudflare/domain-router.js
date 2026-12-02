@@ -1,6 +1,13 @@
 const APEX_HOST = "wkjasdka.net";
 const MAIN_HOST = "liuyanlin.wkjasdka.net";
 const ABOUT_HOST = "about.wkjasdka.net";
+const SPECIALGO_HOST = "specialgo.net";
+const SPECIALGO_PROXY_HEADER = "X-Specialgo-Origin-Proxy";
+const SPECIALGO_PAGES = new Set([
+  "/specialgo.html",
+  "/specialgo-register.html",
+  "/specialgo-recovery.html",
+]);
 
 function redirectToHttps(url) {
   const secure = new URL(url.href);
@@ -24,6 +31,16 @@ export default {
     if (incoming.hostname === MAIN_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
+      if (
+        SPECIALGO_PAGES.has(incoming.pathname) &&
+        request.headers.get(SPECIALGO_PROXY_HEADER) !== "1"
+      ) {
+        const destination = new URL(incoming.href);
+        destination.hostname = SPECIALGO_HOST;
+        destination.port = "";
+        return Response.redirect(destination.toString(), 301);
+      }
+
       const upstream = new URL(incoming.href);
       if (upstream.pathname === "/") upstream.pathname = "/wkjasdka.html";
       return fetch(new Request(upstream.toString(), request));
@@ -37,6 +54,65 @@ export default {
       upstream.port = "";
       if (upstream.pathname === "/") upstream.pathname = "/about.html";
       return fetch(new Request(upstream.toString(), request));
+    }
+
+    if (incoming.hostname === SPECIALGO_HOST) {
+      if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { Allow: "GET, HEAD" },
+        });
+      }
+
+      if (incoming.pathname === "/register/" || incoming.pathname === "/recovery/") {
+        const canonical = new URL(incoming.href);
+        canonical.pathname = canonical.pathname.slice(0, -1);
+        return Response.redirect(canonical.toString(), 301);
+      }
+
+      if (incoming.pathname === "/community.html") {
+        const destination = new URL(incoming.href);
+        destination.hostname = MAIN_HOST;
+        destination.port = "";
+        return Response.redirect(destination.toString(), 302);
+      }
+
+      if (incoming.pathname === "/index.html") {
+        const destination = new URL(incoming.href);
+        destination.hostname = MAIN_HOST;
+        destination.pathname = "/";
+        destination.port = "";
+        return Response.redirect(destination.toString(), 302);
+      }
+
+      const pagePaths = {
+        "/": "/specialgo.html",
+        "/register": "/specialgo-register.html",
+        "/recovery": "/specialgo-recovery.html",
+      };
+      const assetPath =
+        incoming.pathname.startsWith("/index/") ||
+        incoming.pathname.startsWith("/resource/") ||
+        incoming.pathname === "/scripts/registration-country-picker.js";
+      const upstreamPath = pagePaths[incoming.pathname] ||
+        (SPECIALGO_PAGES.has(incoming.pathname) || assetPath ? incoming.pathname : null);
+
+      if (upstreamPath) {
+        const upstream = new URL(incoming.href);
+        upstream.hostname = MAIN_HOST;
+        upstream.pathname = upstreamPath;
+        upstream.port = "";
+        const headers = new Headers(request.headers);
+        headers.set(SPECIALGO_PROXY_HEADER, "1");
+        return fetch(new Request(upstream.toString(), {
+          method: request.method,
+          headers,
+          redirect: "manual",
+        }));
+      }
+
+      return new Response("Not Found", { status: 404 });
     }
 
     return fetch(request);

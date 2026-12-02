@@ -21,7 +21,8 @@ app.use(cors({
         "https://wkjasdkaqwq.github.io",
         "https://wkjasdka.net",
         "https://liuyanlin.wkjasdka.net",
-        "https://about.wkjasdka.net"
+        "https://about.wkjasdka.net",
+        "https://specialgo.net"
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"]

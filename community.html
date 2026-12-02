@@ -63,6 +63,17 @@
       const loginUrl = new URL('specialgo.html', window.location.href);
       loginUrl.searchParams.set('next', 'community.html');
 
+      const handoffMatch = window.location.hash.match(/^#wkjasdka-session=([a-f0-9]{64})$/i);
+      if (handoffMatch) {
+        try {
+          sessionStorage.setItem(storageKey, handoffMatch[1]);
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        } catch (_) {
+          window.location.replace(loginUrl.href);
+          return;
+        }
+      }
+
       function redirectToLogin() {
         try { sessionStorage.removeItem(storageKey); } catch (_) { }
         window.location.replace(loginUrl.href);

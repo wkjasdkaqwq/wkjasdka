@@ -977,7 +977,9 @@
           }
           if (COMMUNITY_RETURN_REQUESTED) {
             redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(communityUrl), 450);
+            const destination = new URL(communityUrl);
+            destination.hash = `wkjasdka-session=${encodeURIComponent(result.sessionToken)}`;
+            window.setTimeout(() => window.location.replace(destination.href), 450);
           }
         } else {
           showToast(response.status === 401
