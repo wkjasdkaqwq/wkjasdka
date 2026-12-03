@@ -135,13 +135,15 @@
     .welcome-card {
       position: relative;
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
       gap: 16px;
       padding: 20px;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--field);
     }
+    .welcome-card-content { display: flex; align-items: center; gap: 16px; min-width: 0; }
     .avatar-upload-progress {
       position: absolute;
       top: 1px;
@@ -408,6 +410,7 @@
       .settings-nav { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
       .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; scroll-margin-inline: 12px; }
       .welcome-card { gap: 12px; padding: 16px; }
+      .welcome-card-content { gap: 12px; }
       .profile-card { padding: 16px; }
       .account-actions { align-items: flex-start; flex-direction: column-reverse; }
       .signout-button { width: 100%; }
@@ -427,19 +430,24 @@
 
     <section class="settings-panel" id="panel-personal" role="tabpanel" aria-labelledby="tab-personal" tabindex="0">
         <div class="welcome-card" id="welcomeCard" hidden>
+          <header class="profile-card-header">
+            <h2 id="avatarNameTitle">Avatar &amp; Name</h2>
+          </header>
           <div class="avatar-upload-progress" id="avatarUploadProgress" role="progressbar" aria-label="Avatar upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
             <div class="avatar-upload-progress-fill" id="avatarUploadProgressFill"></div>
           </div>
-          <div class="avatar-picker">
-            <div class="avatar" id="accountAvatar" role="img" aria-label="Account avatar">
-              <span id="accountAvatarInitial" aria-hidden="true">S</span>
-              <img class="avatar-image" id="accountAvatarImage" alt="" hidden>
+          <div class="welcome-card-content">
+            <div class="avatar-picker">
+              <div class="avatar" id="accountAvatar" role="img" aria-label="Account avatar">
+                <span id="accountAvatarInitial" aria-hidden="true">S</span>
+                <img class="avatar-image" id="accountAvatarImage" alt="" hidden>
+              </div>
+              <input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              <button class="secondary-button" id="changeAvatarButton" type="button" aria-controls="avatarFileInput">Change avatar</button>
             </div>
-            <input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-            <button class="secondary-button" id="changeAvatarButton" type="button" aria-controls="avatarFileInput">Change avatar</button>
-          </div>
-          <div class="welcome-copy">
-            <strong id="accountDisplayName"></strong>
+            <div class="welcome-copy">
+              <strong id="accountDisplayName"></strong>
+            </div>
           </div>
         </div>
       <section class="profile-card" id="profileCard" aria-labelledby="profileTitle" hidden>
