@@ -244,6 +244,37 @@
       font-size: .9rem;
       line-height: 1.5;
     }
+    .privacy-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .privacy-card-header h2 { margin: 0; font-size: 1rem; }
+    .privacy-card-header p { margin: 6px 0 12px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .privacy-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid var(--line); cursor: pointer; }
+    .privacy-option-copy { display: grid; gap: 4px; min-width: 0; }
+    .privacy-option-copy strong { font-size: .88rem; }
+    .privacy-option-copy span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
+    .privacy-switch {
+      appearance: none;
+      position: relative;
+      flex: 0 0 48px;
+      width: 48px;
+      height: 28px;
+      margin: 0;
+      border: 0;
+      border-radius: 999px;
+      background: #c8d0d5;
+      cursor: pointer;
+      transition: background-color .18s ease;
+    }
+    .privacy-switch::after { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ""; transition: transform .18s ease; }
+    .privacy-switch:checked { background: var(--accent); }
+    .privacy-switch:checked::after { transform: translateX(20px); }
+    .privacy-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .privacy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .secondary-button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .84rem; font-weight: 650; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
+    .secondary-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
+    .cookie-status { min-height: 1.3em; margin: 12px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+    .cookie-status.is-success { color: #218457; }
+    .cookie-status.is-error { color: #b42318; }
     .auth-status {
       position: fixed;
       right: 18px;
@@ -280,6 +311,10 @@
     html.dark-mode .status-icon { background: #2c9c69; }
     html.dark-mode .profile-status.is-error { color: #ff9384; }
     html.dark-mode .profile-status.is-success { color: #78d3a5; }
+    html.dark-mode .always-on-badge { background: rgba(120, 211, 165, .12); color: #78d3a5; }
+    html.dark-mode .secondary-button:hover { background: rgba(255, 138, 26, .12); }
+    html.dark-mode .cookie-status.is-success { color: #78d3a5; }
+    html.dark-mode .cookie-status.is-error { color: #ff9384; }
     html.dark-mode .auth-status { border-color: #67352f; background: #301f1e; color: #ffb4a9; }
     @media (max-width: 720px) {
       body { display: block; padding: 12px; }
@@ -301,21 +336,24 @@
         padding: 0 16px 16px;
         overflow-x: auto;
         overflow-y: hidden;
+        scroll-padding-inline: 16px;
         border-right: 0;
         border-bottom: 1px solid var(--line);
         scrollbar-width: none;
         overscroll-behavior-x: contain;
       }
       .settings-nav::-webkit-scrollbar { display: none; }
-      .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; }
+      .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; scroll-margin-inline: 16px; }
       .settings-panel { min-height: 0; }
       .account-actions { padding-top: 12px; }
+      .privacy-actions { flex-direction: column; }
+      .privacy-actions > button { width: 100%; }
     }
     @media (max-width: 380px) {
       body { padding: 8px; }
       .settings-shell { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
-      .settings-nav { margin-inline: -12px; padding-inline: 12px; }
-      .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; }
+      .settings-nav { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+      .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; scroll-margin-inline: 12px; }
       .welcome-card { gap: 12px; padding: 16px; }
       .profile-card { padding: 16px; }
       .account-actions { align-items: flex-start; flex-direction: column-reverse; }
@@ -384,7 +422,46 @@
 
     <section class="settings-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" tabindex="0" hidden>
       <h1 class="category-title">Privacy</h1>
-      <p class="empty-state">No privacy settings are available yet.</p>
+      <section class="privacy-card" aria-labelledby="cookiePreferencesTitle">
+        <header class="privacy-card-header">
+          <h2 id="cookiePreferencesTitle">Cookie preferences</h2>
+          <p>Choose which optional cookies you allow. Essential cookies stay active to keep your account signed in and secure. Your choices are saved and shared across SpecialGo sites, but are not currently wired to block analytics or marketing scripts.</p>
+        </header>
+        <div class="privacy-option">
+          <span class="privacy-option-copy">
+            <strong>Essential cookies</strong>
+            <span>Required for sign-in, security and core site functions.</span>
+          </span>
+          <span class="always-on-badge">Always on</span>
+        </div>
+        <label class="privacy-option" for="functionalCookies">
+          <span class="privacy-option-copy">
+            <strong>Functional cookies</strong>
+            <span>Remember choices and preferences to improve your experience.</span>
+          </span>
+          <input class="privacy-switch" id="functionalCookies" type="checkbox" role="switch" aria-label="Allow functional cookies">
+        </label>
+        <label class="privacy-option" for="analyticsCookies">
+          <span class="privacy-option-copy">
+            <strong>Analytics cookies</strong>
+            <span>Help us understand how the site is used and improve it.</span>
+          </span>
+          <input class="privacy-switch" id="analyticsCookies" type="checkbox" role="switch" aria-label="Allow analytics cookies">
+        </label>
+        <label class="privacy-option" for="marketingCookies">
+          <span class="privacy-option-copy">
+            <strong>Marketing cookies</strong>
+            <span>Help measure campaigns and make promotions more relevant.</span>
+          </span>
+          <input class="privacy-switch" id="marketingCookies" type="checkbox" role="switch" aria-label="Allow marketing cookies">
+        </label>
+        <div class="privacy-actions">
+          <button class="save-button" id="saveCookiePreferences" type="button">Save preferences</button>
+          <button class="secondary-button" id="rejectOptionalCookies" type="button">Reject optional</button>
+          <button class="secondary-button" id="acceptAllCookies" type="button">Accept all optional</button>
+        </div>
+        <p class="cookie-status" id="cookiePreferencesStatus" role="status" aria-live="polite"></p>
+      </section>
     </section>
   </main>
   <p class="auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
@@ -411,6 +488,12 @@
       const avatar = document.getElementById('accountAvatar');
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
+      const functionalCookies = document.getElementById('functionalCookies');
+      const analyticsCookies = document.getElementById('analyticsCookies');
+      const marketingCookies = document.getElementById('marketingCookies');
+      const cookiePreferencesStatus = document.getElementById('cookiePreferencesStatus');
+      const COOKIE_PREFERENCES_STORAGE_KEY = 'specialgo-cookie-preferences-v1';
+      const COOKIE_PREFERENCES_COOKIE = 'specialgo_cookie_preferences';
 
       function getLoginUrl() {
         const loginUrl = new URL('https://specialgo.net/');
@@ -451,6 +534,61 @@
         avatar.textContent = Array.from(result.nickname.trim())[0]?.toLocaleUpperCase() || 'S';
       }
 
+      function normalizeCookiePreferences(value = {}) {
+        return {
+          essential: true,
+          functional: value.functional === true,
+          analytics: value.analytics === true,
+          marketing: value.marketing === true
+        };
+      }
+
+      function readCookiePreferences() {
+        let stored = '';
+        try { stored = localStorage.getItem(COOKIE_PREFERENCES_STORAGE_KEY) || ''; } catch (_) {}
+        if (!stored) {
+          const cookie = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE_PREFERENCES_COOKIE}=`));
+          if (cookie) {
+            try { stored = decodeURIComponent(cookie.slice(COOKIE_PREFERENCES_COOKIE.length + 1)); } catch (_) {}
+          }
+        }
+        if (!stored) return normalizeCookiePreferences();
+        try { return normalizeCookiePreferences(JSON.parse(stored)); } catch (_) { return normalizeCookiePreferences(); }
+      }
+
+      function showCookiePreferences(preferences) {
+        functionalCookies.checked = preferences.functional;
+        analyticsCookies.checked = preferences.analytics;
+        marketingCookies.checked = preferences.marketing;
+      }
+
+      function currentCookiePreferences() {
+        return normalizeCookiePreferences({
+          functional: functionalCookies.checked,
+          analytics: analyticsCookies.checked,
+          marketing: marketingCookies.checked
+        });
+      }
+
+      function saveCookiePreferences(preferences) {
+        const normalized = normalizeCookiePreferences(preferences);
+        const savedValue = { ...normalized, updatedAt: new Date().toISOString(), version: 1 };
+        const serialized = JSON.stringify(savedValue);
+        let saved = false;
+        try {
+          localStorage.setItem(COOKIE_PREFERENCES_STORAGE_KEY, serialized);
+          saved = true;
+        } catch (_) {}
+        try {
+          document.cookie = `${COOKIE_PREFERENCES_COOKIE}=${encodeURIComponent(serialized)}; Domain=.specialgo.net; Path=/; Max-Age=31536000; Secure; SameSite=Lax`;
+          if (document.cookie.split(';').some(part => part.trim().startsWith(`${COOKIE_PREFERENCES_COOKIE}=`))) saved = true;
+        } catch (_) {}
+        window.dispatchEvent(new CustomEvent('specialgo:cookie-preferences-changed', { detail: normalized }));
+        cookiePreferencesStatus.textContent = saved ? 'Cookie preferences saved on this device.' : 'Unable to save cookie preferences in this browser.';
+        cookiePreferencesStatus.className = `cookie-status${saved ? ' is-success' : ' is-error'}`;
+        return saved;
+      }
+
       tabs.forEach(tab => tab.addEventListener('click', () => activateTab(tab)));
       tablist.addEventListener('keydown', event => {
         const currentIndex = tabs.indexOf(document.activeElement);
@@ -463,6 +601,18 @@
         else return;
         event.preventDefault();
         activateTab(tabs[nextIndex], true);
+      });
+
+      document.getElementById('saveCookiePreferences').addEventListener('click', () => {
+        saveCookiePreferences(currentCookiePreferences());
+      });
+      document.getElementById('rejectOptionalCookies').addEventListener('click', () => {
+        showCookiePreferences(normalizeCookiePreferences());
+        saveCookiePreferences(currentCookiePreferences());
+      });
+      document.getElementById('acceptAllCookies').addEventListener('click', () => {
+        showCookiePreferences({ essential: true, functional: true, analytics: true, marketing: true });
+        saveCookiePreferences(currentCookiePreferences());
       });
 
       async function loadAccount() {
@@ -575,6 +725,7 @@
         }
       });
 
+      showCookiePreferences(readCookiePreferences());
       loadAccount();
     })();
   </script>
