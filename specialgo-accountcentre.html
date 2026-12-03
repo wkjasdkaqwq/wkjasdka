@@ -201,6 +201,20 @@
       transition: border-color .18s ease, box-shadow .18s ease;
     }
     .profile-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .username-input-shell { position: relative; display: block; }
+    .username-input-prefix {
+      position: absolute;
+      top: 50%;
+      left: 13px;
+      z-index: 1;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: .92rem;
+      font-weight: 450;
+      pointer-events: none;
+      user-select: none;
+    }
+    .profile-field .username-input-shell input { padding-left: 29px; }
     .profile-hint { margin: -7px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
     .uid-row {
       display: flex;
@@ -389,7 +403,10 @@
         <form class="profile-form" id="profileForm">
           <label class="profile-field" for="profileUsername">
             Username
-            <input id="profileUsername" name="username" type="text" maxlength="128" autocomplete="off" required>
+            <span class="username-input-shell">
+              <span class="username-input-prefix" aria-hidden="true">@</span>
+              <input id="profileUsername" name="username" type="text" maxlength="128" autocomplete="off" required>
+            </span>
           </label>
           <p class="profile-hint">Use 1–128 letters or numbers; periods, underscores and hyphens are also allowed.</p>
           <label class="profile-field" for="profileNickname">
