@@ -134,6 +134,7 @@
     }
     .category-title { margin: 0; font-size: 1.35rem; letter-spacing: -.025em; line-height: 1.25; }
     .welcome-card {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 16px;
@@ -142,6 +143,25 @@
       border-radius: 18px;
       background: var(--field);
     }
+    .avatar-upload-progress {
+      position: absolute;
+      top: 1px;
+      right: 18px;
+      left: 18px;
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 128, 0, .16);
+    }
+    .avatar-upload-progress[hidden] { display: none; }
+    .avatar-upload-progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width .12s linear, background-color .15s ease;
+    }
+    .avatar-upload-progress.is-error .avatar-upload-progress-fill { background: #d54838; }
     .avatar {
       position: relative;
       overflow: hidden;
@@ -160,7 +180,6 @@
     .avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
     .avatar-image[hidden] { display: none; }
     .avatar-picker { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 8px; }
-    .avatar-status { max-width: 180px; min-height: 1.3em; margin: 0; text-align: center; }
     .welcome-copy { min-width: 0; }
     .welcome-copy p { margin: 0; color: var(--muted); font-size: .84rem; }
     .welcome-copy strong { display: block; margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
@@ -409,6 +428,9 @@
     <section class="settings-panel" id="panel-personal" role="tabpanel" aria-labelledby="tab-personal" tabindex="0">
         <h1 class="category-title">Personal Information</h1>
         <div class="welcome-card" id="welcomeCard" hidden>
+          <div class="avatar-upload-progress" id="avatarUploadProgress" role="progressbar" aria-label="Avatar upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <div class="avatar-upload-progress-fill" id="avatarUploadProgressFill"></div>
+          </div>
           <div class="avatar-picker">
             <div class="avatar" id="accountAvatar" role="img" aria-label="Account avatar">
               <span id="accountAvatarInitial" aria-hidden="true">S</span>
@@ -416,8 +438,6 @@
             </div>
             <input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
             <button class="secondary-button" id="changeAvatarButton" type="button" aria-controls="avatarFileInput">Change avatar</button>
-            <p class="profile-hint avatar-help">JPEG, PNG, or WebP · up to 5 MB</p>
-            <p class="profile-status avatar-status" id="avatarStatus" role="status" aria-live="polite"></p>
           </div>
           <div class="welcome-copy">
             <strong id="accountDisplayName"></strong>
@@ -537,7 +557,8 @@
       const avatarImage = document.getElementById('accountAvatarImage');
       const avatarFileInput = document.getElementById('avatarFileInput');
       const changeAvatarButton = document.getElementById('changeAvatarButton');
-      const avatarStatus = document.getElementById('avatarStatus');
+      const avatarUploadProgress = document.getElementById('avatarUploadProgress');
+      const avatarUploadProgressFill = document.getElementById('avatarUploadProgressFill');
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
       const functionalCookies = document.getElementById('functionalCookies');
@@ -555,6 +576,7 @@
       let profileSaving = false;
       let profileStatusTimer = null;
       let avatarUploading = false;
+      let avatarProgressTimer = null;
       let currentAvatarObjectPath = null;
       let savedCookiePreferences = null;
       let cookieStatusTimer = null;
@@ -643,13 +665,53 @@
         avatarImage.src = parsedUrl.href;
       }
 
-      function setAvatarStatus(message, state = '') {
-        avatarStatus.textContent = message;
-        avatarStatus.className = `profile-status avatar-status${state ? ` is-${state}` : ''}`;
+      function resetAvatarUploadProgress() {
+        if (avatarProgressTimer) window.clearTimeout(avatarProgressTimer);
+        avatarProgressTimer = null;
+        avatarUploadProgress.hidden = true;
+        avatarUploadProgress.classList.remove('is-error');
+        avatarUploadProgressFill.style.width = '0%';
+        avatarUploadProgress.setAttribute('aria-valuenow', '0');
+      }
+
+      function updateAvatarUploadProgress(percent) {
+        const progress = Math.max(0, Math.min(100, Math.round(percent)));
+        avatarUploadProgress.hidden = false;
+        avatarUploadProgress.classList.remove('is-error');
+        avatarUploadProgressFill.style.width = `${progress}%`;
+        avatarUploadProgress.setAttribute('aria-valuenow', String(progress));
+      }
+
+      function showAvatarUploadError() {
+        if (avatarProgressTimer) window.clearTimeout(avatarProgressTimer);
+        avatarProgressTimer = null;
+        updateAvatarUploadProgress(100);
+        avatarUploadProgress.classList.add('is-error');
+        avatarProgressTimer = window.setTimeout(resetAvatarUploadProgress, 1600);
+      }
+
+      function uploadAvatarWithProgress(formData) {
+        return new Promise((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          request.open('POST', `${API_BASE}/api/account/avatar`);
+          request.withCredentials = true;
+          request.responseType = 'json';
+          request.upload.addEventListener('progress', event => {
+            if (event.lengthComputable) {
+              updateAvatarUploadProgress((event.loaded / event.total) * 100);
+            }
+          });
+          request.addEventListener('load', () => {
+            const result = request.response && typeof request.response === 'object' ? request.response : {};
+            resolve({ status: request.status, ok: request.status >= 200 && request.status < 300, result });
+          });
+          request.addEventListener('error', () => reject(new Error('Avatar upload request failed.')));
+          request.addEventListener('abort', () => reject(new Error('Avatar upload was interrupted.')));
+          request.send(formData);
+        });
       }
 
       function refreshAccountCentreAfterAvatarUpload() {
-        setAvatarStatus('Avatar updated. Refreshing…', 'success');
         window.setTimeout(() => window.location.reload(), 250);
       }
 
@@ -872,39 +934,34 @@
         if (!file) return;
         const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
         if (!acceptedTypes.includes(file.type)) {
-          setAvatarStatus('Choose a JPEG, PNG, or WebP image.', 'error');
+          showAvatarUploadError();
           avatarFileInput.value = '';
           return;
         }
         if (file.size > 5 * 1024 * 1024) {
-          setAvatarStatus('The avatar must be 5 MB or smaller.', 'error');
+          showAvatarUploadError();
           avatarFileInput.value = '';
           return;
         }
 
         avatarUploading = true;
+        resetAvatarUploadProgress();
+        updateAvatarUploadProgress(0);
         changeAvatarButton.disabled = true;
         changeAvatarButton.setAttribute('aria-busy', 'true');
-        changeAvatarButton.textContent = 'Uploading…';
-        setAvatarStatus('Uploading…');
         const formData = new FormData();
         formData.append('avatar', file);
         const previousAvatarObjectPath = currentAvatarObjectPath;
+        let uploadFailed = false;
         try {
-          const response = await fetch(`${API_BASE}/api/account/avatar`, {
-            method: 'POST',
-            body: formData,
-            credentials: 'include',
-            cache: 'no-store'
-          });
-          const result = await response.json().catch(() => ({}));
+          const response = await uploadAvatarWithProgress(formData);
           if (response.status === 401) {
             clearSession();
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok) throw new Error(result.message || 'Unable to upload your avatar. Please try again.');
-          showAvatarImage(result.avatarUrl);
+          if (!response.ok) throw new Error(response.result.message || 'Unable to upload your avatar. Please try again.');
+          showAvatarImage(response.result.avatarUrl);
           refreshAccountCentreAfterAvatarUpload();
         } catch (error) {
           let uploadWasSaved = false;
@@ -928,15 +985,14 @@
               uploadWasSaved = true;
             }
           } catch (_) {}
-          if (!uploadWasSaved) {
-            setAvatarStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
-          }
+          if (!uploadWasSaved) uploadFailed = true;
         } finally {
           avatarUploading = false;
           changeAvatarButton.disabled = false;
           changeAvatarButton.removeAttribute('aria-busy');
-          changeAvatarButton.textContent = 'Change avatar';
           avatarFileInput.value = '';
+          if (uploadFailed) showAvatarUploadError();
+          else resetAvatarUploadProgress();
         }
       });
 
