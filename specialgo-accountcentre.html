@@ -270,6 +270,8 @@
     .privacy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .secondary-button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .84rem; font-weight: 650; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
     .secondary-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
+    .secondary-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
+    .secondary-button:disabled:hover { border-color: var(--line); background: var(--field); }
     .cookie-status { min-height: 1.3em; margin: 12px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
     .cookie-status.is-success { color: #218457; }
     .cookie-status.is-error { color: #b42318; }
@@ -311,6 +313,7 @@
     html.dark-mode .profile-status.is-success { color: #78d3a5; }
     html.dark-mode .always-on-badge { background: rgba(120, 211, 165, .12); color: #78d3a5; }
     html.dark-mode .secondary-button:hover { background: rgba(255, 138, 26, .12); }
+    html.dark-mode .secondary-button:disabled:hover { border-color: var(--line); background: var(--field); }
     html.dark-mode .cookie-status.is-success { color: #78d3a5; }
     html.dark-mode .cookie-status.is-error { color: #ff9384; }
     html.dark-mode .auth-status { border-color: #67352f; background: #301f1e; color: #ffb4a9; }
@@ -396,7 +399,7 @@
           <div class="uid-row"><span>UID</span><strong id="accountUid">—</strong></div>
           <div class="profile-form-footer">
             <p class="profile-status" id="profileStatus" role="status" aria-live="polite"></p>
-            <button class="save-button" id="saveProfileButton" type="submit">Save changes</button>
+            <button class="save-button" id="saveProfileButton" type="submit" disabled>Save changes</button>
           </div>
         </form>
       </section>
@@ -452,9 +455,9 @@
           <input class="privacy-switch" id="marketingCookies" type="checkbox" role="switch" aria-label="Allow marketing cookies">
         </label>
         <div class="privacy-actions">
-          <button class="save-button" id="saveCookiePreferences" type="button">Save preferences</button>
-          <button class="secondary-button" id="rejectOptionalCookies" type="button">Reject optional</button>
-          <button class="secondary-button" id="acceptAllCookies" type="button">Accept all optional</button>
+          <button class="save-button" id="saveCookiePreferences" type="button" disabled>Save preferences</button>
+          <button class="secondary-button" id="rejectOptionalCookies" type="button" disabled>Reject optional</button>
+          <button class="secondary-button" id="acceptAllCookies" type="button" disabled>Accept all optional</button>
         </div>
         <p class="cookie-status" id="cookiePreferencesStatus" role="status" aria-live="polite"></p>
       </section>
@@ -487,9 +490,18 @@
       const functionalCookies = document.getElementById('functionalCookies');
       const analyticsCookies = document.getElementById('analyticsCookies');
       const marketingCookies = document.getElementById('marketingCookies');
+      const saveCookiePreferencesButton = document.getElementById('saveCookiePreferences');
+      const rejectOptionalCookiesButton = document.getElementById('rejectOptionalCookies');
+      const acceptAllCookiesButton = document.getElementById('acceptAllCookies');
       const cookiePreferencesStatus = document.getElementById('cookiePreferencesStatus');
       const COOKIE_PREFERENCES_STORAGE_KEY = 'specialgo-cookie-preferences-v1';
       const COOKIE_PREFERENCES_COOKIE = 'specialgo_cookie_preferences';
+      const FEEDBACK_DURATION_MS = 3000;
+      let savedProfileValues = null;
+      let profileSaving = false;
+      let profileStatusTimer = null;
+      let savedCookiePreferences = null;
+      let cookieStatusTimer = null;
 
       function getLoginUrl() {
         const loginUrl = new URL('https://specialgo.net/');
@@ -543,19 +555,39 @@
         }
       }
 
-      function setProfileStatus(message, state = '') {
+      function setProfileStatus(message, state = '', clearAfter = 0) {
+        if (profileStatusTimer) window.clearTimeout(profileStatusTimer);
+        profileStatusTimer = null;
         profileStatus.textContent = message;
         profileStatus.className = `profile-status${state ? ` is-${state}` : ''}`;
+        if (message && clearAfter > 0) {
+          profileStatusTimer = window.setTimeout(() => {
+            profileStatus.textContent = '';
+            profileStatus.className = 'profile-status';
+            profileStatusTimer = null;
+          }, clearAfter);
+        }
+      }
+
+      function profileHasChanges() {
+        return Boolean(savedProfileValues) &&
+          (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname);
+      }
+
+      function updateProfileSaveButton() {
+        saveProfileButton.disabled = profileSaving || !profileHasChanges() || !profileForm.checkValidity();
       }
 
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
+        savedProfileValues = { username: result.username, nickname: result.nickname };
         const firstName = typeof result.firstName === 'string' ? result.firstName.trim() : '';
         const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
         accountDisplayName.textContent = [firstName, lastName].filter(Boolean).join(' ');
         accountUid.textContent = result.uid || '—';
         avatar.textContent = Array.from(firstName || lastName)[0]?.toLocaleUpperCase() || 'S';
+        updateProfileSaveButton();
       }
 
       function normalizeCookiePreferences(value = {}) {
@@ -584,6 +616,7 @@
         functionalCookies.checked = preferences.functional;
         analyticsCookies.checked = preferences.analytics;
         marketingCookies.checked = preferences.marketing;
+        updateCookieActionButtons();
       }
 
       function currentCookiePreferences() {
@@ -592,6 +625,38 @@
           analytics: analyticsCookies.checked,
           marketing: marketingCookies.checked
         });
+      }
+
+      function cookiePreferencesEqual(first, second) {
+        const a = normalizeCookiePreferences(first);
+        const b = normalizeCookiePreferences(second);
+        return a.functional === b.functional && a.analytics === b.analytics && a.marketing === b.marketing;
+      }
+
+      function updateCookieActionButtons() {
+        if (!savedCookiePreferences) {
+          saveCookiePreferencesButton.disabled = true;
+          rejectOptionalCookiesButton.disabled = true;
+          acceptAllCookiesButton.disabled = true;
+          return;
+        }
+        const current = currentCookiePreferences();
+        const rejectAll = normalizeCookiePreferences();
+        const acceptAll = normalizeCookiePreferences({ functional: true, analytics: true, marketing: true });
+        saveCookiePreferencesButton.disabled = cookiePreferencesEqual(current, savedCookiePreferences);
+        rejectOptionalCookiesButton.disabled = cookiePreferencesEqual(current, rejectAll);
+        acceptAllCookiesButton.disabled = cookiePreferencesEqual(current, acceptAll);
+      }
+
+      function setCookiePreferenceStatus(saved) {
+        if (cookieStatusTimer) window.clearTimeout(cookieStatusTimer);
+        cookiePreferencesStatus.textContent = saved ? 'Cookie preferences saved on this device.' : 'Unable to save cookie preferences in this browser.';
+        cookiePreferencesStatus.className = `cookie-status${saved ? ' is-success' : ' is-error'}`;
+        cookieStatusTimer = window.setTimeout(() => {
+          cookiePreferencesStatus.textContent = '';
+          cookiePreferencesStatus.className = 'cookie-status';
+          cookieStatusTimer = null;
+        }, FEEDBACK_DURATION_MS);
       }
 
       function saveCookiePreferences(preferences) {
@@ -608,8 +673,9 @@
           if (document.cookie.split(';').some(part => part.trim().startsWith(`${COOKIE_PREFERENCES_COOKIE}=`))) saved = true;
         } catch (_) {}
         window.dispatchEvent(new CustomEvent('specialgo:cookie-preferences-changed', { detail: normalized }));
-        cookiePreferencesStatus.textContent = saved ? 'Cookie preferences saved on this device.' : 'Unable to save cookie preferences in this browser.';
-        cookiePreferencesStatus.className = `cookie-status${saved ? ' is-success' : ' is-error'}`;
+        if (saved) savedCookiePreferences = normalized;
+        updateCookieActionButtons();
+        setCookiePreferenceStatus(saved);
         return saved;
       }
 
@@ -629,14 +695,17 @@
       window.addEventListener('popstate', () => activateTab(tabForCurrentRoute()));
       activateTab(tabForCurrentRoute());
 
-      document.getElementById('saveCookiePreferences').addEventListener('click', () => {
+      [functionalCookies, analyticsCookies, marketingCookies].forEach(input => {
+        input.addEventListener('change', updateCookieActionButtons);
+      });
+      saveCookiePreferencesButton.addEventListener('click', () => {
         saveCookiePreferences(currentCookiePreferences());
       });
-      document.getElementById('rejectOptionalCookies').addEventListener('click', () => {
+      rejectOptionalCookiesButton.addEventListener('click', () => {
         showCookiePreferences(normalizeCookiePreferences());
         saveCookiePreferences(currentCookiePreferences());
       });
-      document.getElementById('acceptAllCookies').addEventListener('click', () => {
+      acceptAllCookiesButton.addEventListener('click', () => {
         showCookiePreferences({ essential: true, functional: true, analytics: true, marketing: true });
         saveCookiePreferences(currentCookiePreferences());
       });
@@ -697,10 +766,12 @@
         }
       }
 
+      profileForm.addEventListener('input', updateProfileSaveButton);
       profileForm.addEventListener('submit', async event => {
         event.preventDefault();
-        if (!profileForm.reportValidity()) return;
-        saveProfileButton.disabled = true;
+        if (!profileForm.reportValidity() || !profileHasChanges()) return;
+        profileSaving = true;
+        updateProfileSaveButton();
         saveProfileButton.setAttribute('aria-busy', 'true');
         setProfileStatus('Saving…');
         try {
@@ -722,12 +793,13 @@
             throw new Error('The account service returned an incomplete profile. Please try again.');
           }
           updateProfile(result);
-          setProfileStatus('Changes saved.', 'success');
+          setProfileStatus('Changes saved.', 'success', FEEDBACK_DURATION_MS);
         } catch (error) {
-          setProfileStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
+          setProfileStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error', FEEDBACK_DURATION_MS);
         } finally {
-          saveProfileButton.disabled = false;
+          profileSaving = false;
           saveProfileButton.removeAttribute('aria-busy');
+          updateProfileSaveButton();
         }
       });
 
@@ -751,7 +823,8 @@
         }
       });
 
-      showCookiePreferences(readCookiePreferences());
+      savedCookiePreferences = readCookiePreferences();
+      showCookiePreferences(savedCookiePreferences);
       loadAccount();
     })();
   </script>
