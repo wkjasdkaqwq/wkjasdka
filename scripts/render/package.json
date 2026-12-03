@@ -2,6 +2,9 @@
   "name": "wkjasdka",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "description": "Backend API for wkjasdka",
   "main": "server.js",
   "scripts": {
@@ -9,9 +12,13 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
+    "multer": "^2.5.0",
     "pg": "^8.23.1",
-    "resend": "^6.41.0"
+    "resend": "^6.41.0",
+    "sharp": "^0.35.6"
   }
 }

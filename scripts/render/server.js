@@ -2,9 +2,24 @@ const express = require("express");
 const fs = require("fs/promises");
 const path = require("path");
 const cors = require("cors");
+const multer = require("multer");
 const { Pool } = require("pg");
 const crypto = require("crypto");
 const { promisify } = require("util");
+const {
+    MAX_AVATAR_UPLOAD_BYTES,
+    AvatarImageError,
+    normalizeAvatarImage
+} = require("./avatar-image");
+const {
+    AvatarStorageConfigurationError,
+    createAvatarObjectKey,
+    deleteAvatarObject,
+    getAvatarReadUrl,
+    getR2Client,
+    isAvatarObjectKeyForUser,
+    putAvatarObject
+} = require("./avatar-storage");
 const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
@@ -167,6 +182,42 @@ app.use(cors({
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
 }));
+
+const avatarUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+        fileSize: MAX_AVATAR_UPLOAD_BYTES,
+        files: 1,
+        fields: 0,
+        parts: 1,
+        fieldNameSize: 64
+    },
+    fileFilter: (_req, file, callback) => {
+        const allowedTypes = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+        if (!allowedTypes.has((file.mimetype || "").toLowerCase())) {
+            const error = new Error("Unsupported avatar media type.");
+            error.code = "AVATAR_UNSUPPORTED_MIME";
+            return callback(error);
+        }
+        return callback(null, true);
+    }
+});
+
+function parseAvatarMultipart(req, res, next) {
+    if (!req.is("multipart/form-data")) {
+        return res.status(415).json({ success: false, message: "Upload the avatar as multipart form data." });
+    }
+    avatarUpload.single("avatar")(req, res, error => {
+        if (!error) return next();
+        if (error.code === "LIMIT_FILE_SIZE") {
+            return res.status(413).json({ success: false, message: "The avatar must be 5 MB or smaller." });
+        }
+        if (error.code === "AVATAR_UNSUPPORTED_MIME") {
+            return res.status(415).json({ success: false, message: "Use a JPEG, PNG, or WebP image." });
+        }
+        return res.status(400).json({ success: false, message: "The avatar upload request is invalid." });
+    });
+}
 
 async function createPasswordHash(password) {
     const salt = crypto.randomBytes(16).toString("hex");
@@ -760,7 +811,8 @@ app.post("/api/logout", requireSession, async (req, res) => {
 app.get("/api/account/profile", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT profile.uid, profile.username, profile.nickname, profile.first_name, profile.last_name
+            `SELECT profile.uid, profile.username, profile.nickname, profile.first_name, profile.last_name,
+                    to_jsonb(profile)->>'avatar_key' AS avatar_key
              FROM account_profiles profile
              WHERE profile.username = $1
              LIMIT 1`,
@@ -769,18 +821,141 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
         if (result.rowCount !== 1) {
             return res.status(404).json({ success: false, message: "Account profile not found." });
         }
+        const profile = result.rows[0];
         return res.status(200).json({
             success: true,
-            uid: String(result.rows[0].uid),
-            username: result.rows[0].username,
-            nickname: result.rows[0].nickname,
-            firstName: result.rows[0].first_name,
-            lastName: result.rows[0].last_name
+            uid: String(profile.uid),
+            username: profile.username,
+            nickname: profile.nickname,
+            firstName: profile.first_name,
+            lastName: profile.last_name,
+            avatarUrl: profile.avatar_key
+                ? await getAvatarReadUrl(profile.avatar_key, profile.uid)
+                : null
         });
     } catch (error) {
         console.error("Account profile read failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your account profile right now." });
     }
+});
+
+app.post("/api/account/avatar", requireSession, parseAvatarMultipart, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!req.file) {
+        return res.status(400).json({ success: false, message: "Choose one avatar image to upload." });
+    }
+
+    let profile;
+    try {
+        const result = await pool.query(
+            `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key
+             FROM account_profiles profile
+             WHERE profile.username = $1
+             LIMIT 1`,
+            [req.loginSession.username]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "Account profile not found." });
+        }
+        profile = result.rows[0];
+        getR2Client();
+    } catch (error) {
+        if (error instanceof AvatarStorageConfigurationError) {
+            return res.status(503).json({ success: false, message: "Avatar storage is not configured yet." });
+        }
+        console.error("Avatar profile lookup failed:", error.code || error.name);
+        return res.status(503).json({ success: false, message: "Unable to prepare the avatar upload right now." });
+    }
+
+    let normalizedImage;
+    try {
+        normalizedImage = await normalizeAvatarImage(req.file.buffer, req.file.mimetype);
+    } catch (error) {
+        if (error instanceof AvatarImageError) {
+            const status = error.code === "IMAGE_TOO_LARGE" ? 413
+                : error.code === "UNSUPPORTED_IMAGE" ? 415
+                    : 400;
+            return res.status(status).json({ success: false, message: error.message });
+        }
+        console.error("Avatar image processing failed:", error.name);
+        return res.status(400).json({ success: false, message: "The uploaded file could not be processed as an image." });
+    }
+
+    const objectKey = createAvatarObjectKey(profile.uid);
+    try {
+        await putAvatarObject(objectKey, normalizedImage.buffer);
+    } catch (error) {
+        console.error("Avatar object upload failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to store the avatar right now." });
+    }
+
+    let avatarUrl;
+    try {
+        avatarUrl = await getAvatarReadUrl(objectKey, profile.uid);
+    } catch (error) {
+        try {
+            await deleteAvatarObject(objectKey, profile.uid);
+        } catch (cleanupError) {
+            console.warn("Unreferenced avatar cleanup failed:", cleanupError.name);
+        }
+        console.error("Avatar read URL signing failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to prepare the avatar response right now." });
+    }
+
+    let updated;
+    try {
+        updated = await pool.query(
+            `UPDATE account_profiles
+             SET avatar_key = $1
+             WHERE username = $2
+               AND avatar_key IS NOT DISTINCT FROM $3
+             RETURNING uid`,
+            [objectKey, req.loginSession.username, profile.avatar_key]
+        );
+    } catch (error) {
+        if (error.code === "42703") {
+            try {
+                await deleteAvatarObject(objectKey, profile.uid);
+            } catch (cleanupError) {
+                console.warn("Unreferenced avatar cleanup failed:", cleanupError.name);
+            }
+            return res.status(503).json({ success: false, message: "Avatar database setup is not complete yet." });
+        }
+        // A network failure can leave the commit result uncertain; only delete the object if the DB confirms it is unreferenced.
+        try {
+            const current = await pool.query(
+                "SELECT avatar_key FROM account_profiles WHERE username = $1 LIMIT 1",
+                [req.loginSession.username]
+            );
+            if (current.rowCount === 0 || current.rows[0].avatar_key !== objectKey) {
+                await deleteAvatarObject(objectKey, profile.uid);
+            }
+        } catch (cleanupError) {
+            console.warn("Avatar upload cleanup was deferred:", cleanupError.name);
+        }
+        console.error("Avatar profile update failed:", error.code || error.name);
+        return res.status(503).json({ success: false, message: "Unable to save the avatar right now." });
+    }
+
+    if (updated.rowCount !== 1) {
+        try {
+            await deleteAvatarObject(objectKey, profile.uid);
+        } catch (cleanupError) {
+            console.warn("Unreferenced avatar cleanup failed:", cleanupError.name);
+        }
+        return res.status(409).json({ success: false, message: "Your avatar changed in another request. Please try again." });
+    }
+
+    if (profile.avatar_key && profile.avatar_key !== objectKey
+        && isAvatarObjectKeyForUser(profile.avatar_key, profile.uid)) {
+        try {
+            await deleteAvatarObject(profile.avatar_key, profile.uid);
+        } catch (error) {
+            console.warn("Previous avatar cleanup failed:", error.name);
+        }
+    }
+
+    return res.status(200).json({ success: true, avatarUrl });
 });
 
 app.put("/api/account/profile", requireSession, async (req, res) => {
