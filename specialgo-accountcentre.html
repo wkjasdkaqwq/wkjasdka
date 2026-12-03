@@ -119,7 +119,7 @@
     }
     .setting-tab[aria-selected="true"]:hover { background: var(--accent-hover); color: #fff; }
     .setting-tab:active { transform: scale(.98); }
-    .setting-tab:focus-visible, input:focus-visible, .save-button:focus-visible, .signout-button:focus-visible {
+    .setting-tab:focus-visible, input:focus-visible, .save-button:focus-visible, .undo-button:focus-visible, .signout-button:focus-visible {
       outline: 3px solid var(--focus);
       outline-offset: 3px;
     }
@@ -281,7 +281,20 @@
     .privacy-switch:checked { background: var(--accent); }
     .privacy-switch:checked::after { transform: translateX(20px); }
     .privacy-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .privacy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .privacy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+    .privacy-primary-actions { display: flex; align-items: center; gap: 10px; }
+    .undo-button {
+      min-height: 42px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      color: var(--accent-hover);
+      font-size: .84rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .undo-button:hover:not(:disabled) { text-decoration: underline; }
+    .undo-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
     .secondary-button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .84rem; font-weight: 650; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
     .secondary-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
     .secondary-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
@@ -472,7 +485,10 @@
           <input class="privacy-switch" id="marketingCookies" type="checkbox" role="switch" aria-label="Allow marketing cookies">
         </label>
         <div class="privacy-actions">
-          <button class="save-button" id="saveCookiePreferences" type="button" disabled>Save preferences</button>
+          <div class="privacy-primary-actions">
+            <button class="undo-button" id="undoCookiePreferences" type="button" disabled>Undo</button>
+            <button class="save-button" id="saveCookiePreferences" type="button" disabled>Save preferences</button>
+          </div>
           <button class="secondary-button" id="rejectOptionalCookies" type="button" disabled>Reject optional</button>
           <button class="secondary-button" id="acceptAllCookies" type="button" disabled>Accept all optional</button>
         </div>
@@ -507,6 +523,7 @@
       const functionalCookies = document.getElementById('functionalCookies');
       const analyticsCookies = document.getElementById('analyticsCookies');
       const marketingCookies = document.getElementById('marketingCookies');
+      const undoCookiePreferencesButton = document.getElementById('undoCookiePreferences');
       const saveCookiePreferencesButton = document.getElementById('saveCookiePreferences');
       const rejectOptionalCookiesButton = document.getElementById('rejectOptionalCookies');
       const acceptAllCookiesButton = document.getElementById('acceptAllCookies');
@@ -652,6 +669,7 @@
 
       function updateCookieActionButtons() {
         if (!savedCookiePreferences) {
+          undoCookiePreferencesButton.disabled = true;
           saveCookiePreferencesButton.disabled = true;
           rejectOptionalCookiesButton.disabled = true;
           acceptAllCookiesButton.disabled = true;
@@ -660,7 +678,9 @@
         const current = currentCookiePreferences();
         const rejectAll = normalizeCookiePreferences();
         const acceptAll = normalizeCookiePreferences({ functional: true, analytics: true, marketing: true });
-        saveCookiePreferencesButton.disabled = cookiePreferencesEqual(current, savedCookiePreferences);
+        const hasUnsavedChanges = !cookiePreferencesEqual(current, savedCookiePreferences);
+        undoCookiePreferencesButton.disabled = !hasUnsavedChanges;
+        saveCookiePreferencesButton.disabled = !hasUnsavedChanges;
         rejectOptionalCookiesButton.disabled = cookiePreferencesEqual(current, rejectAll);
         acceptAllCookiesButton.disabled = cookiePreferencesEqual(current, acceptAll);
       }
@@ -714,6 +734,9 @@
 
       [functionalCookies, analyticsCookies, marketingCookies].forEach(input => {
         input.addEventListener('change', updateCookieActionButtons);
+      });
+      undoCookiePreferencesButton.addEventListener('click', () => {
+        if (savedCookiePreferences) showCookiePreferences(savedCookiePreferences);
       });
       saveCookiePreferencesButton.addEventListener('click', () => {
         saveCookiePreferences(currentCookiePreferences());
