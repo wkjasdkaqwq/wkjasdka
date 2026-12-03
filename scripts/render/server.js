@@ -960,23 +960,34 @@ app.post("/api/account/avatar", requireSession, parseAvatarMultipart, async (req
 
 app.put("/api/account/profile", requireSession, async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const username = normalizeAccountUsername(req.body?.username);
-    const nickname = normalizeAccountNickname(req.body?.nickname);
-    if (!username || !nickname) {
-        return res.status(400).json({ success: false, message: "Enter a valid username and nickname." });
+    const hasUsernameUpdate = req.body?.username !== undefined;
+    const hasNicknameUpdate = req.body?.nickname !== undefined;
+    const hasFirstNameUpdate = req.body?.firstName !== undefined;
+    const hasLastNameUpdate = req.body?.lastName !== undefined;
+    const hasNameUpdate = hasFirstNameUpdate || hasLastNameUpdate;
+    const username = hasUsernameUpdate ? normalizeAccountUsername(req.body.username) : null;
+    const nickname = hasNicknameUpdate ? normalizeAccountNickname(req.body.nickname) : null;
+    const firstName = hasNameUpdate ? normalizeRegistrationName(req.body?.firstName) : null;
+    const lastName = hasNameUpdate ? normalizeRegistrationName(req.body?.lastName) : null;
+    if ((!hasUsernameUpdate && !hasNicknameUpdate && !hasNameUpdate)
+        || (hasUsernameUpdate && !username)
+        || (hasNicknameUpdate && !nickname)
+        || (hasNameUpdate && (!firstName || !lastName))) {
+        return res.status(400).json({ success: false, message: "Enter valid account profile details." });
     }
 
     const currentUsername = req.loginSession.username;
+    const requestedUsername = username || currentUsername;
     let client;
     try {
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [
             `account-profile:${currentUsername.toLowerCase()}`,
-            `account-username:${username.toLowerCase()}`
+            `account-username:${requestedUsername.toLowerCase()}`
         ]);
         const current = await client.query(
-            `SELECT users.password_salt, users.password_hash
+            `SELECT users.password_salt, users.password_hash, profile.nickname
              FROM login_users users
              JOIN account_profiles profile ON profile.username = users.username
              WHERE users.username = $1
@@ -989,24 +1000,26 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
         }
 
         let updatedUsername = currentUsername;
-        if (username.toLowerCase() !== currentUsername.toLowerCase()) {
+        if (requestedUsername.toLowerCase() !== currentUsername.toLowerCase()) {
             await client.query(
                 `INSERT INTO login_users (username, password_salt, password_hash)
                  VALUES ($1, $2, $3)`,
-                [username, current.rows[0].password_salt, current.rows[0].password_hash]
+                [requestedUsername, current.rows[0].password_salt, current.rows[0].password_hash]
             );
-            await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [username, currentUsername]);
-            await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [username, currentUsername]);
+            await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
-            updatedUsername = username;
+            updatedUsername = requestedUsername;
         }
 
         const updatedProfile = await client.query(
             `UPDATE account_profiles
-             SET nickname = $1
-             WHERE username = $2
+             SET nickname = $1,
+                 first_name = COALESCE($2, first_name),
+                 last_name = COALESCE($3, last_name)
+             WHERE username = $4
              RETURNING uid, username, nickname, first_name, last_name`,
-            [nickname, updatedUsername]
+            [nickname || current.rows[0].nickname, firstName, lastName, updatedUsername]
         );
         await client.query("COMMIT");
         return res.status(200).json({

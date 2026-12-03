@@ -181,10 +181,22 @@
     }
     .avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
     .avatar-image[hidden] { display: none; }
-    .avatar-picker { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 8px; }
-    .welcome-copy { min-width: 0; }
+    .avatar-picker { display: flex; flex: 0 0 auto; align-items: center; }
+    .avatar-picker-button { display: block; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: default; }
+    .welcome-card.is-editing .avatar-picker-button { cursor: pointer; }
+    .avatar-picker-button:focus-visible, .undo-avatar-name-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .avatar-picker-button:disabled { cursor: default; }
+    .welcome-copy { flex: 1 1 auto; min-width: 0; }
     .welcome-copy p { margin: 0; color: var(--muted); font-size: .84rem; }
     .welcome-copy strong { display: block; margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
+    .avatar-name-editor { display: grid; width: 100%; gap: 9px; }
+    .avatar-name-field { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; font-weight: 650; }
+    .avatar-name-field input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; outline: 0; background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; font-weight: 450; }
+    .avatar-name-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .avatar-name-status { min-height: 0; }
+    .avatar-name-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+    .undo-avatar-name-button { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent-hover); font-size: .84rem; font-weight: 650; cursor: pointer; }
+    .undo-avatar-name-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -438,22 +450,36 @@
           </div>
           <div class="welcome-card-content">
             <div class="avatar-picker">
-              <div class="avatar" id="accountAvatar" role="img" aria-label="Account avatar">
-                <span id="accountAvatarInitial" aria-hidden="true">S</span>
-                <img class="avatar-image" id="accountAvatarImage" alt="" hidden>
-              </div>
+              <button class="avatar-picker-button" id="avatarPickerButton" type="button" aria-label="Choose an avatar" aria-controls="avatarFileInput" disabled>
+                <div class="avatar" id="accountAvatar" role="img" aria-label="Account avatar">
+                  <span id="accountAvatarInitial" aria-hidden="true">S</span>
+                  <img class="avatar-image" id="accountAvatarImage" alt="" hidden>
+                </div>
+              </button>
               <input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-              <button class="secondary-button" id="changeAvatarButton" type="button" aria-controls="avatarFileInput">Change avatar</button>
             </div>
             <div class="welcome-copy">
               <strong id="accountDisplayName"></strong>
+              <div class="avatar-name-editor" id="avatarNameEditor" hidden>
+                <label class="avatar-name-field" for="avatarFirstName">First name
+                  <input id="avatarFirstName" type="text" maxlength="80" autocomplete="given-name" required>
+                </label>
+                <label class="avatar-name-field" for="avatarLastName">Last name
+                  <input id="avatarLastName" type="text" maxlength="80" autocomplete="family-name" required>
+                </label>
+              </div>
             </div>
+          </div>
+          <p class="profile-status avatar-name-status" id="avatarNameStatus" role="status" aria-live="polite" hidden></p>
+          <div class="avatar-name-actions">
+            <button class="undo-avatar-name-button" id="undoAvatarNameButton" type="button" hidden>Undo</button>
+            <button class="save-button" id="editAvatarNameButton" type="button">Edit</button>
           </div>
         </div>
       <section class="profile-card" id="profileCard" aria-labelledby="profileTitle" hidden>
         <header class="profile-card-header">
           <h2 id="profileTitle">Profile</h2>
-          <p>Update the name shown on your account. Your UID is permanent.</p>
+          <p>Update your username and nickname. Your UID is permanent.</p>
         </header>
         <form class="profile-form" id="profileForm">
           <label class="profile-field" for="profileUsername">
@@ -561,7 +587,13 @@
       const avatarInitial = document.getElementById('accountAvatarInitial');
       const avatarImage = document.getElementById('accountAvatarImage');
       const avatarFileInput = document.getElementById('avatarFileInput');
-      const changeAvatarButton = document.getElementById('changeAvatarButton');
+      const avatarPickerButton = document.getElementById('avatarPickerButton');
+      const avatarNameEditor = document.getElementById('avatarNameEditor');
+      const avatarFirstName = document.getElementById('avatarFirstName');
+      const avatarLastName = document.getElementById('avatarLastName');
+      const avatarNameStatus = document.getElementById('avatarNameStatus');
+      const undoAvatarNameButton = document.getElementById('undoAvatarNameButton');
+      const editAvatarNameButton = document.getElementById('editAvatarNameButton');
       const avatarUploadProgress = document.getElementById('avatarUploadProgress');
       const avatarUploadProgressFill = document.getElementById('avatarUploadProgressFill');
       const accountActions = document.getElementById('accountActions');
@@ -583,6 +615,12 @@
       let avatarUploading = false;
       let avatarProgressTimer = null;
       let currentAvatarObjectPath = null;
+      let savedAvatarUrl = null;
+      let savedAccountName = null;
+      let selectedAvatarFile = null;
+      let avatarPreviewUrl = null;
+      let avatarEditing = false;
+      let avatarSaving = false;
       let savedCookiePreferences = null;
       let cookieStatusTimer = null;
 
@@ -670,6 +708,78 @@
         avatarImage.src = parsedUrl.href;
       }
 
+      function setAvatarNameStatus(message, state = '') {
+        avatarNameStatus.textContent = message;
+        avatarNameStatus.className = `profile-status avatar-name-status${state ? ` is-${state}` : ''}`;
+        avatarNameStatus.hidden = !message;
+      }
+
+      function updateAccountName(firstName, lastName) {
+        const first = typeof firstName === 'string' ? firstName.trim() : '';
+        const last = typeof lastName === 'string' ? lastName.trim() : '';
+        savedAccountName = { firstName: first, lastName: last };
+        accountDisplayName.textContent = [first, last].filter(Boolean).join(' ');
+        avatarInitial.textContent = Array.from(first || last)[0]?.toLocaleUpperCase() || 'S';
+        avatar.setAttribute('aria-label', `${[first, last].filter(Boolean).join(' ') || 'Account'} avatar`);
+        if (avatarEditing) {
+          avatarFirstName.value = first;
+          avatarLastName.value = last;
+        }
+        updateAvatarNameSaveButton();
+      }
+
+      function updateAvatarNameSaveButton() {
+        if (!avatarEditing) {
+          editAvatarNameButton.disabled = avatarSaving;
+          avatarPickerButton.disabled = true;
+          undoAvatarNameButton.disabled = true;
+          return;
+        }
+        const namesChanged = Boolean(savedAccountName) &&
+          (avatarFirstName.value !== savedAccountName.firstName || avatarLastName.value !== savedAccountName.lastName);
+        const hasChanges = namesChanged || Boolean(selectedAvatarFile);
+        editAvatarNameButton.disabled = avatarSaving || !hasChanges || !avatarFirstName.checkValidity() || !avatarLastName.checkValidity();
+        avatarPickerButton.disabled = avatarSaving;
+        undoAvatarNameButton.disabled = avatarSaving;
+      }
+
+      function setAvatarEditing(editing) {
+        avatarEditing = editing;
+        welcomeCard.classList.toggle('is-editing', editing);
+        avatarPickerButton.setAttribute('aria-label', editing ? 'Choose an avatar' : 'Account avatar');
+        accountDisplayName.hidden = editing;
+        avatarNameEditor.hidden = !editing;
+        undoAvatarNameButton.hidden = !editing;
+        editAvatarNameButton.textContent = editing ? 'Save changes' : 'Edit';
+        updateAvatarNameSaveButton();
+      }
+
+      function clearAvatarPreview() {
+        if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+        avatarPreviewUrl = null;
+      }
+
+      function previewAvatarFile(file) {
+        clearAvatarPreview();
+        avatarPreviewUrl = URL.createObjectURL(file);
+        avatarImage.src = avatarPreviewUrl;
+        avatarImage.hidden = false;
+        avatarInitial.hidden = true;
+      }
+
+      function undoAvatarNameEdits() {
+        if (avatarSaving || !savedAccountName) return;
+        selectedAvatarFile = null;
+        avatarFileInput.value = '';
+        clearAvatarPreview();
+        avatarFirstName.value = savedAccountName.firstName;
+        avatarLastName.value = savedAccountName.lastName;
+        showAvatarImage(savedAvatarUrl);
+        resetAvatarUploadProgress();
+        setAvatarNameStatus('');
+        setAvatarEditing(false);
+      }
+
       function resetAvatarUploadProgress() {
         if (avatarProgressTimer) window.clearTimeout(avatarProgressTimer);
         avatarProgressTimer = null;
@@ -735,13 +845,12 @@
         savedProfileValues = { username: result.username, nickname: result.nickname };
         const firstName = typeof result.firstName === 'string' ? result.firstName.trim() : '';
         const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
-        accountDisplayName.textContent = [firstName, lastName].filter(Boolean).join(' ');
+        updateAccountName(firstName, lastName);
         accountUid.textContent = result.uid || '—';
-        const initial = Array.from(firstName || lastName)[0]?.toLocaleUpperCase() || 'S';
-        avatarInitial.textContent = initial;
-        avatar.setAttribute('aria-label', `${[firstName, lastName].filter(Boolean).join(' ') || 'Account'} avatar`);
         if (Object.prototype.hasOwnProperty.call(result, 'avatarUrl')) {
-          showAvatarImage(result.avatarUrl);
+          savedAvatarUrl = typeof result.avatarUrl === 'string' ? result.avatarUrl : null;
+          clearAvatarPreview();
+          showAvatarImage(savedAvatarUrl);
         }
         updateProfileSaveButton();
       }
@@ -932,76 +1041,165 @@
         avatarInitial.hidden = false;
       });
 
-      changeAvatarButton.addEventListener('click', () => {
-        if (!avatarUploading) avatarFileInput.click();
+      editAvatarNameButton.addEventListener('click', () => {
+        if (avatarSaving) return;
+        if (!avatarEditing) {
+          if (!savedAccountName) return;
+          avatarFirstName.value = savedAccountName.firstName;
+          avatarLastName.value = savedAccountName.lastName;
+          selectedAvatarFile = null;
+          avatarFileInput.value = '';
+          setAvatarNameStatus('');
+          setAvatarEditing(true);
+          return;
+        }
+        saveAvatarNameChanges();
       });
 
-      avatarFileInput.addEventListener('change', async () => {
+      undoAvatarNameButton.addEventListener('click', undoAvatarNameEdits);
+      avatarPickerButton.addEventListener('click', () => {
+        if (avatarEditing && !avatarSaving) avatarFileInput.click();
+      });
+      [avatarFirstName, avatarLastName].forEach(input => input.addEventListener('input', updateAvatarNameSaveButton));
+
+      avatarFileInput.addEventListener('change', () => {
         const file = avatarFileInput.files && avatarFileInput.files[0];
         if (!file) return;
+        avatarFileInput.value = '';
+        if (!avatarEditing || avatarSaving) return;
         const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
         if (!acceptedTypes.includes(file.type)) {
-          showAvatarUploadError();
-          avatarFileInput.value = '';
+          setAvatarNameStatus('Use a JPEG, PNG, or WebP image.', 'error');
           return;
         }
         if (file.size > 5 * 1024 * 1024) {
-          showAvatarUploadError();
-          avatarFileInput.value = '';
+          setAvatarNameStatus('The avatar must be 5 MB or smaller.', 'error');
           return;
         }
+        selectedAvatarFile = file;
+        previewAvatarFile(file);
+        setAvatarNameStatus('');
+        updateAvatarNameSaveButton();
+      });
 
-        avatarUploading = true;
-        resetAvatarUploadProgress();
-        updateAvatarUploadProgress(0);
-        changeAvatarButton.disabled = true;
-        changeAvatarButton.setAttribute('aria-busy', 'true');
-        const formData = new FormData();
-        formData.append('avatar', file);
-        const previousAvatarObjectPath = currentAvatarObjectPath;
-        let uploadFailed = false;
+      async function saveAvatarNameChanges() {
+        if (!avatarEditing || avatarSaving || !savedAccountName) return;
+        if (!avatarFirstName.reportValidity() || !avatarLastName.reportValidity()) return;
+        const firstName = avatarFirstName.value.trim();
+        const lastName = avatarLastName.value.trim();
+        if (!firstName || !lastName) {
+          setAvatarNameStatus('Enter both your first and last name.', 'error');
+          return;
+        }
+        const namesChanged = firstName !== savedAccountName.firstName || lastName !== savedAccountName.lastName;
+        if (!namesChanged && !selectedAvatarFile) return;
+
+        avatarSaving = true;
+        updateAvatarNameSaveButton();
+        editAvatarNameButton.setAttribute('aria-busy', 'true');
+        setAvatarNameStatus('Saving changes…');
+        let namesSaved = false;
+        let avatarSaved = false;
         try {
-          const response = await uploadAvatarWithProgress(formData);
-          if (response.status === 401) {
-            clearSession();
-            window.location.replace(getLoginUrl());
-            return;
-          }
-          if (!response.ok) throw new Error(response.result.message || 'Unable to upload your avatar. Please try again.');
-          showAvatarImage(response.result.avatarUrl);
-          refreshAccountCentreAfterAvatarUpload();
-        } catch (error) {
-          let uploadWasSaved = false;
-          try {
-            const profileResponse = await fetch(`${API_BASE}/api/account/profile`, {
-              method: 'GET',
+          if (namesChanged) {
+            const nameResponse = await fetch(`${API_BASE}/api/account/profile`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ firstName, lastName }),
               credentials: 'include',
               cache: 'no-store'
             });
-            const profileResult = await profileResponse.json().catch(() => ({}));
-            let savedAvatarObjectPath = null;
-            try {
-              const savedAvatarUrl = typeof profileResult.avatarUrl === 'string' ? new URL(profileResult.avatarUrl) : null;
-              if (savedAvatarUrl?.protocol === 'https:' && savedAvatarUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
-                savedAvatarObjectPath = savedAvatarUrl.pathname;
-              }
-            } catch (_) {}
-            if (profileResponse.ok && savedAvatarObjectPath && savedAvatarObjectPath !== previousAvatarObjectPath) {
-              showAvatarImage(profileResult.avatarUrl);
-              refreshAccountCentreAfterAvatarUpload();
-              uploadWasSaved = true;
+            const nameResult = await nameResponse.json().catch(() => ({}));
+            if (nameResponse.status === 401) {
+              clearSession();
+              window.location.replace(getLoginUrl());
+              return;
             }
-          } catch (_) {}
-          if (!uploadWasSaved) uploadFailed = true;
+            if (!nameResponse.ok) throw new Error(nameResult.message || 'Unable to save your name. Please try again.');
+            if (typeof nameResult.firstName !== 'string' || typeof nameResult.lastName !== 'string') {
+              throw new Error('The account service returned an incomplete name. Please try again.');
+            }
+            updateAccountName(nameResult.firstName, nameResult.lastName);
+            namesSaved = true;
+          }
+
+          if (selectedAvatarFile) {
+            const file = selectedAvatarFile;
+            const previousAvatarObjectPath = currentAvatarObjectPath;
+            const formData = new FormData();
+            formData.append('avatar', file);
+            avatarUploading = true;
+            resetAvatarUploadProgress();
+            updateAvatarUploadProgress(0);
+            avatarPickerButton.setAttribute('aria-busy', 'true');
+            try {
+              const uploadResponse = await uploadAvatarWithProgress(formData);
+              if (uploadResponse.status === 401) {
+                clearSession();
+                window.location.replace(getLoginUrl());
+                return;
+              }
+              if (!uploadResponse.ok) throw new Error(uploadResponse.result.message || 'Unable to upload your avatar. Please try again.');
+              if (typeof uploadResponse.result.avatarUrl !== 'string') throw new Error('The account service did not return the saved avatar.');
+              savedAvatarUrl = uploadResponse.result.avatarUrl;
+              selectedAvatarFile = null;
+              clearAvatarPreview();
+              showAvatarImage(savedAvatarUrl);
+              avatarSaved = true;
+            } catch (uploadError) {
+              let uploadWasSaved = false;
+              try {
+                const profileResponse = await fetch(`${API_BASE}/api/account/profile`, {
+                  method: 'GET',
+                  credentials: 'include',
+                  cache: 'no-store'
+                });
+                const profileResult = await profileResponse.json().catch(() => ({}));
+                let savedAvatarObjectPath = null;
+                try {
+                  const avatarUrl = typeof profileResult.avatarUrl === 'string' ? new URL(profileResult.avatarUrl) : null;
+                  if (avatarUrl?.protocol === 'https:' && avatarUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
+                    savedAvatarObjectPath = avatarUrl.pathname;
+                  }
+                } catch (_) {}
+                if (profileResponse.ok && savedAvatarObjectPath && savedAvatarObjectPath !== previousAvatarObjectPath) {
+                  savedAvatarUrl = profileResult.avatarUrl;
+                  selectedAvatarFile = null;
+                  clearAvatarPreview();
+                  showAvatarImage(savedAvatarUrl);
+                  avatarSaved = true;
+                  uploadWasSaved = true;
+                }
+              } catch (_) {}
+              if (!uploadWasSaved) throw uploadError;
+            } finally {
+              avatarUploading = false;
+              avatarPickerButton.removeAttribute('aria-busy');
+              resetAvatarUploadProgress();
+            }
+          }
+
+          if (avatarSaved) {
+            setAvatarEditing(false);
+            setAvatarNameStatus('Changes saved.', 'success');
+            refreshAccountCentreAfterAvatarUpload();
+            return;
+          }
+          setAvatarEditing(false);
+          setAvatarNameStatus('Changes saved.', 'success');
+        } catch (error) {
+          if (namesSaved && selectedAvatarFile) {
+            setAvatarNameStatus(`Name saved, but the avatar could not be uploaded: ${error.message}`, 'error');
+            showAvatarUploadError();
+          } else {
+            setAvatarNameStatus(error.message || 'Unable to save your changes. Please try again.', 'error');
+          }
         } finally {
-          avatarUploading = false;
-          changeAvatarButton.disabled = false;
-          changeAvatarButton.removeAttribute('aria-busy');
-          avatarFileInput.value = '';
-          if (uploadFailed) showAvatarUploadError();
-          else resetAvatarUploadProgress();
+          avatarSaving = false;
+          editAvatarNameButton.removeAttribute('aria-busy');
+          updateAvatarNameSaveButton();
         }
-      });
+      }
 
       profileForm.addEventListener('input', updateProfileSaveButton);
       profileForm.addEventListener('submit', async event => {
