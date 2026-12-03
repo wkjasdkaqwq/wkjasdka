@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f5f7">
-  <meta name="description" content="Manage your SpecialGo account.">
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="description" content="Manage your SpecialGo account settings.">
   <title>SpecialGo Account Centre</title>
   <script>
     (() => {
@@ -25,6 +25,7 @@
         root.classList.toggle('dark-mode', dark);
         root.classList.toggle('light-mode', !dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#11181d' : '#f3f5f7');
       };
       applyTheme();
       window.addEventListener('storage', event => {
@@ -42,15 +43,14 @@
       color-scheme: light;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --page: #f3f5f7;
-      --surface: #fff;
-      --field: #fbfcfd;
+      --surface: #ffffff;
       --text: #263238;
       --muted: #697780;
       --line: #e2e7eb;
       --accent: #ff8000;
       --accent-hover: #e97100;
-      --focus: rgba(255, 128, 0, .2);
-      --shadow: 0 24px 70px rgba(32, 44, 54, .13);
+      --focus: rgba(255, 128, 0, .22);
+      --shadow: 0 24px 70px rgba(32, 44, 54, .12);
     }
     * { box-sizing: border-box; }
     html, body { min-height: 100%; margin: 0; }
@@ -65,235 +65,122 @@
       transition: background-color .22s ease, color .22s ease;
       -webkit-tap-highlight-color: transparent;
     }
-    button, a { font: inherit; touch-action: manipulation; }
-    a { color: inherit; }
-    .account-shell {
+    button { font: inherit; touch-action: manipulation; }
+    .settings-shell {
       display: grid;
-      grid-template-columns: minmax(0, .86fr) minmax(390px, 1fr);
-      width: min(100%, 960px);
-      min-height: 560px;
+      grid-template-columns: 224px minmax(0, 1fr);
+      gap: clamp(24px, 4vw, 52px);
+      width: min(100%, 1120px);
+      min-height: min(720px, calc(100dvh - 64px));
+      padding: clamp(22px, 3vw, 36px);
       overflow: hidden;
       border: 1px solid rgba(33, 45, 54, .06);
       border-radius: 28px;
       background: var(--surface);
       box-shadow: var(--shadow);
     }
-    .brand-panel {
-      position: relative;
+    .settings-shell[hidden], .auth-status[hidden] { display: none !important; }
+    .settings-nav {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      align-items: stretch;
+      gap: 10px;
       min-width: 0;
-      overflow: hidden;
-      padding: 42px 40px 34px;
-      background: linear-gradient(145deg, #ff941f 0%, #ff8000 53%, #e96b00 100%);
-      color: #fff;
-      isolation: isolate;
+      padding: 4px 22px 4px 0;
+      border-right: 1px solid var(--line);
     }
-    .brand-panel::before, .brand-panel::after {
-      position: absolute;
-      z-index: -1;
-      content: "";
-      pointer-events: none;
-    }
-    .brand-panel::before {
-      right: -108px;
-      bottom: 74px;
-      width: 310px;
-      height: 310px;
-      border: 1px solid rgba(255, 255, 255, .25);
-      border-radius: 50%;
-      box-shadow: 0 0 0 32px rgba(255,255,255,.055), 0 0 0 68px rgba(255,255,255,.045);
-    }
-    .brand-panel::after {
-      right: 20px;
-      bottom: 26px;
-      width: 135px;
-      height: 135px;
-      border: 1px solid rgba(255, 255, 255, .3);
-      border-radius: 38px;
-      transform: rotate(28deg);
-    }
-    .brand-mark {
+    .setting-tab {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      font-size: .86rem;
-      font-weight: 800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    .brand-mark::before {
-      width: 12px;
-      height: 12px;
-      border-radius: 4px;
-      background: #fff;
-      box-shadow: 0 0 0 5px rgba(255,255,255,.16);
-      content: "";
-    }
-    .brand-copy { max-width: 380px; margin: auto 0; padding: 64px 0 46px; }
-    .brand-copy .kicker {
-      margin: 0 0 16px;
-      color: rgba(255, 255, 255, .82);
-      font-size: .75rem;
-      font-weight: 750;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-    }
-    .brand-copy h1 {
-      margin: 0;
-      font-size: clamp(2rem, 4vw, 3.1rem);
-      font-weight: 750;
-      letter-spacing: -.045em;
-      line-height: 1.08;
-    }
-    .brand-copy p { max-width: 31ch; margin: 20px 0 0; color: rgba(255,255,255,.88); line-height: 1.6; }
-    .brand-footer { color: rgba(255,255,255,.75); font-size: .8rem; }
-    .account-panel {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      padding: 50px clamp(30px, 5vw, 58px) 40px;
-    }
-    .account-heading { margin-bottom: 18px; }
-    .account-heading .eyebrow {
-      margin: 0 0 8px;
-      color: var(--accent-hover);
-      font-size: .76rem;
-      font-weight: 750;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    .account-heading h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2rem); letter-spacing: -.035em; line-height: 1.2; }
-    .account-heading p { margin: 10px 0 0; color: var(--muted); line-height: 1.55; }
-    .divider { width: 100%; height: 1px; margin: 0 0 28px; border: 0; background: var(--line); }
-    .welcome-card {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 20px;
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: var(--field);
-    }
-    .avatar {
-      display: grid;
-      flex: 0 0 54px;
-      width: 54px;
-      height: 54px;
-      place-items: center;
-      border-radius: 17px;
-      background: rgba(255, 128, 0, .13);
-      color: var(--accent-hover);
-      font-size: 1.05rem;
-      font-weight: 800;
-      letter-spacing: .04em;
-    }
-    .welcome-copy { min-width: 0; }
-    .welcome-copy p { margin: 0; color: var(--muted); font-size: .84rem; }
-    .welcome-copy strong { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 1.1rem; }
-    .status-card {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      margin-top: 16px;
-      padding: 17px 18px;
-      border: 1px solid rgba(33, 132, 87, .18);
-      border-radius: 16px;
-      background: rgba(33, 132, 87, .055);
-    }
-    .status-icon {
-      display: grid;
-      flex: 0 0 22px;
-      width: 22px;
-      height: 22px;
-      place-items: center;
-      border-radius: 50%;
-      background: #218457;
-      color: #fff;
-      font-size: .82rem;
-      font-weight: 800;
-    }
-    .status-copy strong { display: block; font-size: .91rem; }
-    .status-copy p { margin: 4px 0 0; color: var(--muted); font-size: .83rem; line-height: 1.5; }
-    .profile-card { margin-top: 18px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-    .profile-card-header h3 { margin: 0; font-size: 1rem; }
-    .profile-card-header p { margin: 5px 0 16px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
-    .profile-form { display: grid; gap: 14px; }
-    .profile-field { display: grid; gap: 7px; color: var(--text); font-size: .82rem; font-weight: 650; }
-    .profile-field input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .92rem; font-weight: 450; transition: border-color .18s ease, box-shadow .18s ease; }
-    .profile-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
-    .profile-hint { margin: -7px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.45; }
-    .uid-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0 2px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
-    .uid-row strong { color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-    .profile-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .profile-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
-    .profile-status.is-error { color: #b42318; }
-    .profile-status.is-success { color: #218457; }
-    .save-button { min-height: 42px; padding: 0 17px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font-size: .86rem; font-weight: 700; cursor: pointer; transition: background-color .18s ease, opacity .18s ease; }
-    .save-button:hover { background: var(--accent-hover); }
-    .save-button:disabled { background: #9ca3af; cursor: default; }
-    .account-actions { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: auto; padding-top: 36px; }
-    .home-link { color: var(--muted); font-size: .88rem; text-decoration: none; }
-    .home-link:hover { color: var(--accent-hover); }
-    .signout-button {
+      justify-content: flex-start;
+      flex: 0 0 auto;
       min-height: 46px;
-      padding: 0 20px;
-      border: 0;
+      padding: 0 18px;
+      border: 1px solid transparent;
       border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: .92rem;
+      font-weight: 650;
+      line-height: 1.2;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .setting-tab:hover { background: rgba(255, 128, 0, .08); color: var(--accent-hover); }
+    .setting-tab[aria-selected="true"] {
+      border-color: var(--accent);
       background: var(--accent);
       color: #fff;
-      font-size: .92rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background-color .18s ease, transform .18s ease, box-shadow .18s ease;
+      box-shadow: 0 6px 16px rgba(255, 128, 0, .19);
     }
-    .signout-button:hover { background: var(--accent-hover); box-shadow: 0 7px 18px rgba(255,128,0,.2); }
-    .signout-button:active { transform: translateY(1px); }
-    .signout-button:disabled { background: #9ca3af; cursor: default; box-shadow: none; }
-    .page-status { min-height: 1.4em; margin: 18px 0 0; color: var(--muted); font-size: .86rem; line-height: 1.45; }
-    .page-status.is-error { color: #b42318; }
+    .setting-tab[aria-selected="true"]:hover { background: var(--accent-hover); color: #fff; }
+    .setting-tab:active { transform: scale(.98); }
+    .setting-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .settings-panel { min-width: 0; min-height: 100%; border-radius: 20px; }
+    .auth-status {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      max-width: min(420px, calc(100vw - 36px));
+      margin: 0;
+      padding: 12px 16px;
+      border: 1px solid #f0c7c1;
+      border-radius: 14px;
+      background: #fff7f5;
+      color: #9d2a1d;
+      font-size: .88rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
+    }
     html.dark-mode {
       color-scheme: dark;
-      --page: #14191d;
-      --surface: #1d252a;
-      --field: #222c32;
+      --page: #11181d;
+      --surface: #1c252b;
       --text: #edf1f3;
       --muted: #a5b2ba;
       --line: #36434a;
       --accent: #ff8a1a;
       --accent-hover: #ff9f42;
-      --focus: rgba(255, 138, 26, .24);
+      --focus: rgba(255, 138, 26, .28);
       --shadow: 0 24px 70px rgba(0, 0, 0, .36);
     }
-    html.dark-mode .account-shell { border-color: rgba(255,255,255,.06); }
-    html.dark-mode .brand-panel { background: linear-gradient(145deg, #d96a00 0%, #c75b00 58%, #a84800 100%); }
-    html.dark-mode .avatar { background: rgba(255,138,26,.18); }
-    html.dark-mode .status-card { border-color: rgba(120,211,165,.18); background: rgba(33,132,87,.12); }
-    html.dark-mode .status-icon { background: #2c9c69; }
-    html.dark-mode .page-status.is-error { color: #ff9384; }
-    html.dark-mode .profile-status.is-error { color: #ff9384; }
-    html.dark-mode .profile-status.is-success { color: #78d3a5; }
+    html.dark-mode .settings-shell { border-color: rgba(255, 255, 255, .06); }
+    html.dark-mode .setting-tab:hover { background: rgba(255, 138, 26, .12); color: var(--accent-hover); }
+    html.dark-mode .setting-tab[aria-selected="true"],
+    html.dark-mode .setting-tab[aria-selected="true"]:hover { background: var(--accent); color: #fff; }
+    html.dark-mode .auth-status { border-color: #67352f; background: #301f1e; color: #ffb4a9; }
     @media (max-width: 720px) {
-      body { padding: 18px; }
-      .account-shell { grid-template-columns: 1fr; width: min(100%, 520px); min-height: min(760px, calc(100dvh - 36px)); border-radius: 22px; }
-      .brand-panel { min-height: 200px; padding: 26px 28px 22px; }
-      .brand-copy { margin: 30px 0 12px; padding: 0; }
-      .brand-copy .kicker { margin-bottom: 9px; }
-      .brand-copy h1 { max-width: 14ch; font-size: clamp(1.8rem, 8vw, 2.5rem); }
-      .brand-copy p { margin-top: 10px; font-size: .9rem; }
-      .brand-footer { display: none; }
-      .account-panel { min-height: 390px; padding: 32px 28px 26px; }
-      .account-actions { padding-top: 28px; }
-      .profile-card { padding: 17px; }
+      body { display: block; padding: 12px; }
+      .settings-shell {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        width: 100%;
+        min-height: calc(100dvh - 24px);
+        padding: 16px;
+        border-radius: 22px;
+      }
+      .settings-nav {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin: 0 -2px;
+        padding: 0 2px 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+      }
+      .settings-nav::-webkit-scrollbar { display: none; }
+      .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; }
+      .settings-panel { min-height: 0; }
     }
     @media (max-width: 380px) {
-      body { padding: 10px; }
-      .account-shell { min-height: calc(100dvh - 20px); }
-      .account-panel { padding-inline: 22px; }
-      .welcome-card { gap: 12px; padding: 16px; }
-      .account-actions { align-items: flex-start; flex-direction: column-reverse; }
-      .signout-button { width: 100%; }
+      body { padding: 8px; }
+      .settings-shell { min-height: calc(100dvh - 16px); padding: 12px; }
+      .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -301,95 +188,25 @@
   </style>
 </head>
 <body>
-  <main class="account-shell" aria-label="SpecialGo account centre">
-    <aside class="brand-panel">
-      <div class="brand-mark">SpecialGo</div>
-      <div class="brand-copy">
-        <p class="kicker">Account centre</p>
-        <h1>Your account, in one place.</h1>
-        <p>Welcome to your SpecialGo account. You are signed in and ready to continue.</p>
-      </div>
-      <div class="brand-footer">Your SpecialGo account</div>
-    </aside>
-    <section class="account-panel" aria-labelledby="accountHeading">
-      <header class="account-heading">
-        <p class="eyebrow">SpecialGo</p>
-        <h2 id="accountHeading">Account centre</h2>
-        <p>Your account is ready. You are now signed in.</p>
-      </header>
-      <hr class="divider">
-      <div class="welcome-card" id="welcomeCard" hidden>
-        <div class="avatar" aria-hidden="true">SG</div>
-        <div class="welcome-copy">
-          <p>Signed in as</p>
-          <strong id="accountUsername"></strong>
-        </div>
-      </div>
-      <div class="status-card" id="accountStatusCard" hidden>
-        <div class="status-icon" aria-hidden="true">✓</div>
-        <div class="status-copy">
-          <strong>Account active</strong>
-          <p>Your sign-in session is protected and ready to use.</p>
-        </div>
-      </div>
-      <section class="profile-card" id="profileCard" aria-labelledby="profileTitle" hidden>
-        <header class="profile-card-header">
-          <h3 id="profileTitle">Profile</h3>
-          <p>Update the name shown on your account. Your UID is permanent.</p>
-        </header>
-        <form class="profile-form" id="profileForm">
-          <label class="profile-field" for="profileUsername">
-            Username
-            <input id="profileUsername" name="username" type="text" maxlength="128" autocomplete="off" required>
-          </label>
-          <p class="profile-hint">Use 1–128 letters or numbers; periods, underscores and hyphens are also allowed.</p>
-          <label class="profile-field" for="profileNickname">
-            Nickname
-            <input id="profileNickname" name="nickname" type="text" maxlength="161" autocomplete="nickname" required>
-          </label>
-          <div class="uid-row"><span>UID</span><strong id="accountUid">—</strong></div>
-          <div class="profile-form-footer">
-            <p class="profile-status" id="profileStatus" role="status" aria-live="polite"></p>
-            <button class="save-button" id="saveProfileButton" type="submit">Save changes</button>
-          </div>
-        </form>
-      </section>
-      <p class="page-status" id="pageStatus" role="status" aria-live="polite">Checking your sign-in session…</p>
-      <div class="account-actions" id="accountActions" hidden>
-        <a class="home-link" href="https://specialgo.net/">Back to sign in</a>
-        <button class="signout-button" id="signoutButton" type="button">Sign out</button>
-      </div>
-    </section>
+  <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
+    <nav class="settings-nav" id="settingsTabs" role="tablist" aria-label="Account settings categories">
+      <button class="setting-tab" id="tab-personal" type="button" role="tab" aria-controls="settingsPanel" aria-selected="true" tabindex="0">Personal Information</button>
+      <button class="setting-tab" id="tab-security" type="button" role="tab" aria-controls="settingsPanel" aria-selected="false" tabindex="-1">Security</button>
+      <button class="setting-tab" id="tab-privacy" type="button" role="tab" aria-controls="settingsPanel" aria-selected="false" tabindex="-1">Privacy</button>
+    </nav>
+    <section class="settings-panel" id="settingsPanel" role="tabpanel" aria-labelledby="tab-personal" tabindex="0"></section>
   </main>
+  <p class="auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
   <script>
     (() => {
       const API_BASE = 'https://specialgo.net';
       const SESSION_STORAGE_KEY = 'wkjasdka-auth-session';
       const ACCOUNT_CENTRE_PATH = 'accountcentre';
-      const welcomeCard = document.getElementById('welcomeCard');
-      const accountStatusCard = document.getElementById('accountStatusCard');
-      const profileCard = document.getElementById('profileCard');
-      const profileForm = document.getElementById('profileForm');
-      const profileUsername = document.getElementById('profileUsername');
-      const profileNickname = document.getElementById('profileNickname');
-      const profileStatus = document.getElementById('profileStatus');
-      const saveProfileButton = document.getElementById('saveProfileButton');
-      const accountUid = document.getElementById('accountUid');
-      const accountUsername = document.getElementById('accountUsername');
-      const avatar = document.querySelector('.avatar');
-      const accountActions = document.getElementById('accountActions');
-      const pageStatus = document.getElementById('pageStatus');
-      const signoutButton = document.getElementById('signoutButton');
-
-      function setStatus(message, state = '') {
-        pageStatus.textContent = message;
-        pageStatus.className = `page-status${state ? ` is-${state}` : ''}`;
-      }
-
-      function setProfileStatus(message, state = '') {
-        profileStatus.textContent = message;
-        profileStatus.className = `profile-status${state ? ` is-${state}` : ''}`;
-      }
+      const accountSettings = document.getElementById('accountSettings');
+      const tabs = Array.from(document.querySelectorAll('.setting-tab'));
+      const tablist = document.getElementById('settingsTabs');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const authStatus = document.getElementById('authStatus');
 
       function getLoginUrl() {
         const loginUrl = new URL('https://specialgo.net/');
@@ -403,11 +220,33 @@
 
       function takeHandoffCode() {
         const handoffCode = new URLSearchParams(window.location.hash.slice(1)).get('handoff') || '';
-        if (handoffCode) {
-          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-        }
+        if (handoffCode) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
         return handoffCode;
       }
+
+      function activateTab(tab, moveFocus = false) {
+        tabs.forEach(item => {
+          const selected = item === tab;
+          item.setAttribute('aria-selected', String(selected));
+          item.tabIndex = selected ? 0 : -1;
+        });
+        settingsPanel.setAttribute('aria-labelledby', tab.id);
+        if (moveFocus) tab.focus();
+      }
+
+      tabs.forEach(tab => tab.addEventListener('click', () => activateTab(tab)));
+      tablist.addEventListener('keydown', event => {
+        const currentIndex = tabs.indexOf(document.activeElement);
+        if (currentIndex < 0) return;
+        let nextIndex = currentIndex;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+        else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        activateTab(tabs[nextIndex], true);
+      });
 
       async function loadAccount() {
         const handoffCode = takeHandoffCode();
@@ -430,16 +269,9 @@
               window.location.replace(getLoginUrl());
               return;
             }
-            if (!exchangeResponse.ok) {
-              throw new Error(exchange.message || 'Unable to complete your sign-in. Please try again.');
-            }
+            if (!exchangeResponse.ok) throw new Error(exchange.message || 'Unable to complete your sign-in. Please try again.');
           }
-        } catch (error) {
-          setStatus(error.message || 'Unable to complete your sign-in. Please try again.', 'error');
-          return;
-        }
 
-        try {
           let legacyToken = '';
           try { legacyToken = sessionStorage.getItem(SESSION_STORAGE_KEY) || ''; } catch (_) {}
           const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}` } : {};
@@ -455,80 +287,17 @@
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok || typeof result.username !== 'string' || !result.username || typeof result.nickname !== 'string') {
-            throw new Error(result.message || 'We could not load your account profile. Please try again.');
+          if (!response.ok || typeof result.username !== 'string' || !result.username) {
+            throw new Error(result.message || 'We could not verify your account. Please try again later.');
           }
           clearSession();
-          accountUsername.textContent = result.username;
-          profileUsername.value = result.username;
-          profileNickname.value = result.nickname;
-          accountUid.textContent = result.uid || '—';
-          avatar.textContent = Array.from(result.nickname.trim())[0]?.toLocaleUpperCase() || 'S';
-          welcomeCard.hidden = false;
-          accountStatusCard.hidden = false;
-          profileCard.hidden = false;
-          accountActions.hidden = false;
-          setStatus('');
+          accountSettings.hidden = false;
         } catch (error) {
-          setStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
+          authStatus.textContent = error.message || 'We could not verify your account. Please try again later.';
+          authStatus.hidden = false;
+          console.error('[account-centre] Session verification failed.', error);
         }
       }
-
-      profileForm.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (!profileForm.reportValidity()) return;
-        saveProfileButton.disabled = true;
-        saveProfileButton.setAttribute('aria-busy', 'true');
-        setProfileStatus('Saving…');
-        try {
-          const response = await fetch(`${API_BASE}/api/account/profile`, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value }),
-            credentials: 'include',
-            cache: 'no-store'
-          });
-          const result = await response.json().catch(() => ({}));
-          if (response.status === 401) {
-            clearSession();
-            window.location.replace(getLoginUrl());
-            return;
-          }
-          if (!response.ok) throw new Error(result.message || 'Unable to save your profile. Please try again.');
-          profileUsername.value = result.username;
-          profileNickname.value = result.nickname;
-          accountUsername.textContent = result.username;
-          accountUid.textContent = result.uid || '—';
-          avatar.textContent = Array.from(result.nickname.trim())[0]?.toLocaleUpperCase() || 'S';
-          setProfileStatus('Changes saved.', 'success');
-        } catch (error) {
-          setProfileStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
-        } finally {
-          saveProfileButton.disabled = false;
-          saveProfileButton.removeAttribute('aria-busy');
-        }
-      });
-
-      signoutButton.addEventListener('click', async () => {
-        signoutButton.disabled = true;
-        signoutButton.setAttribute('aria-busy', 'true');
-        try {
-          const response = await fetch(`${API_BASE}/api/logout`, {
-            method: 'POST',
-            credentials: 'include',
-            cache: 'no-store'
-          });
-          if (!response.ok && response.status !== 401) throw new Error('We could not sign you out. Please try again.');
-          clearSession();
-          window.location.replace('https://specialgo.net/');
-        } catch (error) {
-          setStatus(error.message || 'We could not sign you out. Please try again.', 'error');
-          signoutButton.disabled = false;
-          signoutButton.removeAttribute('aria-busy');
-        }
-      });
 
       loadAccount();
     })();
