@@ -720,11 +720,9 @@
       });
       rejectOptionalCookiesButton.addEventListener('click', () => {
         showCookiePreferences(normalizeCookiePreferences());
-        saveCookiePreferences(currentCookiePreferences());
       });
       acceptAllCookiesButton.addEventListener('click', () => {
         showCookiePreferences({ essential: true, functional: true, analytics: true, marketing: true });
-        saveCookiePreferences(currentCookiePreferences());
       });
 
       async function loadAccount() {
