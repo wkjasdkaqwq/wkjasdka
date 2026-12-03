@@ -648,6 +648,11 @@
         avatarStatus.className = `profile-status avatar-status${state ? ` is-${state}` : ''}`;
       }
 
+      function refreshAccountCentreAfterAvatarUpload() {
+        setAvatarStatus('Avatar updated. Refreshing…', 'success');
+        window.setTimeout(() => window.location.reload(), 250);
+      }
+
       function profileHasChanges() {
         return Boolean(savedProfileValues) &&
           (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname);
@@ -900,7 +905,7 @@
           }
           if (!response.ok) throw new Error(result.message || 'Unable to upload your avatar. Please try again.');
           showAvatarImage(result.avatarUrl);
-          setAvatarStatus('Avatar updated.', 'success');
+          refreshAccountCentreAfterAvatarUpload();
         } catch (error) {
           let uploadWasSaved = false;
           try {
@@ -919,7 +924,7 @@
             } catch (_) {}
             if (profileResponse.ok && savedAvatarObjectPath && savedAvatarObjectPath !== previousAvatarObjectPath) {
               showAvatarImage(profileResult.avatarUrl);
-              setAvatarStatus('Avatar saved. A temporary connection issue interrupted the confirmation.', 'success');
+              refreshAccountCentreAfterAvatarUpload();
               uploadWasSaved = true;
             }
           } catch (_) {}
