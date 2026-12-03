@@ -148,7 +148,7 @@
       width: 54px;
       height: 54px;
       place-items: center;
-      border-radius: 17px;
+      border-radius: 50%;
       background: rgba(255, 128, 0, .13);
       color: var(--accent-hover);
       font-size: 1.05rem;
@@ -157,7 +157,7 @@
     }
     .welcome-copy { min-width: 0; }
     .welcome-copy p { margin: 0; color: var(--muted); font-size: .84rem; }
-    .welcome-copy strong { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 1.1rem; }
+    .welcome-copy strong { display: block; margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -373,14 +373,13 @@
     </nav>
 
     <section class="settings-panel" id="panel-personal" role="tabpanel" aria-labelledby="tab-personal" tabindex="0">
-      <h1 class="category-title">Personal Information</h1>
-      <div class="welcome-card" id="welcomeCard" hidden>
-        <div class="avatar" id="accountAvatar" aria-hidden="true">S</div>
-        <div class="welcome-copy">
-          <p>Signed in as</p>
-          <strong id="accountUsername"></strong>
+        <h1 class="category-title">Personal Information</h1>
+        <div class="welcome-card" id="welcomeCard" hidden>
+          <div class="avatar" id="accountAvatar" aria-hidden="true">S</div>
+          <div class="welcome-copy">
+            <strong id="accountDisplayName"></strong>
+          </div>
         </div>
-      </div>
       <section class="profile-card" id="profileCard" aria-labelledby="profileTitle" hidden>
         <header class="profile-card-header">
           <h2 id="profileTitle">Profile</h2>
@@ -484,7 +483,7 @@
       const profileStatus = document.getElementById('profileStatus');
       const saveProfileButton = document.getElementById('saveProfileButton');
       const accountUid = document.getElementById('accountUid');
-      const accountUsername = document.getElementById('accountUsername');
+      const accountDisplayName = document.getElementById('accountDisplayName');
       const avatar = document.getElementById('accountAvatar');
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
@@ -529,7 +528,7 @@
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
-        accountUsername.textContent = result.username;
+        accountDisplayName.textContent = result.nickname;
         accountUid.textContent = result.uid || '—';
         avatar.textContent = Array.from(result.nickname.trim())[0]?.toLocaleUpperCase() || 'S';
       }
