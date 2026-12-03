@@ -736,7 +736,9 @@
         const initial = Array.from(firstName || lastName)[0]?.toLocaleUpperCase() || 'S';
         avatarInitial.textContent = initial;
         avatar.setAttribute('aria-label', `${[firstName, lastName].filter(Boolean).join(' ') || 'Account'} avatar`);
-        showAvatarImage(result.avatarUrl);
+        if (Object.prototype.hasOwnProperty.call(result, 'avatarUrl')) {
+          showAvatarImage(result.avatarUrl);
+        }
         updateProfileSaveButton();
       }
 
