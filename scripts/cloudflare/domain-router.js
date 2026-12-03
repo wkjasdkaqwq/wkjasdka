@@ -144,6 +144,8 @@ export default {
       const pagePaths = {
         "/": "/specialgo-accountcentre.html",
         "/accountcentre": "/specialgo-accountcentre.html",
+        "/security": "/specialgo-accountcentre.html",
+        "/privacy": "/specialgo-accountcentre.html",
       };
       const upstreamPath = pagePaths[incoming.pathname] ||
         (incoming.pathname === "/specialgo-accountcentre.html" ? incoming.pathname : null);

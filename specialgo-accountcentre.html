@@ -520,6 +520,32 @@
         if (moveFocus) tab.focus();
       }
 
+      const routeByTabId = new Map([
+        ['tab-personal', '/'],
+        ['tab-security', '/security'],
+        ['tab-privacy', '/privacy']
+      ]);
+      const tabByRoute = new Map([
+        ['/', document.getElementById('tab-personal')],
+        ['/accountcentre', document.getElementById('tab-personal')],
+        ['/specialgo-accountcentre.html', document.getElementById('tab-personal')],
+        ['/security', document.getElementById('tab-security')],
+        ['/privacy', document.getElementById('tab-privacy')]
+      ]);
+
+      function tabForCurrentRoute() {
+        const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        return tabByRoute.get(route) || tabs[0];
+      }
+
+      function navigateToTab(tab, moveFocus = false) {
+        activateTab(tab, moveFocus);
+        const route = routeByTabId.get(tab.id) || '/';
+        if (window.location.pathname !== route) {
+          window.history.pushState({ accountSection: tab.id }, '', `${route}${window.location.search}`);
+        }
+      }
+
       function setProfileStatus(message, state = '') {
         profileStatus.textContent = message;
         profileStatus.className = `profile-status${state ? ` is-${state}` : ''}`;
@@ -590,7 +616,7 @@
         return saved;
       }
 
-      tabs.forEach(tab => tab.addEventListener('click', () => activateTab(tab)));
+      tabs.forEach(tab => tab.addEventListener('click', () => navigateToTab(tab)));
       tablist.addEventListener('keydown', event => {
         const currentIndex = tabs.indexOf(document.activeElement);
         if (currentIndex < 0) return;
@@ -601,8 +627,10 @@
         else if (event.key === 'End') nextIndex = tabs.length - 1;
         else return;
         event.preventDefault();
-        activateTab(tabs[nextIndex], true);
+        navigateToTab(tabs[nextIndex], true);
       });
+      window.addEventListener('popstate', () => activateTab(tabForCurrentRoute()));
+      activateTab(tabForCurrentRoute());
 
       document.getElementById('saveCookiePreferences').addEventListener('click', () => {
         saveCookiePreferences(currentCookiePreferences());
