@@ -297,8 +297,8 @@
         flex-direction: row;
         align-items: center;
         gap: 8px;
-        margin: 8px -2px 0;
-        padding: 0 2px 16px;
+        margin: 8px -16px 0;
+        padding: 0 16px 16px;
         overflow-x: auto;
         overflow-y: hidden;
         border-right: 0;
@@ -314,6 +314,7 @@
     @media (max-width: 380px) {
       body { padding: 8px; }
       .settings-shell { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
+      .settings-nav { margin-inline: -12px; padding-inline: 12px; }
       .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; }
       .welcome-card { gap: 12px; padding: 16px; }
       .profile-card { padding: 16px; }
