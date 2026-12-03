@@ -181,11 +181,13 @@
     }
     .avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
     .avatar-image[hidden] { display: none; }
-    .avatar-picker { display: flex; flex: 0 0 auto; align-items: center; }
-    .avatar-picker-button { display: block; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: default; }
+    .avatar-picker { display: flex; flex: 0 0 auto; align-self: flex-start; align-items: center; }
+    .avatar-picker-button { position: relative; display: block; flex: 0 0 54px; width: 54px; height: 54px; overflow: visible; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: default; }
     .welcome-card.is-editing .avatar-picker-button { cursor: pointer; }
     .avatar-picker-button:focus-visible, .undo-avatar-name-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .avatar-picker-button:disabled { cursor: default; }
+    .avatar-edit-badge { position: absolute; right: -3px; bottom: -3px; z-index: 1; display: grid; width: 21px; height: 21px; place-items: center; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 50%; background: var(--surface); color: var(--accent); }
+    .avatar-edit-icon { display: block; width: 11px; height: 11px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/pencil.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/pencil.svg") center / contain no-repeat; }
     .welcome-copy { flex: 1 1 auto; min-width: 0; }
     .welcome-copy p { margin: 0; color: var(--muted); font-size: .84rem; }
     .welcome-copy strong { display: block; margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
@@ -193,6 +195,12 @@
     .avatar-name-field { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; font-weight: 650; }
     .avatar-name-field input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; outline: 0; background: var(--surface); color: var(--text); font: inherit; font-size: .88rem; font-weight: 450; }
     .avatar-name-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .name-order-control { display: grid; gap: 6px; }
+    .name-order-label { color: var(--muted); font-size: .75rem; font-weight: 650; }
+    .name-order-options { display: inline-flex; width: fit-content; max-width: 100%; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+    .name-order-option { min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: .76rem; font-weight: 650; white-space: nowrap; cursor: pointer; }
+    .name-order-option[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    .name-order-option:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .avatar-name-status { min-height: 0; }
     .avatar-name-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
     .undo-avatar-name-button { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent-hover); font-size: .84rem; font-weight: 650; cursor: pointer; }
@@ -455,6 +463,7 @@
                   <span id="accountAvatarInitial" aria-hidden="true">S</span>
                   <img class="avatar-image" id="accountAvatarImage" alt="" hidden>
                 </div>
+                <span class="avatar-edit-badge" id="avatarEditBadge" aria-hidden="true" hidden><span class="avatar-edit-icon"></span></span>
               </button>
               <input id="avatarFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
             </div>
@@ -467,6 +476,13 @@
                 <label class="avatar-name-field" for="avatarLastName">Last name
                   <input id="avatarLastName" type="text" maxlength="80" autocomplete="family-name" required>
                 </label>
+                <div class="name-order-control">
+                  <span class="name-order-label" id="nameOrderLabel">Name order</span>
+                  <div class="name-order-options" role="group" aria-labelledby="nameOrderLabel">
+                    <button class="name-order-option" id="firstLastOrderButton" type="button" aria-pressed="true">First Last</button>
+                    <button class="name-order-option" id="lastFirstOrderButton" type="button" aria-pressed="false">Last First</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -588,9 +604,12 @@
       const avatarImage = document.getElementById('accountAvatarImage');
       const avatarFileInput = document.getElementById('avatarFileInput');
       const avatarPickerButton = document.getElementById('avatarPickerButton');
+      const avatarEditBadge = document.getElementById('avatarEditBadge');
       const avatarNameEditor = document.getElementById('avatarNameEditor');
       const avatarFirstName = document.getElementById('avatarFirstName');
       const avatarLastName = document.getElementById('avatarLastName');
+      const firstLastOrderButton = document.getElementById('firstLastOrderButton');
+      const lastFirstOrderButton = document.getElementById('lastFirstOrderButton');
       const avatarNameStatus = document.getElementById('avatarNameStatus');
       const undoAvatarNameButton = document.getElementById('undoAvatarNameButton');
       const editAvatarNameButton = document.getElementById('editAvatarNameButton');
@@ -608,6 +627,7 @@
       const cookiePreferencesStatus = document.getElementById('cookiePreferencesStatus');
       const COOKIE_PREFERENCES_STORAGE_KEY = 'specialgo-cookie-preferences-v1';
       const COOKIE_PREFERENCES_COOKIE = 'specialgo_cookie_preferences';
+      const NAME_ORDER_STORAGE_KEY = 'specialgo-account-name-order-v1';
       const FEEDBACK_DURATION_MS = 3000;
       let savedProfileValues = null;
       let profileSaving = false;
@@ -621,6 +641,8 @@
       let avatarPreviewUrl = null;
       let avatarEditing = false;
       let avatarSaving = false;
+      let savedNameOrder = readNameOrderPreference();
+      let selectedNameOrder = savedNameOrder;
       let savedCookiePreferences = null;
       let cookieStatusTimer = null;
 
@@ -714,11 +736,42 @@
         avatarNameStatus.hidden = !message;
       }
 
+      function readNameOrderPreference() {
+        try { return localStorage.getItem(NAME_ORDER_STORAGE_KEY) === 'last-first' ? 'last-first' : 'first-last'; } catch (_) { return 'first-last'; }
+      }
+
+      function formatAccountName(firstName, lastName, order = savedNameOrder) {
+        const names = order === 'last-first' ? [lastName, firstName] : [firstName, lastName];
+        return names.filter(Boolean).join(' ');
+      }
+
+      function updateNameOrderButtons() {
+        firstLastOrderButton.setAttribute('aria-pressed', String(selectedNameOrder === 'first-last'));
+        lastFirstOrderButton.setAttribute('aria-pressed', String(selectedNameOrder === 'last-first'));
+        firstLastOrderButton.disabled = !avatarEditing || avatarSaving;
+        lastFirstOrderButton.disabled = !avatarEditing || avatarSaving;
+      }
+
+      function setSelectedNameOrder(order) {
+        if (!avatarEditing || avatarSaving) return;
+        selectedNameOrder = order === 'last-first' ? 'last-first' : 'first-last';
+        updateNameOrderButtons();
+        updateAvatarNameSaveButton();
+      }
+
+      function commitSelectedNameOrder() {
+        savedNameOrder = selectedNameOrder;
+        try { localStorage.setItem(NAME_ORDER_STORAGE_KEY, savedNameOrder); } catch (_) {}
+        if (savedAccountName) {
+          accountDisplayName.textContent = formatAccountName(savedAccountName.firstName, savedAccountName.lastName);
+        }
+      }
+
       function updateAccountName(firstName, lastName) {
         const first = typeof firstName === 'string' ? firstName.trim() : '';
         const last = typeof lastName === 'string' ? lastName.trim() : '';
         savedAccountName = { firstName: first, lastName: last };
-        accountDisplayName.textContent = [first, last].filter(Boolean).join(' ');
+        accountDisplayName.textContent = formatAccountName(first, last);
         avatarInitial.textContent = Array.from(first || last)[0]?.toLocaleUpperCase() || 'S';
         avatar.setAttribute('aria-label', `${[first, last].filter(Boolean).join(' ') || 'Account'} avatar`);
         if (avatarEditing) {
@@ -733,24 +786,28 @@
           editAvatarNameButton.disabled = avatarSaving;
           avatarPickerButton.disabled = true;
           undoAvatarNameButton.disabled = true;
+          updateNameOrderButtons();
           return;
         }
         const namesChanged = Boolean(savedAccountName) &&
           (avatarFirstName.value !== savedAccountName.firstName || avatarLastName.value !== savedAccountName.lastName);
-        const hasChanges = namesChanged || Boolean(selectedAvatarFile);
+        const hasChanges = namesChanged || Boolean(selectedAvatarFile) || selectedNameOrder !== savedNameOrder;
         editAvatarNameButton.disabled = avatarSaving || !hasChanges || !avatarFirstName.checkValidity() || !avatarLastName.checkValidity();
         avatarPickerButton.disabled = avatarSaving;
         undoAvatarNameButton.disabled = avatarSaving;
+        updateNameOrderButtons();
       }
 
       function setAvatarEditing(editing) {
         avatarEditing = editing;
         welcomeCard.classList.toggle('is-editing', editing);
+        avatarEditBadge.hidden = !editing;
         avatarPickerButton.setAttribute('aria-label', editing ? 'Choose an avatar' : 'Account avatar');
         accountDisplayName.hidden = editing;
         avatarNameEditor.hidden = !editing;
         undoAvatarNameButton.hidden = !editing;
         editAvatarNameButton.textContent = editing ? 'Save changes' : 'Edit';
+        if (editing) selectedNameOrder = savedNameOrder;
         updateAvatarNameSaveButton();
       }
 
@@ -770,6 +827,7 @@
       function undoAvatarNameEdits() {
         if (avatarSaving || !savedAccountName) return;
         selectedAvatarFile = null;
+        selectedNameOrder = savedNameOrder;
         avatarFileInput.value = '';
         clearAvatarPreview();
         avatarFirstName.value = savedAccountName.firstName;
@@ -1057,6 +1115,8 @@
       });
 
       undoAvatarNameButton.addEventListener('click', undoAvatarNameEdits);
+      firstLastOrderButton.addEventListener('click', () => setSelectedNameOrder('first-last'));
+      lastFirstOrderButton.addEventListener('click', () => setSelectedNameOrder('last-first'));
       avatarPickerButton.addEventListener('click', () => {
         if (avatarEditing && !avatarSaving) avatarFileInput.click();
       });
@@ -1092,7 +1152,8 @@
           return;
         }
         const namesChanged = firstName !== savedAccountName.firstName || lastName !== savedAccountName.lastName;
-        if (!namesChanged && !selectedAvatarFile) return;
+        const nameOrderChanged = selectedNameOrder !== savedNameOrder;
+        if (!namesChanged && !selectedAvatarFile && !nameOrderChanged) return;
 
         avatarSaving = true;
         updateAvatarNameSaveButton();
@@ -1180,11 +1241,13 @@
           }
 
           if (avatarSaved) {
+            commitSelectedNameOrder();
             setAvatarEditing(false);
             setAvatarNameStatus('Changes saved.', 'success');
             refreshAccountCentreAfterAvatarUpload();
             return;
           }
+          commitSelectedNameOrder();
           setAvatarEditing(false);
           setAvatarNameStatus('Changes saved.', 'success');
         } catch (error) {
