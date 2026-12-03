@@ -1455,9 +1455,27 @@ app.get("/api/community-page", requireSession, async (req, res) => {
     }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-    console.log(`API running on port ${PORT}`);
-    ensureDatabaseInitialized()
-        .then(() => console.log("Database schema ready."))
-        .catch(error => console.error("Database initialization failed:", error.message));
+async function startServer() {
+    if (process.env.RUN_AVATAR_DB_MIGRATION === "001_account_avatar") {
+        await ensureDatabaseInitialized();
+        const migrationPath = path.join(__dirname, "migrations", "001_account_avatar.sql");
+        const migrationSql = await fs.readFile(migrationPath, "utf8");
+        await pool.query(migrationSql);
+        console.log("Avatar database migration 001 applied.");
+    }
+
+    app.listen(PORT, "0.0.0.0", () => {
+        console.log(`API running on port ${PORT}`);
+        ensureDatabaseInitialized()
+            .then(() => console.log("Database schema ready."))
+            .catch(error => console.error("Database initialization failed:", error.message));
+    });
+}
+
+startServer().catch(error => {
+    console.error("API startup failed:", error.message);
+    process.exit(1);
 });
+// Avatar schema migration is opt-in and must never run during an ordinary deployment.
+// Set RUN_AVATAR_DB_MIGRATION to the exact migration filename to apply it once.
+// Clear the flag immediately after verifying the migration.
