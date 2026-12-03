@@ -555,6 +555,7 @@
       let profileSaving = false;
       let profileStatusTimer = null;
       let avatarUploading = false;
+      let currentAvatarObjectPath = null;
       let savedCookiePreferences = null;
       let cookieStatusTimer = null;
 
@@ -630,11 +631,13 @@
           parsedUrl = typeof url === 'string' && url.trim() ? new URL(url) : null;
         } catch (_) {}
         if (!parsedUrl || parsedUrl.protocol !== 'https:' || !parsedUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
+          currentAvatarObjectPath = null;
           avatarImage.hidden = true;
           avatarImage.removeAttribute('src');
           avatarInitial.hidden = false;
           return;
         }
+        currentAvatarObjectPath = parsedUrl.pathname;
         avatarImage.hidden = false;
         avatarInitial.hidden = true;
         avatarImage.src = parsedUrl.href;
@@ -881,6 +884,7 @@
         setAvatarStatus('Uploading…');
         const formData = new FormData();
         formData.append('avatar', file);
+        const previousAvatarObjectPath = currentAvatarObjectPath;
         try {
           const response = await fetch(`${API_BASE}/api/account/avatar`, {
             method: 'POST',
@@ -898,7 +902,30 @@
           showAvatarImage(result.avatarUrl);
           setAvatarStatus('Avatar updated.', 'success');
         } catch (error) {
-          setAvatarStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
+          let uploadWasSaved = false;
+          try {
+            const profileResponse = await fetch(`${API_BASE}/api/account/profile`, {
+              method: 'GET',
+              credentials: 'include',
+              cache: 'no-store'
+            });
+            const profileResult = await profileResponse.json().catch(() => ({}));
+            let savedAvatarObjectPath = null;
+            try {
+              const savedAvatarUrl = typeof profileResult.avatarUrl === 'string' ? new URL(profileResult.avatarUrl) : null;
+              if (savedAvatarUrl?.protocol === 'https:' && savedAvatarUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
+                savedAvatarObjectPath = savedAvatarUrl.pathname;
+              }
+            } catch (_) {}
+            if (profileResponse.ok && savedAvatarObjectPath && savedAvatarObjectPath !== previousAvatarObjectPath) {
+              showAvatarImage(profileResult.avatarUrl);
+              setAvatarStatus('Avatar saved. A temporary connection issue interrupted the confirmation.', 'success');
+              uploadWasSaved = true;
+            }
+          } catch (_) {}
+          if (!uploadWasSaved) {
+            setAvatarStatus(error.message || 'Unable to connect to the account service. Please try again.', 'error');
+          }
         } finally {
           avatarUploading = false;
           changeAvatarButton.disabled = false;
