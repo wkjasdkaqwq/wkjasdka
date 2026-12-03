@@ -760,7 +760,7 @@ app.post("/api/logout", requireSession, async (req, res) => {
 app.get("/api/account/profile", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT profile.uid, profile.username, profile.nickname
+            `SELECT profile.uid, profile.username, profile.nickname, profile.first_name, profile.last_name
              FROM account_profiles profile
              WHERE profile.username = $1
              LIMIT 1`,
@@ -773,7 +773,9 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
             success: true,
             uid: String(result.rows[0].uid),
             username: result.rows[0].username,
-            nickname: result.rows[0].nickname
+            nickname: result.rows[0].nickname,
+            firstName: result.rows[0].first_name,
+            lastName: result.rows[0].last_name
         });
     } catch (error) {
         console.error("Account profile read failed:", error.message);
@@ -828,7 +830,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             `UPDATE account_profiles
              SET nickname = $1
              WHERE username = $2
-             RETURNING uid, username, nickname`,
+             RETURNING uid, username, nickname, first_name, last_name`,
             [nickname, updatedUsername]
         );
         await client.query("COMMIT");
@@ -836,7 +838,9 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             success: true,
             uid: String(updatedProfile.rows[0].uid),
             username: updatedProfile.rows[0].username,
-            nickname: updatedProfile.rows[0].nickname
+            nickname: updatedProfile.rows[0].nickname,
+            firstName: updatedProfile.rows[0].first_name,
+            lastName: updatedProfile.rows[0].last_name
         });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});

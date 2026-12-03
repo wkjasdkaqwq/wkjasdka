@@ -528,9 +528,11 @@
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
-        accountDisplayName.textContent = result.nickname;
+        const firstName = typeof result.firstName === 'string' ? result.firstName.trim() : '';
+        const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
+        accountDisplayName.textContent = [firstName, lastName].filter(Boolean).join(' ');
         accountUid.textContent = result.uid || '—';
-        avatar.textContent = Array.from(result.nickname.trim())[0]?.toLocaleUpperCase() || 'S';
+        avatar.textContent = Array.from(firstName || lastName)[0]?.toLocaleUpperCase() || 'S';
       }
 
       function normalizeCookiePreferences(value = {}) {
@@ -653,7 +655,7 @@
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok || typeof result.username !== 'string' || !result.username || typeof result.nickname !== 'string') {
+          if (!response.ok || typeof result.username !== 'string' || !result.username || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || !result.firstName.trim() || typeof result.lastName !== 'string' || !result.lastName.trim()) {
             throw new Error(result.message || 'We could not load your account profile. Please try again.');
           }
           clearSession();
@@ -691,7 +693,7 @@
             return;
           }
           if (!response.ok) throw new Error(result.message || 'Unable to save your profile. Please try again.');
-          if (typeof result.username !== 'string' || typeof result.nickname !== 'string') {
+          if (typeof result.username !== 'string' || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || typeof result.lastName !== 'string') {
             throw new Error('The account service returned an incomplete profile. Please try again.');
           }
           updateProfile(result);
