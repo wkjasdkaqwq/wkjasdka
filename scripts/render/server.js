@@ -20,6 +20,7 @@ const {
     isAvatarObjectKeyForUser,
     putAvatarObject
 } = require("./avatar-storage");
+const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
@@ -416,9 +417,11 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS login_sessions (
             token_hash TEXT PRIMARY KEY,
+            session_id UUID NOT NULL DEFAULT gen_random_uuid(),
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             user_agent TEXT,
+            device_name TEXT,
             expires_at TIMESTAMPTZ NOT NULL
         )
     `);
@@ -426,6 +429,33 @@ async function initializeDatabase() {
     await pool.query(`
         ALTER TABLE login_sessions
         ADD COLUMN IF NOT EXISTS user_agent TEXT
+    `);
+
+    await pool.query(`
+        ALTER TABLE login_sessions
+        ADD COLUMN IF NOT EXISTS session_id UUID
+    `);
+
+    await pool.query(`
+        ALTER TABLE login_sessions
+        ADD COLUMN IF NOT EXISTS device_name TEXT
+    `);
+
+    await pool.query(`
+        UPDATE login_sessions
+        SET session_id = gen_random_uuid()
+        WHERE session_id IS NULL
+    `);
+
+    await pool.query(`
+        ALTER TABLE login_sessions
+        ALTER COLUMN session_id SET DEFAULT gen_random_uuid(),
+        ALTER COLUMN session_id SET NOT NULL
+    `);
+
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS login_sessions_session_id_idx
+        ON login_sessions (session_id)
     `);
 
     await pool.query(`
@@ -879,7 +909,7 @@ app.post("/api/logout", requireSession, async (req, res) => {
 app.get("/api/account/sessions", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT created_at, expires_at, user_agent, token_hash = $2 AS is_current
+            `SELECT session_id, device_name, created_at, expires_at, user_agent, token_hash = $2 AS is_current
              FROM login_sessions
              WHERE username = $1 AND expires_at > NOW()
              ORDER BY (token_hash = $2) DESC, created_at DESC
@@ -889,6 +919,8 @@ app.get("/api/account/sessions", requireSession, async (req, res) => {
         return res.status(200).json({
             success: true,
             sessions: result.rows.map(session => ({
+                id: session.session_id,
+                deviceName: session.device_name,
                 createdAt: session.created_at,
                 expiresAt: session.expires_at,
                 userAgent: session.user_agent || (session.is_current ? getSessionUserAgent(req) : null),
@@ -898,6 +930,63 @@ app.get("/api/account/sessions", requireSession, async (req, res) => {
     } catch (error) {
         console.error("Signed-in devices request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load signed-in devices right now." });
+    }
+});
+
+app.patch("/api/account/sessions/:sessionId", requireSession, async (req, res) => {
+    const { sessionId } = req.params;
+    const deviceName = normalizeSessionDeviceName(req.body?.deviceName);
+    if (!isSessionId(sessionId)) {
+        return res.status(400).json({ success: false, message: "Invalid device session." });
+    }
+    if (!deviceName) {
+        return res.status(400).json({ success: false, message: "Enter a device name of up to 48 characters." });
+    }
+
+    try {
+        const result = await pool.query(
+            `UPDATE login_sessions
+             SET device_name = $4
+             WHERE session_id = $1::uuid
+               AND username = $2
+               AND token_hash <> $3
+               AND expires_at > NOW()
+             RETURNING device_name`,
+            [sessionId, req.loginSession.username, req.loginSession.token_hash, deviceName]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "That signed-in device could not be found." });
+        }
+        return res.status(200).json({ success: true, deviceName: result.rows[0].device_name });
+    } catch (error) {
+        console.error("Signed-in device rename failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to rename this device right now." });
+    }
+});
+
+app.delete("/api/account/sessions/:sessionId", requireSession, async (req, res) => {
+    const { sessionId } = req.params;
+    if (!isSessionId(sessionId)) {
+        return res.status(400).json({ success: false, message: "Invalid device session." });
+    }
+
+    try {
+        const result = await pool.query(
+            `DELETE FROM login_sessions
+             WHERE session_id = $1::uuid
+               AND username = $2
+               AND token_hash <> $3
+               AND expires_at > NOW()
+             RETURNING session_id`,
+            [sessionId, req.loginSession.username, req.loginSession.token_hash]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "That signed-in device could not be found." });
+        }
+        return res.status(200).json({ success: true });
+    } catch (error) {
+        console.error("Signed-in device sign-out failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to sign out this device right now." });
     }
 });
 
