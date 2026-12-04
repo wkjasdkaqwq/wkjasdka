@@ -253,7 +253,7 @@
     .signed-in-device-list { display: grid; gap: 8px; }
     .signed-in-device-row { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
     .signed-in-device-row--group-start { margin-top: 17px; }
-    .signed-in-device-row--current::after { position: absolute; right: 0; bottom: -5px; left: 0; height: 1px; background: var(--line); content: ""; pointer-events: none; }
+    .signed-in-device-divider { height: 1px; margin-block: 2px; background: var(--line); }
     .signed-in-device-brand-icon { flex: 0 0 20px; width: 20px; height: 20px; object-fit: contain; }
     html.dark-mode .signed-in-device-brand-icon, html.dark-mode .signed-in-browser-icon { filter: brightness(0) invert(1); }
     .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
@@ -2071,7 +2071,7 @@
             const brand = signedInDeviceBrand(session.userAgent);
             const brandConfig = brandOrder.find(item => item.key === brand.key);
             const row = document.createElement('div');
-            row.className = session.isCurrent ? 'signed-in-device-row signed-in-device-row--current' : 'signed-in-device-row';
+            row.className = 'signed-in-device-row';
             if (!session.isCurrent) {
               if (previousNonCurrentBrand && previousNonCurrentBrand !== brand.key) {
                 row.classList.add('signed-in-device-row--group-start');
@@ -2189,6 +2189,12 @@
             row.append(more, menu);
             return row;
           });
+          if (currentSessions.length && orderedSessions.some(session => !session.isCurrent)) {
+            const divider = document.createElement('div');
+            divider.className = 'signed-in-device-divider';
+            divider.setAttribute('aria-hidden', 'true');
+            rows.splice(currentSessions.length, 0, divider);
+          }
           signedInDeviceList.replaceChildren(...rows);
           return true;
         } catch (error) {
