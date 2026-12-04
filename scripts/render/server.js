@@ -946,13 +946,12 @@ app.patch("/api/account/sessions/:sessionId", requireSession, async (req, res) =
     try {
         const result = await pool.query(
             `UPDATE login_sessions
-             SET device_name = $4
+             SET device_name = $3
              WHERE session_id = $1::uuid
                AND username = $2
-               AND token_hash <> $3
                AND expires_at > NOW()
              RETURNING device_name`,
-            [sessionId, req.loginSession.username, req.loginSession.token_hash, deviceName]
+            [sessionId, req.loginSession.username, deviceName]
         );
         if (result.rowCount !== 1) {
             return res.status(404).json({ success: false, message: "That signed-in device could not be found." });

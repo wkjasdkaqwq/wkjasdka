@@ -1879,8 +1879,29 @@
         const pending = pendingSignedInDeviceSignOut;
         if (!pending) return;
         await closeSignedInDeviceDialog(signedInDeviceSignOutDialog);
-        signOutOtherDevice(pending.session, pending.actionButton);
+        if (pending.session.isCurrent) signOutCurrentDevice(pending.actionButton);
+        else signOutOtherDevice(pending.session, pending.actionButton);
       });
+
+      async function signOutCurrentDevice(actionButton) {
+        closeSignedInDeviceMenus();
+        actionButton.disabled = true;
+        showSignedInDevicesStatus('Signing out this device…');
+        try {
+          const response = await fetch(`${API_BASE}/api/logout`, {
+            method: 'POST', credentials: 'include', cache: 'no-store'
+          });
+          if (!response.ok && response.status !== 401) {
+            const result = await response.json().catch(() => ({}));
+            throw new Error(result.message || 'We could not sign you out. Please try again.');
+          }
+          clearSession();
+          window.location.replace('https://specialgo.net/');
+        } catch (error) {
+          showSignedInDevicesStatus(error.message || 'We could not sign you out. Please try again.', true);
+          actionButton.disabled = false;
+        }
+      }
 
       async function signOutOtherDevice(session, actionButton) {
         closeSignedInDeviceMenus();
@@ -2087,8 +2108,8 @@
               current.className = 'signed-in-device-current';
               current.textContent = 'This device';
               row.append(current);
-            } else {
-              const more = document.createElement('button');
+            }
+            const more = document.createElement('button');
               more.className = 'signed-in-device-more';
               more.type = 'button';
               more.dataset.sessionId = session.id;
@@ -2154,8 +2175,7 @@
                   menu.querySelector('.signed-in-device-menu-item')?.focus();
                 }
               });
-              row.append(more, menu);
-            }
+            row.append(more, menu);
             return row;
           });
           signedInDeviceList.replaceChildren(...rows);
