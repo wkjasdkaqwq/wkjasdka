@@ -350,6 +350,8 @@
       font-size: .9rem;
       line-height: 1.5;
     }
+    .preferences-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .preferences-card h2 { margin: 0; font-size: 1rem; }
     .privacy-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .privacy-card-header h2 { margin: 0; font-size: 1rem; }
     .privacy-card-header p { margin: 6px 0 12px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
@@ -492,6 +494,7 @@
     <nav class="settings-nav" id="settingsTabs" role="tablist" aria-label="Account settings categories">
       <button class="setting-tab" id="tab-personal" type="button" role="tab" aria-controls="panel-personal" aria-selected="true" tabindex="0">Personal Information</button>
       <button class="setting-tab" id="tab-security" type="button" role="tab" aria-controls="panel-security" aria-selected="false" tabindex="-1">Security</button>
+      <button class="setting-tab" id="tab-preferences" type="button" role="tab" aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferences</button>
       <button class="setting-tab" id="tab-privacy" type="button" role="tab" aria-controls="panel-privacy" aria-selected="false" tabindex="-1">Privacy</button>
     </nav>
 
@@ -596,6 +599,12 @@
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
       </div>
+    </section>
+
+    <section class="settings-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" tabindex="0" hidden>
+      <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
+        <h2 id="communicationPreferencesTitle">Communication preferences</h2>
+      </section>
     </section>
 
     <section class="settings-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" tabindex="0" hidden>
@@ -806,6 +815,7 @@
       const routeByTabId = new Map([
         ['tab-personal', '/'],
         ['tab-security', '/security'],
+        ['tab-preferences', '/preferences'],
         ['tab-privacy', '/privacy']
       ]);
       const tabByRoute = new Map([
@@ -813,6 +823,7 @@
         ['/accountcentre', document.getElementById('tab-personal')],
         ['/specialgo-accountcentre.html', document.getElementById('tab-personal')],
         ['/security', document.getElementById('tab-security')],
+        ['/preferences', document.getElementById('tab-preferences')],
         ['/privacy', document.getElementById('tab-privacy')]
       ]);
 

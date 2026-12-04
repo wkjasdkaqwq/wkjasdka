@@ -145,6 +145,7 @@ export default {
         "/": "/specialgo-accountcentre.html",
         "/accountcentre": "/specialgo-accountcentre.html",
         "/security": "/specialgo-accountcentre.html",
+        "/preferences": "/specialgo-accountcentre.html",
         "/privacy": "/specialgo-accountcentre.html",
       };
       const upstreamPath = pagePaths[incoming.pathname] ||
