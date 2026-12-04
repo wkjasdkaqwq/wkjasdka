@@ -572,7 +572,7 @@
       .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; scroll-margin-inline: 16px; }
       .settings-panel { min-height: 0; overflow: visible; }
       .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; gap: 14px; height: auto; min-height: calc(100dvh - 24px); padding: 8px 16px 16px; }
-      .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; margin: 8px -16px 0; padding: 0 16px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
       .settings-shell.is-security-subpage .security-subpage-panel { grid-column: 1; grid-row: 2; }
       .account-actions { padding-top: 12px; }
       .privacy-actions { flex-direction: column; }
@@ -582,6 +582,7 @@
       body { padding: 8px; }
       .settings-shell { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
       .settings-shell.is-security-subpage { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
+      .settings-shell.is-security-subpage .security-subpage-header { margin-inline: -12px; padding-inline: 16px; }
       .settings-nav { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
       .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; scroll-margin-inline: 12px; }
       .welcome-card { gap: 12px; padding: 16px; }
