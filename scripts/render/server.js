@@ -812,6 +812,7 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
             `SELECT profile.uid, profile.username, profile.nickname, profile.first_name, profile.last_name, profile.gender,
+                    to_char(profile.birth_date, 'YYYY-MM-DD') AS birth_date,
                     to_jsonb(profile)->>'avatar_key' AS avatar_key
              FROM account_profiles profile
              WHERE profile.username = $1
@@ -830,6 +831,7 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
             firstName: profile.first_name,
             lastName: profile.last_name,
             gender: profile.gender,
+            birthDate: profile.birth_date,
             avatarUrl: profile.avatar_key
                 ? await getAvatarReadUrl(profile.avatar_key, profile.uid)
                 : null
@@ -967,16 +969,21 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
     const hasLastNameUpdate = req.body?.lastName !== undefined;
     const hasNameUpdate = hasFirstNameUpdate || hasLastNameUpdate;
     const hasGenderUpdate = req.body?.gender !== undefined;
+    const hasBirthDateUpdate = req.body?.birthDate !== undefined;
     const username = hasUsernameUpdate ? normalizeAccountUsername(req.body.username) : null;
     const nickname = hasNicknameUpdate ? normalizeAccountNickname(req.body.nickname) : null;
     const firstName = hasNameUpdate ? normalizeRegistrationName(req.body?.firstName) : null;
     const lastName = hasNameUpdate ? normalizeRegistrationName(req.body?.lastName) : null;
     const gender = hasGenderUpdate ? req.body.gender : null;
-    if ((!hasUsernameUpdate && !hasNicknameUpdate && !hasNameUpdate && !hasGenderUpdate)
+    const birthDate = hasBirthDateUpdate
+        ? normalizeRegistrationBirthDate(req.body.birthDate, req.body.timezoneOffsetMinutes)
+        : null;
+    if ((!hasUsernameUpdate && !hasNicknameUpdate && !hasNameUpdate && !hasGenderUpdate && !hasBirthDateUpdate)
         || (hasUsernameUpdate && !username)
         || (hasNicknameUpdate && !nickname)
         || (hasNameUpdate && (!firstName || !lastName))
-        || (hasGenderUpdate && !["male", "female", "prefer-not-to-say"].includes(gender))) {
+        || (hasGenderUpdate && !["male", "female", "prefer-not-to-say"].includes(gender))
+        || (hasBirthDateUpdate && !birthDate)) {
         return res.status(400).json({ success: false, message: "Enter valid account profile details." });
     }
 
@@ -1021,10 +1028,12 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
              SET nickname = $1,
                  first_name = COALESCE($2, first_name),
                  last_name = COALESCE($3, last_name),
-                 gender = COALESCE($4, gender)
-             WHERE username = $5
-             RETURNING uid, username, nickname, first_name, last_name, gender`,
-            [nickname || current.rows[0].nickname, firstName, lastName, gender, updatedUsername]
+                 gender = COALESCE($4, gender),
+                 birth_date = COALESCE($5::date, birth_date)
+             WHERE username = $6
+             RETURNING uid, username, nickname, first_name, last_name, gender,
+                       to_char(birth_date, 'YYYY-MM-DD') AS birth_date`,
+            [nickname || current.rows[0].nickname, firstName, lastName, gender, birthDate, updatedUsername]
         );
         await client.query("COMMIT");
         return res.status(200).json({
@@ -1034,7 +1043,8 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             nickname: updatedProfile.rows[0].nickname,
             firstName: updatedProfile.rows[0].first_name,
             lastName: updatedProfile.rows[0].last_name,
-            gender: updatedProfile.rows[0].gender
+            gender: updatedProfile.rows[0].gender,
+            birthDate: updatedProfile.rows[0].birth_date
         });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});

@@ -303,8 +303,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 0 0 12px;
-      border-bottom: 1px solid var(--line);
+      padding: 0;
       color: var(--muted);
       font-size: .82rem;
     }
@@ -315,6 +314,12 @@
     .profile-gender-option { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--text); font-size: .82rem; font-weight: 450; cursor: pointer; }
     .profile-gender-option input { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; accent-color: var(--accent); }
     .profile-gender-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .profile-birth-date-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .profile-birth-date-fieldset legend { margin-bottom: 10px; padding: 0; color: var(--text); font-size: .82rem; font-weight: 650; }
+    .profile-birth-date-fields { display: grid; grid-template-columns: max-content max-content max-content; justify-content: center; align-items: end; gap: 24px; max-width: 500px; }
+    .profile-birth-date-fields input { width: auto; min-width: 0; padding: 11px 0 5px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; text-align: center; transition: width .12s ease, border-color .18s ease, box-shadow .18s ease; }
+    .profile-birth-date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
+    .profile-birth-date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .profile-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .profile-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
     .profile-status.is-error { color: #b42318; }
@@ -560,6 +565,14 @@
               <label class="profile-gender-option"><input id="profileGenderPreferNotToSay" type="radio" name="gender" value="prefer-not-to-say" required><span>Prefer not to say</span></label>
             </div>
           </fieldset>
+          <fieldset class="profile-birth-date-fieldset">
+            <legend>Date of birth</legend>
+            <div class="profile-birth-date-fields" id="profileBirthDateFields">
+              <input id="profileBirthYear" name="birthYear" type="text" size="4" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" aria-label="Year (YYYY)" placeholder="YYYY" required>
+              <input id="profileBirthMonth" name="birthMonth" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-month" aria-label="Month (MM)" placeholder="MM" required>
+              <input id="profileBirthDay" name="birthDay" type="text" size="2" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" aria-label="Day (DD)" placeholder="DD" required>
+            </div>
+          </fieldset>
           <div class="profile-form-footer">
             <p class="profile-status" id="profileStatus" role="status" aria-live="polite"></p>
             <button class="save-button" id="saveProfileButton" type="submit" disabled>Save changes</button>
@@ -659,6 +672,10 @@
       const profileUsername = document.getElementById('profileUsername');
       const profileNickname = document.getElementById('profileNickname');
       const profileGenderInputs = Array.from(profileForm.querySelectorAll('input[name="gender"]'));
+      const profileBirthYear = document.getElementById('profileBirthYear');
+      const profileBirthMonth = document.getElementById('profileBirthMonth');
+      const profileBirthDay = document.getElementById('profileBirthDay');
+      const profileBirthDateInputs = [profileBirthYear, profileBirthMonth, profileBirthDay];
       const profileStatus = document.getElementById('profileStatus');
       const saveProfileButton = document.getElementById('saveProfileButton');
       const accountUid = document.getElementById('accountUid');
@@ -703,6 +720,23 @@
       let savedProfileValues = null;
       let profileSaving = false;
       let profileStatusTimer = null;
+      const profileDateTextMeasurer = document.createElement('canvas').getContext('2d');
+      function measureProfileDateInputWidth(input, sideExtension = 8) {
+        const style = window.getComputedStyle(input);
+        profileDateTextMeasurer.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+        const horizontalBorders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+        return Math.ceil(profileDateTextMeasurer.measureText(input.placeholder).width + horizontalPadding + horizontalBorders + sideExtension * 2);
+      }
+      function sizeProfileDateInputsToText() {
+        if (!profileDateTextMeasurer) return;
+        const monthDayWidth = Math.max(measureProfileDateInputWidth(profileBirthMonth), measureProfileDateInputWidth(profileBirthDay));
+        profileBirthDateInputs.forEach((input, index) => {
+          input.style.width = `${index === 0 ? measureProfileDateInputWidth(input, 12) : monthDayWidth}px`;
+        });
+      }
+      sizeProfileDateInputsToText();
+      window.addEventListener('resize', sizeProfileDateInputsToText);
       let avatarUploading = false;
       let avatarProgressTimer = null;
       let currentAvatarObjectPath = null;
@@ -1261,24 +1295,61 @@
         window.setTimeout(() => window.location.reload(), 250);
       }
 
+      function getProfileBirthDate() {
+        const [year, month, day] = profileBirthDateInputs.map(input => input.value.trim());
+        return year && month && day ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '';
+      }
+
+      function isValidProfileBirthDate() {
+        const [yearText, monthText, dayText] = profileBirthDateInputs.map(input => input.value.trim());
+        if (!/^\d{4}$/.test(yearText) || !/^\d{1,2}$/.test(monthText) || !/^\d{1,2}$/.test(dayText)) return false;
+        const year = Number(yearText);
+        const month = Number(monthText);
+        const day = Number(dayText);
+        if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+        const leapYear = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+        const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        if (day > daysInMonth[month - 1]) return false;
+        const today = new Date();
+        return year < today.getFullYear()
+          || (year === today.getFullYear() && month < today.getMonth() + 1)
+          || (year === today.getFullYear() && month === today.getMonth() + 1 && day <= today.getDate());
+      }
+
+      function syncProfileBirthDateValidity() {
+        const isValid = isValidProfileBirthDate();
+        profileBirthDay.setCustomValidity(isValid ? '' : 'Enter a valid date of birth.');
+        return isValid;
+      }
+
+      function setProfileBirthDate(value) {
+        const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+        profileBirthYear.value = match ? match[1] : '';
+        profileBirthMonth.value = match ? match[2] : '';
+        profileBirthDay.value = match ? match[3] : '';
+        syncProfileBirthDateValidity();
+      }
+
       function profileHasChanges() {
         const selectedGender = profileGenderInputs.find(input => input.checked)?.value || '';
         return Boolean(savedProfileValues) &&
-          (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname || selectedGender !== savedProfileValues.gender);
+          (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname || selectedGender !== savedProfileValues.gender || getProfileBirthDate() !== savedProfileValues.birthDate);
       }
 
       function updateProfileSaveButton() {
-        saveProfileButton.disabled = profileSaving || !profileHasChanges() || !profileForm.checkValidity();
+        saveProfileButton.disabled = profileSaving || !profileHasChanges() || !syncProfileBirthDateValidity() || !profileForm.checkValidity();
       }
 
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
         profileGenderInputs.forEach(input => { input.checked = input.value === result.gender; });
+        setProfileBirthDate(result.birthDate);
         savedProfileValues = {
           username: result.username,
           nickname: result.nickname,
-          gender: profileGenderInputs.find(input => input.checked)?.value || ''
+          gender: profileGenderInputs.find(input => input.checked)?.value || '',
+          birthDate: getProfileBirthDate()
         };
         const firstName = typeof result.firstName === 'string' ? result.firstName.trim() : '';
         const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
@@ -1795,8 +1866,13 @@
 
       profileForm.addEventListener('input', updateProfileSaveButton);
       profileForm.addEventListener('change', updateProfileSaveButton);
+      profileBirthDateInputs.forEach(input => input.addEventListener('input', () => {
+        input.value = input.value.replace(/[^0-9]/g, '').slice(0, Number(input.maxLength));
+        syncProfileBirthDateValidity();
+      }));
       profileForm.addEventListener('submit', async event => {
         event.preventDefault();
+        syncProfileBirthDateValidity();
         if (!profileForm.reportValidity() || !profileHasChanges()) return;
         profileSaving = true;
         updateProfileSaveButton();
@@ -1806,7 +1882,7 @@
           const response = await fetch(`${API_BASE}/api/account/profile`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value, gender: profileGenderInputs.find(input => input.checked)?.value || '' }),
+            body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value, gender: profileGenderInputs.find(input => input.checked)?.value || '', birthDate: getProfileBirthDate(), timezoneOffsetMinutes: new Date().getTimezoneOffset() }),
             credentials: 'include',
             cache: 'no-store'
           });
@@ -1817,7 +1893,7 @@
             return;
           }
           if (!response.ok) throw new Error(result.message || 'Unable to save your profile. Please try again.');
-          if (typeof result.username !== 'string' || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || typeof result.lastName !== 'string' || !['male', 'female', 'prefer-not-to-say'].includes(result.gender)) {
+          if (typeof result.username !== 'string' || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || typeof result.lastName !== 'string' || !['male', 'female', 'prefer-not-to-say'].includes(result.gender) || !/^\d{4}-\d{2}-\d{2}$/.test(result.birthDate)) {
             throw new Error('The account service returned an incomplete profile. Please try again.');
           }
           updateProfile(result);
