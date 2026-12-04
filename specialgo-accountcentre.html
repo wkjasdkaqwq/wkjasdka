@@ -1682,8 +1682,11 @@
 
       function closeSignedInDeviceMenus() {
         signedInDeviceList.querySelectorAll('.signed-in-device-menu:not([hidden])').forEach(menu => {
+          const trigger = menu.parentElement.querySelector('.signed-in-device-more');
+          const restoreFocus = menu.contains(document.activeElement);
           menu.hidden = true;
-          menu.parentElement.querySelector('.signed-in-device-more')?.setAttribute('aria-expanded', 'false');
+          trigger?.setAttribute('aria-expanded', 'false');
+          if (restoreFocus) trigger?.focus();
         });
       }
 
@@ -1800,9 +1803,7 @@
         if (event.key !== 'Escape') return;
         const openMenu = signedInDeviceList.querySelector('.signed-in-device-menu:not([hidden])');
         if (!openMenu) return;
-        const trigger = openMenu.parentElement.querySelector('.signed-in-device-more');
         closeSignedInDeviceMenus();
-        trigger?.focus();
       });
 
       async function loadSignedInDevices() {
