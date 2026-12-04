@@ -248,8 +248,10 @@
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
     .account-centre-platform-pill[hidden] { display: none; }
     .account-sign-in-option-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-    .account-sign-in-option-button { display: flex; align-items: center; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; text-align: left; cursor: pointer; }
+    .account-sign-in-option-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; text-align: left; cursor: pointer; }
     .account-sign-in-option-button:hover { border-color: var(--focus); }
+    .account-sign-in-option-icon { flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; }
+    html.dark-mode .account-sign-in-option-icon { filter: brightness(0) invert(1); }
     .signed-in-devices-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .signed-in-devices-card h2 { margin: 0; font-size: 1rem; }
     .signed-in-devices-card > p { margin: 5px 0 14px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
@@ -684,14 +686,14 @@
       <section class="account-centre-card" aria-labelledby="accountSignInOptionsTitle">
         <h2 id="accountSignInOptionsTitle">Account sign-in options</h2>
         <ul class="account-sign-in-option-list" aria-label="Sign-in methods">
-          <li><button class="account-sign-in-option-button" type="button">Two-step verification</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Passkey</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Password</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Phone number</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Email address</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Authenticator</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Push login request</button></li>
-          <li><button class="account-sign-in-option-button" type="button">Recovery code</button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span>Two-step verification</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/three-dots.svg" alt="" aria-hidden="true"><span>Passkey</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span>Password</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span>Phone number</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span>Email address</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span>Authenticator</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span>Push login request</span></button></li>
+          <li><button class="account-sign-in-option-button" type="button"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span>Recovery code</span></button></li>
         </ul>
       </section>
       <div class="account-actions" id="accountActions" hidden>
