@@ -281,15 +281,15 @@
     .signed-in-devices-status.is-error, .signed-in-device-rename-error { color: #b42318; }
     html.dark-mode .signed-in-devices-status.is-error, html.dark-mode .signed-in-device-rename-error { color: #ff9384; }
     .signed-in-device-rename-dialog, .signed-in-device-signout-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
-    .signed-in-device-rename-dialog::backdrop, .signed-in-device-signout-dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); }
+    .signed-in-device-rename-dialog::backdrop, .signed-in-device-signout-dialog::backdrop { background: rgba(0, 0, 0, .42); }
     .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open] { animation: signed-in-device-dialog-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
     .signed-in-device-rename-dialog[open].is-closing, .signed-in-device-signout-dialog[open].is-closing { pointer-events: none; animation: signed-in-device-dialog-out 150ms ease-in both; }
     .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop { animation: signed-in-device-backdrop-in 180ms ease-out both; }
     .signed-in-device-rename-dialog[open].is-closing::backdrop, .signed-in-device-signout-dialog[open].is-closing::backdrop { animation: signed-in-device-backdrop-out 150ms ease-in both; }
     @keyframes signed-in-device-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @keyframes signed-in-device-dialog-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(6px) scale(.98); } }
-    @keyframes signed-in-device-backdrop-in { from { background: rgba(0, 0, 0, 0); backdrop-filter: blur(0); } to { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); } }
-    @keyframes signed-in-device-backdrop-out { from { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); } to { background: rgba(0, 0, 0, 0); backdrop-filter: blur(0); } }
+    @keyframes signed-in-device-backdrop-in { from { background: rgba(0, 0, 0, 0); } to { background: rgba(0, 0, 0, .42); } }
+    @keyframes signed-in-device-backdrop-out { from { background: rgba(0, 0, 0, .42); } to { background: rgba(0, 0, 0, 0); } }
     @media (prefers-reduced-motion: reduce) { .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open], .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop { animation: none; } }
     .signed-in-device-rename-form { display: grid; gap: 12px; margin: 0; }
     .signed-in-device-rename-form h2 { margin: 0 0 3px; font-size: 1rem; }
@@ -1734,21 +1734,19 @@
         if (accountCentreDeviceDialogScrollLock) return;
         const body = document.body;
         const root = document.documentElement;
-        const bodyProperties = ['position', 'top', 'left', 'width', 'overflow'];
+        const bodyProperties = ['overflow'];
         accountCentreDeviceDialogScrollLock = {
           scrollX: window.scrollX,
           scrollY: window.scrollY,
           bodyStyles: Object.fromEntries(bodyProperties.map(property => [property, body.style[property]])),
           rootOverflow: root.style.overflow,
-          rootOverscrollBehavior: root.style.overscrollBehavior
+          rootOverscrollBehavior: root.style.overscrollBehavior,
+          rootScrollbarGutter: root.style.scrollbarGutter
         };
-        body.style.position = 'fixed';
-        body.style.top = `-${window.scrollY}px`;
-        body.style.left = `-${window.scrollX}px`;
-        body.style.width = '100%';
         body.style.overflow = 'hidden';
         root.style.overflow = 'hidden';
         root.style.overscrollBehavior = 'none';
+        root.style.scrollbarGutter = 'stable';
       }
 
       function unlockAccountCentrePageScroll() {
@@ -1760,6 +1758,7 @@
         });
         document.documentElement.style.overflow = lock.rootOverflow;
         document.documentElement.style.overscrollBehavior = lock.rootOverscrollBehavior;
+        document.documentElement.style.scrollbarGutter = lock.rootScrollbarGutter;
         window.scrollTo(lock.scrollX, lock.scrollY);
       }
 
@@ -1802,7 +1801,8 @@
         signedInDeviceSignOutCopy.textContent = `Sign out of “${deviceName}”? This device will need to sign in again.`;
         lockAccountCentrePageScroll();
         signedInDeviceSignOutDialog.showModal();
-        cancelSignedInDeviceSignOut.focus();
+        try { cancelSignedInDeviceSignOut.focus({ preventScroll: true }); }
+        catch (_) { cancelSignedInDeviceSignOut.focus(); }
       }
 
       signedInDeviceSignOutDialog.addEventListener('close', () => {
@@ -1852,12 +1852,23 @@
       function openSignedInDeviceRename(session, returnFocusTarget) {
         pendingSignedInDeviceRename = { session, returnFocusTarget, restoreFocusAfterRefresh: false };
         signedInDeviceRenameInput.value = session.deviceName || describeSignedInDevice(session.userAgent);
+        signedInDeviceRenameInput.readOnly = true;
         signedInDeviceRenameError.textContent = '';
         signedInDeviceRenameError.hidden = true;
         lockAccountCentrePageScroll();
         signedInDeviceRenameDialog.showModal();
-        cancelSignedInDeviceRename.focus();
+        try { cancelSignedInDeviceRename.focus({ preventScroll: true }); }
+        catch (_) { cancelSignedInDeviceRename.focus(); }
       }
+
+      signedInDeviceRenameInput.addEventListener('pointerdown', () => { signedInDeviceRenameInput.readOnly = false; });
+      signedInDeviceRenameInput.addEventListener('click', () => { signedInDeviceRenameInput.readOnly = false; });
+      signedInDeviceRenameInput.addEventListener('keydown', event => {
+        if (signedInDeviceRenameInput.readOnly && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          signedInDeviceRenameInput.readOnly = false;
+        }
+      });
 
       signedInDeviceRenameDialog.addEventListener('close', () => {
         const pending = pendingSignedInDeviceRename;
@@ -1881,7 +1892,9 @@
         if (!deviceName) {
           signedInDeviceRenameError.textContent = 'Enter a name for this device.';
           signedInDeviceRenameError.hidden = false;
-          signedInDeviceRenameInput.focus();
+          signedInDeviceRenameInput.readOnly = false;
+          try { signedInDeviceRenameInput.focus({ preventScroll: true }); }
+          catch (_) { signedInDeviceRenameInput.focus(); }
           return;
         }
         saveSignedInDeviceRename.disabled = true;
