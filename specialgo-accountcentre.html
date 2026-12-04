@@ -253,6 +253,7 @@
     .signed-in-device-list { display: grid; gap: 8px; }
     .signed-in-device-row { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
     .signed-in-device-brand-icon { flex: 0 0 20px; width: 20px; height: 20px; object-fit: contain; }
+    html.dark-mode .signed-in-device-brand-icon, html.dark-mode .signed-in-browser-icon { filter: brightness(0) invert(1); }
     .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
     .signed-in-device-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
     .signed-in-device-details { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--muted); font-size: .76rem; }
