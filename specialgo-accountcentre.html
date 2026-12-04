@@ -254,7 +254,6 @@
       border-radius: 16px;
       background: rgba(33, 132, 87, .055);
     }
-    #panel-security #accountStatusCard { margin-top: -8px; }
     .status-icon {
       display: grid;
       flex: 0 0 22px;
@@ -595,12 +594,6 @@
     </section>
 
     <section class="settings-panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security" tabindex="0" hidden>
-      <section class="account-centre-card" aria-labelledby="accountCentreCardTitle">
-        <h2 id="accountCentreCardTitle">Account centre</h2>
-        <div class="account-centre-platform-list" role="list" aria-label="Connected platforms">
-          <div class="account-centre-platform-pill" id="accountCentreCommunityPill" role="listitem" hidden>Community</div>
-        </div>
-      </section>
       <div class="status-card" id="accountStatusCard" hidden>
         <div class="status-icon" aria-hidden="true">✓</div>
         <div class="status-copy">
@@ -608,6 +601,12 @@
           <p>Your sign-in session is protected and ready to use.</p>
         </div>
       </div>
+      <section class="account-centre-card" aria-labelledby="accountCentreCardTitle">
+        <h2 id="accountCentreCardTitle">Account centre</h2>
+        <div class="account-centre-platform-list" role="list" aria-label="Connected platforms">
+          <div class="account-centre-platform-pill" id="accountCentreCommunityPill" role="listitem" hidden>Community</div>
+        </div>
+      </section>
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
       </div>
