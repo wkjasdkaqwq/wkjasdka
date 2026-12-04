@@ -265,14 +265,16 @@
     .signed-in-device-more:hover { background: var(--line); }
     .signed-in-device-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .signed-in-device-menu { position: absolute; z-index: 30; top: 50%; right: 51px; display: grid; width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: translateY(-50%); animation: signed-in-device-menu-in 140ms ease-out both; }
+    .signed-in-device-menu.is-closing { pointer-events: none; animation: signed-in-device-menu-out 140ms ease-in both; }
     .signed-in-device-menu[hidden] { display: none; }
     .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
     .signed-in-device-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
-    @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
-    @media (prefers-reduced-motion: reduce) { .signed-in-device-menu { animation: none; } }
+    @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%) scale(.96); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
+    @keyframes signed-in-device-menu-out { from { opacity: 1; transform: translate(0, -50%) scale(1); } to { opacity: 0; transform: translate(5px, -50%) scale(.96); } }
+    @media (prefers-reduced-motion: reduce) { .signed-in-device-menu, .signed-in-device-menu.is-closing { animation: none; } }
     .signed-in-devices-message { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
     .signed-in-devices-retry { width: fit-content; margin-top: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .82rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .signed-in-devices-card > .signed-in-devices-status { margin: 10px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
@@ -782,6 +784,7 @@
       const confirmSignedInDeviceSignOut = document.getElementById('confirmSignedInDeviceSignOut');
       let pendingSignedInDeviceRename = null;
       let pendingSignedInDeviceSignOut = null;
+      let accountCentreDeviceDialogScrollLock = null;
       const profileCard = document.getElementById('profileCard');
       const profileForm = document.getElementById('profileForm');
       const profileUsername = document.getElementById('profileUsername');
@@ -1684,10 +1687,56 @@
         signedInDeviceList.querySelectorAll('.signed-in-device-menu:not([hidden])').forEach(menu => {
           const trigger = menu.parentElement.querySelector('.signed-in-device-more');
           const restoreFocus = menu.contains(document.activeElement);
-          menu.hidden = true;
           trigger?.setAttribute('aria-expanded', 'false');
+          if (!menu.classList.contains('is-closing')) {
+            menu.setAttribute('aria-hidden', 'true');
+            menu.inert = true;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              menu.hidden = true;
+            } else {
+              menu.classList.add('is-closing');
+              menu._closeTimer = window.setTimeout(() => {
+                menu.hidden = true;
+                menu.classList.remove('is-closing');
+                menu._closeTimer = null;
+              }, 160);
+            }
+          }
           if (restoreFocus) trigger?.focus();
         });
+      }
+
+      function lockAccountCentrePageScroll() {
+        if (accountCentreDeviceDialogScrollLock) return;
+        const body = document.body;
+        const root = document.documentElement;
+        const bodyProperties = ['position', 'top', 'left', 'width', 'overflow'];
+        accountCentreDeviceDialogScrollLock = {
+          scrollX: window.scrollX,
+          scrollY: window.scrollY,
+          bodyStyles: Object.fromEntries(bodyProperties.map(property => [property, body.style[property]])),
+          rootOverflow: root.style.overflow,
+          rootOverscrollBehavior: root.style.overscrollBehavior
+        };
+        body.style.position = 'fixed';
+        body.style.top = `-${window.scrollY}px`;
+        body.style.left = `-${window.scrollX}px`;
+        body.style.width = '100%';
+        body.style.overflow = 'hidden';
+        root.style.overflow = 'hidden';
+        root.style.overscrollBehavior = 'none';
+      }
+
+      function unlockAccountCentrePageScroll() {
+        if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || !accountCentreDeviceDialogScrollLock) return;
+        const lock = accountCentreDeviceDialogScrollLock;
+        accountCentreDeviceDialogScrollLock = null;
+        Object.entries(lock.bodyStyles).forEach(([property, value]) => {
+          document.body.style[property] = value;
+        });
+        document.documentElement.style.overflow = lock.rootOverflow;
+        document.documentElement.style.overscrollBehavior = lock.rootOverscrollBehavior;
+        window.scrollTo(lock.scrollX, lock.scrollY);
       }
 
       function showSignedInDevicesStatus(message, isError = false) {
@@ -1704,11 +1753,14 @@
         pendingSignedInDeviceSignOut = { session, actionButton };
         const deviceName = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceSignOutCopy.textContent = `Sign out of “${deviceName}”? This device will need to sign in again.`;
+        lockAccountCentrePageScroll();
         signedInDeviceSignOutDialog.showModal();
+        cancelSignedInDeviceSignOut.focus();
       }
 
       signedInDeviceSignOutDialog.addEventListener('close', () => {
         pendingSignedInDeviceSignOut = null;
+        unlockAccountCentrePageScroll();
       });
       cancelSignedInDeviceSignOut.addEventListener('click', () => signedInDeviceSignOutDialog.close());
       confirmSignedInDeviceSignOut.addEventListener('click', () => {
@@ -1747,13 +1799,14 @@
         signedInDeviceRenameInput.value = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceRenameError.textContent = '';
         signedInDeviceRenameError.hidden = true;
+        lockAccountCentrePageScroll();
         signedInDeviceRenameDialog.showModal();
-        signedInDeviceRenameInput.focus();
-        signedInDeviceRenameInput.select();
+        cancelSignedInDeviceRename.focus();
       }
 
       signedInDeviceRenameDialog.addEventListener('close', () => {
         pendingSignedInDeviceRename = null;
+        unlockAccountCentrePageScroll();
       });
       cancelSignedInDeviceRename.addEventListener('click', () => signedInDeviceRenameDialog.close());
       signedInDeviceRenameForm.addEventListener('submit', async event => {
@@ -1921,10 +1974,15 @@
                 menu.append(item);
               });
               more.addEventListener('click', () => {
-                const shouldOpen = menu.hidden;
+                const shouldOpen = menu.hidden || menu.classList.contains('is-closing');
                 closeSignedInDeviceMenus();
                 if (shouldOpen) {
+                  window.clearTimeout(menu._closeTimer);
+                  menu._closeTimer = null;
+                  menu.classList.remove('is-closing');
                   menu.hidden = false;
+                  menu.inert = false;
+                  menu.removeAttribute('aria-hidden');
                   more.setAttribute('aria-expanded', 'true');
                   menu.querySelector('.signed-in-device-menu-item')?.focus();
                 }
