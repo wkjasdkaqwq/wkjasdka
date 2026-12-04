@@ -252,6 +252,7 @@
     .signed-in-devices-card > p { margin: 5px 0 14px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .signed-in-device-list { display: grid; gap: 8px; }
     .signed-in-device-row { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
+    .signed-in-device-row--group-start { margin-top: 8px; }
     .signed-in-device-brand-icon { flex: 0 0 20px; width: 20px; height: 20px; object-fit: contain; }
     html.dark-mode .signed-in-device-brand-icon, html.dark-mode .signed-in-browser-icon { filter: brightness(0) invert(1); }
     .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
@@ -2064,11 +2065,18 @@
             groupedSessions.get(brand.key).push(session);
           });
           const orderedSessions = currentSessions.concat(brandOrder.flatMap(brand => groupedSessions.get(brand.key)));
+          let previousNonCurrentBrand = null;
           const rows = orderedSessions.map(session => {
             const brand = signedInDeviceBrand(session.userAgent);
             const brandConfig = brandOrder.find(item => item.key === brand.key);
             const row = document.createElement('div');
             row.className = 'signed-in-device-row';
+            if (!session.isCurrent) {
+              if (previousNonCurrentBrand && previousNonCurrentBrand !== brand.key) {
+                row.classList.add('signed-in-device-row--group-start');
+              }
+              previousNonCurrentBrand = brand.key;
+            }
             row.setAttribute('role', 'listitem');
             const brandIcon = document.createElement('img');
             brandIcon.className = 'signed-in-device-brand-icon';
