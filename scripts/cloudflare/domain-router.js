@@ -148,8 +148,20 @@ export default {
         "/preferences": "/specialgo-accountcentre.html",
         "/privacy": "/specialgo-accountcentre.html",
       };
-      const upstreamPath = pagePaths[incoming.pathname] ||
-        (incoming.pathname === "/specialgo-accountcentre.html" ? incoming.pathname : null);
+      const normalizedPath = incoming.pathname.replace(/\/+$/, "") || "/";
+      const securitySubroutePaths = new Set([
+        "/security/2fa",
+        "/security/passkey",
+        "/security/password",
+        "/security/phone-number",
+        "/security/email",
+        "/security/authenticator",
+        "/security/login-request",
+        "/security/recovery-code",
+      ]);
+      const upstreamPath = pagePaths[normalizedPath] ||
+        (securitySubroutePaths.has(normalizedPath) ? "/specialgo-accountcentre.html" :
+          (normalizedPath === "/specialgo-accountcentre.html" ? normalizedPath : null));
 
       if (upstreamPath) {
         const upstream = new URL(incoming.href);
