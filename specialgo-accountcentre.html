@@ -248,10 +248,12 @@
     .signed-in-devices-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .signed-in-devices-card h2 { margin: 0; font-size: 1rem; }
     .signed-in-devices-card > p { margin: 5px 0 14px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
-    .signed-in-device-list { display: grid; gap: 10px; }
+    .signed-in-device-list { display: grid; gap: 16px; }
+    .signed-in-device-group { display: grid; gap: 9px; }
+    .signed-in-device-group-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: .86rem; font-weight: 700; }
+    .signed-in-device-brand-icon { width: 18px; height: 18px; object-fit: contain; }
+    .signed-in-device-group-rows { display: grid; gap: 8px; }
     .signed-in-device-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
-    .signed-in-device-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: rgba(255, 128, 0, .1); color: var(--accent-hover); }
-    .signed-in-device-icon svg { width: 20px; height: 20px; }
     .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
     .signed-in-device-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
     .signed-in-device-copy span { color: var(--muted); font-size: .76rem; }
@@ -1552,9 +1554,17 @@
         showCookiePreferences({ essential: true, functional: true, analytics: true, marketing: true });
       });
 
-      function describeSignedInDevice(userAgent) {
+      function signedInDeviceBrand(userAgent) {
         const ua = typeof userAgent === 'string' ? userAgent : '';
-        let browser = 'Browser';
+        if (/Android/i.test(ua)) return { key: 'android', label: 'Android' };
+        if (/iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua)) return { key: 'apple', label: 'Apple' };
+        if (/Windows/i.test(ua)) return { key: 'windows', label: 'Windows' };
+        return { key: 'others', label: 'Others' };
+      }
+
+      function describeSignedInBrowser(userAgent) {
+        const ua = typeof userAgent === 'string' ? userAgent : '';
+        let browser = 'Browser details unavailable';
         if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
         else if (/OPR\//i.test(ua)) browser = 'Opera';
         else if (/SamsungBrowser\//i.test(ua)) browser = 'Samsung Internet';
@@ -1563,15 +1573,7 @@
         else if (/Firefox\//i.test(ua)) browser = 'Firefox';
         else if (/Chrome\//i.test(ua)) browser = 'Chrome';
         else if (/Safari\//i.test(ua)) browser = 'Safari';
-
-        let platform = 'Device details unavailable';
-        if (/iPhone/i.test(ua)) platform = 'iPhone';
-        else if (/iPad/i.test(ua)) platform = 'iPad';
-        else if (/Android/i.test(ua)) platform = 'Android';
-        else if (/Windows/i.test(ua)) platform = 'Windows';
-        else if (/Macintosh|Mac OS X/i.test(ua)) platform = 'macOS';
-        else if (/Linux/i.test(ua)) platform = 'Linux';
-        return ua ? `${browser} · ${platform}` : platform;
+        return browser;
       }
 
       function formatSessionDate(value) {
@@ -1607,31 +1609,58 @@
             return;
           }
 
-          const rows = result.sessions.map(session => {
-            const row = document.createElement('div');
-            row.className = 'signed-in-device-row';
-            row.setAttribute('role', 'listitem');
-            const icon = document.createElement('span');
-            icon.className = 'signed-in-device-icon';
-            icon.setAttribute('aria-hidden', 'true');
-            icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>';
-            const copy = document.createElement('span');
-            copy.className = 'signed-in-device-copy';
-            const title = document.createElement('strong');
-            title.textContent = describeSignedInDevice(session.userAgent);
-            const date = document.createElement('span');
-            date.textContent = formatSessionDate(session.createdAt);
-            copy.append(title, date);
-            row.append(icon, copy);
-            if (session.isCurrent) {
-              const current = document.createElement('span');
-              current.className = 'signed-in-device-current';
-              current.textContent = 'This device';
-              row.append(current);
-            }
-            return row;
+          const brandOrder = [
+            { key: 'android', label: 'Android', icon: 'android.svg' },
+            { key: 'apple', label: 'Apple', icon: 'apple.svg' },
+            { key: 'windows', label: 'Windows', icon: 'microsoft.svg' },
+            { key: 'others', label: 'Others', icon: 'pc-display-horizontal.svg' }
+          ];
+          const groupedSessions = new Map(brandOrder.map(brand => [brand.key, []]));
+          result.sessions.forEach(session => {
+            const brand = signedInDeviceBrand(session.userAgent);
+            groupedSessions.get(brand.key).push(session);
           });
-          signedInDeviceList.replaceChildren(...rows);
+          const groups = brandOrder.filter(brand => groupedSessions.get(brand.key).length).map(brand => {
+            const group = document.createElement('section');
+            group.className = 'signed-in-device-group';
+            group.setAttribute('role', 'listitem');
+            const heading = document.createElement('h3');
+            heading.className = 'signed-in-device-group-title';
+            const brandIcon = document.createElement('img');
+            brandIcon.className = 'signed-in-device-brand-icon';
+            brandIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/${brand.icon}`;
+            brandIcon.alt = '';
+            brandIcon.setAttribute('aria-hidden', 'true');
+            const brandName = document.createElement('span');
+            brandName.textContent = brand.label;
+            heading.append(brandIcon, brandName);
+            const rows = document.createElement('div');
+            rows.className = 'signed-in-device-group-rows';
+            rows.setAttribute('role', 'list');
+            groupedSessions.get(brand.key).forEach(session => {
+              const row = document.createElement('div');
+              row.className = 'signed-in-device-row';
+              row.setAttribute('role', 'listitem');
+              const copy = document.createElement('span');
+              copy.className = 'signed-in-device-copy';
+              const title = document.createElement('strong');
+              title.textContent = describeSignedInBrowser(session.userAgent);
+              const date = document.createElement('span');
+              date.textContent = formatSessionDate(session.createdAt);
+              copy.append(title, date);
+              row.append(copy);
+              if (session.isCurrent) {
+                const current = document.createElement('span');
+                current.className = 'signed-in-device-current';
+                current.textContent = 'This device';
+                row.append(current);
+              }
+              rows.append(row);
+            });
+            group.append(heading, rows);
+            return group;
+          });
+          signedInDeviceList.replaceChildren(...groups);
         } catch (error) {
           const message = document.createElement('p');
           message.className = 'signed-in-devices-message';
