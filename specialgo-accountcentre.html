@@ -2057,11 +2057,13 @@
             { key: 'others', icon: 'pc-display-horizontal.svg' }
           ];
           const groupedSessions = new Map(brandOrder.map(brand => [brand.key, []]));
+          const currentSessions = result.sessions.filter(session => session.isCurrent);
           result.sessions.forEach(session => {
+            if (session.isCurrent) return;
             const brand = signedInDeviceBrand(session.userAgent);
             groupedSessions.get(brand.key).push(session);
           });
-          const orderedSessions = brandOrder.flatMap(brand => groupedSessions.get(brand.key));
+          const orderedSessions = currentSessions.concat(brandOrder.flatMap(brand => groupedSessions.get(brand.key)));
           const rows = orderedSessions.map(session => {
             const brand = signedInDeviceBrand(session.userAgent);
             const brandConfig = brandOrder.find(item => item.key === brand.key);
