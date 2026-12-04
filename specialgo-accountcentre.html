@@ -1886,7 +1886,13 @@
         closeSignedInDeviceDialog(signedInDeviceRenameDialog);
       });
       signedInDeviceRenameDialog.addEventListener('click', event => {
-        if (event.target === signedInDeviceRenameDialog) closeSignedInDeviceDialog(signedInDeviceRenameDialog);
+        if (event.target !== signedInDeviceRenameDialog) return;
+        if (!signedInDeviceRenameInput.readOnly) {
+          signedInDeviceRenameInput.readOnly = true;
+          signedInDeviceRenameInput.blur();
+          return;
+        }
+        closeSignedInDeviceDialog(signedInDeviceRenameDialog);
       });
       cancelSignedInDeviceRename.addEventListener('click', () => closeSignedInDeviceDialog(signedInDeviceRenameDialog));
       signedInDeviceRenameForm.addEventListener('submit', async event => {
