@@ -312,6 +312,21 @@
     .signed-in-device-info-detail { display: grid; gap: 3px; min-width: 0; }
     .signed-in-device-info-detail strong { color: var(--text); font-size: .78rem; font-weight: 650; }
     .signed-in-device-info-detail span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .security-reauth-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
+    .security-reauth-dialog::backdrop { background: rgba(0, 0, 0, .42); }
+    .security-reauth-dialog[open] { animation: signed-in-device-dialog-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
+    .security-reauth-content { display: grid; gap: 12px; margin: 0; }
+    .security-reauth-content h2 { margin: 0 0 3px; font-size: 1rem; }
+    .security-reauth-content p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .security-reauth-content label { color: var(--muted); font-size: .82rem; font-weight: 650; }
+    .security-reauth-content input { width: 100%; min-height: 42px; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; outline: none; background: var(--field); color: var(--text); font: inherit; }
+    .security-reauth-content input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+    .security-reauth-error { margin: 0; color: #b42318 !important; font-size: .8rem !important; }
+    html.dark-mode .security-reauth-error { color: #ff9384 !important; }
+    .security-reauth-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
+    .security-reauth-actions button { min-height: 40px; }
+    .security-reauth-actions button:disabled { opacity: .55; cursor: wait; }
+    @media (prefers-reduced-motion: reduce) { .security-reauth-dialog[open] { animation: none; } }
     @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%) scale(.96); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
     @keyframes signed-in-device-menu-out { from { opacity: 1; transform: translate(0, -50%) scale(1); } to { opacity: 0; transform: translate(5px, -50%) scale(.96); } }
     @media (prefers-reduced-motion: reduce) { .signed-in-device-menu, .signed-in-device-menu.is-closing { animation: none; } }
@@ -817,6 +832,19 @@
       </div>
     </div>
   </dialog>
+  <dialog class="security-reauth-dialog" id="securityReauthDialog" aria-labelledby="securityReauthTitle" aria-describedby="securityReauthDescription">
+    <form class="security-reauth-content" id="securityReauthForm">
+      <h2 id="securityReauthTitle">Verify your password</h2>
+      <p id="securityReauthDescription">Enter your current account password to continue to this security setting.</p>
+      <label for="securityReauthPassword">Current password</label>
+      <input id="securityReauthPassword" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+      <p class="security-reauth-error" id="securityReauthError" role="alert" hidden></p>
+      <div class="security-reauth-actions">
+        <button class="secondary-button" id="cancelSecurityReauth" type="button">Cancel</button>
+        <button class="save-button" id="submitSecurityReauth" type="submit">Verify</button>
+      </div>
+    </form>
+  </dialog>
   <p class="auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
   <script>
     (() => {
@@ -830,6 +858,12 @@
       const securitySubpageHeader = document.getElementById('securitySubpageHeader');
       const securitySubpageTitle = document.getElementById('securitySubpageTitle');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
+      const securityReauthDialog = document.getElementById('securityReauthDialog');
+      const securityReauthForm = document.getElementById('securityReauthForm');
+      const securityReauthPassword = document.getElementById('securityReauthPassword');
+      const securityReauthError = document.getElementById('securityReauthError');
+      const cancelSecurityReauth = document.getElementById('cancelSecurityReauth');
+      const submitSecurityReauth = document.getElementById('submitSecurityReauth');
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
       const accountStatusCard = document.getElementById('accountStatusCard');
@@ -1012,25 +1046,100 @@
         ['/security/recovery-code', 'Recovery code']
       ]);
 
+      let pendingSecurityRoute = null;
+      let securityReauthInProgress = false;
+      let initialSecurityRouteRender = true;
+
+      function closeSecurityReauth() {
+        pendingSecurityRoute = null;
+        securityReauthPassword.value = '';
+        securityReauthError.hidden = true;
+        if (securityReauthDialog.open) securityReauthDialog.close();
+      }
+
+      function openSecurityReauth(route) {
+        pendingSecurityRoute = route;
+        securityReauthPassword.value = '';
+        securityReauthError.hidden = true;
+        if (!securityReauthDialog.open) securityReauthDialog.showModal();
+        window.requestAnimationFrame(() => securityReauthPassword.focus({ preventScroll: true }));
+      }
+
+      function restoreSecurityScroll(state = window.history.state) {
+        if (!state || !Number.isFinite(state.securityScrollY)) return;
+        window.requestAnimationFrame(() => window.scrollTo(state.securityScrollX || 0, state.securityScrollY));
+      }
+
+      async function verifySecurityPassword(event) {
+        event.preventDefault();
+        if (securityReauthInProgress || !pendingSecurityRoute || !securityReauthForm.reportValidity()) return;
+        securityReauthInProgress = true;
+        submitSecurityReauth.disabled = true;
+        cancelSecurityReauth.disabled = true;
+        securityReauthError.hidden = true;
+        const route = pendingSecurityRoute;
+        const password = securityReauthPassword.value;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/verify-password`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true) {
+            securityReauthError.textContent = response.status === 403 ? 'The password is incorrect. Try again.' : (result.message || 'Unable to verify your password. Try again.');
+            securityReauthError.hidden = false;
+            securityReauthPassword.select();
+            return;
+          }
+          if (pendingSecurityRoute !== route) return;
+          securityReauthPassword.value = '';
+          pendingSecurityRoute = null;
+          if (securityReauthDialog.open) securityReauthDialog.close();
+          const securityState = window.history.state || {};
+          window.history.pushState({ ...securityState, accountSection: 'tab-security', securityOption: route, passwordVerified: true }, '', `${route}${window.location.search}`);
+          renderCurrentRoute(true);
+        } catch (_) {
+          securityReauthError.textContent = 'Connection timeout. Please try again.';
+          securityReauthError.hidden = false;
+        } finally {
+          securityReauthInProgress = false;
+          submitSecurityReauth.disabled = false;
+          cancelSecurityReauth.disabled = false;
+        }
+      }
+
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        const isInitialRouteRender = initialSecurityRouteRender;
+        initialSecurityRouteRender = false;
         const tab = tabByRoute.get(route);
         if (tab) {
           activateTab(tab, moveFocus);
+          if (route === '/security') restoreSecurityScroll();
           return;
         }
         const title = securitySubpageTitlesByRoute.get(route);
         if (title) {
+          if (isInitialRouteRender || window.history.state?.passwordVerified !== true) {
+            window.history.replaceState({ accountSection: 'tab-security', securityScrollX: 0, securityScrollY: 0 }, '', `/security${window.location.search}`);
+            activateTab(tabByRoute.get('/security'));
+            openSecurityReauth(route);
+            return;
+          }
           activateTab(tabByRoute.get('/security'));
           panels.forEach(panel => { panel.hidden = true; });
           securitySubpageTitle.textContent = title;
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
           accountSettings.classList.add('is-security-subpage');
-          if (moveFocus) {
-            try { securitySubpageTitle.focus({ preventScroll: true }); }
-            catch (_) { securitySubpageTitle.focus(); }
-          }
+          if (moveFocus) { try { securitySubpageTitle.focus({ preventScroll: true }); } catch (_) { securitySubpageTitle.focus(); } }
           return;
         }
         activateTab(tabs[0], moveFocus);
@@ -1050,11 +1159,22 @@
           const route = link.getAttribute('href');
           if (!securitySubpageTitlesByRoute.has(route)) return;
           event.preventDefault();
-          if (window.location.pathname !== route) {
-            window.history.pushState({ accountSection: 'tab-security', securityOption: route }, '', `${route}${window.location.search}`);
-          }
-          renderCurrentRoute(true);
+          if (window.location.pathname !== '/security') navigateToTab(tabByRoute.get('/security'));
+          window.history.replaceState({ ...(window.history.state || {}), accountSection: 'tab-security', securityScrollX: window.scrollX, securityScrollY: window.scrollY }, '', `/security${window.location.search}`);
+          openSecurityReauth(route);
         });
+      });
+
+      securityReauthForm.addEventListener('submit', verifySecurityPassword);
+      cancelSecurityReauth.addEventListener('click', closeSecurityReauth);
+      securityReauthDialog.addEventListener('cancel', event => { if (securityReauthInProgress) event.preventDefault(); });
+      securityReauthDialog.addEventListener('click', event => { if (event.target === securityReauthDialog) closeSecurityReauth(); });
+      securityReauthDialog.addEventListener('close', () => {
+        if (!securityReauthInProgress) {
+          pendingSecurityRoute = null;
+          securityReauthPassword.value = '';
+          securityReauthError.hidden = true;
+        }
       });
 
       function setProfileStatus(message, state = '', clearAfter = 0) {
@@ -1718,7 +1838,20 @@
         event.preventDefault();
         navigateToTab(tabs[nextIndex], true);
       });
-      window.addEventListener('popstate', () => renderCurrentRoute());
+      window.addEventListener('popstate', event => {
+        if (securityReauthDialog.open) closeSecurityReauth();
+        const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (securitySubpageTitlesByRoute.has(route)) {
+          const securityState = event.state || {};
+          window.history.replaceState({ ...securityState, accountSection: 'tab-security' }, '', `/security${window.location.search}`);
+          activateTab(tabByRoute.get('/security'));
+          restoreSecurityScroll(securityState);
+          openSecurityReauth(route);
+          return;
+        }
+        renderCurrentRoute();
+        if (route === '/security') restoreSecurityScroll(event.state);
+      });
       renderCurrentRoute();
 
       [functionalCookies, analyticsCookies, marketingCookies].forEach(input => {

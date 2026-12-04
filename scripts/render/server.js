@@ -47,6 +47,9 @@ const PASSWORD_KEY_LENGTH = 64;
 const SESSION_TTL_MS = 64 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE_NAME = "specialgo_session";
 const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
+const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000;
+const PASSWORD_VERIFY_MAX_FAILURES = 5;
+const passwordVerifyAttempts = new Map();
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
@@ -930,6 +933,62 @@ app.get("/api/account/sessions", requireSession, async (req, res) => {
     } catch (error) {
         console.error("Signed-in devices request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load signed-in devices right now." });
+    }
+});
+
+app.post("/api/account/verify-password", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    const password = req.body?.password;
+    if (typeof password !== "string" || password.length === 0 || password.length > 1024) {
+        return res.status(400).json({ success: false, message: "Enter a valid password." });
+    }
+
+    const username = req.loginSession.username;
+    const now = Date.now();
+    for (const [key, attempt] of passwordVerifyAttempts) {
+        if (now - attempt.windowStartedAt >= PASSWORD_VERIFY_WINDOW_MS) {
+            passwordVerifyAttempts.delete(key);
+        }
+    }
+    let attempt = passwordVerifyAttempts.get(username);
+    if (attempt && now - attempt.windowStartedAt >= PASSWORD_VERIFY_WINDOW_MS) {
+        passwordVerifyAttempts.delete(username);
+        attempt = undefined;
+    }
+    if (attempt && attempt.failures >= PASSWORD_VERIFY_MAX_FAILURES) {
+        const retryAfter = Math.max(1, Math.ceil((attempt.windowStartedAt + PASSWORD_VERIFY_WINDOW_MS - now) / 1000));
+        res.set("Retry-After", String(retryAfter));
+        return res.status(429).json({ success: false, message: "Too many attempts. Try again later." });
+    }
+
+    try {
+        const result = await pool.query(
+            "SELECT password_salt, password_hash FROM login_users WHERE username = $1 LIMIT 1",
+            [username]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(403).json({ success: false, message: "Password verification failed." });
+        }
+
+        const { password_salt: salt, password_hash: savedHash } = result.rows[0];
+        const candidateHash = await scryptAsync(password, salt, PASSWORD_KEY_LENGTH);
+        const expectedHash = Buffer.from(savedHash, "hex");
+        if (candidateHash.length !== expectedHash.length || !crypto.timingSafeEqual(candidateHash, expectedHash)) {
+            const updatedAttempt = passwordVerifyAttempts.get(username);
+            if (updatedAttempt && now - updatedAttempt.windowStartedAt < PASSWORD_VERIFY_WINDOW_MS) {
+                updatedAttempt.failures += 1;
+            } else {
+                passwordVerifyAttempts.set(username, { failures: 1, windowStartedAt: now });
+            }
+            return res.status(403).json({ success: false, message: "Password verification failed." });
+        }
+
+        passwordVerifyAttempts.delete(username);
+        return res.status(200).json({ success: true });
+    } catch (error) {
+        console.error("Account password verification failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify your password right now." });
     }
 });
 
