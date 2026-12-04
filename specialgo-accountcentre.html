@@ -195,7 +195,8 @@
     .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
     .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
     .account-avatar-preview-dialog::backdrop { background: transparent; }
-    .account-avatar-preview-backdrop { position: absolute; inset: 0; z-index: 0; background: rgba(0, 0, 0, var(--account-avatar-backdrop-alpha, .94)); transition: background-color .2s ease; }
+    .account-avatar-preview-backdrop { position: absolute; inset: 0; z-index: 0; background: rgba(0, 0, 0, .94); transition: background-color .2s ease; }
+    .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-backdrop { background-color: transparent; transition: background-color .2s ease-in; }
     .account-avatar-preview-stage { position: absolute; inset: 16px 16px 88px; display: grid; place-items: center; overflow: visible; touch-action: none; }
     .account-avatar-preview-surface { position: relative; z-index: 1; display: grid; place-items: center; width: max-content; height: max-content; max-width: calc(100vw - 32px); max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); transform: translate3d(var(--account-avatar-pan-x, 0px), var(--account-avatar-pan-y, 0px), 0) scale(calc(var(--account-avatar-zoom, 1) * var(--account-avatar-dismiss-scale, 1))); filter: grayscale(var(--account-avatar-dismiss-gray, 0%)) brightness(var(--account-avatar-dismiss-brightness, 100%)); transform-origin: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; will-change: transform; }
     .account-avatar-preview-surface.is-zoom-animating { transition: transform .28s cubic-bezier(.22, .61, .36, 1); }
@@ -209,6 +210,7 @@
     .account-avatar-preview-dialog.is-gesture-settling .account-avatar-preview-surface { transition: filter .22s cubic-bezier(.2, .8, .2, 1), transform .22s cubic-bezier(.2, .8, .2, 1); }
     .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-surface { transition: filter .36s cubic-bezier(.4, 0, .2, 1), transform .36s cubic-bezier(.4, 0, .2, 1); }
     .account-avatar-preview-toolbar { position: absolute; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); left: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; }
+    .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-toolbar { opacity: 0; transition: opacity .16s ease-in; }
     .account-avatar-preview-toolbar-track { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; background: rgba(28, 32, 36, .78); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: auto; }
     .account-avatar-preview-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, .45); border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; font: inherit; font-size: 28px; line-height: 1; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
     .account-avatar-preview-close:hover { border-color: #d18a58; background: #4a382b; color: #ffc08a; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
@@ -691,13 +693,21 @@
       let savedAccountName = null;
       let selectedAvatarFile = null;
       let avatarPreviewUrl = null;
+      const avatarLightboxMinZoom = 1;
+      const avatarLightboxPinchMinZoom = .5;
+      const avatarLightboxMaxZoom = 5;
+      const avatarLightboxDismissThreshold = 120;
+      const avatarLightboxReturnDuration = 220;
       let avatarLightboxCloseTimer = 0;
       let avatarLightboxSettleTimer = 0;
+      let avatarLightboxReturnFrame = 0;
       let avatarLightboxIgnoreClickTimer = 0;
-      let avatarLightboxZoom = 1;
+      let avatarLightboxZoom = avatarLightboxMinZoom;
       let avatarLightboxPanX = 0;
       let avatarLightboxPanY = 0;
       let avatarLightboxDismissProgress = 0;
+      let avatarLightboxDismissDirection = 0;
+      let avatarLightboxDismissCancelled = false;
       let avatarLightboxGesture = null;
       let avatarLightboxHadMultiplePointers = false;
       let avatarLightboxLastTap = null;
@@ -888,12 +898,17 @@
         avatarPreviewSurface.style.setProperty('--account-avatar-dismiss-scale', (1 - .2 * progress).toFixed(3));
         avatarPreviewSurface.style.setProperty('--account-avatar-dismiss-gray', `${(50 * progress).toFixed(1)}%`);
         avatarPreviewSurface.style.setProperty('--account-avatar-dismiss-brightness', `${(100 - 50 * progress).toFixed(1)}%`);
-        avatarPreviewBackdrop?.style.setProperty('--account-avatar-backdrop-alpha', (.94 * (1 - progress)).toFixed(3));
+      }
+
+      function cancelAvatarLightboxReturn() {
+        if (avatarLightboxReturnFrame) cancelAnimationFrame(avatarLightboxReturnFrame);
+        avatarLightboxReturnFrame = 0;
       }
 
       function resetAvatarLightboxState() {
         window.clearTimeout(avatarLightboxSettleTimer);
         window.clearTimeout(avatarLightboxIgnoreClickTimer);
+        cancelAvatarLightboxReturn();
         avatarLightboxSettleTimer = 0;
         avatarLightboxIgnoreClickTimer = 0;
         avatarLightboxPointers.clear();
@@ -902,10 +917,12 @@
         avatarLightboxLastTap = null;
         avatarLightboxSuppressBackdropUntil = 0;
         avatarLightboxIgnoreNextClick = false;
-        avatarLightboxZoom = 1;
+        avatarLightboxZoom = avatarLightboxMinZoom;
         avatarLightboxPanX = 0;
         avatarLightboxPanY = 0;
         avatarLightboxDismissProgress = 0;
+        avatarLightboxDismissDirection = 0;
+        avatarLightboxDismissCancelled = false;
         avatarPreviewDialog?.classList.remove('is-closing', 'is-gesture-dragging', 'is-gesture-settling', 'is-gesture-dismissing', 'is-mouse-dragging');
         avatarPreviewSurface?.classList.remove('is-zoom-animating');
         applyAvatarLightboxTransform();
@@ -916,12 +933,17 @@
         return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       }
 
+      function getAvatarLightboxRecenterFactor(zoom) {
+        return Math.max(0, Math.min(1, (zoom - avatarLightboxPinchMinZoom) / (avatarLightboxMinZoom - avatarLightboxPinchMinZoom)));
+      }
+
       function setAvatarLightboxZoomAt(nextZoom, x, y) {
-        const clampedZoom = Math.max(1, Math.min(5, nextZoom));
+        const clampedZoom = Math.max(avatarLightboxMinZoom, Math.min(avatarLightboxMaxZoom, nextZoom));
+        cancelAvatarLightboxReturn();
         if (clampedZoom === avatarLightboxZoom) return;
         const center = getAvatarLightboxCenter();
         const ratio = clampedZoom / avatarLightboxZoom;
-        if (clampedZoom === 1) {
+        if (clampedZoom === avatarLightboxMinZoom) {
           avatarLightboxPanX = 0;
           avatarLightboxPanY = 0;
         } else {
@@ -930,11 +952,13 @@
         }
         avatarLightboxZoom = clampedZoom;
         avatarLightboxDismissProgress = 0;
+        avatarLightboxDismissDirection = 0;
+        avatarLightboxDismissCancelled = false;
         applyAvatarLightboxTransform();
       }
 
       function toggleAvatarLightboxZoomAt(x, y) {
-        const nextZoom = avatarLightboxZoom > 1 ? 1 : 2;
+        const nextZoom = avatarLightboxZoom > avatarLightboxMinZoom ? avatarLightboxMinZoom : 2;
         avatarPreviewSurface.classList.add('is-zoom-animating');
         avatarPreviewSurface.getBoundingClientRect();
         setAvatarLightboxZoomAt(nextZoom, x, y);
@@ -963,7 +987,7 @@
           return;
         }
         const [pointerId, point] = activePointers[0];
-        if (avatarLightboxZoom > 1.001) {
+        if (avatarLightboxZoom > avatarLightboxMinZoom) {
           avatarLightboxGesture = { type: 'pan', pointerId, startX: point.x, startY: point.y, startPanX: avatarLightboxPanX, startPanY: avatarLightboxPanY, moved: false };
         } else if (point.pointerType === 'touch' || point.pointerType === 'pen') {
           avatarLightboxGesture = { type: 'swipe', pointerId, startX: point.x, startY: point.y, axis: null, moved: false };
@@ -973,7 +997,16 @@
       }
 
       function updateAvatarLightboxDismiss(deltaY) {
-        avatarLightboxDismissProgress = Math.min(1, Math.max(0, deltaY) / 180);
+        if (avatarLightboxDismissCancelled) return;
+        const movementDirection = Math.sign(deltaY);
+        if (!avatarLightboxDismissDirection && movementDirection) avatarLightboxDismissDirection = movementDirection;
+        if (avatarLightboxDismissDirection && movementDirection && movementDirection !== avatarLightboxDismissDirection) {
+          avatarLightboxDismissCancelled = true;
+          avatarLightboxDismissProgress = 0;
+          applyAvatarLightboxTransform();
+          return;
+        }
+        avatarLightboxDismissProgress = Math.min(1, Math.abs(deltaY) / avatarLightboxDismissThreshold);
         avatarPreviewDialog.classList.remove('is-gesture-settling');
         avatarPreviewDialog.classList.add('is-gesture-dragging');
         avatarLightboxSuppressBackdropUntil = Date.now() + 750;
@@ -984,17 +1017,56 @@
         avatarPreviewDialog.classList.remove('is-gesture-dragging', 'is-gesture-dismissing');
         avatarPreviewDialog.classList.add('is-gesture-settling');
         avatarLightboxDismissProgress = 0;
-        if (avatarLightboxZoom < 1) {
-          avatarLightboxZoom = 1;
-          avatarLightboxPanX = 0;
-          avatarLightboxPanY = 0;
-        }
+        avatarLightboxDismissDirection = 0;
+        avatarLightboxDismissCancelled = false;
         applyAvatarLightboxTransform();
+        if (avatarLightboxZoom <= avatarLightboxMinZoom) returnAvatarLightboxToDefault();
         window.clearTimeout(avatarLightboxSettleTimer);
         avatarLightboxSettleTimer = window.setTimeout(() => {
           avatarLightboxSettleTimer = 0;
           avatarPreviewDialog.classList.remove('is-gesture-settling');
         }, 240);
+      }
+
+      function returnAvatarLightboxToDefault(includeZoomed = false) {
+        if ((!includeZoomed && avatarLightboxZoom > avatarLightboxMinZoom) ||
+            (avatarLightboxZoom === avatarLightboxMinZoom && avatarLightboxPanX === 0 && avatarLightboxPanY === 0 && avatarLightboxDismissProgress === 0)) return;
+        if (avatarLightboxReturnFrame) return;
+        const startZoom = avatarLightboxZoom;
+        const startPanX = avatarLightboxPanX;
+        const startPanY = avatarLightboxPanY;
+        const startDismissProgress = avatarLightboxDismissProgress;
+        avatarLightboxDismissDirection = 0;
+        avatarLightboxDismissCancelled = false;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          avatarLightboxZoom = avatarLightboxMinZoom;
+          avatarLightboxPanX = 0;
+          avatarLightboxPanY = 0;
+          avatarLightboxDismissProgress = 0;
+          applyAvatarLightboxTransform();
+          return;
+        }
+        const startTime = performance.now();
+        const animateReturn = now => {
+          const progress = Math.max(0, Math.min(1, (now - startTime) / avatarLightboxReturnDuration));
+          const easedProgress = 1 - Math.pow(1 - progress, 3);
+          avatarLightboxZoom = startZoom + (avatarLightboxMinZoom - startZoom) * easedProgress;
+          avatarLightboxPanX = startPanX * (1 - easedProgress);
+          avatarLightboxPanY = startPanY * (1 - easedProgress);
+          avatarLightboxDismissProgress = startDismissProgress * (1 - easedProgress);
+          applyAvatarLightboxTransform();
+          if (progress < 1) {
+            avatarLightboxReturnFrame = requestAnimationFrame(animateReturn);
+          } else {
+            avatarLightboxReturnFrame = 0;
+            avatarLightboxZoom = avatarLightboxMinZoom;
+            avatarLightboxPanX = 0;
+            avatarLightboxPanY = 0;
+            avatarLightboxDismissProgress = 0;
+            applyAvatarLightboxTransform();
+          }
+        };
+        avatarLightboxReturnFrame = requestAnimationFrame(animateReturn);
       }
 
       function closeAvatarLightbox() {
@@ -1054,15 +1126,21 @@
           avatarLightboxLastTap = null;
         }
 
-        const shouldDismiss = !cancelled && isSinglePointer && gesture?.type === 'swipe' && gesture.axis === 'vertical' &&
-          deltaY >= 120 && Math.abs(deltaY) > Math.abs(deltaX) * 1.5;
-        if (shouldDismiss) {
-          avatarLightboxDismissProgress = 1;
-          avatarPreviewDialog.classList.remove('is-gesture-dragging', 'is-gesture-settling');
-          avatarPreviewDialog.classList.add('is-gesture-dismissing');
-          applyAvatarLightboxTransform();
-          closeAvatarLightbox();
-        } else if (avatarLightboxDismissProgress > 0 || avatarLightboxZoom < 1) {
+        const isVerticalSwipe = gesture?.type === 'swipe' && gesture.axis === 'vertical';
+        const shouldDismiss = !cancelled && !avatarLightboxDismissCancelled && isSinglePointer && isVerticalSwipe &&
+          Math.abs(deltaY) >= avatarLightboxDismissThreshold && Math.abs(deltaY) > Math.abs(deltaX) * 1.5;
+        if (isVerticalSwipe) {
+          avatarLightboxLastTap = null;
+          if (shouldDismiss) {
+            avatarLightboxDismissProgress = 1;
+            avatarPreviewDialog.classList.remove('is-gesture-dragging', 'is-gesture-settling');
+            avatarPreviewDialog.classList.add('is-gesture-dismissing');
+            applyAvatarLightboxTransform();
+            closeAvatarLightbox();
+          } else {
+            settleAvatarLightboxGesture();
+          }
+        } else if (avatarLightboxDismissProgress > 0 || avatarLightboxZoom < avatarLightboxMinZoom) {
           settleAvatarLightboxGesture();
         }
 
@@ -1079,7 +1157,9 @@
         if (avatarLightboxPointers.size === 0) {
           avatarLightboxGesture = null;
           avatarLightboxHadMultiplePointers = false;
-          if (avatarLightboxZoom < 1) settleAvatarLightboxGesture();
+          if (avatarPreviewDialog.open && !avatarPreviewDialog.classList.contains('is-closing') && avatarLightboxZoom <= avatarLightboxMinZoom) {
+            returnAvatarLightboxToDefault();
+          }
         } else if (avatarLightboxHadMultiplePointers) {
           avatarLightboxGesture = null;
         } else {
@@ -1427,12 +1507,24 @@
       avatarPreviewStage.addEventListener('pointerdown', event => {
         if (!avatarPreviewDialog.open || (event.pointerType === 'mouse' && event.button !== 0)) return;
         window.clearTimeout(avatarLightboxSettleTimer);
+        cancelAvatarLightboxReturn();
         avatarLightboxSettleTimer = 0;
         avatarPreviewDialog.classList.remove('is-gesture-settling');
         avatarPreviewSurface.classList.remove('is-zoom-animating');
+        const wasVerticalDismiss = avatarLightboxGesture?.type === 'swipe' && avatarLightboxGesture.axis === 'vertical';
         avatarLightboxPointers.set(event.pointerId, { x: event.clientX, y: event.clientY, pointerType: event.pointerType });
+        if (avatarLightboxPointers.size >= 2 && wasVerticalDismiss) {
+          avatarLightboxLastTap = null;
+          avatarLightboxPointers.clear();
+          avatarLightboxGesture = null;
+          avatarLightboxHadMultiplePointers = false;
+          settleAvatarLightboxGesture();
+          return;
+        }
         if (avatarLightboxPointers.size >= 2) {
           avatarLightboxDismissProgress = 0;
+          avatarLightboxDismissDirection = 0;
+          avatarLightboxDismissCancelled = false;
           avatarPreviewDialog.classList.remove('is-gesture-dragging');
           applyAvatarLightboxTransform();
         }
@@ -1447,20 +1539,24 @@
           const points = Array.from(avatarLightboxPointers.values()).slice(0, 2);
           const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
           const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
-          const nextZoom = Math.max(.5, Math.min(5, gesture.startZoom * distance / gesture.startDistance));
+          const nextZoom = Math.max(avatarLightboxPinchMinZoom, Math.min(avatarLightboxMaxZoom, gesture.startZoom * distance / Math.max(1, gesture.startDistance)));
           const ratio = nextZoom / gesture.startZoom;
-          avatarLightboxPanX = midpoint.x - gesture.center.x - ratio * (gesture.startMidpoint.x - gesture.center.x - gesture.startPanX);
-          avatarLightboxPanY = midpoint.y - gesture.center.y - ratio * (gesture.startMidpoint.y - gesture.center.y - gesture.startPanY);
+          const startRecenterFactor = getAvatarLightboxRecenterFactor(gesture.startZoom);
+          const normalizedStartPanX = startRecenterFactor > 0 ? gesture.startPanX / startRecenterFactor : 0;
+          const normalizedStartPanY = startRecenterFactor > 0 ? gesture.startPanY / startRecenterFactor : 0;
+          const rawPanX = midpoint.x - gesture.center.x - ratio * (gesture.startMidpoint.x - gesture.center.x - normalizedStartPanX);
+          const rawPanY = midpoint.y - gesture.center.y - ratio * (gesture.startMidpoint.y - gesture.center.y - normalizedStartPanY);
+          const recenterFactor = getAvatarLightboxRecenterFactor(nextZoom);
+          avatarLightboxPanX = rawPanX * recenterFactor;
+          avatarLightboxPanY = rawPanY * recenterFactor;
           avatarLightboxZoom = nextZoom;
           avatarLightboxDismissProgress = 0;
-          avatarPreviewDialog.classList.add('is-gesture-dragging');
           applyAvatarLightboxTransform();
         } else if (gesture?.type === 'pan' && avatarLightboxPointers.size === 1 && gesture.pointerId === event.pointerId) {
           const deltaX = event.clientX - gesture.startX;
           const deltaY = event.clientY - gesture.startY;
           if (Math.hypot(deltaX, deltaY) >= 4) {
             gesture.moved = true;
-            avatarPreviewDialog.classList.add('is-gesture-dragging');
             if (previous.pointerType === 'mouse') avatarPreviewDialog.classList.add('is-mouse-dragging');
           }
           avatarLightboxPanX = gesture.startPanX + deltaX;
@@ -1486,7 +1582,10 @@
         avatarLightboxPointers.clear();
         avatarLightboxGesture = null;
         avatarLightboxHadMultiplePointers = false;
-        if (avatarLightboxDismissProgress > 0 || avatarLightboxZoom < 1) settleAvatarLightboxGesture();
+        if (avatarLightboxDismissProgress > 0 || avatarLightboxZoom < avatarLightboxMinZoom ||
+            (avatarLightboxZoom === avatarLightboxMinZoom && (avatarLightboxPanX !== 0 || avatarLightboxPanY !== 0))) {
+          settleAvatarLightboxGesture();
+        }
       });
 
       editAvatarNameButton.addEventListener('click', () => {
