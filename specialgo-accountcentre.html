@@ -1666,7 +1666,7 @@
           const match = ua.match(pattern);
           if (match) return `${name} ${match[1]}`;
         }
-        return 'Browser version unavailable';
+        return 'Unknown';
       }
 
       function signedInBrowserIcon(browserDescription) {
