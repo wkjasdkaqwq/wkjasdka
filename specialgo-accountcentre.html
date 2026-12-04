@@ -652,7 +652,6 @@
         <h2 id="signedInDevicesTitle">Signed-in Devices</h2>
         <p>Browsers and devices currently signed in to your account.</p>
         <div class="signed-in-device-list" id="signedInDeviceList" role="list" aria-live="polite">
-          <p class="signed-in-devices-message">Loading signed-in devices…</p>
         </div>
         <p class="signed-in-devices-status" id="signedInDevicesStatus" role="status" aria-live="polite" hidden></p>
       </section>
@@ -1762,11 +1761,6 @@
       });
 
       async function loadSignedInDevices() {
-        signedInDeviceList.replaceChildren();
-        const loading = document.createElement('p');
-        loading.className = 'signed-in-devices-message';
-        loading.textContent = 'Loading signed-in devices…';
-        signedInDeviceList.append(loading);
         try {
           const response = await fetch(`${API_BASE}/api/account/sessions`, {
             method: 'GET', credentials: 'include', cache: 'no-store'
