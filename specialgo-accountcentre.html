@@ -1804,7 +1804,9 @@
           if (!response.ok) throw new Error(result.message || 'Unable to sign out this device. Please try again.');
           await loadSignedInDevices();
           signedInDevicesStatus.hidden = true;
-          focusSignedInDeviceMenuButton(null);
+          if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+            document.activeElement.blur();
+          }
         } catch (error) {
           showSignedInDevicesStatus(error.message || 'Unable to sign out this device. Please try again.', true);
           actionButton.disabled = false;
