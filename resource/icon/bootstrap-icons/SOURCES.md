@@ -15,6 +15,7 @@ Client and Server icons are loaded from the Bootstrap Icons 1.13.2 CDN distribut
 - Comment post action — `send.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/send.svg>
 - Signed-in device brands — `android.svg`, `apple.svg`, `microsoft.svg`, and `pc-display-horizontal.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/android.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/apple.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/microsoft.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/pc-display-horizontal.svg>
 - Signed-in device separator — `dot.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/dot.svg>
+- Signed-in browser icons — `browser-chrome.svg`, `browser-edge.svg`, `browser-safari.svg`, and `browser-firefox.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-chrome.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-edge.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-safari.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-firefox.svg>
 - CDN base: <https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/>
 
 The upstream license is retained as `LICENSE.txt`.

@@ -255,6 +255,7 @@
     .signed-in-device-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
     .signed-in-device-details { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--muted); font-size: .76rem; }
     .signed-in-device-dot { flex: 0 0 13px; width: 13px; height: 13px; background: var(--muted); -webkit-mask: url("https://specialgo.net/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("https://specialgo.net/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; }
+    .signed-in-browser-icon { flex: 0 0 14px; width: 14px; height: 14px; object-fit: contain; }
     .signed-in-device-date { color: var(--muted); font-size: .72rem; }
     .signed-in-device-current { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .72rem; font-weight: 700; }
     .signed-in-devices-message { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
@@ -1581,6 +1582,14 @@
         return 'Browser version unavailable';
       }
 
+      function signedInBrowserIcon(browserDescription) {
+        if (/^Chrome\b/i.test(browserDescription)) return 'browser-chrome.svg';
+        if (/^Edge\b/i.test(browserDescription)) return 'browser-edge.svg';
+        if (/^Safari\b/i.test(browserDescription)) return 'browser-safari.svg';
+        if (/^Firefox\b/i.test(browserDescription)) return 'browser-firefox.svg';
+        return '';
+      }
+
       function describeSignedInDevice(userAgent) {
         const ua = typeof userAgent === 'string' ? userAgent : '';
         if (/iPhone/i.test(ua)) return 'iPhone';
@@ -1660,8 +1669,19 @@
             dot.className = 'signed-in-device-dot';
             dot.setAttribute('aria-hidden', 'true');
             const browser = document.createElement('span');
-            browser.textContent = describeSignedInBrowser(session.userAgent);
-            details.append(deviceName, dot, browser);
+            const browserDescription = describeSignedInBrowser(session.userAgent);
+            browser.textContent = browserDescription;
+            const browserIconName = signedInBrowserIcon(browserDescription);
+            details.append(deviceName, dot);
+            if (browserIconName) {
+              const browserIcon = document.createElement('img');
+              browserIcon.className = 'signed-in-browser-icon';
+              browserIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/${browserIconName}`;
+              browserIcon.alt = '';
+              browserIcon.setAttribute('aria-hidden', 'true');
+              details.append(browserIcon);
+            }
+            details.append(browser);
             const date = document.createElement('span');
             date.className = 'signed-in-device-date';
             date.textContent = formatSessionDate(session.createdAt);
