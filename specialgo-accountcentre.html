@@ -240,6 +240,13 @@
     .avatar-name-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
     .undo-avatar-name-button { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent-hover); font-size: .84rem; font-weight: 650; cursor: pointer; }
     .undo-avatar-name-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
+    .account-centre-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .account-centre-card h2 { margin: 0; font-size: 1rem; }
+    .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
+    .account-centre-platform-link { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; text-decoration: none; transition: border-color .18s ease, background-color .18s ease, color .18s ease, transform .12s ease; }
+    .account-centre-platform-link:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); color: var(--accent-hover); }
+    .account-centre-platform-link:active { transform: scale(.99); }
+    .account-centre-platform-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -589,6 +596,12 @@
     </section>
 
     <section class="settings-panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security" tabindex="0" hidden>
+      <section class="account-centre-card" aria-labelledby="accountCentreCardTitle">
+        <h2 id="accountCentreCardTitle">Account centre</h2>
+        <div class="account-centre-platform-list" role="list" aria-label="Connected platforms">
+          <a class="account-centre-platform-link" role="listitem" href="https://liuyanlin.wkjasdka.net/community.html">Community</a>
+        </div>
+      </section>
       <div class="status-card" id="accountStatusCard" hidden>
         <div class="status-icon" aria-hidden="true">✓</div>
         <div class="status-copy">
