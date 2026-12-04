@@ -263,7 +263,7 @@
     .signed-in-device-more { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: pointer; }
     .signed-in-device-more::before { width: 18px; height: 18px; background: var(--muted); -webkit-mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; content: ""; }
     .signed-in-device-more:hover { background: var(--line); }
-    .signed-in-device-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .signed-in-device-more:focus-visible, .signed-in-device-more.is-dialog-return-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
     .signed-in-device-menu { position: absolute; z-index: 30; top: 50%; right: 51px; display: grid; width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: translateY(-50%); animation: signed-in-device-menu-in 140ms ease-out both; }
     .signed-in-device-menu.is-closing { pointer-events: none; animation: signed-in-device-menu-out 140ms ease-in both; }
     .signed-in-device-menu[hidden] { display: none; }
@@ -1706,6 +1706,21 @@
         });
       }
 
+      function focusSignedInDeviceMenuButton(sessionId, fallbackButton = null) {
+        const matchingButton = sessionId
+          ? Array.from(signedInDeviceList.querySelectorAll('.signed-in-device-more')).find(button => button.dataset.sessionId === sessionId)
+          : null;
+        const target = matchingButton
+          || (fallbackButton?.isConnected ? fallbackButton : null)
+          || signedInDeviceList.querySelector('.signed-in-device-more')
+          || signedInDeviceList.querySelector('.signed-in-devices-retry')
+          || document.querySelector('.setting-tab[aria-selected="true"]');
+        if (!target) return;
+        try { target.focus({ preventScroll: true }); }
+        catch (_) { target.focus(); }
+        if (target.classList.contains('signed-in-device-more')) target.classList.add('is-dialog-return-focus');
+      }
+
       function lockAccountCentrePageScroll() {
         if (accountCentreDeviceDialogScrollLock) return;
         const body = document.body;
@@ -1749,8 +1764,8 @@
         document.documentElement.classList.add('account-centre-ready');
       }
 
-      function openSignedInDeviceSignOutConfirm(session, actionButton) {
-        pendingSignedInDeviceSignOut = { session, actionButton };
+      function openSignedInDeviceSignOutConfirm(session, actionButton, returnFocusTarget) {
+        pendingSignedInDeviceSignOut = { session, actionButton, returnFocusTarget };
         const deviceName = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceSignOutCopy.textContent = `Sign out of “${deviceName}”? This device will need to sign in again.`;
         lockAccountCentrePageScroll();
@@ -1759,14 +1774,15 @@
       }
 
       signedInDeviceSignOutDialog.addEventListener('close', () => {
+        const pending = pendingSignedInDeviceSignOut;
         pendingSignedInDeviceSignOut = null;
         unlockAccountCentrePageScroll();
+        focusSignedInDeviceMenuButton(pending?.session.id, pending?.returnFocusTarget);
       });
       cancelSignedInDeviceSignOut.addEventListener('click', () => signedInDeviceSignOutDialog.close());
       confirmSignedInDeviceSignOut.addEventListener('click', () => {
         const pending = pendingSignedInDeviceSignOut;
         if (!pending) return;
-        pendingSignedInDeviceSignOut = null;
         signedInDeviceSignOutDialog.close();
         signOutOtherDevice(pending.session, pending.actionButton);
       });
@@ -1788,14 +1804,15 @@
           if (!response.ok) throw new Error(result.message || 'Unable to sign out this device. Please try again.');
           await loadSignedInDevices();
           signedInDevicesStatus.hidden = true;
+          focusSignedInDeviceMenuButton(null);
         } catch (error) {
           showSignedInDevicesStatus(error.message || 'Unable to sign out this device. Please try again.', true);
           actionButton.disabled = false;
         }
       }
 
-      function openSignedInDeviceRename(session) {
-        pendingSignedInDeviceRename = session;
+      function openSignedInDeviceRename(session, returnFocusTarget) {
+        pendingSignedInDeviceRename = { session, returnFocusTarget, restoreFocusAfterRefresh: false };
         signedInDeviceRenameInput.value = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceRenameError.textContent = '';
         signedInDeviceRenameError.hidden = true;
@@ -1805,13 +1822,19 @@
       }
 
       signedInDeviceRenameDialog.addEventListener('close', () => {
+        const pending = pendingSignedInDeviceRename;
         pendingSignedInDeviceRename = null;
         unlockAccountCentrePageScroll();
+        if (pending && !pending.restoreFocusAfterRefresh) {
+          focusSignedInDeviceMenuButton(pending.session.id, pending.returnFocusTarget);
+        }
       });
       cancelSignedInDeviceRename.addEventListener('click', () => signedInDeviceRenameDialog.close());
       signedInDeviceRenameForm.addEventListener('submit', async event => {
         event.preventDefault();
-        if (!pendingSignedInDeviceRename) return;
+        const pendingRename = pendingSignedInDeviceRename;
+        if (!pendingRename) return;
+        const session = pendingRename.session;
         const deviceName = signedInDeviceRenameInput.value.trim().replace(/\s+/gu, ' ');
         if (!deviceName) {
           signedInDeviceRenameError.textContent = 'Enter a name for this device.';
@@ -1824,7 +1847,7 @@
         signedInDeviceRenameError.textContent = '';
         signedInDeviceRenameError.hidden = true;
         try {
-          const response = await fetch(`${API_BASE}/api/account/sessions/${encodeURIComponent(pendingSignedInDeviceRename.id)}`, {
+          const response = await fetch(`${API_BASE}/api/account/sessions/${encodeURIComponent(session.id)}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ deviceName }),
@@ -1837,8 +1860,10 @@
             return;
           }
           if (!response.ok) throw new Error(result.message || 'Unable to rename this device. Please try again.');
+          pendingRename.restoreFocusAfterRefresh = true;
           signedInDeviceRenameDialog.close();
           await loadSignedInDevices();
+          focusSignedInDeviceMenuButton(session.id, pendingRename.returnFocusTarget);
           showSignedInDevicesStatus('Device name saved to your account.');
         } catch (error) {
           signedInDeviceRenameError.textContent = error.message || 'Unable to rename this device. Please try again.';
@@ -1943,9 +1968,11 @@
               const more = document.createElement('button');
               more.className = 'signed-in-device-more';
               more.type = 'button';
+              more.dataset.sessionId = session.id;
               more.setAttribute('aria-label', 'Device options');
               more.setAttribute('aria-haspopup', 'menu');
               more.setAttribute('aria-expanded', 'false');
+              more.addEventListener('blur', () => more.classList.remove('is-dialog-return-focus'));
               const menu = document.createElement('div');
               menu.className = 'signed-in-device-menu';
               menu.setAttribute('role', 'menu');
@@ -1968,8 +1995,8 @@
                 item.append(icon, label);
                 item.addEventListener('click', () => {
                   closeSignedInDeviceMenus();
-                  if (option.action === 'signout') openSignedInDeviceSignOutConfirm(session, item);
-                  else openSignedInDeviceRename(session);
+                  if (option.action === 'signout') openSignedInDeviceSignOutConfirm(session, item, more);
+                  else openSignedInDeviceRename(session, more);
                 });
                 menu.append(item);
               });
