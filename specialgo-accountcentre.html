@@ -321,6 +321,7 @@
     .profile-birth-date-fields input::placeholder { color: #9aa5ab; opacity: 1; }
     .profile-birth-date-fields input:focus { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
     .profile-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .profile-form-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
     .profile-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
     .profile-status.is-error { color: #b42318; }
     .profile-status.is-success { color: #218457; }
@@ -575,7 +576,10 @@
           </fieldset>
           <div class="profile-form-footer">
             <p class="profile-status" id="profileStatus" role="status" aria-live="polite"></p>
-            <button class="save-button" id="saveProfileButton" type="submit" disabled>Save changes</button>
+            <div class="profile-form-actions">
+              <button class="undo-button" id="undoProfileButton" type="button" hidden>Undo</button>
+              <button class="save-button" id="saveProfileButton" type="submit" disabled>Save changes</button>
+            </div>
           </div>
         </form>
       </section>
@@ -677,6 +681,7 @@
       const profileBirthDay = document.getElementById('profileBirthDay');
       const profileBirthDateInputs = [profileBirthYear, profileBirthMonth, profileBirthDay];
       const profileStatus = document.getElementById('profileStatus');
+      const undoProfileButton = document.getElementById('undoProfileButton');
       const saveProfileButton = document.getElementById('saveProfileButton');
       const accountUid = document.getElementById('accountUid');
       const accountDisplayName = document.getElementById('accountDisplayName');
@@ -1337,7 +1342,20 @@
       }
 
       function updateProfileSaveButton() {
-        saveProfileButton.disabled = profileSaving || !profileHasChanges() || !syncProfileBirthDateValidity() || !profileForm.checkValidity();
+        const hasChanges = profileHasChanges();
+        saveProfileButton.disabled = profileSaving || !hasChanges || !syncProfileBirthDateValidity() || !profileForm.checkValidity();
+        undoProfileButton.hidden = !hasChanges;
+        undoProfileButton.disabled = profileSaving || !hasChanges;
+      }
+
+      function undoProfileEdits() {
+        if (!savedProfileValues || profileSaving) return;
+        profileUsername.value = savedProfileValues.username;
+        profileNickname.value = savedProfileValues.nickname;
+        profileGenderInputs.forEach(input => { input.checked = input.value === savedProfileValues.gender; });
+        setProfileBirthDate(savedProfileValues.birthDate);
+        setProfileStatus('');
+        updateProfileSaveButton();
       }
 
       function updateProfile(result) {
@@ -1870,6 +1888,7 @@
         input.value = input.value.replace(/[^0-9]/g, '').slice(0, Number(input.maxLength));
         syncProfileBirthDateValidity();
       }));
+      undoProfileButton.addEventListener('click', undoProfileEdits);
       profileForm.addEventListener('submit', async event => {
         event.preventDefault();
         syncProfileBirthDateValidity();
