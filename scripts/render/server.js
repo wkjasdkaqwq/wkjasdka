@@ -229,6 +229,10 @@ function hashSessionToken(token) {
     return crypto.createHash("sha256").update(token, "utf8").digest("hex");
 }
 
+function getSessionUserAgent(req) {
+    return (req.get("User-Agent") || "").slice(0, 512) || null;
+}
+
 function setSessionCookie(res, token) {
     res.cookie(SESSION_COOKIE_NAME, token, {
         domain: ".specialgo.net",
@@ -414,8 +418,14 @@ async function initializeDatabase() {
             token_hash TEXT PRIMARY KEY,
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            user_agent TEXT,
             expires_at TIMESTAMPTZ NOT NULL
         )
+    `);
+
+    await pool.query(`
+        ALTER TABLE login_sessions
+        ADD COLUMN IF NOT EXISTS user_agent TEXT
     `);
 
     await pool.query(`
@@ -844,9 +854,9 @@ app.post("/api/session/exchange", async (req, res) => {
             return res.status(401).json({ success: false, message: "The sign-in handoff has expired. Please sign in again." });
         }
         await client.query(
-            `INSERT INTO login_sessions (token_hash, username, expires_at)
-             VALUES ($1, $2, $3)`,
-            [hashSessionToken(sessionToken), handoff.rows[0].username, expiresAt]
+            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
+             VALUES ($1, $2, $3, $4)`,
+            [hashSessionToken(sessionToken), handoff.rows[0].username, expiresAt, getSessionUserAgent(req)]
         );
         await client.query("COMMIT");
         setSessionCookie(res, sessionToken);
@@ -864,6 +874,31 @@ app.post("/api/logout", requireSession, async (req, res) => {
     await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [req.loginSession.token_hash]);
     clearSessionCookie(res);
     return res.status(200).json({ success: true });
+});
+
+app.get("/api/account/sessions", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT created_at, expires_at, user_agent, token_hash = $2 AS is_current
+             FROM login_sessions
+             WHERE username = $1 AND expires_at > NOW()
+             ORDER BY (token_hash = $2) DESC, created_at DESC
+             LIMIT 50`,
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        return res.status(200).json({
+            success: true,
+            sessions: result.rows.map(session => ({
+                createdAt: session.created_at,
+                expiresAt: session.expires_at,
+                userAgent: session.user_agent,
+                isCurrent: session.is_current === true
+            }))
+        });
+    } catch (error) {
+        console.error("Signed-in devices request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load signed-in devices right now." });
+    }
 });
 
 app.get("/api/account/profile", requireSession, async (req, res) => {
@@ -1157,9 +1192,9 @@ app.post("/api/login", async (req, res) => {
         const sessionToken = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
         await pool.query(
-            `INSERT INTO login_sessions (token_hash, username, expires_at)
-             VALUES ($1, $2, $3)`,
-            [hashSessionToken(sessionToken), result.rows[0].username, expiresAt]
+            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
+             VALUES ($1, $2, $3, $4)`,
+            [hashSessionToken(sessionToken), result.rows[0].username, expiresAt, getSessionUserAgent(req)]
         );
 
         setSessionCookie(res, sessionToken);
@@ -1477,9 +1512,9 @@ app.post("/api/register/complete", async (req, res) => {
         const handoffCode = crypto.randomBytes(32).toString("hex");
         const handoffExpiresAt = new Date(Date.now() + SESSION_HANDOFF_TTL_MS).toISOString();
         await client.query(
-            `INSERT INTO login_sessions (token_hash, username, expires_at)
-             VALUES ($1, $2, $3)`,
-            [hashSessionToken(sessionToken), username, expiresAt]
+            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
+             VALUES ($1, $2, $3, $4)`,
+            [hashSessionToken(sessionToken), username, expiresAt, getSessionUserAgent(req)]
         );
         await client.query(
             `INSERT INTO login_session_handoffs (handoff_token_hash, session_token_hash, expires_at)

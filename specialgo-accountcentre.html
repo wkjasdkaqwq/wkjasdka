@@ -245,6 +245,19 @@
     .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
     .account-centre-platform-pill[hidden] { display: none; }
+    .signed-in-devices-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .signed-in-devices-card h2 { margin: 0; font-size: 1rem; }
+    .signed-in-devices-card > p { margin: 5px 0 14px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .signed-in-device-list { display: grid; gap: 10px; }
+    .signed-in-device-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
+    .signed-in-device-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: rgba(255, 128, 0, .1); color: var(--accent-hover); }
+    .signed-in-device-icon svg { width: 20px; height: 20px; }
+    .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
+    .signed-in-device-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
+    .signed-in-device-copy span { color: var(--muted); font-size: .76rem; }
+    .signed-in-device-current { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .72rem; font-weight: 700; }
+    .signed-in-devices-message { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+    .signed-in-devices-retry { width: fit-content; margin-top: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .82rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -607,6 +620,13 @@
           <div class="account-centre-platform-pill" id="accountCentreCommunityPill" role="listitem" hidden>Community</div>
         </div>
       </section>
+      <section class="signed-in-devices-card" aria-labelledby="signedInDevicesTitle">
+        <h2 id="signedInDevicesTitle">Signed-in Devices</h2>
+        <p>Browsers and devices currently signed in to your account.</p>
+        <div class="signed-in-device-list" id="signedInDeviceList" role="list" aria-live="polite">
+          <p class="signed-in-devices-message">Loading signed-in devices…</p>
+        </div>
+      </section>
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
       </div>
@@ -691,6 +711,7 @@
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
       const accountStatusCard = document.getElementById('accountStatusCard');
+      const signedInDeviceList = document.getElementById('signedInDeviceList');
       const profileCard = document.getElementById('profileCard');
       const profileForm = document.getElementById('profileForm');
       const profileUsername = document.getElementById('profileUsername');
@@ -1531,6 +1552,99 @@
         showCookiePreferences({ essential: true, functional: true, analytics: true, marketing: true });
       });
 
+      function describeSignedInDevice(userAgent) {
+        const ua = typeof userAgent === 'string' ? userAgent : '';
+        let browser = 'Browser';
+        if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+        else if (/OPR\//i.test(ua)) browser = 'Opera';
+        else if (/SamsungBrowser\//i.test(ua)) browser = 'Samsung Internet';
+        else if (/CriOS\//i.test(ua)) browser = 'Chrome';
+        else if (/FxiOS\//i.test(ua)) browser = 'Firefox';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+        else if (/Chrome\//i.test(ua)) browser = 'Chrome';
+        else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+        let platform = 'Device details unavailable';
+        if (/iPhone/i.test(ua)) platform = 'iPhone';
+        else if (/iPad/i.test(ua)) platform = 'iPad';
+        else if (/Android/i.test(ua)) platform = 'Android';
+        else if (/Windows/i.test(ua)) platform = 'Windows';
+        else if (/Macintosh|Mac OS X/i.test(ua)) platform = 'macOS';
+        else if (/Linux/i.test(ua)) platform = 'Linux';
+        return ua ? `${browser} · ${platform}` : platform;
+      }
+
+      function formatSessionDate(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
+        return `Signed in ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
+      }
+
+      async function loadSignedInDevices() {
+        signedInDeviceList.replaceChildren();
+        const loading = document.createElement('p');
+        loading.className = 'signed-in-devices-message';
+        loading.textContent = 'Loading signed-in devices…';
+        signedInDeviceList.append(loading);
+        try {
+          const response = await fetch(`${API_BASE}/api/account/sessions`, {
+            method: 'GET', credentials: 'include', cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || !Array.isArray(result.sessions)) {
+            throw new Error(result.message || 'Unable to load signed-in devices.');
+          }
+          if (!result.sessions.length) {
+            const empty = document.createElement('p');
+            empty.className = 'signed-in-devices-message';
+            empty.textContent = 'No active sign-in sessions were found.';
+            signedInDeviceList.replaceChildren(empty);
+            return;
+          }
+
+          const rows = result.sessions.map(session => {
+            const row = document.createElement('div');
+            row.className = 'signed-in-device-row';
+            row.setAttribute('role', 'listitem');
+            const icon = document.createElement('span');
+            icon.className = 'signed-in-device-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>';
+            const copy = document.createElement('span');
+            copy.className = 'signed-in-device-copy';
+            const title = document.createElement('strong');
+            title.textContent = describeSignedInDevice(session.userAgent);
+            const date = document.createElement('span');
+            date.textContent = formatSessionDate(session.createdAt);
+            copy.append(title, date);
+            row.append(icon, copy);
+            if (session.isCurrent) {
+              const current = document.createElement('span');
+              current.className = 'signed-in-device-current';
+              current.textContent = 'This device';
+              row.append(current);
+            }
+            return row;
+          });
+          signedInDeviceList.replaceChildren(...rows);
+        } catch (error) {
+          const message = document.createElement('p');
+          message.className = 'signed-in-devices-message';
+          message.textContent = error.message || 'Unable to load signed-in devices.';
+          const retry = document.createElement('button');
+          retry.className = 'signed-in-devices-retry';
+          retry.type = 'button';
+          retry.textContent = 'Try again';
+          retry.addEventListener('click', loadSignedInDevices, { once: true });
+          signedInDeviceList.replaceChildren(message, retry);
+        }
+      }
+
       async function loadAccount() {
         const handoffCode = takeHandoffCode();
         try {
@@ -1580,6 +1694,7 @@
           profileCard.hidden = false;
           accountActions.hidden = false;
           accountSettings.hidden = false;
+          loadSignedInDevices();
         } catch (error) {
           authStatus.textContent = error.message || 'We could not verify your account. Please try again later.';
           authStatus.hidden = false;
