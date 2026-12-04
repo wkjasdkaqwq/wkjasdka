@@ -84,7 +84,7 @@
       background: var(--surface);
       box-shadow: var(--shadow);
     }
-    .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); }
+    .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); padding: 20px; }
     .settings-shell.is-security-subpage .settings-nav { display: none; }
     .security-subpage-header { grid-column: 1 / -1; text-align: left; }
     .security-subpage-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: left; }
@@ -250,8 +250,6 @@
     .undo-avatar-name-button:disabled { color: var(--muted); opacity: .62; cursor: default; }
     .account-centre-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .account-centre-card h2 { margin: 0; font-size: 1rem; }
-    .account-sign-in-options-card { padding: 20px; }
-    .account-sign-in-options-card > h2 { line-height: 1; }
     .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
     .account-centre-platform-pill[hidden] { display: none; }
@@ -695,7 +693,7 @@
         </div>
         <p class="signed-in-devices-status" id="signedInDevicesStatus" role="status" aria-live="polite" hidden></p>
       </section>
-      <section class="account-centre-card account-sign-in-options-card" aria-labelledby="accountSignInOptionsTitle">
+      <section class="account-centre-card" aria-labelledby="accountSignInOptionsTitle">
         <h2 id="accountSignInOptionsTitle">Account sign-in options</h2>
         <ul class="account-sign-in-option-list" aria-label="Sign-in methods">
           <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span>Two-step verification</span></a></li>
