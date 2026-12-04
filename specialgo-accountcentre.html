@@ -303,12 +303,18 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 12px 0 2px;
-      border-top: 1px solid var(--line);
+      padding: 0 0 12px;
+      border-bottom: 1px solid var(--line);
       color: var(--muted);
       font-size: .82rem;
     }
     .uid-row strong { color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+    .profile-gender-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .profile-gender-fieldset legend { margin-bottom: 10px; padding: 0; color: var(--text); font-size: .82rem; font-weight: 650; }
+    .profile-gender-options { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; row-gap: 10px; }
+    .profile-gender-option { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; color: var(--text); font-size: .82rem; font-weight: 450; cursor: pointer; }
+    .profile-gender-option input { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; accent-color: var(--accent); }
+    .profile-gender-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .profile-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .profile-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
     .profile-status.is-error { color: #b42318; }
@@ -546,6 +552,14 @@
             <input id="profileNickname" name="nickname" type="text" maxlength="161" autocomplete="nickname" required>
           </label>
           <div class="uid-row"><span>UID</span><strong id="accountUid">—</strong></div>
+          <fieldset class="profile-gender-fieldset">
+            <legend>Gender</legend>
+            <div class="profile-gender-options">
+              <label class="profile-gender-option"><input id="profileGenderMale" type="radio" name="gender" value="male" required><span>Male</span></label>
+              <label class="profile-gender-option"><input id="profileGenderFemale" type="radio" name="gender" value="female" required><span>Female</span></label>
+              <label class="profile-gender-option"><input id="profileGenderPreferNotToSay" type="radio" name="gender" value="prefer-not-to-say" required><span>Prefer not to say</span></label>
+            </div>
+          </fieldset>
           <div class="profile-form-footer">
             <p class="profile-status" id="profileStatus" role="status" aria-live="polite"></p>
             <button class="save-button" id="saveProfileButton" type="submit" disabled>Save changes</button>
@@ -644,6 +658,7 @@
       const profileForm = document.getElementById('profileForm');
       const profileUsername = document.getElementById('profileUsername');
       const profileNickname = document.getElementById('profileNickname');
+      const profileGenderInputs = Array.from(profileForm.querySelectorAll('input[name="gender"]'));
       const profileStatus = document.getElementById('profileStatus');
       const saveProfileButton = document.getElementById('saveProfileButton');
       const accountUid = document.getElementById('accountUid');
@@ -1247,8 +1262,9 @@
       }
 
       function profileHasChanges() {
+        const selectedGender = profileGenderInputs.find(input => input.checked)?.value || '';
         return Boolean(savedProfileValues) &&
-          (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname);
+          (profileUsername.value !== savedProfileValues.username || profileNickname.value !== savedProfileValues.nickname || selectedGender !== savedProfileValues.gender);
       }
 
       function updateProfileSaveButton() {
@@ -1258,7 +1274,12 @@
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
-        savedProfileValues = { username: result.username, nickname: result.nickname };
+        profileGenderInputs.forEach(input => { input.checked = input.value === result.gender; });
+        savedProfileValues = {
+          username: result.username,
+          nickname: result.nickname,
+          gender: profileGenderInputs.find(input => input.checked)?.value || ''
+        };
         const firstName = typeof result.firstName === 'string' ? result.firstName.trim() : '';
         const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
         updateAccountName(firstName, lastName);
@@ -1773,6 +1794,7 @@
       }
 
       profileForm.addEventListener('input', updateProfileSaveButton);
+      profileForm.addEventListener('change', updateProfileSaveButton);
       profileForm.addEventListener('submit', async event => {
         event.preventDefault();
         if (!profileForm.reportValidity() || !profileHasChanges()) return;
@@ -1784,7 +1806,7 @@
           const response = await fetch(`${API_BASE}/api/account/profile`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value }),
+            body: JSON.stringify({ username: profileUsername.value, nickname: profileNickname.value, gender: profileGenderInputs.find(input => input.checked)?.value || '' }),
             credentials: 'include',
             cache: 'no-store'
           });
@@ -1795,7 +1817,7 @@
             return;
           }
           if (!response.ok) throw new Error(result.message || 'Unable to save your profile. Please try again.');
-          if (typeof result.username !== 'string' || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || typeof result.lastName !== 'string') {
+          if (typeof result.username !== 'string' || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || typeof result.lastName !== 'string' || !['male', 'female', 'prefer-not-to-say'].includes(result.gender)) {
             throw new Error('The account service returned an incomplete profile. Please try again.');
           }
           updateProfile(result);
