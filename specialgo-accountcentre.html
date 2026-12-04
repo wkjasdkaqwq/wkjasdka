@@ -187,7 +187,8 @@
     .welcome-card.is-editing .avatar-picker-button { cursor: pointer; }
     .avatar-picker-button:focus-visible, .undo-avatar-name-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .avatar-picker-button:disabled { cursor: default; }
-    .welcome-card.is-editing .avatar-picker-button:not(:disabled):active .avatar { transform: translateY(2px) scale(.98); filter: brightness(50%); }
+    .avatar-picker-button:not(:disabled):active .avatar,
+    .avatar-picker-button:not(:disabled).is-pressed .avatar { transform: translateY(2px) scale(.98); filter: brightness(50%); }
     .avatar-edit-badge { position: absolute; right: -3px; bottom: -3px; z-index: 1; display: grid; width: 21px; height: 21px; place-items: center; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 50%; background: var(--surface); color: var(--accent); }
     .avatar-edit-icon { display: block; width: 11px; height: 11px; background: currentColor; -webkit-mask: url("https://specialgo.net/resource/icon/bootstrap-icons/pencil.svg") center / contain no-repeat; mask: url("https://specialgo.net/resource/icon/bootstrap-icons/pencil.svg") center / contain no-repeat; }
     .welcome-copy { flex: 1 1 auto; min-width: 0; }
@@ -786,7 +787,7 @@
       function updateAvatarNameSaveButton() {
         if (!avatarEditing) {
           editAvatarNameButton.disabled = avatarSaving;
-          avatarPickerButton.disabled = true;
+          avatarPickerButton.disabled = avatarSaving || !savedAccountName;
           undoAvatarNameButton.disabled = true;
           updateNameOrderButtons();
           return;
@@ -1119,6 +1120,20 @@
       undoAvatarNameButton.addEventListener('click', undoAvatarNameEdits);
       firstLastOrderButton.addEventListener('click', () => setSelectedNameOrder('first-last'));
       lastFirstOrderButton.addEventListener('click', () => setSelectedNameOrder('last-first'));
+      const clearAvatarPressedState = () => avatarPickerButton.classList.remove('is-pressed');
+      const setAvatarPressedState = () => {
+        if (!avatarPickerButton.disabled) avatarPickerButton.classList.add('is-pressed');
+      };
+      avatarPickerButton.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.isPrimary === false) return;
+        setAvatarPressedState();
+      });
+      avatarPickerButton.addEventListener('touchstart', setAvatarPressedState, { passive: true });
+      window.addEventListener('pointerup', clearAvatarPressedState, true);
+      window.addEventListener('pointercancel', clearAvatarPressedState, true);
+      window.addEventListener('touchend', clearAvatarPressedState, true);
+      window.addEventListener('touchcancel', clearAvatarPressedState, true);
+      window.addEventListener('blur', clearAvatarPressedState);
       avatarPickerButton.addEventListener('click', () => {
         if (avatarEditing && !avatarSaving) avatarFileInput.click();
       });
