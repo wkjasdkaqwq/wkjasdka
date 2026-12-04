@@ -185,7 +185,9 @@
     .avatar-picker { display: flex; flex: 0 0 auto; align-self: flex-start; align-items: center; }
     .avatar-picker-button { position: relative; display: block; flex: 0 0 54px; width: 54px; height: 54px; overflow: visible; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: default; }
     .welcome-card.is-editing .avatar-picker-button { cursor: pointer; }
-    .avatar-picker-button:focus-visible, .undo-avatar-name-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .avatar-picker-button:focus-visible { outline: none; }
+    .avatar-picker-button:focus-visible .avatar { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .undo-avatar-name-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .avatar-picker-button:disabled { cursor: default; }
     .avatar-picker-button:not(:disabled):active .avatar,
     .avatar-picker-button:not(:disabled).is-pressed .avatar { transform: translateY(2px) scale(.98); filter: brightness(50%); }
@@ -1476,6 +1478,7 @@
         avatarPreviewImage.removeAttribute('src');
         avatarPreviewImage.hidden = true;
         avatarPreviewPlaceholder.hidden = false;
+        if (!avatarPickerButton.disabled) avatarPickerButton.focus({ preventScroll: true });
       });
       avatarPreviewSurface.addEventListener('transitionend', event => {
         if (event.target === avatarPreviewSurface && event.propertyName === 'transform') {
