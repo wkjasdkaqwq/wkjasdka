@@ -249,7 +249,7 @@
     .signed-in-devices-card h2 { margin: 0; font-size: 1rem; }
     .signed-in-devices-card > p { margin: 5px 0 14px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .signed-in-device-list { display: grid; gap: 8px; }
-    .signed-in-device-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
+    .signed-in-device-row { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
     .signed-in-device-brand-icon { flex: 0 0 20px; width: 20px; height: 20px; object-fit: contain; }
     .signed-in-device-copy { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
     .signed-in-device-copy strong { overflow-wrap: anywhere; font-size: .86rem; }
@@ -258,7 +258,19 @@
     .signed-in-browser-icon { flex: 0 0 14px; width: 14px; height: 14px; object-fit: contain; }
     .signed-in-device-date { color: var(--muted); font-size: .50rem; }
     .signed-in-device-current { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .72rem; font-weight: 700; }
-    .signed-in-device-more { flex: 0 0 18px; width: 18px; height: 18px; background: var(--muted); -webkit-mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; }
+    .signed-in-device-more { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: pointer; }
+    .signed-in-device-more::before { width: 18px; height: 18px; background: var(--muted); -webkit-mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; mask: url("https://specialgo.net/resource/icon/bootstrap-icons/three-dots-vertical.svg") center / contain no-repeat; content: ""; }
+    .signed-in-device-more:hover { background: var(--line); }
+    .signed-in-device-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .signed-in-device-menu { position: absolute; z-index: 30; top: 50%; right: 51px; display: grid; width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: translateY(-50%); animation: signed-in-device-menu-in 140ms ease-out both; }
+    .signed-in-device-menu[hidden] { display: none; }
+    .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
+    .signed-in-device-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
+    .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
+    .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
+    html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
+    @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+    @media (prefers-reduced-motion: reduce) { .signed-in-device-menu { animation: none; } }
     .signed-in-devices-message { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
     .signed-in-devices-retry { width: fit-content; margin-top: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .82rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .status-card {
@@ -1608,6 +1620,25 @@
         return `Signed in ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
       }
 
+      function closeSignedInDeviceMenus() {
+        signedInDeviceList.querySelectorAll('.signed-in-device-menu:not([hidden])').forEach(menu => {
+          menu.hidden = true;
+          menu.parentElement.querySelector('.signed-in-device-more')?.setAttribute('aria-expanded', 'false');
+        });
+      }
+
+      document.addEventListener('click', event => {
+        if (!event.target.closest('.signed-in-device-menu, .signed-in-device-more')) closeSignedInDeviceMenus();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const openMenu = signedInDeviceList.querySelector('.signed-in-device-menu:not([hidden])');
+        if (!openMenu) return;
+        const trigger = openMenu.parentElement.querySelector('.signed-in-device-more');
+        closeSignedInDeviceMenus();
+        trigger?.focus();
+      });
+
       async function loadSignedInDevices() {
         signedInDeviceList.replaceChildren();
         const loading = document.createElement('p');
@@ -1694,10 +1725,45 @@
               current.textContent = 'This device';
               row.append(current);
             } else {
-              const more = document.createElement('span');
+              const more = document.createElement('button');
               more.className = 'signed-in-device-more';
-              more.setAttribute('aria-hidden', 'true');
-              row.append(more);
+              more.type = 'button';
+              more.setAttribute('aria-label', '设备选项菜单');
+              more.setAttribute('aria-haspopup', 'menu');
+              more.setAttribute('aria-expanded', 'false');
+              const menu = document.createElement('div');
+              menu.className = 'signed-in-device-menu';
+              menu.setAttribute('role', 'menu');
+              menu.hidden = true;
+              [
+                { label: '注销', icon: 'box-arrow-left.svg' },
+                { label: '重命名', icon: 'input-cursor-text.svg' }
+              ].forEach(option => {
+                const item = document.createElement('button');
+                item.className = 'signed-in-device-menu-item';
+                item.type = 'button';
+                item.setAttribute('role', 'menuitem');
+                const icon = document.createElement('img');
+                icon.className = 'signed-in-device-menu-item-icon';
+                icon.src = `${API_BASE}/resource/icon/bootstrap-icons/${option.icon}`;
+                icon.alt = '';
+                icon.setAttribute('aria-hidden', 'true');
+                const label = document.createElement('span');
+                label.textContent = option.label;
+                item.append(icon, label);
+                item.addEventListener('click', closeSignedInDeviceMenus);
+                menu.append(item);
+              });
+              more.addEventListener('click', () => {
+                const shouldOpen = menu.hidden;
+                closeSignedInDeviceMenus();
+                if (shouldOpen) {
+                  menu.hidden = false;
+                  more.setAttribute('aria-expanded', 'true');
+                  menu.querySelector('.signed-in-device-menu-item')?.focus();
+                }
+              });
+              row.append(more, menu);
             }
             return row;
           });
