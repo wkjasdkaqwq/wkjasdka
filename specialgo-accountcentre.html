@@ -244,6 +244,7 @@
     .account-centre-card h2 { margin: 0; font-size: 1rem; }
     .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
+    .account-centre-platform-pill[hidden] { display: none; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -596,7 +597,7 @@
       <section class="account-centre-card" aria-labelledby="accountCentreCardTitle">
         <h2 id="accountCentreCardTitle">Account centre</h2>
         <div class="account-centre-platform-list" role="list" aria-label="Connected platforms">
-          <div class="account-centre-platform-pill" role="listitem">Community</div>
+          <div class="account-centre-platform-pill" id="accountCentreCommunityPill" role="listitem" hidden>Community</div>
         </div>
       </section>
       <div class="status-card" id="accountStatusCard" hidden>
@@ -1394,6 +1395,10 @@
         const lastName = typeof result.lastName === 'string' ? result.lastName.trim() : '';
         updateAccountName(firstName, lastName);
         accountUid.textContent = result.uid || '—';
+        const communityPlatformPill = document.getElementById('accountCentreCommunityPill');
+        if (communityPlatformPill && typeof result.communityLinked === 'boolean') {
+          communityPlatformPill.hidden = !result.communityLinked;
+        }
         if (Object.prototype.hasOwnProperty.call(result, 'avatarUrl')) {
           savedAvatarUrl = typeof result.avatarUrl === 'string' ? result.avatarUrl : null;
           clearAvatarPreview();

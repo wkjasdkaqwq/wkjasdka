@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
-  <title>Community sign-in — W.K.Jasdka</title>
+  <title>Community — W.K.Jasdka</title>
   <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
   <script>
     (function () {
@@ -29,6 +29,9 @@
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07121C' : '#ffffff');
       };
       applyTheme();
+      systemTheme?.addEventListener?.('change', () => {
+        if (savedTheme() === 'system') applyTheme();
+      });
     })();
   </script>
   <style>
@@ -36,6 +39,7 @@
     :root.dark-mode { color-scheme: dark; }
     :root.light-mode { color-scheme: light; }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { min-height: 100%; margin: 0; background: #ffffff; }
     html.dark-mode, html.dark-mode body { background: #07121C; }
     body { color: #263238; }
@@ -44,53 +48,281 @@
     .community-session-loader.is-fading { opacity: 0; }
     .loading-progress { width: 100%; height: 8px; overflow: hidden; }
     .loading-progress-fill { width: 0%; min-width: 4px; height: 8px; border-radius: 4px; background: #ff8000; transition: width .15s linear; }
+    .community-message-panel { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; overflow: auto; padding: 24px; background: #f5f7f9; }
+    html.dark-mode .community-message-panel { background: #07121C; }
+    .community-message-card { width: min(100%, 500px); padding: clamp(24px, 6vw, 40px); border: 1px solid #dce2e7; border-radius: 24px; background: #ffffff; box-shadow: 0 18px 60px rgba(20, 32, 42, .09); }
+    html.dark-mode .community-message-card { border-color: #263846; background: #101d27; box-shadow: 0 18px 60px rgba(0, 0, 0, .24); }
+    .community-eyebrow { margin: 0 0 12px; color: #ef7700; font-size: .75rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .community-message-card h1 { margin: 0; color: inherit; font-size: clamp(1.55rem, 6vw, 2rem); line-height: 1.2; }
+    .community-message-copy { margin: 14px 0 0; color: #5b6872; font-size: .95rem; line-height: 1.65; }
+    html.dark-mode .community-message-copy { color: #aab8c2; }
+    .community-identity { display: grid; gap: 7px; margin-top: 22px; padding: 14px 16px; border: 1px solid #e2e7eb; border-radius: 14px; background: #f8fafb; }
+    html.dark-mode .community-identity { border-color: #2a3b48; background: #0b1720; }
+    .community-identity-label { color: #697681; font-size: .78rem; font-weight: 650; }
+    html.dark-mode .community-identity-label { color: #9eabb5; }
+    .community-identity-value { overflow-wrap: anywhere; color: inherit; font-size: 1rem; font-weight: 700; }
+    .community-primary-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 24px; padding: 0 18px; border: 0; border-radius: 999px; background: #ff8000; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer; transition: transform .16s ease, filter .16s ease, opacity .16s ease; }
+    .community-primary-button:hover:not(:disabled) { filter: brightness(1.04); }
+    .community-primary-button:active:not(:disabled) { transform: translateY(1px) scale(.99); filter: brightness(.94); }
+    .community-primary-button:disabled { opacity: .62; cursor: wait; }
+    .community-registration-status { min-height: 1.4em; margin: 12px 0 0; color: #68747d; font-size: .84rem; line-height: 1.5; }
+    .community-registration-status.is-error { color: #c63f31; }
+    html.dark-mode .community-registration-status { color: #aab8c2; }
+    html.dark-mode .community-registration-status.is-error { color: #ff9387; }
+    @media (max-width: 480px) {
+      .community-message-panel { padding: 16px; }
+      .community-message-card { border-radius: 20px; }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .community-session-loader { transition: none; }
-      .loading-progress-fill { transition: none; }
+      .community-session-loader, .loading-progress-fill, .community-primary-button { transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="community-session-loader">
+  <div class="community-session-loader" id="communitySessionLoader">
     <div class="loading-progress" id="sessionProgress" role="progressbar" aria-label="Community session verification" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="loading-progress-fill" id="sessionProgressFill"></div>
     </div>
   </div>
+
+  <main class="community-message-panel" id="communityRegistrationPanel" hidden>
+    <section class="community-message-card" aria-labelledby="communityRegistrationTitle">
+      <p class="community-eyebrow" data-i18n="brand">SpecialGo Community</p>
+      <h1 id="communityRegistrationTitle" tabindex="-1" data-i18n="registerTitle">Register for Community</h1>
+      <p class="community-message-copy" data-i18n="continueText">Continue with the SpecialGo account you are currently signed in to.</p>
+      <div class="community-identity">
+        <span class="community-identity-label" data-i18n="identityLabel">Your identity</span>
+        <strong class="community-identity-value" id="communityIdentity" dir="auto"></strong>
+      </div>
+      <p class="community-message-copy" data-i18n="confirmationText">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
+      <button class="community-primary-button" id="communityRegisterButton" type="button" data-i18n="confirmButton">Confirm and continue</button>
+      <p class="community-registration-status" id="communityRegistrationStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <main class="community-message-panel" id="communityErrorPanel" hidden>
+    <section class="community-message-card" aria-labelledby="communityErrorTitle">
+      <p class="community-eyebrow" data-i18n="brand">SpecialGo Community</p>
+      <h1 id="communityErrorTitle" data-i18n="unavailableTitle">Community is temporarily unavailable</h1>
+      <p class="community-message-copy" id="communityErrorMessage" data-i18n="unavailableBody">Please try again in a moment.</p>
+      <button class="community-primary-button" id="communityRetryButton" type="button" data-i18n="retryButton">Try again</button>
+    </section>
+  </main>
+
   <script>
     (function () {
+      const sessionUrl = '/community-api/session';
       const pageUrl = '/community-api/community-page';
+      const registerUrl = '/community-api/register';
       const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
+      const loaderShell = document.getElementById('communitySessionLoader');
+      const progress = document.getElementById('sessionProgress');
+      const fill = document.getElementById('sessionProgressFill');
+      const registrationPanel = document.getElementById('communityRegistrationPanel');
+      const identity = document.getElementById('communityIdentity');
+      const registerButton = document.getElementById('communityRegisterButton');
+      const registrationStatus = document.getElementById('communityRegistrationStatus');
+      const errorPanel = document.getElementById('communityErrorPanel');
+      const errorMessage = document.getElementById('communityErrorMessage');
+      const retryButton = document.getElementById('communityRetryButton');
+      const translations = {
+        en: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Register for Community',
+          continueText: 'Continue with the SpecialGo account you are currently signed in to.', identityLabel: 'Your identity',
+          confirmationText: 'Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.',
+          confirmButton: 'Confirm and continue', connecting: 'Connecting your SpecialGo account to Community…', registering: 'Registering…',
+          unavailableTitle: 'Community is temporarily unavailable', unavailableBody: 'Please try again in a moment.', retryButton: 'Try again',
+          verifyError: 'We could not verify the SpecialGo account for this Community session. Please try again.',
+          registerError: 'Community registration could not be completed. Please try again.'
+        },
+        'zh-CN': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '注册 Community',
+          continueText: '将使用你当前登录的 SpecialGo 账户继续。', identityLabel: '你的身份',
+          confirmationText: '确认后将创建 Community 账户，并与此 SpecialGo 账户关联。完成后，Community 会显示在 Security → Account centre 中。',
+          confirmButton: '确认并继续', connecting: '正在将你的 SpecialGo 账户关联到 Community…', registering: '正在注册…',
+          unavailableTitle: 'Community 暂时无法使用', unavailableBody: '请稍后重试。', retryButton: '重试',
+          verifyError: '无法验证此 Community 会话对应的 SpecialGo 账户，请重试。',
+          registerError: '暂时无法完成 Community 注册，请重试。'
+        },
+        ru: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Регистрация в Community',
+          continueText: 'Продолжить с учетной записью SpecialGo, в которой вы сейчас вошли.', identityLabel: 'Ваш профиль',
+          confirmationText: 'Подтвердите создание аккаунта Community и его связь с этой учетной записью SpecialGo. После этого Community появится в Security → Account centre.',
+          confirmButton: 'Подтвердить и продолжить', connecting: 'Связываем учетную запись SpecialGo с Community…', registering: 'Регистрация…',
+          unavailableTitle: 'Community временно недоступна', unavailableBody: 'Повторите попытку позже.', retryButton: 'Повторить',
+          verifyError: 'Не удалось проверить учетную запись SpecialGo для этой сессии Community. Повторите попытку.',
+          registerError: 'Не удалось завершить регистрацию в Community. Повторите попытку.'
+        },
+        de: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Für Community registrieren',
+          continueText: 'Fahre mit dem SpecialGo-Konto fort, bei dem du gerade angemeldet bist.', identityLabel: 'Deine Identität',
+          confirmationText: 'Bestätige, um dein Community-Konto zu erstellen und mit diesem SpecialGo-Konto zu verknüpfen. Danach wird Community unter Security → Account centre angezeigt.',
+          confirmButton: 'Bestätigen und fortfahren', connecting: 'SpecialGo-Konto wird mit Community verknüpft…', registering: 'Registrierung läuft…',
+          unavailableTitle: 'Community ist vorübergehend nicht verfügbar', unavailableBody: 'Bitte versuche es gleich noch einmal.', retryButton: 'Erneut versuchen',
+          verifyError: 'Das SpecialGo-Konto für diese Community-Sitzung konnte nicht bestätigt werden. Bitte versuche es erneut.',
+          registerError: 'Die Community-Registrierung konnte nicht abgeschlossen werden. Bitte versuche es erneut.'
+        },
+        fr: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'S’inscrire à Community',
+          continueText: 'Continuez avec le compte SpecialGo actuellement connecté.', identityLabel: 'Votre identité',
+          confirmationText: 'Confirmez pour créer votre compte Community et le lier à ce compte SpecialGo. Community apparaîtra ensuite dans Security → Account centre.',
+          confirmButton: 'Confirmer et continuer', connecting: 'Association de votre compte SpecialGo à Community…', registering: 'Inscription en cours…',
+          unavailableTitle: 'Community est temporairement indisponible', unavailableBody: 'Veuillez réessayer dans un instant.', retryButton: 'Réessayer',
+          verifyError: 'Impossible de vérifier le compte SpecialGo associé à cette session Community. Veuillez réessayer.',
+          registerError: 'L’inscription à Community n’a pas pu aboutir. Veuillez réessayer.'
+        },
+        'zh-HK': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用你目前登入的 SpecialGo 帳戶。', identityLabel: '你的身分',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
+        },
+        'zh-TW': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用目前登入的 SpecialGo 帳戶。', identityLabel: '你的身分',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示在 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段對應的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時無法完成 Community 註冊，請重試。'
+        },
+        'zh-MO': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用你目前登入的 SpecialGo 帳戶。', identityLabel: '你的身份',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
+        }
+      };
+      const supportedLocales = Object.keys(translations);
+      function normalizeLocale(value) {
+        if (supportedLocales.includes(value)) return value;
+        const normalized = String(value || '').toLowerCase();
+        if (normalized.startsWith('zh')) {
+          if (normalized.includes('hk')) return 'zh-HK';
+          if (normalized.includes('mo')) return 'zh-MO';
+          if (normalized.includes('tw') || normalized.includes('hant')) return 'zh-TW';
+          return 'zh-CN';
+        }
+        const language = normalized.split('-')[0];
+        return supportedLocales.includes(language) ? language : null;
+      }
+      function resolveLocale() {
+        try {
+          for (const value of [localStorage.getItem('wkjasdka-language'), sessionStorage.getItem('wkjasdka-language-session')]) {
+            const locale = normalizeLocale(value);
+            if (locale) return locale;
+          }
+        } catch (_) {}
+        for (const value of [...(navigator.languages || []), navigator.language]) {
+          const locale = normalizeLocale(value);
+          if (locale) return locale;
+        }
+        return 'en';
+      }
+      const locale = resolveLocale();
+      const copy = translations[locale] || translations.en;
+      document.documentElement.lang = locale === 'en' ? 'en-GB' : locale;
+      document.title = copy.title;
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        const key = element.dataset.i18n;
+        if (typeof copy[key] === 'string') element.textContent = copy[key];
+      });
+      let authProgress = 0;
+      let authProgressTimer = 0;
+      let registrationInProgress = false;
 
       function redirectToSso() {
         window.location.replace(ssoStartUrl.href);
       }
 
-      const progress = document.getElementById('sessionProgress');
-      const fill = document.getElementById('sessionProgressFill');
-      let authProgress = 0;
-      const authProgressTimer = window.setInterval(() => {
-        authProgress = Math.min(4.5, authProgress + 0.6);
-        fill.style.width = `${authProgress}%`;
-        progress.setAttribute('aria-valuenow', String(Math.floor(authProgress)));
-      }, 120);
+      function setProgress(value) {
+        fill.style.width = `${value}%`;
+        progress.setAttribute('aria-valuenow', String(Math.floor(value)));
+      }
 
-      fetch(pageUrl, {
-        method: 'GET',
-        credentials: 'include',
-        cache: 'no-store'
-      }).then(async response => {
+      function startAuthProgress() {
+        window.clearInterval(authProgressTimer);
+        authProgress = 0;
+        setProgress(0);
+        authProgressTimer = window.setInterval(() => {
+          authProgress = Math.min(4.5, authProgress + 0.6);
+          setProgress(authProgress);
+        }, 120);
+      }
+
+      function stopAuthProgress() {
+        window.clearInterval(authProgressTimer);
+        authProgressTimer = 0;
+      }
+
+      function fadeLoader() {
+        stopAuthProgress();
+        loaderShell.classList.add('is-fading');
+      }
+
+      function showRegistration(username) {
+        if (typeof username !== 'string' || !username.trim()) {
+          showError(copy.verifyError);
+          return;
+        }
+        errorPanel.hidden = true;
+        registrationPanel.hidden = false;
+        identity.textContent = `<specialgo @${username}>`;
+        registrationStatus.textContent = '';
+        registrationStatus.className = 'community-registration-status';
+        registerButton.disabled = false;
+        registerButton.textContent = copy.confirmButton;
+        fadeLoader();
+        document.getElementById('communityRegistrationTitle').focus({ preventScroll: true });
+      }
+
+      function showError(message) {
+        registrationPanel.hidden = true;
+        errorPanel.hidden = false;
+        errorMessage.textContent = message;
+        fadeLoader();
+      }
+
+      async function parseJson(response) {
+        return response.json().catch(() => ({}));
+      }
+
+      async function loadProtectedCommunityPage() {
+        loaderShell.classList.remove('is-fading');
+        setProgress(5);
+        const response = await fetch(pageUrl, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
+        });
         if (response.status === 401) {
           redirectToSso();
           return;
         }
-        if (!response.ok) throw new Error('The server did not authorize this session.');
+        if (response.status === 403) {
+          const result = await parseJson(response);
+          if (result.registrationRequired === true) {
+            showRegistration(result.username);
+            return;
+          }
+          throw new Error(result.message || 'The server did not authorize this session.');
+        }
+        if (!response.ok) {
+          const result = await parseJson(response);
+          throw new Error(result.message || 'The server did not authorize this session.');
+        }
         const html = await response.text();
         if (!html.includes('<html') || !html.includes('id="mainContent"')) {
-          throw new Error('The protected community page response was invalid.');
+          throw new Error('The protected Community page response was invalid.');
         }
-        window.clearInterval(authProgressTimer);
-        fill.style.width = '5%';
-        progress.setAttribute('aria-valuenow', '5');
+        stopAuthProgress();
+        setProgress(5);
 
         const protectedDocument = new DOMParser().parseFromString(html, 'text/html');
         const baseTarget = document.createElement('base');
@@ -102,7 +334,6 @@
         communityFrame.setAttribute('aria-label', 'Community');
         communityFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1;visibility:hidden;background:transparent';
 
-        const loaderShell = progress.parentElement;
         let transferComplete = false;
         let progressMonitor = 0;
         let fallbackTimer = 0;
@@ -114,7 +345,6 @@
           window.clearTimeout(fallbackTimer);
           communityFrame.style.visibility = 'visible';
           loaderShell.classList.add('is-fading');
-          window.setTimeout(() => loaderShell.remove(), 350);
         }
 
         function syncProtectedProgress() {
@@ -145,10 +375,81 @@
         progressMonitor = window.setInterval(syncProtectedProgress, 60);
         fallbackTimer = window.setTimeout(finishTransfer, 30000);
         syncProtectedProgress();
-      }).catch(() => {
-        window.clearInterval(authProgressTimer);
-        redirectToSso();
+      }
+
+      async function checkCommunityState() {
+        startAuthProgress();
+        errorPanel.hidden = true;
+        try {
+          const response = await fetch(sessionUrl, {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.status === 401) {
+            redirectToSso();
+            return;
+          }
+          if (!response.ok) {
+            const result = await parseJson(response);
+            throw new Error(copy.unavailableBody);
+          }
+          const session = await parseJson(response);
+          if (!session.success || typeof session.expiresAt !== 'string') {
+            redirectToSso();
+            return;
+          }
+          if (session.communityRegistered !== true) {
+            showRegistration(session.username);
+            return;
+          }
+          registrationPanel.hidden = true;
+          await loadProtectedCommunityPage();
+        } catch (error) {
+          showError(error instanceof Error ? error.message : 'Please try again in a moment.');
+        }
+      }
+
+      registerButton.addEventListener('click', async () => {
+        if (registrationInProgress) return;
+        registrationInProgress = true;
+        registerButton.disabled = true;
+        registerButton.textContent = copy.registering;
+        registrationStatus.textContent = copy.connecting;
+        registrationStatus.className = 'community-registration-status';
+        loaderShell.classList.remove('is-fading');
+        setProgress(5);
+        try {
+          const response = await fetch(registerUrl, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true })
+          });
+          if (response.status === 401) {
+            redirectToSso();
+            return;
+          }
+          const result = await parseJson(response);
+          if (!response.ok || result.success !== true || result.communityRegistered !== true) {
+            throw new Error(copy.registerError);
+          }
+          registrationPanel.hidden = true;
+          await loadProtectedCommunityPage();
+        } catch (error) {
+          registrationStatus.textContent = copy.registerError;
+          registrationStatus.className = 'community-registration-status is-error';
+          registerButton.disabled = false;
+          registerButton.textContent = copy.confirmButton;
+          loaderShell.classList.add('is-fading');
+        } finally {
+          registrationInProgress = false;
+        }
       });
+
+      retryButton.addEventListener('click', checkCommunityState);
+      void checkCommunityState();
     })();
   </script>
 </body>

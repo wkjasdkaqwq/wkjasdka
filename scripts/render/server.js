@@ -354,7 +354,11 @@ async function requireCommunitySession(req, res, next) {
     try {
         await ensureDatabaseInitialized();
         const result = await pool.query(
-            `SELECT u.username, community.expires_at, community.token_hash
+            `SELECT u.username, community.expires_at, community.token_hash,
+                    EXISTS (
+                        SELECT 1 FROM community_account_links links
+                        WHERE links.username = u.username
+                    ) AS community_registered
              FROM community_sessions community
              JOIN login_users u ON u.username = community.username
              JOIN login_sessions source ON source.token_hash = community.source_session_hash
@@ -374,6 +378,20 @@ async function requireCommunitySession(req, res, next) {
         console.error("Community session validation failed:", error.message);
         return res.status(503).json({ success: false, message: "Community authentication is temporarily unavailable." });
     }
+}
+
+async function requireRegisteredCommunitySession(req, res, next) {
+    return requireCommunitySession(req, res, () => {
+        if (req.communitySession.community_registered !== true) {
+            return res.status(403).json({
+                success: false,
+                registrationRequired: true,
+                username: req.communitySession.username,
+                message: "Complete your Community registration to continue."
+            });
+        }
+        return next();
+    });
 }
 
 async function initializeDatabase() {
@@ -446,6 +464,46 @@ async function initializeDatabase() {
         CREATE INDEX IF NOT EXISTS community_sessions_expires_at_idx
         ON community_sessions (expires_at)
     `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_account_links (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            link_method TEXT NOT NULL CHECK (link_method IN ('legacy_session', 'explicit_confirmation'))
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS app_migrations (
+            migration_key TEXT PRIMARY KEY,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+
+    const migrationClient = await pool.connect();
+    try {
+        await migrationClient.query("BEGIN");
+        const legacyLinkMigration = await migrationClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('community_account_links_legacy_backfill_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (legacyLinkMigration.rowCount === 1) {
+            await migrationClient.query(
+                `INSERT INTO community_account_links (username, linked_at, link_method)
+                 SELECT community.username, MIN(community.created_at), 'legacy_session'
+                 FROM community_sessions community
+                 GROUP BY community.username
+                 ON CONFLICT (username) DO NOTHING`
+            );
+        }
+        await migrationClient.query("COMMIT");
+    } catch (error) {
+        await migrationClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        migrationClient.release();
+    }
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_profiles (
@@ -813,7 +871,11 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
         const result = await pool.query(
             `SELECT profile.uid, profile.username, profile.nickname, profile.first_name, profile.last_name, profile.gender,
                     to_char(profile.birth_date, 'YYYY-MM-DD') AS birth_date,
-                    to_jsonb(profile)->>'avatar_key' AS avatar_key
+                    to_jsonb(profile)->>'avatar_key' AS avatar_key,
+                    EXISTS (
+                        SELECT 1 FROM community_account_links links
+                        WHERE links.username = profile.username
+                    ) AS community_linked
              FROM account_profiles profile
              WHERE profile.username = $1
              LIMIT 1`,
@@ -832,6 +894,7 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
             lastName: profile.last_name,
             gender: profile.gender,
             birthDate: profile.birth_date,
+            communityLinked: profile.community_linked === true,
             avatarUrl: profile.avatar_key
                 ? await getAvatarReadUrl(profile.avatar_key, profile.uid)
                 : null
@@ -1019,6 +1082,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             );
             await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE community_account_links SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
             updatedUsername = requestedUsername;
         }
@@ -1456,11 +1520,35 @@ app.get("/api/community/session", requireCommunitySession, (req, res) => {
     return res.status(200).json({
         success: true,
         username: req.communitySession.username,
+        communityRegistered: req.communitySession.community_registered === true,
         expiresAt: req.communitySession.expires_at
     });
 });
 
-app.get("/api/community/community-page", requireCommunitySession, async (req, res) => {
+app.post("/api/community/register", requireCommunitySession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (req.body?.confirm !== true) {
+        return res.status(400).json({ success: false, message: "Confirm the SpecialGo account to register for Community." });
+    }
+    try {
+        await pool.query(
+            `INSERT INTO community_account_links (username, link_method)
+             VALUES ($1, 'explicit_confirmation')
+             ON CONFLICT (username) DO NOTHING`,
+            [req.communitySession.username]
+        );
+        return res.status(200).json({
+            success: true,
+            username: req.communitySession.username,
+            communityRegistered: true
+        });
+    } catch (error) {
+        console.error("Community registration failed:", error.message);
+        return res.status(503).json({ success: false, message: "Community registration is temporarily unavailable. Please try again." });
+    }
+});
+
+app.get("/api/community/community-page", requireRegisteredCommunitySession, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
         const pagePath = path.resolve(__dirname, "_protected/community.html");
@@ -1472,7 +1560,7 @@ app.get("/api/community/community-page", requireCommunitySession, async (req, re
     }
 });
 
-app.get("/api/community-page", requireSession, async (req, res) => {
+app.get("/api/community-page", requireRegisteredCommunitySession, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
         const pagePath = path.resolve(__dirname, "_protected/community.html");
