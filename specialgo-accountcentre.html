@@ -278,8 +278,8 @@
     .signed-in-devices-card > .signed-in-devices-status { margin: 10px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .signed-in-devices-status.is-error, .signed-in-device-rename-error { color: #b42318; }
     html.dark-mode .signed-in-devices-status.is-error, html.dark-mode .signed-in-device-rename-error { color: #ff9384; }
-    .signed-in-device-rename-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
-    .signed-in-device-rename-dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); }
+    .signed-in-device-rename-dialog, .signed-in-device-signout-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
+    .signed-in-device-rename-dialog::backdrop, .signed-in-device-signout-dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); }
     .signed-in-device-rename-form { display: grid; gap: 12px; margin: 0; }
     .signed-in-device-rename-form h2 { margin: 0 0 3px; font-size: 1rem; }
     .signed-in-device-rename-form label { color: var(--muted); font-size: .82rem; font-weight: 650; }
@@ -288,6 +288,11 @@
     .signed-in-device-rename-error { margin: 0; font-size: .8rem; }
     .signed-in-device-rename-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
     .signed-in-device-rename-actions .save-button, .signed-in-device-rename-actions .secondary-button { min-height: 40px; }
+    .signed-in-device-signout-content { display: grid; gap: 12px; margin: 0; }
+    .signed-in-device-signout-content h2 { margin: 0 0 3px; font-size: 1rem; }
+    .signed-in-device-signout-copy { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .signed-in-device-signout-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
+    .signed-in-device-signout-actions .save-button, .signed-in-device-signout-actions .secondary-button { min-height: 40px; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -740,6 +745,16 @@
       </div>
     </form>
   </dialog>
+  <dialog class="signed-in-device-signout-dialog" id="signedInDeviceSignOutDialog" aria-labelledby="signedInDeviceSignOutTitle" aria-describedby="signedInDeviceSignOutCopy">
+    <div class="signed-in-device-signout-content">
+      <h2 id="signedInDeviceSignOutTitle">Sign out this device?</h2>
+      <p class="signed-in-device-signout-copy" id="signedInDeviceSignOutCopy"></p>
+      <div class="signed-in-device-signout-actions">
+        <button class="secondary-button" id="cancelSignedInDeviceSignOut" type="button">Cancel</button>
+        <button class="save-button" id="confirmSignedInDeviceSignOut" type="button">Sign out</button>
+      </div>
+    </div>
+  </dialog>
   <p class="auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
   <script>
     (() => {
@@ -761,7 +776,12 @@
       const signedInDeviceRenameError = document.getElementById('signedInDeviceRenameError');
       const cancelSignedInDeviceRename = document.getElementById('cancelSignedInDeviceRename');
       const saveSignedInDeviceRename = document.getElementById('saveSignedInDeviceRename');
+      const signedInDeviceSignOutDialog = document.getElementById('signedInDeviceSignOutDialog');
+      const signedInDeviceSignOutCopy = document.getElementById('signedInDeviceSignOutCopy');
+      const cancelSignedInDeviceSignOut = document.getElementById('cancelSignedInDeviceSignOut');
+      const confirmSignedInDeviceSignOut = document.getElementById('confirmSignedInDeviceSignOut');
       let pendingSignedInDeviceRename = null;
+      let pendingSignedInDeviceSignOut = null;
       const profileCard = document.getElementById('profileCard');
       const profileForm = document.getElementById('profileForm');
       const profileUsername = document.getElementById('profileUsername');
@@ -1677,6 +1697,25 @@
         document.documentElement.classList.add('account-centre-ready');
       }
 
+      function openSignedInDeviceSignOutConfirm(session, actionButton) {
+        pendingSignedInDeviceSignOut = { session, actionButton };
+        const deviceName = session.deviceName || describeSignedInDevice(session.userAgent);
+        signedInDeviceSignOutCopy.textContent = `Sign out of “${deviceName}”? This device will need to sign in again.`;
+        signedInDeviceSignOutDialog.showModal();
+      }
+
+      signedInDeviceSignOutDialog.addEventListener('close', () => {
+        pendingSignedInDeviceSignOut = null;
+      });
+      cancelSignedInDeviceSignOut.addEventListener('click', () => signedInDeviceSignOutDialog.close());
+      confirmSignedInDeviceSignOut.addEventListener('click', () => {
+        const pending = pendingSignedInDeviceSignOut;
+        if (!pending) return;
+        pendingSignedInDeviceSignOut = null;
+        signedInDeviceSignOutDialog.close();
+        signOutOtherDevice(pending.session, pending.actionButton);
+      });
+
       async function signOutOtherDevice(session, actionButton) {
         closeSignedInDeviceMenus();
         actionButton.disabled = true;
@@ -1693,7 +1732,7 @@
           }
           if (!response.ok) throw new Error(result.message || 'Unable to sign out this device. Please try again.');
           await loadSignedInDevices();
-          showSignedInDevicesStatus('Device signed out. Its session has been revoked.');
+          signedInDevicesStatus.hidden = true;
         } catch (error) {
           showSignedInDevicesStatus(error.message || 'Unable to sign out this device. Please try again.', true);
           actionButton.disabled = false;
@@ -1875,7 +1914,7 @@
                 item.append(icon, label);
                 item.addEventListener('click', () => {
                   closeSignedInDeviceMenus();
-                  if (option.action === 'signout') signOutOtherDevice(session, item);
+                  if (option.action === 'signout') openSignedInDeviceSignOutConfirm(session, item);
                   else openSignedInDeviceRename(session);
                 });
                 menu.append(item);
