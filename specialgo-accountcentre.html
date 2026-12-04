@@ -266,7 +266,6 @@
     .signed-in-device-more:hover, .signed-in-device-more:active { background: var(--line); }
     .signed-in-device-more:focus-visible, .signed-in-device-more.is-dialog-return-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
     .signed-in-device-menu { position: absolute; z-index: 30; top: 50%; right: 51px; display: grid; width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: translateY(-50%); animation: signed-in-device-menu-in 140ms ease-out both; }
-    .signed-in-device-menu.has-info { width: 230px; }
     .signed-in-device-menu.is-closing { pointer-events: none; animation: signed-in-device-menu-out 140ms ease-in both; }
     .signed-in-device-menu[hidden] { display: none; }
     .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
@@ -274,10 +273,31 @@
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
-    .signed-in-device-info-details { display: grid; gap: 8px; margin: 0 2px 3px; padding: 9px 10px; border-radius: 8px; background: var(--field); color: var(--muted); font-size: .7rem; line-height: 1.35; }
-    .signed-in-device-info-details[hidden] { display: none; }
-    .signed-in-device-info-detail { display: grid; gap: 2px; min-width: 0; }
-    .signed-in-device-info-detail strong { color: var(--text); font-size: .68rem; font-weight: 650; }
+    .signed-in-device-rename-dialog, .signed-in-device-signout-dialog, .signed-in-device-info-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
+    .signed-in-device-rename-dialog::backdrop, .signed-in-device-signout-dialog::backdrop, .signed-in-device-info-dialog::backdrop { background: rgba(0, 0, 0, .42); }
+    .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open], .signed-in-device-info-dialog[open] { animation: signed-in-device-dialog-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
+    .signed-in-device-rename-dialog[open].is-closing, .signed-in-device-signout-dialog[open].is-closing, .signed-in-device-info-dialog[open].is-closing { pointer-events: none; animation: signed-in-device-dialog-out 150ms ease-in both; }
+    .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop, .signed-in-device-info-dialog[open]::backdrop { animation: signed-in-device-backdrop-in 180ms ease-out both; }
+    .signed-in-device-rename-dialog[open].is-closing::backdrop, .signed-in-device-signout-dialog[open].is-closing::backdrop, .signed-in-device-info-dialog[open].is-closing::backdrop { animation: signed-in-device-backdrop-out 150ms ease-in both; }
+    @keyframes signed-in-device-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes signed-in-device-dialog-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(6px) scale(.98); } }
+    @keyframes signed-in-device-backdrop-in { from { background: rgba(0, 0, 0, 0); } to { background: rgba(0, 0, 0, .42); } }
+    @keyframes signed-in-device-backdrop-out { from { background: rgba(0, 0, 0, .42); } to { background: rgba(0, 0, 0, 0); } }
+    @media (prefers-reduced-motion: reduce) { .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open], .signed-in-device-info-dialog[open], .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop, .signed-in-device-info-dialog[open]::backdrop { animation: none; } }
+    .signed-in-device-rename-form { display: grid; gap: 12px; margin: 0; }
+    .signed-in-device-rename-form h2 { margin: 0 0 3px; font-size: 1rem; }
+    .signed-in-device-rename-form label { color: var(--muted); font-size: .82rem; font-weight: 650; }
+    .signed-in-device-rename-form input { width: 100%; min-height: 42px; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; outline: none; background: var(--field); color: var(--text); font: inherit; }
+    .signed-in-device-rename-form input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+    .signed-in-device-rename-error { margin: 0; font-size: .8rem; }
+    .signed-in-device-rename-actions, .signed-in-device-signout-actions, .signed-in-device-info-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
+    .signed-in-device-rename-actions .save-button, .signed-in-device-rename-actions .secondary-button, .signed-in-device-signout-actions .save-button, .signed-in-device-signout-actions .secondary-button, .signed-in-device-info-actions .secondary-button { min-height: 40px; }
+    .signed-in-device-signout-content, .signed-in-device-info-content { display: grid; gap: 12px; margin: 0; }
+    .signed-in-device-signout-content h2, .signed-in-device-info-content h2 { margin: 0 0 3px; font-size: 1rem; }
+    .signed-in-device-signout-copy { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .signed-in-device-info-details { display: grid; gap: 10px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--muted); font-size: .82rem; line-height: 1.4; }
+    .signed-in-device-info-detail { display: grid; gap: 3px; min-width: 0; }
+    .signed-in-device-info-detail strong { color: var(--text); font-size: .78rem; font-weight: 650; }
     .signed-in-device-info-detail span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%) scale(.96); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
     @keyframes signed-in-device-menu-out { from { opacity: 1; transform: translate(0, -50%) scale(1); } to { opacity: 0; transform: translate(5px, -50%) scale(.96); } }
@@ -287,30 +307,6 @@
     .signed-in-devices-card > .signed-in-devices-status { margin: 10px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .signed-in-devices-status.is-error, .signed-in-device-rename-error { color: #b42318; }
     html.dark-mode .signed-in-devices-status.is-error, html.dark-mode .signed-in-device-rename-error { color: #ff9384; }
-    .signed-in-device-rename-dialog, .signed-in-device-signout-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
-    .signed-in-device-rename-dialog::backdrop, .signed-in-device-signout-dialog::backdrop { background: rgba(0, 0, 0, .42); }
-    .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open] { animation: signed-in-device-dialog-in 180ms cubic-bezier(.2, .8, .2, 1) both; }
-    .signed-in-device-rename-dialog[open].is-closing, .signed-in-device-signout-dialog[open].is-closing { pointer-events: none; animation: signed-in-device-dialog-out 150ms ease-in both; }
-    .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop { animation: signed-in-device-backdrop-in 180ms ease-out both; }
-    .signed-in-device-rename-dialog[open].is-closing::backdrop, .signed-in-device-signout-dialog[open].is-closing::backdrop { animation: signed-in-device-backdrop-out 150ms ease-in both; }
-    @keyframes signed-in-device-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes signed-in-device-dialog-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(6px) scale(.98); } }
-    @keyframes signed-in-device-backdrop-in { from { background: rgba(0, 0, 0, 0); } to { background: rgba(0, 0, 0, .42); } }
-    @keyframes signed-in-device-backdrop-out { from { background: rgba(0, 0, 0, .42); } to { background: rgba(0, 0, 0, 0); } }
-    @media (prefers-reduced-motion: reduce) { .signed-in-device-rename-dialog[open], .signed-in-device-signout-dialog[open], .signed-in-device-rename-dialog[open]::backdrop, .signed-in-device-signout-dialog[open]::backdrop { animation: none; } }
-    .signed-in-device-rename-form { display: grid; gap: 12px; margin: 0; }
-    .signed-in-device-rename-form h2 { margin: 0 0 3px; font-size: 1rem; }
-    .signed-in-device-rename-form label { color: var(--muted); font-size: .82rem; font-weight: 650; }
-    .signed-in-device-rename-form input { width: 100%; min-height: 42px; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; outline: none; background: var(--field); color: var(--text); font: inherit; }
-    .signed-in-device-rename-form input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
-    .signed-in-device-rename-error { margin: 0; font-size: .8rem; }
-    .signed-in-device-rename-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
-    .signed-in-device-rename-actions .save-button, .signed-in-device-rename-actions .secondary-button { min-height: 40px; }
-    .signed-in-device-signout-content { display: grid; gap: 12px; margin: 0; }
-    .signed-in-device-signout-content h2 { margin: 0 0 3px; font-size: 1rem; }
-    .signed-in-device-signout-copy { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
-    .signed-in-device-signout-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
-    .signed-in-device-signout-actions .save-button, .signed-in-device-signout-actions .secondary-button { min-height: 40px; }
     .status-card {
       display: flex;
       align-items: flex-start;
@@ -751,6 +747,24 @@
       </div>
     </div>
   </dialog>
+  <dialog class="signed-in-device-info-dialog" id="signedInDeviceInfoDialog" aria-labelledby="signedInDeviceInfoTitle" aria-describedby="signedInDeviceInfoDetails">
+    <div class="signed-in-device-info-content">
+      <h2 id="signedInDeviceInfoTitle">Device information</h2>
+      <div class="signed-in-device-info-details" id="signedInDeviceInfoDetails">
+        <div class="signed-in-device-info-detail">
+          <strong>First login</strong>
+          <span id="signedInDeviceFirstLogin">—</span>
+        </div>
+        <div class="signed-in-device-info-detail">
+          <strong>Last login</strong>
+          <span id="signedInDeviceLastLogin">—</span>
+        </div>
+      </div>
+      <div class="signed-in-device-info-actions">
+        <button class="secondary-button" id="closeSignedInDeviceInfo" type="button">Close</button>
+      </div>
+    </div>
+  </dialog>
   <dialog class="signed-in-device-rename-dialog" id="signedInDeviceRenameDialog" aria-labelledby="signedInDeviceRenameTitle">
     <form class="signed-in-device-rename-form" id="signedInDeviceRenameForm">
       <h2 id="signedInDeviceRenameTitle">Rename device</h2>
@@ -794,12 +808,17 @@
       const signedInDeviceRenameError = document.getElementById('signedInDeviceRenameError');
       const cancelSignedInDeviceRename = document.getElementById('cancelSignedInDeviceRename');
       const saveSignedInDeviceRename = document.getElementById('saveSignedInDeviceRename');
+      const signedInDeviceInfoDialog = document.getElementById('signedInDeviceInfoDialog');
+      const signedInDeviceFirstLogin = document.getElementById('signedInDeviceFirstLogin');
+      const signedInDeviceLastLogin = document.getElementById('signedInDeviceLastLogin');
+      const closeSignedInDeviceInfo = document.getElementById('closeSignedInDeviceInfo');
       const signedInDeviceSignOutDialog = document.getElementById('signedInDeviceSignOutDialog');
       const signedInDeviceSignOutCopy = document.getElementById('signedInDeviceSignOutCopy');
       const cancelSignedInDeviceSignOut = document.getElementById('cancelSignedInDeviceSignOut');
       const confirmSignedInDeviceSignOut = document.getElementById('confirmSignedInDeviceSignOut');
       let pendingSignedInDeviceRename = null;
       let pendingSignedInDeviceSignOut = null;
+      let pendingSignedInDeviceInfo = null;
       let accountCentreDeviceDialogScrollLock = null;
       const profileCard = document.getElementById('profileCard');
       const profileForm = document.getElementById('profileForm');
@@ -1762,7 +1781,7 @@
       }
 
       function unlockAccountCentrePageScroll() {
-        if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || !accountCentreDeviceDialogScrollLock) return;
+        if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || signedInDeviceInfoDialog.open || !accountCentreDeviceDialogScrollLock) return;
         const lock = accountCentreDeviceDialogScrollLock;
         accountCentreDeviceDialogScrollLock = null;
         Object.entries(lock.bodyStyles).forEach(([property, value]) => {
@@ -1806,6 +1825,31 @@
         });
         return dialog._closePromise;
       }
+
+      function openSignedInDeviceInfo(session, returnFocusTarget) {
+        pendingSignedInDeviceInfo = { session, returnFocusTarget };
+        signedInDeviceFirstLogin.textContent = formatSessionTimestamp(session.firstLoginAt || session.createdAt);
+        signedInDeviceLastLogin.textContent = formatSessionTimestamp(session.lastLoginAt || session.createdAt);
+        lockAccountCentrePageScroll();
+        signedInDeviceInfoDialog.showModal();
+        try { closeSignedInDeviceInfo.focus({ preventScroll: true }); }
+        catch (_) { closeSignedInDeviceInfo.focus(); }
+      }
+
+      signedInDeviceInfoDialog.addEventListener('close', () => {
+        const pending = pendingSignedInDeviceInfo;
+        pendingSignedInDeviceInfo = null;
+        unlockAccountCentrePageScroll();
+        focusSignedInDeviceMenuButton(pending?.session.id, pending?.returnFocusTarget);
+      });
+      signedInDeviceInfoDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeSignedInDeviceDialog(signedInDeviceInfoDialog);
+      });
+      signedInDeviceInfoDialog.addEventListener('click', event => {
+        if (event.target === signedInDeviceInfoDialog) closeSignedInDeviceDialog(signedInDeviceInfoDialog);
+      });
+      closeSignedInDeviceInfo.addEventListener('click', () => closeSignedInDeviceDialog(signedInDeviceInfoDialog));
 
       function openSignedInDeviceSignOutConfirm(session, actionButton, returnFocusTarget) {
         pendingSignedInDeviceSignOut = { session, actionButton, returnFocusTarget };
@@ -2060,7 +2104,6 @@
               infoItem.className = 'signed-in-device-menu-item';
               infoItem.type = 'button';
               infoItem.setAttribute('role', 'menuitem');
-              infoItem.setAttribute('aria-expanded', 'false');
               const infoIcon = document.createElement('img');
               infoIcon.className = 'signed-in-device-menu-item-icon';
               infoIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/info.svg`;
@@ -2069,31 +2112,11 @@
               const infoLabel = document.createElement('span');
               infoLabel.textContent = 'Info';
               infoItem.append(infoIcon, infoLabel);
-              const infoDetails = document.createElement('div');
-              infoDetails.className = 'signed-in-device-info-details';
-              infoDetails.setAttribute('role', 'group');
-              infoDetails.setAttribute('aria-label', 'Device sign-in times');
-              infoDetails.hidden = true;
-              [
-                { label: 'First login', value: session.firstLoginAt || session.createdAt },
-                { label: 'Last login', value: session.lastLoginAt || session.createdAt }
-              ].forEach(detail => {
-                const entry = document.createElement('div');
-                entry.className = 'signed-in-device-info-detail';
-                const name = document.createElement('strong');
-                name.textContent = detail.label;
-                const value = document.createElement('span');
-                value.textContent = formatSessionTimestamp(detail.value);
-                entry.append(name, value);
-                infoDetails.append(entry);
-              });
               infoItem.addEventListener('click', () => {
-                const expanded = infoDetails.hidden;
-                infoDetails.hidden = !expanded;
-                infoItem.setAttribute('aria-expanded', String(expanded));
-                menu.classList.toggle('has-info', expanded);
+                closeSignedInDeviceMenus();
+                openSignedInDeviceInfo(session, more);
               });
-              menu.append(infoItem, infoDetails);
+              menu.append(infoItem);
               [
                 { action: 'signout', label: 'Sign out', icon: 'box-arrow-left.svg' },
                 { action: 'rename', label: 'Rename', icon: 'input-cursor-text.svg' }
