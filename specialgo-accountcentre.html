@@ -88,10 +88,16 @@
     }
     .settings-shell.is-security-subpage { grid-template-columns: 224px minmax(0, 1fr); padding: clamp(22px, 3vw, 36px); }
     .settings-shell.is-security-subpage .settings-nav { display: none; }
-    .security-subpage-header { grid-column: 1; grid-row: 1; align-self: stretch; padding: 4px 22px 4px 18px; border-right: 1px solid var(--line); text-align: left; }
+    .security-subpage-header { display: flex; align-items: flex-start; gap: 8px; grid-column: 1; grid-row: 1; align-self: stretch; padding: 4px 22px 4px 18px; border-right: 1px solid var(--line); text-align: left; }
+    .security-subpage-title { white-space: nowrap; }
+    .security-subpage-back { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+    .security-subpage-back img { display: block; width: 20px; height: 20px; object-fit: contain; }
+    .security-subpage-back:hover { background: var(--field); }
+    .security-subpage-back:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    html.dark-mode .security-subpage-back img { filter: brightness(0) invert(1); }
     .security-subpage-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: left; }
     .security-subpage-panel { grid-column: 2; grid-row: 1; }
-    .settings-shell.is-security-subpage .security-subpage-header { display: block; }
+    .settings-shell.is-security-subpage .security-subpage-header { display: flex; }
     .settings-nav {
       display: flex;
       flex-direction: column;
@@ -572,7 +578,7 @@
       .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; scroll-margin-inline: 16px; }
       .settings-panel { min-height: 0; overflow: visible; }
       .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; gap: 14px; height: auto; min-height: calc(100dvh - 24px); padding: 8px 16px 16px; }
-      .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; margin: 8px -16px 0; padding: 0 16px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; margin: 8px -20px 0; padding: 0 20px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
       .settings-shell.is-security-subpage .security-subpage-panel { grid-column: 1; grid-row: 2; }
       .account-actions { padding-top: 12px; }
       .privacy-actions { flex-direction: column; }
@@ -582,7 +588,7 @@
       body { padding: 8px; }
       .settings-shell { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
       .settings-shell.is-security-subpage { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
-      .settings-shell.is-security-subpage .security-subpage-header { margin-inline: -12px; padding-inline: 16px; }
+      .settings-shell.is-security-subpage .security-subpage-header { margin-inline: -16px; padding-inline: 20px; }
       .settings-nav { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
       .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; scroll-margin-inline: 12px; }
       .welcome-card { gap: 12px; padding: 16px; }
@@ -605,6 +611,7 @@
       <button class="setting-tab" id="tab-privacy" type="button" role="tab" aria-controls="panel-privacy" aria-selected="false" tabindex="-1">Privacy</button>
     </nav>
     <header class="security-subpage-header" id="securitySubpageHeader" hidden>
+      <button class="security-subpage-back" id="securitySubpageBack" type="button" aria-label="Back to Security" title="Back to Security"><img src="https://specialgo.net/resource/icon/bootstrap-icons/arrow-left.svg" alt=""></button>
       <h1 class="security-subpage-title" id="securitySubpageTitle" tabindex="-1"></h1>
     </header>
     <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden></section>
@@ -869,6 +876,7 @@
       const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
       const securitySubpageHeader = document.getElementById('securitySubpageHeader');
       const securitySubpageTitle = document.getElementById('securitySubpageTitle');
+      const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const securityReauthDialog = document.getElementById('securityReauthDialog');
       const securityReauthForm = document.getElementById('securityReauthForm');
@@ -1176,6 +1184,7 @@
           openSecurityReauth(route);
         });
       });
+      securitySubpageBack.addEventListener('click', () => window.history.back());
 
       securityReauthForm.addEventListener('submit', verifySecurityPassword);
       cancelSecurityReauth.addEventListener('click', closeSecurityReauth);
