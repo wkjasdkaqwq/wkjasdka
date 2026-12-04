@@ -1617,7 +1617,12 @@
       function formatSessionDate(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
-        return `Signed in ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)}`;
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(date);
+        const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+        return `Signed in ${values.year}.${values.month}.${values.day} ${values.hour}:${values.minute}`;
       }
 
       function closeSignedInDeviceMenus() {
