@@ -1815,6 +1815,9 @@
         event.preventDefault();
         closeSignedInDeviceDialog(signedInDeviceSignOutDialog);
       });
+      signedInDeviceSignOutDialog.addEventListener('click', event => {
+        if (event.target === signedInDeviceSignOutDialog) closeSignedInDeviceDialog(signedInDeviceSignOutDialog);
+      });
       cancelSignedInDeviceSignOut.addEventListener('click', () => closeSignedInDeviceDialog(signedInDeviceSignOutDialog));
       confirmSignedInDeviceSignOut.addEventListener('click', async () => {
         const pending = pendingSignedInDeviceSignOut;
@@ -1881,6 +1884,9 @@
       signedInDeviceRenameDialog.addEventListener('cancel', event => {
         event.preventDefault();
         closeSignedInDeviceDialog(signedInDeviceRenameDialog);
+      });
+      signedInDeviceRenameDialog.addEventListener('click', event => {
+        if (event.target === signedInDeviceRenameDialog) closeSignedInDeviceDialog(signedInDeviceRenameDialog);
       });
       cancelSignedInDeviceRename.addEventListener('click', () => closeSignedInDeviceDialog(signedInDeviceRenameDialog));
       signedInDeviceRenameForm.addEventListener('submit', async event => {
