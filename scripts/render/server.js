@@ -179,7 +179,7 @@ app.use(cors({
         "https://specialgo.net",
         "https://account.specialgo.net"
     ],
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
 }));
