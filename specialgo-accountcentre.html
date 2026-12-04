@@ -266,6 +266,7 @@
     .signed-in-device-more:hover, .signed-in-device-more:active { background: var(--line); }
     .signed-in-device-more:focus-visible, .signed-in-device-more.is-dialog-return-focus { outline: 2px solid var(--focus); outline-offset: 2px; }
     .signed-in-device-menu { position: absolute; z-index: 30; top: 50%; right: 51px; display: grid; width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .16); transform: translateY(-50%); animation: signed-in-device-menu-in 140ms ease-out both; }
+    .signed-in-device-menu.has-info { width: 230px; }
     .signed-in-device-menu.is-closing { pointer-events: none; animation: signed-in-device-menu-out 140ms ease-in both; }
     .signed-in-device-menu[hidden] { display: none; }
     .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
@@ -273,6 +274,11 @@
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
+    .signed-in-device-info-details { display: grid; gap: 8px; margin: 0 2px 3px; padding: 9px 10px; border-radius: 8px; background: var(--field); color: var(--muted); font-size: .7rem; line-height: 1.35; }
+    .signed-in-device-info-details[hidden] { display: none; }
+    .signed-in-device-info-detail { display: grid; gap: 2px; min-width: 0; }
+    .signed-in-device-info-detail strong { color: var(--text); font-size: .68rem; font-weight: 650; }
+    .signed-in-device-info-detail span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%) scale(.96); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
     @keyframes signed-in-device-menu-out { from { opacity: 1; transform: translate(0, -50%) scale(1); } to { opacity: 0; transform: translate(5px, -50%) scale(.96); } }
     @media (prefers-reduced-motion: reduce) { .signed-in-device-menu, .signed-in-device-menu.is-closing { animation: none; } }
@@ -1682,7 +1688,7 @@
         return 'Other device';
       }
 
-      function formatSessionDate(value) {
+      function formatSessionTimestamp(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
         const parts = new Intl.DateTimeFormat('en-GB', {
@@ -1690,7 +1696,12 @@
           hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
         }).formatToParts(date);
         const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-        return `Signed in ${values.year}.${values.month}.${values.day} ${values.hour}:${values.minute}`;
+        return `${values.year}.${values.month}.${values.day} ${values.hour}:${values.minute}`;
+      }
+
+      function formatSessionDate(value) {
+        const timestamp = formatSessionTimestamp(value);
+        return timestamp === 'Sign-in date unavailable' ? timestamp : `Signed in ${timestamp}`;
       }
 
       function closeSignedInDeviceMenus() {
@@ -2045,6 +2056,44 @@
               menu.className = 'signed-in-device-menu';
               menu.setAttribute('role', 'menu');
               menu.hidden = true;
+              const infoItem = document.createElement('button');
+              infoItem.className = 'signed-in-device-menu-item';
+              infoItem.type = 'button';
+              infoItem.setAttribute('role', 'menuitem');
+              infoItem.setAttribute('aria-expanded', 'false');
+              const infoIcon = document.createElement('img');
+              infoIcon.className = 'signed-in-device-menu-item-icon';
+              infoIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/info.svg`;
+              infoIcon.alt = '';
+              infoIcon.setAttribute('aria-hidden', 'true');
+              const infoLabel = document.createElement('span');
+              infoLabel.textContent = 'Info';
+              infoItem.append(infoIcon, infoLabel);
+              const infoDetails = document.createElement('div');
+              infoDetails.className = 'signed-in-device-info-details';
+              infoDetails.setAttribute('role', 'group');
+              infoDetails.setAttribute('aria-label', 'Device sign-in times');
+              infoDetails.hidden = true;
+              [
+                { label: 'First login', value: session.firstLoginAt || session.createdAt },
+                { label: 'Last login', value: session.lastLoginAt || session.createdAt }
+              ].forEach(detail => {
+                const entry = document.createElement('div');
+                entry.className = 'signed-in-device-info-detail';
+                const name = document.createElement('strong');
+                name.textContent = detail.label;
+                const value = document.createElement('span');
+                value.textContent = formatSessionTimestamp(detail.value);
+                entry.append(name, value);
+                infoDetails.append(entry);
+              });
+              infoItem.addEventListener('click', () => {
+                const expanded = infoDetails.hidden;
+                infoDetails.hidden = !expanded;
+                infoItem.setAttribute('aria-expanded', String(expanded));
+                menu.classList.toggle('has-info', expanded);
+              });
+              menu.append(infoItem, infoDetails);
               [
                 { action: 'signout', label: 'Sign out', icon: 'box-arrow-left.svg' },
                 { action: 'rename', label: 'Rename', icon: 'input-cursor-text.svg' }
