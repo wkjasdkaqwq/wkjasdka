@@ -891,7 +891,7 @@ app.get("/api/account/sessions", requireSession, async (req, res) => {
             sessions: result.rows.map(session => ({
                 createdAt: session.created_at,
                 expiresAt: session.expires_at,
-                userAgent: session.user_agent,
+                userAgent: session.user_agent || (session.is_current ? getSessionUserAgent(req) : null),
                 isCurrent: session.is_current === true
             }))
         });
