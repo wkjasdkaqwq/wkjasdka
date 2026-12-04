@@ -74,9 +74,11 @@
     .settings-shell {
       display: grid;
       grid-template-columns: 224px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       gap: clamp(24px, 4vw, 52px);
       width: min(100%, 1120px);
-      min-height: min(720px, calc(100dvh - 64px));
+      height: min(760px, calc(100dvh - 64px));
+      min-height: min(520px, calc(100dvh - 64px));
       padding: clamp(22px, 3vw, 36px);
       overflow: visible;
       border: 1px solid rgba(33, 45, 54, .06);
@@ -84,11 +86,11 @@
       background: var(--surface);
       box-shadow: var(--shadow);
     }
-    .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+    .settings-shell.is-security-subpage { grid-template-columns: 224px minmax(0, 1fr); padding: clamp(22px, 3vw, 36px); }
     .settings-shell.is-security-subpage .settings-nav { display: none; }
-    .security-subpage-header { grid-column: 1 / -1; text-align: left; }
+    .security-subpage-header { grid-column: 1; grid-row: 1; align-self: stretch; padding: 4px 22px 4px 18px; border-right: 1px solid var(--line); text-align: left; }
     .security-subpage-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: left; }
-    .security-subpage-panel { grid-column: 1 / -1; }
+    .security-subpage-panel { grid-column: 2; grid-row: 1; }
     .settings-shell.is-security-subpage .security-subpage-header { display: block; }
     .settings-nav {
       display: flex;
@@ -96,6 +98,7 @@
       align-items: stretch;
       gap: 10px;
       min-width: 0;
+      min-height: 0;
       padding: 4px 22px 4px 0;
       border-right: 1px solid var(--line);
     }
@@ -137,9 +140,12 @@
       align-items: stretch;
       gap: 16px;
       min-width: 0;
-      min-height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
       border-radius: 20px;
     }
+    .settings-panel > * { flex: 0 0 auto; }
     .welcome-card {
       position: relative;
       display: flex;
@@ -543,6 +549,7 @@
         align-content: start;
         gap: 14px;
         width: 100%;
+        height: auto;
         min-height: calc(100dvh - 24px);
         padding: 8px 16px 16px;
         border-radius: 22px;
@@ -563,7 +570,10 @@
       }
       .settings-nav::-webkit-scrollbar { display: none; }
       .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; scroll-margin-inline: 16px; }
-      .settings-panel { min-height: 0; }
+      .settings-panel { min-height: 0; overflow: visible; }
+      .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; gap: 14px; height: auto; min-height: calc(100dvh - 24px); padding: 8px 16px 16px; }
+      .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .settings-shell.is-security-subpage .security-subpage-panel { grid-column: 1; grid-row: 2; }
       .account-actions { padding-top: 12px; }
       .privacy-actions { flex-direction: column; }
       .privacy-actions > button { width: 100%; }
@@ -571,6 +581,7 @@
     @media (max-width: 380px) {
       body { padding: 8px; }
       .settings-shell { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
+      .settings-shell.is-security-subpage { min-height: calc(100dvh - 16px); padding: 8px 12px 12px; }
       .settings-nav { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
       .setting-tab { min-height: 40px; padding-inline: 12px; font-size: .82rem; scroll-margin-inline: 12px; }
       .welcome-card { gap: 12px; padding: 16px; }
