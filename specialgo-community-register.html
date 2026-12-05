@@ -257,7 +257,12 @@
     .community-sharing-group[data-closing="true"] > summary::after { transform: translateY(-2px) rotate(45deg); }
     .community-sharing-group summary:hover { background: var(--page); }
     .community-sharing-group summary:focus-visible { outline: 3px solid rgba(255, 128, 0, .35); outline-offset: -3px; }
-    .community-sharing-panel { padding-top: 16px; overflow: hidden; }
+    .community-sharing-panel { overflow: hidden; }
+    .community-sharing-panel::before {
+      display: block;
+      height: 16px;
+      content: "";
+    }
     .community-sharing-fields {
       margin: 0;
       padding: 0 16px 10px;
@@ -270,6 +275,7 @@
       font-size: 14px;
       line-height: 1.4;
     }
+    .community-sharing-fields li:first-child { padding-top: 0; }
     .community-sharing-fields li + li { border-top: 1px solid var(--line); }
     .community-logo-container img {
       display: block;
