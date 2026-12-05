@@ -265,18 +265,16 @@
       list-style: none;
     }
     .community-sharing-fields li {
-      padding: 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
       color: var(--text);
       font-size: 14px;
       line-height: 1.4;
     }
     .community-sharing-fields li + li { border-top: 1px solid var(--line); }
-    .community-sharing-toggle-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
     .community-sharing-switch {
       position: relative;
       flex: 0 0 48px;
@@ -437,12 +435,21 @@
             </summary>
             <div class="community-sharing-panel">
               <ul class="community-sharing-fields">
-                <li>Name</li>
-                <li>Avatar</li>
-                <li>User ID</li>
-                <li class="community-sharing-toggle-item">
-                  <span id="shareBasicInformationLabel">Share basic information</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareBasicInformationLabel">
+                <li>
+                  <span id="shareNameLabel">Name</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareNameLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
+                <li>
+                  <span id="shareAvatarLabel">Avatar</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareAvatarLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
+                <li>
+                  <span id="shareUserIdLabel">User ID</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareUserIdLabel">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
@@ -458,11 +465,15 @@
             </summary>
             <div class="community-sharing-panel">
               <ul class="community-sharing-fields">
-                <li>Phone number</li>
-                <li>Email address</li>
-                <li class="community-sharing-toggle-item">
-                  <span id="shareContactInformationLabel">Share contact information</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareContactInformationLabel">
+                <li>
+                  <span id="sharePhoneNumberLabel">Phone number</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePhoneNumberLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
+                <li>
+                  <span id="shareEmailAddressLabel">Email address</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareEmailAddressLabel">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
@@ -478,11 +489,15 @@
             </summary>
             <div class="community-sharing-panel">
               <ul class="community-sharing-fields">
-                <li>Preferred language</li>
-                <li>Appearance</li>
-                <li class="community-sharing-toggle-item">
-                  <span id="sharePreferencesLabel">Share preferences</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePreferencesLabel">
+                <li>
+                  <span id="sharePreferredLanguageLabel">Preferred language</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePreferredLanguageLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
+                <li>
+                  <span id="shareAppearanceLabel">Appearance</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareAppearanceLabel">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
