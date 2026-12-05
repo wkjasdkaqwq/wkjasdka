@@ -121,6 +121,7 @@
       display: flex;
       flex: 1;
       align-items: flex-start;
+      gap: 16px;
       padding-top: 22px;
     }
     .community-logo-container {
@@ -133,6 +134,24 @@
       border-radius: 14px;
       background: var(--page);
       overflow: hidden;
+    }
+    .community-platform-details {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 1px;
+    }
+    .community-platform-title {
+      font-size: 16px;
+      font-weight: 680;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .community-platform-url {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text);
+      opacity: .72;
     }
     .community-logo-container img {
       display: block;
@@ -223,6 +242,10 @@
       <div class="community-content">
         <div class="community-logo-container" aria-label="Liuyanlin Community logo">
           <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
+        </div>
+        <div class="community-platform-details">
+          <div class="community-platform-title">Liuyanlin Community</div>
+          <div class="community-platform-url">liuyanlin.wkjasdka.net</div>
         </div>
       </div>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
