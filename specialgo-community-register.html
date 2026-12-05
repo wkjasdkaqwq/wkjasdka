@@ -98,12 +98,19 @@
       vertical-align: middle;
       white-space: nowrap;
     }
+    .community-platform-name { color: var(--accent-hover); }
     .community-platform-logo {
       display: block;
       flex: 0 0 auto;
       width: clamp(86px, 12vw, 112px);
       height: auto;
       object-fit: contain;
+    }
+    .community-divider {
+      width: 100%;
+      margin: 22px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line);
     }
     .community-confirm-button {
       align-self: flex-end;
@@ -162,11 +169,12 @@
           <span class="community-heading-part">Sign in to</span>
           <span class="community-platform">
             <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
-            <span>Liuyanlin Community</span>
+            <span class="community-platform-name">Liuyanlin Community</span>
           </span>
           <span class="community-heading-part">with your SpecialGo account</span>
         </h1>
       </header>
+      <hr class="community-divider" aria-hidden="true">
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
   </main>
