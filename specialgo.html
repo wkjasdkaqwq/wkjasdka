@@ -262,6 +262,11 @@
     }
     .register-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .06); color: var(--accent-hover); }
     .register-button:active { transform: translateY(1px) scale(.99); }
+    .quick-login { margin-top: 50px; }
+    .quick-login h2 { margin: 0; color: var(--text); font-size: .96rem; font-weight: 700; line-height: 1.3; }
+    .quick-login-divider { margin: 5px 0 16px; border: 0; border-top: 1px solid var(--line); }
+    .quick-login-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .quick-login-button { min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text); font-size: .82rem; font-weight: 620; line-height: 1.3; text-align: center; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -440,6 +445,7 @@
       .register-button { justify-self: center; width: auto; min-height: 0; margin-top: 11px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: .9rem; font-weight: 600; }
       .register-button:hover { border-color: transparent; background: transparent; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
       .register-button:active { transform: none; opacity: .75; }
+      .quick-login-buttons { grid-template-columns: 1fr; }
       .toast-stack { top: 14px; right: 38px; width: min(420px, calc(100vw - 76px)); max-width: min(420px, calc(100vw - 76px)); }
     }
     @media (max-width: 380px) {
@@ -491,6 +497,16 @@
           </button>
           <button class="register-button" id="registerButton" type="button"><span class="desktop-action-label">Register</span><span class="mobile-action-label">Sign up</span></button>
         </form>
+        <section class="quick-login" aria-labelledby="quickLoginHeading">
+          <h2 id="quickLoginHeading">Quick login</h2>
+          <hr class="quick-login-divider">
+          <div class="quick-login-buttons">
+            <button class="quick-login-button" type="button">Continue with Microsoft</button>
+            <button class="quick-login-button" type="button">Continue with Google</button>
+            <button class="quick-login-button" type="button">Continue with Apple</button>
+            <button class="quick-login-button" type="button">Continue with Facebook account</button>
+          </div>
+        </section>
       </div>
     </section>
   </main>
