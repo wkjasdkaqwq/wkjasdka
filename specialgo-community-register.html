@@ -121,8 +121,12 @@
       display: flex;
       flex: 1;
       align-items: flex-start;
-      gap: 16px;
       padding-top: 22px;
+    }
+    .community-platform-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
     }
     .community-logo-container {
       display: grid;
@@ -138,8 +142,7 @@
     .community-platform-details {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-top: 1px;
+      gap: 5px;
     }
     .community-platform-title {
       font-size: 16px;
@@ -240,12 +243,14 @@
       </header>
       <hr class="community-divider" aria-hidden="true">
       <div class="community-content">
-        <div class="community-logo-container" aria-label="Liuyanlin Community logo">
-          <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
-        </div>
-        <div class="community-platform-details">
-          <div class="community-platform-title">Liuyanlin Community</div>
-          <div class="community-platform-url">liuyanlin.wkjasdka.net</div>
+        <div class="community-platform-row">
+          <div class="community-logo-container" aria-label="Liuyanlin Community logo">
+            <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
+          </div>
+          <div class="community-platform-details">
+            <div class="community-platform-title">Liuyanlin Community</div>
+            <div class="community-platform-url">liuyanlin.wkjasdka.net</div>
+          </div>
         </div>
       </div>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
