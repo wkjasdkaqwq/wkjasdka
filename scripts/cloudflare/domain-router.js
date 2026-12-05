@@ -193,8 +193,21 @@ export default {
           headers: { Allow: "GET, HEAD" },
         });
       }
-      if (incoming.pathname !== "/" && !incoming.pathname.startsWith("/next=")) {
-        return new Response("Not Found", { status: 404 });
+      let validConnectTarget = false;
+      if (incoming.pathname.startsWith("/next=")) {
+        try {
+          const target = new URL(decodeURIComponent(incoming.pathname.slice("/next=".length)));
+          validConnectTarget = target.protocol === "https:"
+            && target.origin === COMMUNITY_ORIGIN
+            && target.pathname === "/community.html"
+            && !target.search
+            && !target.hash;
+        } catch (_) {
+          validConnectTarget = false;
+        }
+      }
+      if (!validConnectTarget) {
+        return Response.redirect("https://account.specialgo.net/", 302);
       }
       const upstream = new URL(incoming.href);
       upstream.hostname = MAIN_HOST;
