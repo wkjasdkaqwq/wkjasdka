@@ -200,6 +200,11 @@
     .community-confirm-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
     .community-confirm-button:active { transform: translateY(1px) scale(.99); }
     .community-confirm-button:focus-visible { outline: 3px solid rgba(255, 128, 0, .28); outline-offset: 3px; }
+    .community-confirm-button:disabled { opacity: .58; cursor: not-allowed; box-shadow: none; }
+    .community-registration-status { min-height: 1.4em; margin: 14px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .community-registration-status:empty { display: none; }
+    .community-registration-status.is-error { color: #c63f31; }
+    html.dark-mode .community-registration-status.is-error { color: #ff9387; }
     html.dark-mode {
       color-scheme: dark;
       --page: #11181d;
@@ -251,13 +256,138 @@
       </header>
       <hr class="community-divider">
       <p class="identity-label">Your identity</p>
-      <div class="identity-card" aria-label="SpecialGo identity: specialgo at test">
+      <div class="identity-card" aria-label="SpecialGo identity">
         <span class="identity-mark" aria-hidden="true">S</span>
-        <span class="identity-name">specialgo <strong>@test</strong></span>
+        <span class="identity-name">specialgo <strong id="communityUsername">@…</strong></span>
       </div>
       <p class="community-confirm-copy">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
-      <button class="community-confirm-button" type="button">Confirm</button>
+      <p class="community-registration-status" id="communityRegistrationStatus" role="status" aria-live="polite"></p>
+      <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
   </main>
+  <script>
+    (() => {
+      const communityOrigin = 'https://liuyanlin.wkjasdka.net';
+      const defaultReturnUrl = `${communityOrigin}/community.html`;
+      const nextStorageKey = 'specialgo-community-connect-next';
+      const username = document.getElementById('communityUsername');
+      const confirmButton = document.getElementById('communityConfirmButton');
+      const status = document.getElementById('communityRegistrationStatus');
+      let sessionReady = false;
+      let registrationInProgress = false;
+
+      function isAllowedReturnUrl(value) {
+        try {
+          const url = new URL(value);
+          if (url.protocol !== 'https:' || url.origin !== communityOrigin || url.pathname !== '/community.html'
+            || url.search || url.hash) return null;
+          return url.toString();
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function getReturnUrl() {
+        const prefix = '/next=';
+        if (window.location.pathname.startsWith(prefix)) {
+          try {
+            const requested = isAllowedReturnUrl(decodeURIComponent(window.location.pathname.slice(prefix.length)));
+            if (requested) {
+              try { window.sessionStorage.setItem(nextStorageKey, requested); } catch (_) {}
+              return requested;
+            }
+          } catch (_) {}
+        }
+        try { return isAllowedReturnUrl(window.sessionStorage.getItem(nextStorageKey)) || defaultReturnUrl; }
+        catch (_) { return defaultReturnUrl; }
+      }
+
+      const returnUrl = getReturnUrl();
+      const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
+
+      function setStatus(message, isError = false) {
+        status.textContent = message;
+        status.classList.toggle('is-error', isError);
+      }
+
+      async function readJson(response) {
+        return response.json().catch(() => ({}));
+      }
+
+      async function checkSession() {
+        sessionReady = false;
+        confirmButton.disabled = true;
+        confirmButton.textContent = 'Confirm';
+        setStatus('');
+        try {
+          const response = await fetch('/community-api/session', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.status === 401) {
+            window.location.replace(ssoStartUrl.toString());
+            return;
+          }
+          const result = await readJson(response);
+          if (!response.ok || result.success !== true || typeof result.username !== 'string' || !result.username.trim()) {
+            throw new Error('Unable to verify your SpecialGo account. Please try again.');
+          }
+          if (result.communityRegistered === true) {
+            try { window.sessionStorage.removeItem(nextStorageKey); } catch (_) {}
+            window.location.replace(returnUrl);
+            return;
+          }
+          username.textContent = `@${result.username}`;
+          sessionReady = true;
+          confirmButton.disabled = false;
+          confirmButton.textContent = 'Confirm';
+        } catch (_) {
+          setStatus('Unable to verify your SpecialGo account. Please try again.', true);
+          confirmButton.disabled = false;
+          confirmButton.textContent = 'Try again';
+        }
+      }
+
+      async function registerCommunityAccount() {
+        if (!sessionReady || registrationInProgress) return;
+        registrationInProgress = true;
+        confirmButton.disabled = true;
+        confirmButton.textContent = 'Connecting…';
+        setStatus('');
+        try {
+          const response = await fetch('/community-api/register', {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true })
+          });
+          if (response.status === 401) {
+            window.location.replace(ssoStartUrl.toString());
+            return;
+          }
+          const result = await readJson(response);
+          if (!response.ok || result.success !== true || result.communityRegistered !== true) {
+            throw new Error('Community registration could not be completed. Please try again.');
+          }
+          try { window.sessionStorage.removeItem(nextStorageKey); } catch (_) {}
+          window.location.replace(returnUrl);
+        } catch (_) {
+          setStatus('Community registration could not be completed. Please try again.', true);
+          confirmButton.disabled = false;
+          confirmButton.textContent = 'Confirm';
+        } finally {
+          registrationInProgress = false;
+        }
+      }
+
+      confirmButton.addEventListener('click', () => {
+        if (sessionReady) void registerCommunityAccount();
+        else void checkSession();
+      });
+      void checkSession();
+    })();
+  </script>
 </body>
 </html>

@@ -546,8 +546,11 @@
     }
     const requestedDestination = new URLSearchParams(window.location.search).get('next');
     const COMMUNITY_RETURN_REQUESTED = requestedDestination === 'community.html' || requestedDestination === 'wkjasdka-community';
+    const CONNECT_RETURN_REQUESTED = requestedDestination === 'wkjasdka-community-connect';
     const communityUrl = 'https://liuyanlin.wkjasdka.net/community.html';
+    const connectUrl = 'https://connect.specialgo.net/';
     const accountCentreUrl = 'https://account.specialgo.net/';
+    const postLoginUrl = CONNECT_RETURN_REQUESTED ? connectUrl : (COMMUNITY_RETURN_REQUESTED ? communityUrl : accountCentreUrl);
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;
@@ -980,9 +983,9 @@
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
           announceSessionChange();
-          if (COMMUNITY_RETURN_REQUESTED) {
+          if (COMMUNITY_RETURN_REQUESTED || CONNECT_RETURN_REQUESTED) {
             redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(communityUrl), 450);
+            window.setTimeout(() => window.location.replace(postLoginUrl), 450);
           } else {
             redirectScheduled = true;
             window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
@@ -1019,7 +1022,7 @@
           });
           if (response.ok) {
             sessionRedirecting = true;
-            window.location.replace(COMMUNITY_RETURN_REQUESTED ? communityUrl : accountCentreUrl);
+            window.location.replace(postLoginUrl);
             return;
           }
           if (response.status === 401 && legacyToken) {

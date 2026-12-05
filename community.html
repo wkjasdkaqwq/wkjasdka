@@ -271,15 +271,9 @@
           showError(copy.verifyError);
           return;
         }
-        errorPanel.hidden = true;
-        registrationPanel.hidden = false;
-        identity.textContent = `<specialgo @${username}>`;
-        registrationStatus.textContent = '';
-        registrationStatus.className = 'community-registration-status';
-        registerButton.disabled = false;
-        registerButton.textContent = copy.confirmButton;
-        fadeLoader();
-        document.getElementById('communityRegistrationTitle').focus({ preventScroll: true });
+        const returnUrl = `${window.location.origin}/community.html`;
+        const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+        window.location.replace(destination.toString());
       }
 
       function showError(message) {

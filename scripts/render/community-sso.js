@@ -4,6 +4,10 @@ const COMMUNITY_ORIGIN = "https://liuyanlin.wkjasdka.net";
 const COMMUNITY_URL = `${COMMUNITY_ORIGIN}/community.html`;
 const COMMUNITY_SSO_CALLBACK_URL = `${COMMUNITY_ORIGIN}/community/sso/callback`;
 const COMMUNITY_SSO_CLIENT_ID = "wkjasdka-community";
+const CONNECT_ORIGIN = "https://connect.specialgo.net";
+const CONNECT_URL = `${CONNECT_ORIGIN}/`;
+const COMMUNITY_CONNECT_SSO_CALLBACK_URL = `${CONNECT_ORIGIN}/community/sso/callback`;
+const COMMUNITY_CONNECT_SSO_CLIENT_ID = "wkjasdka-community-connect";
 const COMMUNITY_SSO_STATE_COOKIE = "wkjasdka_community_sso_state";
 const COMMUNITY_SSO_VERIFIER_COOKIE = "wkjasdka_community_sso_verifier";
 const COMMUNITY_SESSION_COOKIE = "wkjasdka_community_session";
@@ -41,6 +45,10 @@ module.exports = {
     COMMUNITY_URL,
     COMMUNITY_SSO_CALLBACK_URL,
     COMMUNITY_SSO_CLIENT_ID,
+    CONNECT_ORIGIN,
+    CONNECT_URL,
+    COMMUNITY_CONNECT_SSO_CALLBACK_URL,
+    COMMUNITY_CONNECT_SSO_CLIENT_ID,
     COMMUNITY_SSO_STATE_COOKIE,
     COMMUNITY_SSO_VERIFIER_COOKIE,
     COMMUNITY_SESSION_COOKIE,

@@ -26,6 +26,10 @@ const {
     COMMUNITY_URL,
     COMMUNITY_SSO_CALLBACK_URL,
     COMMUNITY_SSO_CLIENT_ID,
+    CONNECT_ORIGIN,
+    CONNECT_URL,
+    COMMUNITY_CONNECT_SSO_CALLBACK_URL,
+    COMMUNITY_CONNECT_SSO_CLIENT_ID,
     COMMUNITY_SSO_STATE_COOKIE,
     COMMUNITY_SSO_VERIFIER_COOKIE,
     COMMUNITY_SESSION_COOKIE,
@@ -352,7 +356,10 @@ async function requireCommunitySession(req, res, next) {
     res.set("Cache-Control", "no-store");
     const token = getRequestCookie(req, COMMUNITY_SESSION_COOKIE);
     const unsafeMethod = !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
-    if (unsafeMethod && req.get("Origin") !== COMMUNITY_ORIGIN) {
+    const requestOrigin = req.get("Origin");
+    const allowedOrigin = requestOrigin === COMMUNITY_ORIGIN
+        || (req.path === "/api/community/register" && requestOrigin === CONNECT_ORIGIN);
+    if (unsafeMethod && !allowedOrigin) {
         return res.status(403).json({ success: false, message: "Request origin is not allowed." });
     }
     if (!/^[a-f0-9]{64}$/i.test(token)) {
@@ -688,7 +695,11 @@ app.get("/api/sso/community/authorize", async (req, res) => {
     res.set("Referrer-Policy", "no-referrer");
     const { client_id: clientId, redirect_uri: redirectUri, state, code_challenge: codeChallenge,
         code_challenge_method: codeChallengeMethod } = req.query;
-    if (clientId !== COMMUNITY_SSO_CLIENT_ID || redirectUri !== COMMUNITY_SSO_CALLBACK_URL
+    const expectedCallbackUrl = clientId === COMMUNITY_SSO_CLIENT_ID ? COMMUNITY_SSO_CALLBACK_URL
+        : (clientId === COMMUNITY_CONNECT_SSO_CLIENT_ID ? COMMUNITY_CONNECT_SSO_CALLBACK_URL : null);
+    const loginNext = clientId === COMMUNITY_CONNECT_SSO_CLIENT_ID
+        ? "wkjasdka-community-connect" : "wkjasdka-community";
+    if (!expectedCallbackUrl || redirectUri !== expectedCallbackUrl
         || typeof state !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(state)
         || typeof codeChallenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)
         || codeChallengeMethod !== "S256") {
@@ -698,7 +709,7 @@ app.get("/api/sso/community/authorize", async (req, res) => {
     const sourceToken = getSessionCookieToken(req);
     if (!sourceToken) {
         const loginUrl = new URL("https://specialgo.net/specialgo.html");
-        loginUrl.searchParams.set("next", "wkjasdka-community");
+        loginUrl.searchParams.set("next", loginNext);
         clearSessionCookie(res);
         return res.redirect(302, loginUrl.toString());
     }
@@ -715,7 +726,7 @@ app.get("/api/sso/community/authorize", async (req, res) => {
         );
         if (source.rowCount !== 1) {
             const loginUrl = new URL("https://specialgo.net/specialgo.html");
-            loginUrl.searchParams.set("next", "wkjasdka-community");
+            loginUrl.searchParams.set("next", loginNext);
             clearSessionCookie(res);
             return res.redirect(302, loginUrl.toString());
         }
@@ -728,9 +739,9 @@ app.get("/api/sso/community/authorize", async (req, res) => {
                 (code_hash, state_hash, code_challenge, client_id, redirect_uri, source_session_hash, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7)`,
             [hashSessionToken(authorizationCode), hashSessionToken(state), codeChallenge,
-                COMMUNITY_SSO_CLIENT_ID, COMMUNITY_SSO_CALLBACK_URL, source.rows[0].token_hash, expiresAt]
+                clientId, redirectUri, source.rows[0].token_hash, expiresAt]
         );
-        const callback = new URL(COMMUNITY_SSO_CALLBACK_URL);
+        const callback = new URL(redirectUri);
         callback.searchParams.set("code", authorizationCode);
         callback.searchParams.set("state", state);
         return res.redirect(302, callback.toString());
@@ -740,7 +751,7 @@ app.get("/api/sso/community/authorize", async (req, res) => {
     }
 });
 
-app.get("/api/sso/community/callback", async (req, res) => {
+async function completeCommunitySsoCallback(req, res, clientId, callbackUrl, returnUrl) {
     res.set("Cache-Control", "no-store");
     res.set("Pragma", "no-cache");
     res.set("Referrer-Policy", "no-referrer");
@@ -777,7 +788,7 @@ app.get("/api/sso/community/callback", async (req, res) => {
                AND source.expires_at > NOW()
              LIMIT 1
              FOR UPDATE OF codes, source`,
-            [hashSessionToken(code), hashSessionToken(state), COMMUNITY_SSO_CLIENT_ID, COMMUNITY_SSO_CALLBACK_URL]
+            [hashSessionToken(code), hashSessionToken(state), clientId, callbackUrl]
         );
         if (authorization.rowCount !== 1
             || !safeStringEqual(authorization.rows[0].code_challenge, s256Challenge(verifier))) {
@@ -815,7 +826,7 @@ app.get("/api/sso/community/callback", async (req, res) => {
 
         setCommunitySessionCookie(res, communityToken, communityExpiresAt);
         clearCommunityCookies(res);
-        return res.redirect(303, COMMUNITY_URL);
+        return res.redirect(303, returnUrl);
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Community SSO code exchange failed:", error.message);
@@ -823,7 +834,16 @@ app.get("/api/sso/community/callback", async (req, res) => {
     } finally {
         if (client) client.release();
     }
-});
+}
+
+app.get("/api/sso/community/callback", (req, res) =>
+    completeCommunitySsoCallback(req, res, COMMUNITY_SSO_CLIENT_ID, COMMUNITY_SSO_CALLBACK_URL, COMMUNITY_URL)
+);
+
+app.get("/api/sso/community/connect-callback", (req, res) =>
+    completeCommunitySsoCallback(req, res, COMMUNITY_CONNECT_SSO_CLIENT_ID,
+        COMMUNITY_CONNECT_SSO_CALLBACK_URL, CONNECT_URL)
+);
 
 app.post("/api/session/handoff", requireSession, async (req, res) => {
     const handoffCode = crypto.randomBytes(32).toString("hex");

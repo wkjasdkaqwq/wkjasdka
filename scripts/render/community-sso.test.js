@@ -3,7 +3,11 @@ const assert = require("node:assert/strict");
 const {
     s256Challenge,
     safeStringEqual,
-    getRequestCookie
+    getRequestCookie,
+    COMMUNITY_SSO_CALLBACK_URL,
+    COMMUNITY_CONNECT_SSO_CALLBACK_URL,
+    COMMUNITY_CONNECT_SSO_CLIENT_ID,
+    CONNECT_URL
 } = require("./community-sso");
 
 test("s256Challenge produces the RFC 7636 S256 challenge", () => {
@@ -32,4 +36,12 @@ test("getRequestCookie supports the raw Node cookie header", () => {
         getRequestCookie({ headers: { cookie: "wkjasdka_community_session=0123abcd" } }, "wkjasdka_community_session"),
         "0123abcd"
     );
+});
+
+test("connect SSO uses a dedicated fixed callback without changing Community SSO", () => {
+    assert.equal(COMMUNITY_SSO_CALLBACK_URL, "https://liuyanlin.wkjasdka.net/community/sso/callback");
+    assert.equal(CONNECT_URL, "https://connect.specialgo.net/");
+    assert.equal(COMMUNITY_CONNECT_SSO_CALLBACK_URL, "https://connect.specialgo.net/community/sso/callback");
+    assert.equal(COMMUNITY_CONNECT_SSO_CLIENT_ID, "wkjasdka-community-connect");
+    assert.notEqual(COMMUNITY_CONNECT_SSO_CALLBACK_URL, COMMUNITY_SSO_CALLBACK_URL);
 });

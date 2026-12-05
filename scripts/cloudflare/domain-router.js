@@ -3,10 +3,12 @@ const MAIN_HOST = "liuyanlin.wkjasdka.net";
 const ABOUT_HOST = "about.wkjasdka.net";
 const SPECIALGO_HOST = "specialgo.net";
 const ACCOUNT_HOST = "account.specialgo.net";
+const CONNECT_HOST = "connect.specialgo.net";
 const API_HOST = "wkjasdka.onrender.com";
 const SPECIALGO_PROXY_HEADER = "X-Specialgo-Origin-Proxy";
 const COMMUNITY_ORIGIN = `https://${MAIN_HOST}`;
 const COMMUNITY_CALLBACK_PATH = "/community/sso/callback";
+const CONNECT_CALLBACK_PATH = "/community/sso/callback";
 const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
   "/specialgo-register.html",
@@ -130,6 +132,81 @@ export default {
       upstream.port = "";
       if (upstream.pathname === "/") upstream.pathname = "/about.html";
       return fetch(new Request(upstream.toString(), request));
+    }
+
+    if (incoming.hostname === CONNECT_HOST) {
+      if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+
+      if (incoming.pathname === "/community/sso/start") {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const state = randomBase64Url();
+        const verifier = randomBase64Url();
+        const challenge = await createS256Challenge(verifier);
+        const destination = new URL("https://specialgo.net/api/sso/community/authorize");
+        destination.searchParams.set("client_id", "wkjasdka-community-connect");
+        destination.searchParams.set("redirect_uri", `https://${CONNECT_HOST}${CONNECT_CALLBACK_PATH}`);
+        destination.searchParams.set("state", state);
+        destination.searchParams.set("code_challenge", challenge);
+        destination.searchParams.set("code_challenge_method", "S256");
+        const headers = new Headers({
+          Location: destination.toString(),
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+        });
+        headers.append("Set-Cookie", `wkjasdka_community_sso_state=${state}; Path=${CONNECT_CALLBACK_PATH}; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        headers.append("Set-Cookie", `wkjasdka_community_sso_verifier=${verifier}; Path=${CONNECT_CALLBACK_PATH}; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        return new Response(null, { status: 302, headers });
+      }
+
+      if (incoming.pathname === CONNECT_CALLBACK_PATH) {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const upstream = new URL(`https://${API_HOST}/api/sso/community/connect-callback`);
+        upstream.search = incoming.search;
+        const headers = new Headers(request.headers);
+        headers.set("Cache-Control", "no-store");
+        return fetch(new Request(upstream.toString(), {
+          method: "GET",
+          headers,
+          redirect: "manual",
+        }));
+      }
+
+      if (incoming.pathname.startsWith("/community-api/")) {
+        const upstream = new URL(`https://${API_HOST}/api/community${incoming.pathname.slice("/community-api".length)}`);
+        upstream.search = incoming.search;
+        return fetch(new Request(upstream.toString(), request));
+      }
+
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { Allow: "GET, HEAD" },
+        });
+      }
+      if (incoming.pathname !== "/" && !incoming.pathname.startsWith("/next=")) {
+        return new Response("Not Found", { status: 404 });
+      }
+      const upstream = new URL(incoming.href);
+      upstream.hostname = MAIN_HOST;
+      upstream.pathname = "/specialgo-community-register.html";
+      upstream.port = "";
+      const headers = new Headers(request.headers);
+      headers.set(SPECIALGO_PROXY_HEADER, "1");
+      return fetch(new Request(upstream.toString(), {
+        method: request.method,
+        headers,
+        redirect: "manual",
+      }));
     }
 
     if (incoming.hostname === ACCOUNT_HOST) {
