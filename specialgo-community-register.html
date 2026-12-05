@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f5f7">
-  <meta name="description" content="Register for SpecialGo Community using your signed-in SpecialGo account.">
-  <title>Register for Community | SpecialGo</title>
+  <meta name="description" content="Sign in to Liuyanlin Community with your SpecialGo account.">
+  <title>Sign in to Liuyanlin Community | SpecialGo</title>
   <script>
     (() => {
       const themeKey = 'wkjasdka-dark-mode';
@@ -44,9 +44,7 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --page: #f3f5f7;
       --surface: #fff;
-      --field: #f7f8f9;
       --text: #263238;
-      --muted: #697780;
       --line: #e2e7eb;
       --accent: #ff8000;
       --accent-hover: #e97100;
@@ -67,120 +65,48 @@
     }
     button { font: inherit; touch-action: manipulation; }
     .community-shell {
-      display: grid;
-      grid-template-columns: minmax(280px, .88fr) minmax(420px, 1.12fr);
-      width: min(100%, 960px);
-      min-height: 560px;
-      overflow: hidden;
+      display: flex;
+      width: min(100%, 760px);
+      min-height: 340px;
+      padding: clamp(28px, 5vw, 52px);
       border: 1px solid rgba(33, 45, 54, .06);
       border-radius: 30px;
       background: var(--surface);
       box-shadow: var(--shadow);
     }
-    .community-brand {
-      position: relative;
-      isolation: isolate;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-width: 0;
-      overflow: hidden;
-      padding: 48px 42px;
-      background: linear-gradient(145deg, #ff941f 0%, #ff8000 53%, #e96b00 100%);
-      color: #fff;
-    }
-    .community-brand::before,
-    .community-brand::after {
-      position: absolute;
-      z-index: -1;
-      right: -165px;
-      top: -110px;
-      width: 390px;
-      height: 390px;
-      border: 1px solid rgba(255, 255, 255, .22);
-      border-radius: 50%;
-      content: "";
-      pointer-events: none;
-    }
-    .community-brand::after { right: -105px; top: -50px; width: 270px; height: 270px; }
-    .community-brand-label {
-      margin: 0;
-      font-size: .76rem;
-      font-weight: 750;
-      letter-spacing: .17em;
-      line-height: 1.4;
-    }
-    .community-mark {
-      display: grid;
-      flex: 0 0 148px;
-      width: 148px;
-      height: 148px;
-      place-items: center;
-      align-self: center;
-      margin: auto;
-      border: 1px solid rgba(255, 255, 255, .34);
-      border-radius: 50%;
-      background: rgba(255, 255, 255, .12);
-      box-shadow: inset 0 0 0 12px rgba(255, 255, 255, .05);
-      color: #fff;
-      font-size: 4.8rem;
-      font-weight: 780;
-      letter-spacing: -.08em;
-    }
     .community-register {
       display: flex;
+      flex: 1;
       flex-direction: column;
       align-items: stretch;
       min-width: 0;
-      padding: clamp(38px, 6vw, 66px);
+      min-height: 280px;
     }
-    .community-register-heading { margin: 0 0 38px; }
+    .community-register-heading { margin: 0; }
     .community-register-heading h1 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .2em .42em;
       margin: 0;
-      font-size: 1.45rem;
+      font-size: clamp(1.08rem, 2.25vw, 1.42rem);
       font-weight: 720;
       letter-spacing: -.035em;
-      line-height: 1.25;
+      line-height: 1.5;
     }
-    .community-register-heading p {
-      max-width: 38ch;
-      margin: 10px 0 0;
-      color: var(--muted);
-      font-size: .92rem;
-      line-height: 1.55;
-    }
-    .community-divider { width: 100%; margin: 0 0 30px; border: 0; border-top: 1px solid var(--line); }
-    .identity-label { margin: 0 0 12px; font-size: .84rem; font-weight: 700; }
-    .identity-card {
-      display: flex;
+    .community-heading-part { white-space: nowrap; }
+    .community-platform {
+      display: inline-flex;
       align-items: center;
-      gap: 13px;
-      min-height: 68px;
-      padding: 12px 15px;
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      background: var(--field);
+      gap: 9px;
+      white-space: nowrap;
     }
-    .identity-mark {
-      display: grid;
-      flex: 0 0 38px;
-      width: 38px;
-      height: 38px;
-      place-items: center;
-      border-radius: 50%;
-      background: rgba(255, 128, 0, .13);
-      color: var(--accent-hover);
-      font-size: .82rem;
-      font-weight: 800;
-      letter-spacing: -.04em;
-    }
-    .identity-name { min-width: 0; overflow-wrap: anywhere; font-size: .94rem; font-weight: 700; }
-    .identity-name strong { color: var(--accent-hover); font-weight: 700; }
-    .community-confirm-copy {
-      margin: 28px 0 0;
-      color: var(--muted);
-      font-size: .88rem;
-      line-height: 1.6;
+    .community-platform-logo {
+      display: block;
+      flex: 0 0 auto;
+      width: clamp(86px, 12vw, 112px);
+      height: auto;
+      object-fit: contain;
     }
     .community-confirm-button {
       align-self: flex-end;
@@ -201,42 +127,30 @@
     .community-confirm-button:active { transform: translateY(1px) scale(.99); }
     .community-confirm-button:focus-visible { outline: 3px solid rgba(255, 128, 0, .28); outline-offset: 3px; }
     .community-confirm-button:disabled { opacity: .58; cursor: not-allowed; box-shadow: none; }
-    .community-registration-status { min-height: 1.4em; margin: 14px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
-    .community-registration-status:empty { display: none; }
-    .community-registration-status.is-error { color: #c63f31; }
-    html.dark-mode .community-registration-status.is-error { color: #ff9387; }
     html.dark-mode {
       color-scheme: dark;
       --page: #11181d;
       --surface: #1c252b;
-      --field: #222c32;
       --text: #edf1f3;
-      --muted: #a5b2ba;
       --line: #36434a;
       --accent: #ff8a1a;
       --accent-hover: #ff9f42;
       --shadow: 0 28px 80px rgba(0, 0, 0, .4);
     }
     html.dark-mode .community-shell { border-color: rgba(255, 255, 255, .06); }
-    html.dark-mode .identity-mark { background: rgba(255, 138, 26, .18); color: var(--accent-hover); }
     @media (max-width: 760px) {
-      body { display: block; padding: 16px; }
-      .community-shell { grid-template-columns: minmax(0, 1fr); width: min(100%, 540px); min-height: 0; margin: 0 auto; border-radius: 24px; }
-      .community-brand { min-height: 200px; padding: 28px 28px 32px; }
-      .community-mark { flex-basis: 92px; width: 92px; height: 92px; margin: 24px auto 0; font-size: 3rem; }
-      .community-register { min-height: 410px; padding: 30px 28px; }
-      .community-register-heading { margin-bottom: 30px; }
-      .community-divider { margin-bottom: 24px; }
-      .community-confirm-copy { margin-top: 24px; }
-      .community-confirm-button { margin-top: 34px; }
+      body { padding: 16px; }
+      .community-shell { width: min(100%, 620px); min-height: 320px; padding: 26px; border-radius: 24px; }
+      .community-register { min-height: 266px; }
     }
     @media (max-width: 380px) {
       body { padding: 10px; }
-      .community-shell { border-radius: 20px; }
-      .community-brand { min-height: 170px; padding: 23px 22px 26px; }
-      .community-register { padding: 26px 22px; }
-      .community-register-heading h1 { font-size: 1.3rem; }
-      .community-confirm-button { width: 100%; }
+      .community-shell { min-height: 310px; padding: 21px; border-radius: 20px; }
+      .community-register { min-height: 266px; }
+      .community-register-heading h1 { font-size: 1.08rem; }
+      .community-platform { gap: 7px; }
+      .community-platform-logo { width: 82px; }
+      .community-confirm-button { min-width: 120px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -244,24 +158,18 @@
   </style>
 </head>
 <body>
-  <main class="community-shell" aria-label="SpecialGo Community registration">
-    <section class="community-brand" aria-labelledby="communityBrandTitle">
-      <p class="community-brand-label" id="communityBrandTitle">SPECIALGO COMMUNITY</p>
-      <div class="community-mark" aria-hidden="true">S</div>
-    </section>
+  <main class="community-shell" aria-label="Sign in to Liuyanlin Community with your SpecialGo account">
     <section class="community-register" aria-labelledby="communityRegisterTitle">
       <header class="community-register-heading">
-        <h1 id="communityRegisterTitle">Register for Community</h1>
-        <p>Continue with the SpecialGo account you are currently signed in to.</p>
+        <h1 id="communityRegisterTitle">
+          <span class="community-heading-part">Sign in to</span>
+          <span class="community-platform">
+            <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
+            <span>Liuyanlin Community</span>
+          </span>
+          <span class="community-heading-part">with your SpecialGo account</span>
+        </h1>
       </header>
-      <hr class="community-divider">
-      <p class="identity-label">Your identity</p>
-      <div class="identity-card" aria-label="SpecialGo identity">
-        <span class="identity-mark" aria-hidden="true">S</span>
-        <span class="identity-name">specialgo <strong id="communityUsername">@…</strong></span>
-      </div>
-      <p class="community-confirm-copy">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
-      <p class="community-registration-status" id="communityRegistrationStatus" role="status" aria-live="polite"></p>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
   </main>
@@ -270,9 +178,7 @@
       const communityOrigin = 'https://liuyanlin.wkjasdka.net';
       const defaultReturnUrl = `${communityOrigin}/community.html`;
       const nextStorageKey = 'specialgo-community-connect-next';
-      const username = document.getElementById('communityUsername');
       const confirmButton = document.getElementById('communityConfirmButton');
-      const status = document.getElementById('communityRegistrationStatus');
       let sessionReady = false;
       let registrationInProgress = false;
 
@@ -305,11 +211,6 @@
       const returnUrl = getReturnUrl();
       const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
 
-      function setStatus(message, isError = false) {
-        status.textContent = message;
-        status.classList.toggle('is-error', isError);
-      }
-
       async function readJson(response) {
         return response.json().catch(() => ({}));
       }
@@ -318,7 +219,6 @@
         sessionReady = false;
         confirmButton.disabled = true;
         confirmButton.textContent = 'Confirm';
-        setStatus('');
         try {
           const response = await fetch('/community-api/session', {
             method: 'GET',
@@ -338,12 +238,10 @@
             window.location.replace(returnUrl);
             return;
           }
-          username.textContent = `@${result.username}`;
           sessionReady = true;
           confirmButton.disabled = false;
           confirmButton.textContent = 'Confirm';
         } catch (_) {
-          setStatus('Unable to verify your SpecialGo account. Please try again.', true);
           confirmButton.disabled = false;
           confirmButton.textContent = 'Try again';
         }
@@ -354,7 +252,6 @@
         registrationInProgress = true;
         confirmButton.disabled = true;
         confirmButton.textContent = 'Connecting…';
-        setStatus('');
         try {
           const response = await fetch('/community-api/register', {
             method: 'POST',
@@ -374,9 +271,8 @@
           try { window.sessionStorage.removeItem(nextStorageKey); } catch (_) {}
           window.location.replace(returnUrl);
         } catch (_) {
-          setStatus('Community registration could not be completed. Please try again.', true);
           confirmButton.disabled = false;
-          confirmButton.textContent = 'Confirm';
+          confirmButton.textContent = 'Try again';
         } finally {
           registrationInProgress = false;
         }
