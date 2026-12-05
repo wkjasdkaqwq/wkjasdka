@@ -195,6 +195,58 @@
       color: var(--accent-hover);
       font-weight: 720;
     }
+    .community-sharing-groups {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+      max-width: 680px;
+      margin-top: 18px;
+    }
+    .community-sharing-group {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .community-sharing-group summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 650;
+      cursor: pointer;
+      list-style: none;
+    }
+    .community-sharing-group summary::-webkit-details-marker { display: none; }
+    .community-sharing-group summary::after {
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid var(--text);
+      border-bottom: 2px solid var(--text);
+      content: "";
+      transform: translateY(-2px) rotate(45deg);
+      transition: transform .16s ease;
+    }
+    .community-sharing-group[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+    .community-sharing-group summary:hover { background: var(--page); }
+    .community-sharing-group summary:focus-visible { outline: 3px solid rgba(255, 128, 0, .35); outline-offset: -3px; }
+    .community-sharing-fields {
+      margin: 0;
+      padding: 0 16px 10px;
+      border-top: 1px solid var(--line);
+      list-style: none;
+    }
+    .community-sharing-fields li {
+      padding: 9px 0;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .community-sharing-fields li + li { border-top: 1px solid var(--line); }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -307,6 +359,30 @@
           <span class="community-platform-access">is requesting access to your data</span>
         </div>
         <p class="community-sharing-intro">SpecialGo is about to share with <strong>Liuyanlin Community</strong> the following information</p>
+        <div class="community-sharing-groups">
+          <details class="community-sharing-group">
+            <summary>Basic information</summary>
+            <ul class="community-sharing-fields">
+              <li>Name</li>
+              <li>Avatar</li>
+              <li>User ID</li>
+            </ul>
+          </details>
+          <details class="community-sharing-group">
+            <summary>Contact information</summary>
+            <ul class="community-sharing-fields">
+              <li>Phone number</li>
+              <li>Email address</li>
+            </ul>
+          </details>
+          <details class="community-sharing-group">
+            <summary>Preferences</summary>
+            <ul class="community-sharing-fields">
+              <li>Preferred language</li>
+              <li>Appearance</li>
+            </ul>
+          </details>
+        </div>
       </div>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
