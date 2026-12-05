@@ -271,6 +271,44 @@
       line-height: 1.4;
     }
     .community-sharing-fields li + li { border-top: 1px solid var(--line); }
+    .community-sharing-toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .community-sharing-switch {
+      position: relative;
+      flex: 0 0 48px;
+      width: 48px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: #9ba6ae;
+      cursor: pointer;
+      touch-action: pan-y;
+      transition: background-color .2s ease, box-shadow .2s ease;
+    }
+    .community-sharing-switch[aria-checked="true"] { background: var(--accent); }
+    html.dark-mode .community-sharing-switch:not([aria-checked="true"]) { background: #52616a; }
+    .community-sharing-switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
+      transform: translateX(var(--switch-thumb-offset, 0px));
+      transition: transform .2s cubic-bezier(.2,.7,.2,1);
+      pointer-events: none;
+    }
+    .community-sharing-switch[aria-checked="true"] .community-sharing-switch-thumb { transform: translateX(var(--switch-thumb-offset, 20px)); }
+    .community-sharing-switch.is-dragging .community-sharing-switch-thumb { transition: none; }
+    .community-sharing-switch:focus-visible { outline: 3px solid rgba(255, 128, 0, .35); outline-offset: 3px; }
+    .community-sharing-switch:hover { box-shadow: 0 0 0 3px rgba(255, 128, 0, .12); }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -402,6 +440,12 @@
                 <li>Name</li>
                 <li>Avatar</li>
                 <li>User ID</li>
+                <li class="community-sharing-toggle-item">
+                  <span id="shareBasicInformationLabel">Share basic information</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareBasicInformationLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
               </ul>
             </div>
           </details>
@@ -416,6 +460,12 @@
               <ul class="community-sharing-fields">
                 <li>Phone number</li>
                 <li>Email address</li>
+                <li class="community-sharing-toggle-item">
+                  <span id="shareContactInformationLabel">Share contact information</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareContactInformationLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
               </ul>
             </div>
           </details>
@@ -430,6 +480,12 @@
               <ul class="community-sharing-fields">
                 <li>Preferred language</li>
                 <li>Appearance</li>
+                <li class="community-sharing-toggle-item">
+                  <span id="sharePreferencesLabel">Share preferences</span>
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePreferencesLabel">
+                    <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
+                  </button>
+                </li>
               </ul>
             </div>
           </details>
@@ -549,6 +605,60 @@
         if (sessionReady) void registerCommunityAccount();
         else void checkSession();
       });
+      function setupSharingSwitches() {
+        document.querySelectorAll('.community-sharing-switch').forEach(toggle => {
+          let pointerStartX = null;
+          let startingOffset = 0;
+          let dragged = false;
+          let suppressClick = false;
+          const setChecked = checked => toggle.setAttribute('aria-checked', String(checked));
+          const clearDrag = () => {
+            pointerStartX = null;
+            dragged = false;
+            toggle.classList.remove('is-dragging');
+            toggle.style.removeProperty('--switch-thumb-offset');
+          };
+          toggle.addEventListener('click', () => {
+            if (suppressClick) {
+              suppressClick = false;
+              return;
+            }
+            setChecked(toggle.getAttribute('aria-checked') !== 'true');
+          });
+          toggle.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            pointerStartX = event.clientX;
+            startingOffset = toggle.getAttribute('aria-checked') === 'true' ? 20 : 0;
+            dragged = false;
+            try { toggle.setPointerCapture(event.pointerId); } catch (_) {}
+          });
+          toggle.addEventListener('pointermove', event => {
+            if (pointerStartX === null) return;
+            const delta = event.clientX - pointerStartX;
+            if (!dragged && Math.abs(delta) < 4) return;
+            dragged = true;
+            const offset = Math.max(0, Math.min(20, startingOffset + delta));
+            toggle.classList.add('is-dragging');
+            toggle.style.setProperty('--switch-thumb-offset', `${offset}px`);
+            setChecked(offset >= 10);
+          });
+          toggle.addEventListener('pointerup', event => {
+            if (pointerStartX === null) return;
+            if (dragged) {
+              const offset = Math.max(0, Math.min(20, startingOffset + event.clientX - pointerStartX));
+              setChecked(offset >= 10);
+              suppressClick = true;
+              window.setTimeout(() => { suppressClick = false; }, 250);
+            }
+            clearDrag();
+          });
+          toggle.addEventListener('pointercancel', () => {
+            if (pointerStartX === null) return;
+            setChecked(startingOffset >= 10);
+            clearDrag();
+          });
+        });
+      }
       function setupSharingDisclosureAnimations() {
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         document.querySelectorAll('.community-sharing-group').forEach(details => {
@@ -601,6 +711,7 @@
           });
         });
       }
+      setupSharingSwitches();
       setupSharingDisclosureAnimations();
       void checkSession();
     })();
