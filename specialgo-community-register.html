@@ -19,6 +19,12 @@
         } catch (_) {}
         return 'system';
       };
+      const syncCommunityLogos = dark => {
+        document.querySelectorAll('img[data-community-light-src][data-community-dark-src]').forEach(image => {
+          const source = dark ? image.dataset.communityDarkSrc : image.dataset.communityLightSrc;
+          if (source && image.getAttribute('src') !== source) image.setAttribute('src', source);
+        });
+      };
       const applyTheme = () => {
         const preference = readTheme();
         const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
@@ -26,8 +32,10 @@
         root.classList.toggle('light-mode', !dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#11181d' : '#f3f5f7');
+        syncCommunityLogos(dark);
       };
       applyTheme();
+      document.addEventListener('DOMContentLoaded', () => syncCommunityLogos(root.classList.contains('dark-mode')), { once: true });
       window.addEventListener('storage', event => {
         if (event.key === themeKey || event.key === null) applyTheme();
       });
@@ -246,8 +254,10 @@
       transition: transform .16s ease;
     }
     .community-sharing-group[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+    .community-sharing-group[data-closing="true"] > summary::after { transform: translateY(-2px) rotate(45deg); }
     .community-sharing-group summary:hover { background: var(--page); }
     .community-sharing-group summary:focus-visible { outline: 3px solid rgba(255, 128, 0, .35); outline-offset: -3px; }
+    .community-sharing-panel { padding-top: 16px; overflow: hidden; }
     .community-sharing-fields {
       margin: 0;
       padding: 0 16px 10px;
@@ -349,7 +359,7 @@
           <span class="community-heading-intro">
             <span class="community-heading-prefix">Sign in to</span>
             <span class="community-platform">
-              <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
+              <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" data-community-light-src="https://liuyanlin.wkjasdka.net/index/community2.png" data-community-dark-src="https://liuyanlin.wkjasdka.net/index/community%20dark.png" alt="" width="743" height="215">
               <span class="community-platform-name">Liuyanlin Community</span>
             </span>
           </span>
@@ -361,7 +371,7 @@
         <div class="community-platform-row">
           <div class="community-platform-identity">
             <div class="community-logo-container" aria-label="Liuyanlin Community logo">
-              <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
+              <img src="https://liuyanlin.wkjasdka.net/index/community2.png" data-community-light-src="https://liuyanlin.wkjasdka.net/index/community2.png" data-community-dark-src="https://liuyanlin.wkjasdka.net/index/community%20dark.png" alt="Liuyanlin Community" width="743" height="215">
             </div>
             <div class="community-platform-details">
               <div class="community-platform-copy">
@@ -381,11 +391,13 @@
                 <span>Basic information</span>
               </span>
             </summary>
-            <ul class="community-sharing-fields">
-              <li>Name</li>
-              <li>Avatar</li>
-              <li>User ID</li>
-            </ul>
+            <div class="community-sharing-panel">
+              <ul class="community-sharing-fields">
+                <li>Name</li>
+                <li>Avatar</li>
+                <li>User ID</li>
+              </ul>
+            </div>
           </details>
           <details class="community-sharing-group">
             <summary>
@@ -394,10 +406,12 @@
                 <span>Contact information</span>
               </span>
             </summary>
-            <ul class="community-sharing-fields">
-              <li>Phone number</li>
-              <li>Email address</li>
-            </ul>
+            <div class="community-sharing-panel">
+              <ul class="community-sharing-fields">
+                <li>Phone number</li>
+                <li>Email address</li>
+              </ul>
+            </div>
           </details>
           <details class="community-sharing-group">
             <summary>
@@ -406,10 +420,12 @@
                 <span>Preferences</span>
               </span>
             </summary>
-            <ul class="community-sharing-fields">
-              <li>Preferred language</li>
-              <li>Appearance</li>
-            </ul>
+            <div class="community-sharing-panel">
+              <ul class="community-sharing-fields">
+                <li>Preferred language</li>
+                <li>Appearance</li>
+              </ul>
+            </div>
           </details>
         </div>
       </div>
@@ -525,6 +541,59 @@
         if (sessionReady) void registerCommunityAccount();
         else void checkSession();
       });
+      function setupSharingDisclosureAnimations() {
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        document.querySelectorAll('.community-sharing-group').forEach(details => {
+          const summary = details.querySelector(':scope > summary');
+          const panel = details.querySelector(':scope > .community-sharing-panel');
+          if (!summary || !panel) return;
+          summary.addEventListener('click', event => {
+            event.preventDefault();
+            if (details.dataset.animating === 'true') return;
+            const opening = !details.open;
+            if (reducedMotion) {
+              details.open = opening;
+              return;
+            }
+            const duration = 240;
+            details.dataset.animating = 'true';
+            panel.style.overflow = 'hidden';
+            panel.style.transition = 'none';
+            if (opening) {
+              panel.style.height = '0px';
+              details.open = true;
+              const targetHeight = panel.scrollHeight;
+              void panel.offsetHeight;
+              panel.style.transition = `height ${duration}ms cubic-bezier(.2,.7,.2,1)`;
+              requestAnimationFrame(() => { panel.style.height = `${targetHeight}px`; });
+            } else {
+              details.dataset.closing = 'true';
+              panel.style.height = `${panel.getBoundingClientRect().height}px`;
+              void panel.offsetHeight;
+              panel.style.transition = `height ${duration}ms cubic-bezier(.2,.7,.2,1)`;
+              requestAnimationFrame(() => { panel.style.height = '0px'; });
+            }
+            let finished = false;
+            const finish = () => {
+              if (finished) return;
+              finished = true;
+              if (!opening) {
+                details.open = false;
+                delete details.dataset.closing;
+              }
+              panel.style.height = '';
+              panel.style.overflow = '';
+              panel.style.transition = '';
+              delete details.dataset.animating;
+            };
+            panel.addEventListener('transitionend', event => {
+              if (event.target === panel && event.propertyName === 'height') finish();
+            }, { once: true });
+            window.setTimeout(finish, duration + 80);
+          });
+        });
+      }
+      setupSharingDisclosureAnimations();
       void checkSession();
     })();
   </script>
