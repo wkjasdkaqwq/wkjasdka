@@ -142,20 +142,22 @@
     .community-platform-details {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 3px;
     }
     .community-platform-title {
-      font-size: 16px;
+      font-size: 20px;
       font-weight: 680;
       line-height: 1.4;
       color: var(--text);
     }
     .community-platform-url {
-      font-size: 12px;
+      font-size: 16px;
       line-height: 1.4;
-      color: var(--text);
-      opacity: .72;
+      color: var(--accent-hover);
+      text-decoration: none;
     }
+    .community-platform-url:hover { text-decoration: underline; }
+    .community-platform-url:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -249,7 +251,7 @@
           </div>
           <div class="community-platform-details">
             <div class="community-platform-title">Liuyanlin Community</div>
-            <div class="community-platform-url">liuyanlin.wkjasdka.net</div>
+            <a class="community-platform-url" href="https://liuyanlin.wkjasdka.net" aria-label="Open Liuyanlin Community website">liuyanlin.wkjasdka.net</a>
           </div>
         </div>
       </div>
