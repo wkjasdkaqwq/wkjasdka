@@ -267,7 +267,8 @@
     .quick-login-divider { margin: 5px 0 16px; border: 0; border-top: 1px solid var(--line); }
     .quick-login-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .quick-login-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text); font-size: .82rem; font-weight: 620; line-height: 1.3; text-align: center; }
-    .quick-login-icon { display: block; flex: 0 0 17px; width: 17px; height: 17px; object-fit: contain; }
+    .quick-login-brand { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; vertical-align: middle; }
+    .quick-login-icon { display: block; width: 17px; height: 17px; object-fit: contain; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -445,8 +446,8 @@
       .desktop-action-label { display: none; }
       .mobile-action-label { display: inline; }
       .register-button { justify-self: center; width: auto; min-height: 0; margin-top: 11px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: .9rem; font-weight: 600; }
-      .register-button:hover { border-color: transparent; background: transparent; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
-      .register-button:active, .register-button:focus-visible { transform: none; opacity: .75; text-decoration: underline; text-underline-offset: 3px; }
+      .register-button:hover { border-color: transparent; background: transparent; color: var(--accent-hover); text-decoration: none; }
+      .register-button:active, .register-button:focus-visible { transform: none; opacity: .75; text-decoration: none; }
       .quick-login-buttons { grid-template-columns: 1fr; }
       .toast-stack { top: 14px; right: 38px; width: min(420px, calc(100vw - 76px)); max-width: min(420px, calc(100vw - 76px)); }
     }
@@ -503,10 +504,10 @@
           <h2 id="quickLoginHeading">Quick login</h2>
           <hr class="quick-login-divider">
           <div class="quick-login-buttons">
-            <button class="quick-login-button" type="button"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/microsoft.svg" alt="" aria-hidden="true"><span>Continue with Microsoft account</span></button>
-            <button class="quick-login-button" type="button"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/google.svg" alt="" aria-hidden="true"><span>Continue with Google account</span></button>
-            <button class="quick-login-button" type="button"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/apple.svg" alt="" aria-hidden="true"><span>Continue with Apple account</span></button>
-            <button class="quick-login-button" type="button"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/facebook.svg" alt="" aria-hidden="true"><span>Continue with Facebook account</span></button>
+            <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/microsoft.svg" alt="" aria-hidden="true"><span>Microsoft</span></span> account</span></button>
+            <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/google.svg" alt="" aria-hidden="true"><span>Google</span></span> account</span></button>
+            <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/apple.svg" alt="" aria-hidden="true"><span>Apple</span></span> account</span></button>
+            <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/facebook.svg" alt="" aria-hidden="true"><span>Facebook</span></span> account</span></button>
           </div>
         </section>
       </div>
