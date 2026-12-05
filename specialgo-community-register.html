@@ -142,12 +142,6 @@
       overflow: hidden;
     }
     .community-platform-details {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: 14px;
-      row-gap: 2px;
       margin-left: -3px;
       flex: 1;
       min-width: 0;
@@ -173,13 +167,6 @@
     }
     .community-platform-url:hover { text-decoration: underline; }
     .community-platform-url:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
-    .community-platform-access {
-      flex: 0 0 auto;
-      max-width: 100%;
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.4;
-    }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -222,16 +209,6 @@
       .community-shell {
         min-height: calc(100vh - 48px);
         min-height: calc(100dvh - 48px);
-      }
-      .community-platform-details {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
-      }
-      .community-platform-access {
-        display: block;
-        width: fit-content;
-        max-width: 100%;
       }
     }
     @media (max-width: 420px) {
@@ -286,7 +263,6 @@
               <div class="community-platform-title">Liuyanlin Community</div>
               <a class="community-platform-url" href="https://liuyanlin.wkjasdka.net" target="_blank" rel="noopener noreferrer" aria-label="Open Liuyanlin Community website">liuyanlin.wkjasdka.net</a>
             </div>
-            <span class="community-platform-access">is requesting access to your data</span>
           </div>
         </div>
       </div>
