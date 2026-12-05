@@ -75,14 +75,14 @@
 
     .login-shell {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(390px, .92fr);
+      grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
       width: min(100%, 960px);
       min-height: 590px;
-      overflow: hidden;
-      border: 1px solid rgba(33, 45, 54, .06);
-      border-radius: 28px;
-      background: var(--surface);
-      box-shadow: var(--shadow);
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
     }
     .brand-panel {
       position: relative;
@@ -158,8 +158,9 @@
       align-items: center;
       justify-content: center;
       min-width: 0;
+      border-left: 1px solid var(--line);
       padding: 52px clamp(32px, 6vw, 66px);
-      background: var(--surface);
+      background: transparent;
     }
     .login-content { width: 100%; max-width: 360px; }
     .mobile-login-heading { display: none; }
@@ -416,7 +417,6 @@
       --focus: rgba(255, 146, 43, .24);
       --shadow: 0 24px 70px rgba(0, 0, 0, .34);
     }
-    html.dark-mode .login-shell { border-color: rgba(255,255,255,.06); }
     html.dark-mode .quick-login-icon { filter: invert(1); }
     html.dark-mode .field input::placeholder { color: #819099; }
     html.dark-mode .field input.is-empty-invalid,
@@ -426,7 +426,7 @@
 
     @media (max-width: 760px) {
       body { place-items: start center; padding: 18px; }
-      .login-shell { grid-template-columns: 1fr; width: min(100%, 500px); min-height: auto; border-radius: 22px; }
+      .login-shell { grid-template-columns: 1fr; width: min(100%, 500px); min-height: auto; }
       .brand-panel { min-height: 154px; padding: 23px 25px; }
       .brand-logo { width: 142px; }
       .brand-copy { margin: 22px 0 0; padding: 0; }
@@ -436,7 +436,7 @@
       .brand-panel::before { right: -48px; bottom: -130px; width: 225px; height: 225px; }
       .brand-panel::after { right: 35px; bottom: -62px; width: 100px; height: 100px; border-radius: 28px; }
       .brand-panel { display: none; }
-      .login-panel { padding: 34px 27px 30px; }
+      .login-panel { border-left: 0; padding: 34px 27px 30px; }
       .mobile-login-heading { display: block; margin: 0 0 26px; }
       .mobile-login-heading h1 { margin: 0; font-size: 1.35rem; font-weight: 760; letter-spacing: normal; line-height: 1.2; text-align: center; }
       .mobile-login-heading p { margin: 30px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.4; }
@@ -453,7 +453,7 @@
     }
     @media (max-width: 380px) {
       body { padding: 10px; }
-      .login-shell { border-radius: 18px; }
+      .login-shell { border-radius: 0; }
       .brand-panel { min-height: 140px; padding: 19px 20px; }
       .brand-copy h1 { font-size: 1.48rem; }
       .login-panel { padding: 28px 20px 24px; }
