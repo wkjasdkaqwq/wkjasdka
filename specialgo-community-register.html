@@ -208,6 +208,20 @@
       border-radius: 12px;
       background: var(--surface);
     }
+    .community-sharing-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .community-sharing-icon {
+      display: block;
+      flex: 0 0 18px;
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+    }
+    html.dark-mode .community-sharing-icon { filter: brightness(0) invert(1); }
     .community-sharing-group summary {
       display: flex;
       align-items: center;
@@ -361,7 +375,12 @@
         <p class="community-sharing-intro">SpecialGo is about to share with <strong>Liuyanlin Community</strong> the following information</p>
         <div class="community-sharing-groups">
           <details class="community-sharing-group">
-            <summary>Basic information</summary>
+            <summary>
+              <span class="community-sharing-label">
+                <img class="community-sharing-icon" src="https://liuyanlin.wkjasdka.net/resource/icon/bootstrap-icons/person-vcard.svg" alt="" aria-hidden="true" width="18" height="18">
+                <span>Basic information</span>
+              </span>
+            </summary>
             <ul class="community-sharing-fields">
               <li>Name</li>
               <li>Avatar</li>
@@ -369,14 +388,24 @@
             </ul>
           </details>
           <details class="community-sharing-group">
-            <summary>Contact information</summary>
+            <summary>
+              <span class="community-sharing-label">
+                <img class="community-sharing-icon" src="https://liuyanlin.wkjasdka.net/resource/icon/bootstrap-icons/envelope.svg" alt="" aria-hidden="true" width="18" height="18">
+                <span>Contact information</span>
+              </span>
+            </summary>
             <ul class="community-sharing-fields">
               <li>Phone number</li>
               <li>Email address</li>
             </ul>
           </details>
           <details class="community-sharing-group">
-            <summary>Preferences</summary>
+            <summary>
+              <span class="community-sharing-label">
+                <img class="community-sharing-icon" src="https://liuyanlin.wkjasdka.net/resource/icon/bootstrap-icons/gear.svg" alt="" aria-hidden="true" width="18" height="18">
+                <span>Preferences</span>
+              </span>
+            </summary>
             <ul class="community-sharing-fields">
               <li>Preferred language</li>
               <li>Appearance</li>
