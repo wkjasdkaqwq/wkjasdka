@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="description" content="Register for SpecialGo Community using your signed-in SpecialGo account.">
+  <title>Register for Community | SpecialGo</title>
+  <script>
+    (() => {
+      const themeKey = 'wkjasdka-dark-mode';
+      const root = document.documentElement;
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      const readTheme = () => {
+        try {
+          const preference = localStorage.getItem(themeKey);
+          if (preference === 'dark' || preference === 'true') return 'dark';
+          if (preference === 'light' || preference === 'false') return 'light';
+        } catch (_) {}
+        return 'system';
+      };
+      const applyTheme = () => {
+        const preference = readTheme();
+        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#11181d' : '#f3f5f7');
+      };
+      applyTheme();
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey || event.key === null) applyTheme();
+      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => { if (readTheme() === 'system') applyTheme(); };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f5f7;
+      --surface: #fff;
+      --field: #f7f8f9;
+      --text: #263238;
+      --muted: #697780;
+      --line: #e2e7eb;
+      --accent: #ff8000;
+      --accent-hover: #e97100;
+      --shadow: 0 28px 80px rgba(32, 44, 54, .14);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100dvh;
+      place-items: center;
+      padding: 32px;
+      background: var(--page);
+      color: var(--text);
+      transition: background-color .22s ease, color .22s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font: inherit; touch-action: manipulation; }
+    .community-shell {
+      display: grid;
+      grid-template-columns: minmax(280px, .88fr) minmax(420px, 1.12fr);
+      width: min(100%, 960px);
+      min-height: 560px;
+      overflow: hidden;
+      border: 1px solid rgba(33, 45, 54, .06);
+      border-radius: 30px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .community-brand {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      overflow: hidden;
+      padding: 48px 42px;
+      background: linear-gradient(145deg, #ff941f 0%, #ff8000 53%, #e96b00 100%);
+      color: #fff;
+    }
+    .community-brand::before,
+    .community-brand::after {
+      position: absolute;
+      z-index: -1;
+      right: -165px;
+      top: -110px;
+      width: 390px;
+      height: 390px;
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 50%;
+      content: "";
+      pointer-events: none;
+    }
+    .community-brand::after { right: -105px; top: -50px; width: 270px; height: 270px; }
+    .community-brand-label {
+      margin: 0;
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .17em;
+      line-height: 1.4;
+    }
+    .community-mark {
+      display: grid;
+      flex: 0 0 148px;
+      width: 148px;
+      height: 148px;
+      place-items: center;
+      align-self: center;
+      margin: auto;
+      border: 1px solid rgba(255, 255, 255, .34);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .12);
+      box-shadow: inset 0 0 0 12px rgba(255, 255, 255, .05);
+      color: #fff;
+      font-size: 4.8rem;
+      font-weight: 780;
+      letter-spacing: -.08em;
+    }
+    .community-register {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      padding: clamp(38px, 6vw, 66px);
+    }
+    .community-register-heading { margin: 0 0 38px; }
+    .community-register-heading h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 720;
+      letter-spacing: -.035em;
+      line-height: 1.25;
+    }
+    .community-register-heading p {
+      max-width: 38ch;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: .92rem;
+      line-height: 1.55;
+    }
+    .community-divider { width: 100%; margin: 0 0 30px; border: 0; border-top: 1px solid var(--line); }
+    .identity-label { margin: 0 0 12px; font-size: .84rem; font-weight: 700; }
+    .identity-card {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-height: 68px;
+      padding: 12px 15px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--field);
+    }
+    .identity-mark {
+      display: grid;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(255, 128, 0, .13);
+      color: var(--accent-hover);
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+    .identity-name { min-width: 0; overflow-wrap: anywhere; font-size: .94rem; font-weight: 700; }
+    .identity-name strong { color: var(--accent-hover); font-weight: 700; }
+    .community-confirm-copy {
+      margin: 28px 0 0;
+      color: var(--muted);
+      font-size: .88rem;
+      line-height: 1.6;
+    }
+    .community-confirm-button {
+      align-self: flex-end;
+      min-width: 132px;
+      min-height: 48px;
+      margin-top: auto;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: .92rem;
+      font-weight: 720;
+      cursor: pointer;
+      transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    .community-confirm-button:hover { background: var(--accent-hover); box-shadow: 0 8px 18px rgba(255, 128, 0, .2); }
+    .community-confirm-button:active { transform: translateY(1px) scale(.99); }
+    .community-confirm-button:focus-visible { outline: 3px solid rgba(255, 128, 0, .28); outline-offset: 3px; }
+    html.dark-mode {
+      color-scheme: dark;
+      --page: #11181d;
+      --surface: #1c252b;
+      --field: #222c32;
+      --text: #edf1f3;
+      --muted: #a5b2ba;
+      --line: #36434a;
+      --accent: #ff8a1a;
+      --accent-hover: #ff9f42;
+      --shadow: 0 28px 80px rgba(0, 0, 0, .4);
+    }
+    html.dark-mode .community-shell { border-color: rgba(255, 255, 255, .06); }
+    html.dark-mode .identity-mark { background: rgba(255, 138, 26, .18); color: var(--accent-hover); }
+    @media (max-width: 760px) {
+      body { display: block; padding: 16px; }
+      .community-shell { grid-template-columns: minmax(0, 1fr); width: min(100%, 540px); min-height: 0; margin: 0 auto; border-radius: 24px; }
+      .community-brand { min-height: 200px; padding: 28px 28px 32px; }
+      .community-mark { flex-basis: 92px; width: 92px; height: 92px; margin: 24px auto 0; font-size: 3rem; }
+      .community-register { min-height: 410px; padding: 30px 28px; }
+      .community-register-heading { margin-bottom: 30px; }
+      .community-divider { margin-bottom: 24px; }
+      .community-confirm-copy { margin-top: 24px; }
+      .community-confirm-button { margin-top: 34px; }
+    }
+    @media (max-width: 380px) {
+      body { padding: 10px; }
+      .community-shell { border-radius: 20px; }
+      .community-brand { min-height: 170px; padding: 23px 22px 26px; }
+      .community-register { padding: 26px 22px; }
+      .community-register-heading h1 { font-size: 1.3rem; }
+      .community-confirm-button { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="community-shell" aria-label="SpecialGo Community registration">
+    <section class="community-brand" aria-labelledby="communityBrandTitle">
+      <p class="community-brand-label" id="communityBrandTitle">SPECIALGO COMMUNITY</p>
+      <div class="community-mark" aria-hidden="true">S</div>
+    </section>
+    <section class="community-register" aria-labelledby="communityRegisterTitle">
+      <header class="community-register-heading">
+        <h1 id="communityRegisterTitle">Register for Community</h1>
+        <p>Continue with the SpecialGo account you are currently signed in to.</p>
+      </header>
+      <hr class="community-divider">
+      <p class="identity-label">Your identity</p>
+      <div class="identity-card" aria-label="SpecialGo identity: specialgo at test">
+        <span class="identity-mark" aria-hidden="true">S</span>
+        <span class="identity-name">specialgo <strong>@test</strong></span>
+      </div>
+      <p class="community-confirm-copy">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
+      <button class="community-confirm-button" type="button">Confirm</button>
+    </section>
+  </main>
+</body>
+</html>
