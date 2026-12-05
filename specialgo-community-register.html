@@ -91,6 +91,15 @@
       letter-spacing: -.035em;
       line-height: 1.5;
     }
+    .community-heading-intro {
+      display: inline-flex;
+      align-items: center;
+      gap: .42em;
+      margin-right: .42em;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .community-heading-prefix { white-space: nowrap; }
     .community-platform {
       display: inline-flex;
       align-items: center;
@@ -111,6 +120,31 @@
       margin: 22px 0 0;
       border: 0;
       border-top: 1px solid var(--line);
+    }
+    .community-content {
+      display: flex;
+      flex: 1;
+      align-items: flex-start;
+      padding-top: 22px;
+    }
+    .community-logo-container {
+      display: grid;
+      width: 190px;
+      height: 124px;
+      place-items: center;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--page);
+      overflow: hidden;
+    }
+    .community-logo-container img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      object-fit: contain;
     }
     .community-confirm-button {
       align-self: flex-end;
@@ -147,13 +181,21 @@
       .community-shell { width: min(100%, 620px); min-height: 320px; padding: 26px; border-radius: 24px; }
       .community-register { min-height: 266px; }
     }
+    @media (max-width: 420px) {
+      .community-shell { padding: 22px; }
+      .community-register-heading h1 { font-size: 1rem; }
+      .community-heading-intro { gap: .32em; margin-right: .1em; }
+      .community-platform { gap: 6px; }
+      .community-platform-logo { width: 72px; }
+    }
+    @media (max-width: 340px) {
+      .community-heading-intro { display: inline; white-space: normal; }
+    }
     @media (max-width: 380px) {
       body { padding: 10px; }
       .community-shell { min-height: 310px; padding: 21px; border-radius: 20px; }
       .community-register { min-height: 266px; }
-      .community-register-heading h1 { font-size: 1.08rem; }
-      .community-platform { gap: 7px; }
-      .community-platform-logo { width: 82px; }
+      .community-logo-container { width: 170px; height: 112px; padding: 16px; }
       .community-confirm-button { min-width: 120px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -166,15 +208,22 @@
     <section class="community-register" aria-labelledby="communityRegisterTitle">
       <header class="community-register-heading">
         <h1 id="communityRegisterTitle">
-          <span class="community-heading-part">Sign in to</span>
-          <span class="community-platform">
-            <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
-            <span class="community-platform-name">Liuyanlin Community</span>
+          <span class="community-heading-intro">
+            <span class="community-heading-prefix">Sign in to</span>
+            <span class="community-platform">
+              <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
+              <span class="community-platform-name">Liuyanlin Community</span>
+            </span>
           </span>
-          <span class="community-heading-part">with your SpecialGo account</span>
+          <span>with your SpecialGo account</span>
         </h1>
       </header>
       <hr class="community-divider" aria-hidden="true">
+      <div class="community-content">
+        <div class="community-logo-container" aria-label="Liuyanlin Community logo">
+          <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
+        </div>
+      </div>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
   </main>
