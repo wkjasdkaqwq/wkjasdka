@@ -82,10 +82,10 @@
     .community-register-heading h1 {
       display: block;
       margin: 0;
-      font-size: clamp(1.5rem, 2.5vw, 2rem);
+      font-size: 5rem;
       font-weight: 720;
       letter-spacing: -.035em;
-      line-height: 1.5;
+      line-height: 1.12;
     }
     .community-heading-intro {
       display: inline-flex;
@@ -173,19 +173,27 @@
     }
     @media (max-width: 760px) {
       body { padding: 24px; }
+      .community-register-heading h1 {
+        font-size: clamp(1.5rem, 6vw, 3rem);
+        line-height: 1.2;
+      }
       .community-shell {
         min-height: calc(100vh - 48px);
         min-height: calc(100dvh - 48px);
       }
     }
     @media (max-width: 420px) {
-      .community-register-heading h1 { font-size: 1rem; }
-      .community-heading-intro { gap: .32em; margin-right: .1em; }
-      .community-platform { gap: 6px; }
+      .community-heading-intro {
+        display: inline;
+        white-space: normal;
+        margin-right: .1em;
+      }
+      .community-platform { gap: 6px; flex-wrap: wrap; white-space: normal; }
       .community-platform-logo { width: 72px; }
+      .community-platform-name { overflow-wrap: anywhere; }
     }
     @media (max-width: 340px) {
-      .community-heading-intro { display: inline; white-space: normal; }
+      .community-platform { flex-wrap: wrap; white-space: normal; }
     }
     @media (max-width: 380px) {
       body { padding: 16px; }
