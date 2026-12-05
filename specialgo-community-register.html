@@ -317,12 +317,12 @@
     }
     .community-confirm-area {
       display: flex;
-      justify-content: flex-end;
+      justify-content: center;
+      gap: 12px;
       margin-top: auto;
       padding-top: 16px;
     }
     .community-confirm-button {
-      align-self: flex-end;
       min-width: 132px;
       min-height: 48px;
       margin-top: 0;
@@ -340,6 +340,23 @@
     .community-confirm-button:active { transform: translateY(1px) scale(.99); }
     .community-confirm-button:focus-visible { outline: 3px solid rgba(255, 128, 0, .28); outline-offset: 3px; }
     .community-confirm-button:disabled { opacity: .58; cursor: not-allowed; box-shadow: none; }
+    .community-deny-button {
+      min-width: 132px;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: .92rem;
+      font-weight: 720;
+      cursor: pointer;
+      transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    .community-deny-button:hover { background: var(--page); border-color: var(--accent); }
+    .community-deny-button:active { transform: translateY(1px) scale(.99); }
+    .community-deny-button:focus-visible { outline: 3px solid rgba(255, 128, 0, .28); outline-offset: 3px; }
+    .community-deny-button:disabled { opacity: .58; cursor: not-allowed; box-shadow: none; }
     html.dark-mode {
       color-scheme: dark;
       --page: #11181d;
@@ -386,7 +403,8 @@
         min-height: calc(100vh - 32px);
         min-height: calc(100dvh - 32px);
       }
-      .community-confirm-button { min-width: 120px; }
+      .community-confirm-button,
+      .community-deny-button { min-width: 120px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -507,7 +525,8 @@
         </div>
       </div>
       <div class="community-confirm-area">
-        <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
+        <button class="community-deny-button" id="communityDenyButton" type="button">Deny</button>
+        <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Allow</button>
       </div>
     </section>
   </main>
@@ -516,6 +535,7 @@
       const communityOrigin = 'https://liuyanlin.wkjasdka.net';
       const defaultReturnUrl = `${communityOrigin}/community.html`;
       const nextStorageKey = 'specialgo-community-connect-next';
+      const denyButton = document.getElementById('communityDenyButton');
       const confirmButton = document.getElementById('communityConfirmButton');
       let sessionReady = false;
       let registrationInProgress = false;
@@ -556,7 +576,7 @@
       async function checkSession() {
         sessionReady = false;
         confirmButton.disabled = true;
-        confirmButton.textContent = 'Confirm';
+        confirmButton.textContent = 'Allow';
         try {
           const response = await fetch('/community-api/session', {
             method: 'GET',
@@ -578,7 +598,7 @@
           }
           sessionReady = true;
           confirmButton.disabled = false;
-          confirmButton.textContent = 'Confirm';
+          confirmButton.textContent = 'Allow';
         } catch (_) {
           confirmButton.disabled = false;
           confirmButton.textContent = 'Try again';
@@ -589,6 +609,7 @@
         if (!sessionReady || registrationInProgress) return;
         registrationInProgress = true;
         confirmButton.disabled = true;
+        denyButton.disabled = true;
         confirmButton.textContent = 'Connecting…';
         try {
           const response = await fetch('/community-api/register', {
@@ -610,12 +631,19 @@
           window.location.replace(returnUrl);
         } catch (_) {
           confirmButton.disabled = false;
+          denyButton.disabled = false;
           confirmButton.textContent = 'Try again';
         } finally {
           registrationInProgress = false;
         }
       }
 
+      denyButton.addEventListener('click', () => {
+        denyButton.disabled = true;
+        confirmButton.disabled = true;
+        try { window.sessionStorage.removeItem(nextStorageKey); } catch (_) {}
+        window.location.replace(returnUrl);
+      });
       confirmButton.addEventListener('click', () => {
         if (sessionReady) void registerCommunityAccount();
         else void checkSession();
