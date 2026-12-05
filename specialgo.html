@@ -445,32 +445,17 @@
 <body>
   <main class="login-shell" aria-label="Community sign-in">
     <section class="brand-panel" aria-label="Community">
-      <img class="brand-logo" src="index/community%20dark.png" alt="Community">
-      <div class="brand-copy">
-        <p class="brand-kicker">W.K.Jasdka Community</p>
-        <h1>Your community, all in one place.</h1>
-        <p>Sign in to continue to your community space.</p>
-      </div>
-      <p class="brand-footnote">A shared space for the things you enjoy.</p>
     </section>
 
-    <section class="login-panel" aria-labelledby="login-title">
+    <section class="login-panel" aria-label="Sign-in controls">
       <div class="login-content">
-        <header class="login-heading">
-          <p class="eyebrow">Member access</p>
-          <h2 id="login-title">Welcome back</h2>
-          <p>Enter your details to continue.</p>
-        </header>
-
         <form class="login-form" id="loginForm" novalidate>
           <div class="field">
-            <label for="account">Email or username</label>
-            <input id="account" name="account" type="text" autocomplete="username" placeholder="you@example.com" required>
+            <input id="account" name="account" type="text" autocomplete="username" aria-label="Email or username" required>
           </div>
           <div class="field">
-            <label for="password">Password</label>
             <div class="input-wrap">
-              <input class="password-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <input class="password-input" id="password" name="password" type="password" autocomplete="current-password" aria-label="Password" required>
               <button class="password-toggle" id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M2.5 12s3.4-6.25 9.5-6.25 9.5 6.25 9.5 6.25-3.4 6.25-9.5 6.25S2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -484,9 +469,6 @@
           </button>
           <button class="register-button" id="registerButton" type="button">Register</button>
         </form>
-
-        <p class="prototype-note">A successful sign-in opens a server-validated community session. You can sign in with your email address or username.</p>
-        <a class="home-link" href="index.html"><span aria-hidden="true">←</span> Back to public homepage</a>
       </div>
     </section>
   </main>
