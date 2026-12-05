@@ -273,6 +273,7 @@
         }
         const returnUrl = `${window.location.origin}/community.html`;
         const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+        destination.searchParams.set('lang', locale);
         window.location.replace(destination.toString());
       }
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3f5f7">
   <meta name="description" content="Sign in to Liuyanlin Community with your SpecialGo account.">
-  <title>Sign in to Liuyanlin Community | SpecialGo</title>
+  <title data-i18n="pageTitle">Sign in to Liuyanlin Community | SpecialGo</title>
   <script>
     (() => {
       const themeKey = 'wkjasdka-dark-mode';
@@ -120,7 +120,9 @@
     .community-content {
       display: flex;
       flex: 1;
+      flex-direction: column;
       align-items: flex-start;
+      gap: 22px;
       padding-top: 22px;
     }
     .community-platform-row {
@@ -159,6 +161,23 @@
     }
     .community-platform-url:hover { text-decoration: underline; }
     .community-platform-url:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+    .community-identity {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 100%;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .community-identity[hidden] { display: none; }
+    .community-identity-label { color: var(--text); font-size: .9rem; opacity: .72; }
+    .community-identity-value { font-size: 1rem; font-weight: 720; overflow-wrap: anywhere; }
+    .community-confirmation-copy { max-width: 62ch; margin: 2px 0 0; font-size: .92rem; line-height: 1.55; }
+    .community-status { min-height: 1.4em; margin: 10px 0 0; font-size: .9rem; line-height: 1.45; }
+    .community-status[data-kind="error"] { color: #b42318; }
+    html.dark-mode .community-status[data-kind="error"] { color: #ff9a91; }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -235,13 +254,13 @@
       <header class="community-register-heading">
         <h1 id="communityRegisterTitle">
           <span class="community-heading-intro">
-            <span class="community-heading-prefix">Sign in to</span>
-            <span class="community-platform">
-              <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
-              <span class="community-platform-name">Liuyanlin Community</span>
-            </span>
+          <span class="community-heading-prefix" data-i18n="headingPrefix">Sign in to</span>
+          <span class="community-platform">
+            <img class="community-platform-logo" src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="" width="743" height="215">
+            <span class="community-platform-name">Liuyanlin Community</span>
           </span>
-          <span>with your SpecialGo account</span>
+        </span>
+        <span data-i18n="headingSuffix">with your SpecialGo account</span>
         </h1>
       </header>
       <hr class="community-divider" aria-hidden="true">
@@ -255,16 +274,131 @@
             <a class="community-platform-url" href="https://liuyanlin.wkjasdka.net" target="_blank" rel="noopener noreferrer" aria-label="Open Liuyanlin Community website">liuyanlin.wkjasdka.net</a>
           </div>
         </div>
+        <section class="community-identity" id="communityIdentity" hidden aria-labelledby="communityIdentityLabel">
+          <span class="community-identity-label" id="communityIdentityLabel" data-i18n="identityLabel">Continue as</span>
+          <strong class="community-identity-value" id="communityIdentityValue"></strong>
+          <p class="community-confirmation-copy" data-i18n="confirmationText">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
+        </section>
       </div>
+      <p class="community-status" id="communityStatus" role="status" aria-live="polite" aria-atomic="true"></p>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
     </section>
-  </main>
+      </main>
   <script>
     (() => {
+      const translations = {
+        en: {
+          pageTitle: 'Sign in to Liuyanlin Community | SpecialGo', headingPrefix: 'Sign in to', headingSuffix: 'with your SpecialGo account',
+          identityLabel: 'Continue as', confirmationText: 'Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.',
+          verifyingStatus: 'Verifying your SpecialGo account…', readyStatus: 'Review the identity above before continuing.', confirmButton: 'Confirm and continue',
+          connecting: 'Connecting your SpecialGo account to Community…', retryButton: 'Try again',
+          verifyError: 'We could not verify the SpecialGo account for this Community session. Please try again.',
+          registerError: 'Community registration could not be completed. Please try again.'
+        },
+        'zh-CN': {
+          pageTitle: '登录 Liuyanlin Community | SpecialGo', headingPrefix: '登录', headingSuffix: '使用你的 SpecialGo 账户',
+          identityLabel: '以此身份继续', confirmationText: '确认后将创建 Community 账户，并与此 SpecialGo 账户关联。完成后，Community 会显示在 Security → Account centre 中。',
+          verifyingStatus: '正在验证 SpecialGo 账户…', readyStatus: '请核对上方身份后再继续。', confirmButton: '确认并继续',
+          connecting: '正在将 SpecialGo 账户关联到 Community…', retryButton: '重试',
+          verifyError: '无法验证此 Community 会话对应的 SpecialGo 账户，请重试。',
+          registerError: '暂时无法完成 Community 注册，请重试。'
+        },
+        ru: {
+          pageTitle: 'Войти в Liuyanlin Community | SpecialGo', headingPrefix: 'Войти в', headingSuffix: 'с аккаунтом SpecialGo',
+          identityLabel: 'Продолжить как', confirmationText: 'Подтвердите создание аккаунта Community и его связь с этой учетной записью SpecialGo. После этого Community появится в Security → Account centre.',
+          verifyingStatus: 'Проверка учетной записи SpecialGo…', readyStatus: 'Проверьте указанную учетную запись перед продолжением.', confirmButton: 'Подтвердить и продолжить',
+          connecting: 'Связываем учетную запись SpecialGo с Community…', retryButton: 'Повторить',
+          verifyError: 'Не удалось проверить учетную запись SpecialGo для этой сессии Community. Повторите попытку.',
+          registerError: 'Не удалось завершить регистрацию в Community. Повторите попытку.'
+        },
+        de: {
+          pageTitle: 'Bei Liuyanlin Community anmelden | SpecialGo', headingPrefix: 'Bei', headingSuffix: 'mit deinem SpecialGo-Konto anmelden',
+          identityLabel: 'Weiter als', confirmationText: 'Bestätige, um dein Community-Konto zu erstellen und mit diesem SpecialGo-Konto zu verknüpfen. Danach wird Community unter Security → Account centre angezeigt.',
+          verifyingStatus: 'SpecialGo-Konto wird überprüft…', readyStatus: 'Prüfe die oben angezeigte Identität, bevor du fortfährst.', confirmButton: 'Bestätigen und fortfahren',
+          connecting: 'SpecialGo-Konto wird mit Community verknüpft…', retryButton: 'Erneut versuchen',
+          verifyError: 'Das SpecialGo-Konto für diese Community-Sitzung konnte nicht bestätigt werden. Bitte versuche es erneut.',
+          registerError: 'Die Community-Registrierung konnte nicht abgeschlossen werden. Bitte versuche es erneut.'
+        },
+        fr: {
+          pageTitle: 'Se connecter à Liuyanlin Community | SpecialGo', headingPrefix: 'Se connecter à', headingSuffix: 'avec votre compte SpecialGo',
+          identityLabel: 'Continuer en tant que', confirmationText: 'Confirmez pour créer votre compte Community et le lier à ce compte SpecialGo. Community apparaîtra ensuite dans Security → Account centre.',
+          verifyingStatus: 'Vérification de votre compte SpecialGo…', readyStatus: 'Vérifiez l’identité ci-dessus avant de continuer.', confirmButton: 'Confirmer et continuer',
+          connecting: 'Association de votre compte SpecialGo à Community…', retryButton: 'Réessayer',
+          verifyError: 'Impossible de vérifier le compte SpecialGo associé à cette session Community. Veuillez réessayer.',
+          registerError: 'L’inscription à Community n’a pas pu aboutir. Veuillez réessayer.'
+        },
+        'zh-HK': {
+          pageTitle: '登入 Liuyanlin Community | SpecialGo', headingPrefix: '登入', headingSuffix: '使用你的 SpecialGo 帳戶',
+          identityLabel: '以此身分繼續', confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          verifyingStatus: '正在驗證 SpecialGo 帳戶…', readyStatus: '請先核對上方身分，再繼續。', confirmButton: '確認並繼續',
+          connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
+        },
+        'zh-TW': {
+          pageTitle: '登入 Liuyanlin Community | SpecialGo', headingPrefix: '登入', headingSuffix: '使用你的 SpecialGo 帳戶',
+          identityLabel: '以此身分繼續', confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示在 Security → Account centre。',
+          verifyingStatus: '正在驗證 SpecialGo 帳戶…', readyStatus: '請先確認上方身分，再繼續。', confirmButton: '確認並繼續',
+          connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段對應的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時無法完成 Community 註冊，請重試。'
+        },
+        'zh-MO': {
+          pageTitle: '登入 Liuyanlin Community | SpecialGo', headingPrefix: '登入', headingSuffix: '使用你的 SpecialGo 帳戶',
+          identityLabel: '以此身份繼續', confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          verifyingStatus: '正在驗證 SpecialGo 帳戶…', readyStatus: '請先核對上方身份，再繼續。', confirmButton: '確認並繼續',
+          connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
+        }
+      };
+      const supportedLocales = Object.keys(translations);
+      const localeStorageKey = 'specialgo-community-connect-locale';
+      function normalizeLocale(value) {
+        if (supportedLocales.includes(value)) return value;
+        const normalized = String(value || '').toLowerCase();
+        if (normalized.startsWith('zh')) {
+          if (normalized.includes('hk')) return 'zh-HK';
+          if (normalized.includes('mo')) return 'zh-MO';
+          if (normalized.includes('tw') || normalized.includes('hant')) return 'zh-TW';
+          return 'zh-CN';
+        }
+        const language = normalized.split('-')[0];
+        return supportedLocales.includes(language) ? language : null;
+      }
+      function resolveLocale() {
+        const requested = normalizeLocale(new URLSearchParams(window.location.search).get('lang'));
+        if (requested) {
+          try { window.sessionStorage.setItem(localeStorageKey, requested); } catch (_) {}
+          return requested;
+        }
+        try {
+          for (const value of [window.sessionStorage.getItem(localeStorageKey), window.localStorage.getItem('wkjasdka-language')]) {
+            const locale = normalizeLocale(value);
+            if (locale) return locale;
+          }
+        } catch (_) {}
+        for (const value of [...(navigator.languages || []), navigator.language]) {
+          const locale = normalizeLocale(value);
+          if (locale) return locale;
+        }
+        return 'en';
+      }
+      const locale = resolveLocale();
+      const copy = translations[locale] || translations.en;
+      document.documentElement.lang = locale === 'en' ? 'en-GB' : locale;
+      document.title = copy.pageTitle;
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        const key = element.dataset.i18n;
+        if (typeof copy[key] === 'string') element.textContent = copy[key];
+      });
       const communityOrigin = 'https://liuyanlin.wkjasdka.net';
       const defaultReturnUrl = `${communityOrigin}/community.html`;
       const nextStorageKey = 'specialgo-community-connect-next';
       const confirmButton = document.getElementById('communityConfirmButton');
+      const identity = document.getElementById('communityIdentity');
+      const identityValue = document.getElementById('communityIdentityValue');
+      const status = document.getElementById('communityStatus');
       let sessionReady = false;
       let registrationInProgress = false;
 
@@ -301,10 +435,17 @@
         return response.json().catch(() => ({}));
       }
 
+      function setStatus(message, kind = '') {
+        status.textContent = message;
+        if (kind) status.dataset.kind = kind;
+        else delete status.dataset.kind;
+      }
+
       async function checkSession() {
         sessionReady = false;
         confirmButton.disabled = true;
-        confirmButton.textContent = 'Confirm';
+        confirmButton.textContent = copy.confirmButton;
+        setStatus(copy.verifyingStatus);
         try {
           const response = await fetch('/community-api/session', {
             method: 'GET',
@@ -324,12 +465,18 @@
             window.location.replace(returnUrl);
             return;
           }
+          if (result.communityRegistered !== false) throw new Error(copy.verifyError);
+          identityValue.textContent = `<specialgo @${result.username.trim()}>`;
+          identity.hidden = false;
           sessionReady = true;
           confirmButton.disabled = false;
-          confirmButton.textContent = 'Confirm';
+          confirmButton.textContent = copy.confirmButton;
+          setStatus(copy.readyStatus);
         } catch (_) {
+          identity.hidden = true;
           confirmButton.disabled = false;
-          confirmButton.textContent = 'Try again';
+          confirmButton.textContent = copy.retryButton;
+          setStatus(copy.verifyError, 'error');
         }
       }
 
@@ -337,7 +484,8 @@
         if (!sessionReady || registrationInProgress) return;
         registrationInProgress = true;
         confirmButton.disabled = true;
-        confirmButton.textContent = 'Connecting…';
+        confirmButton.textContent = copy.connecting;
+        setStatus(copy.connecting);
         try {
           const response = await fetch('/community-api/register', {
             method: 'POST',
@@ -358,7 +506,8 @@
           window.location.replace(returnUrl);
         } catch (_) {
           confirmButton.disabled = false;
-          confirmButton.textContent = 'Try again';
+          confirmButton.textContent = copy.retryButton;
+          setStatus(copy.registerError, 'error');
         } finally {
           registrationInProgress = false;
         }
@@ -368,6 +517,7 @@
         if (sessionReady) void registerCommunityAccount();
         else void checkSession();
       });
+      confirmButton.textContent = copy.confirmButton;
       void checkSession();
     })();
   </script>

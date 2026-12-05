@@ -40,7 +40,7 @@ test("getRequestCookie supports the raw Node cookie header", () => {
 
 test("connect SSO uses a dedicated fixed callback without changing Community SSO", () => {
     assert.equal(COMMUNITY_SSO_CALLBACK_URL, "https://liuyanlin.wkjasdka.net/community/sso/callback");
-    assert.equal(CONNECT_URL, "https://connect.specialgo.net/");
+    assert.equal(CONNECT_URL, "https://connect.specialgo.net/next=https%3A%2F%2Fliuyanlin.wkjasdka.net%2Fcommunity.html");
     assert.equal(COMMUNITY_CONNECT_SSO_CALLBACK_URL, "https://connect.specialgo.net/community/sso/callback");
     assert.equal(COMMUNITY_CONNECT_SSO_CLIENT_ID, "wkjasdka-community-connect");
     assert.notEqual(COMMUNITY_CONNECT_SSO_CALLBACK_URL, COMMUNITY_SSO_CALLBACK_URL);

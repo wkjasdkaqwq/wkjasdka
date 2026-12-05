@@ -548,7 +548,7 @@
     const COMMUNITY_RETURN_REQUESTED = requestedDestination === 'community.html' || requestedDestination === 'wkjasdka-community';
     const CONNECT_RETURN_REQUESTED = requestedDestination === 'wkjasdka-community-connect';
     const communityUrl = 'https://liuyanlin.wkjasdka.net/community.html';
-    const connectUrl = 'https://connect.specialgo.net/';
+    const connectUrl = `https://connect.specialgo.net/next=${encodeURIComponent(communityUrl)}`;
     const accountCentreUrl = 'https://account.specialgo.net/';
     const postLoginUrl = CONNECT_RETURN_REQUESTED ? connectUrl : (COMMUNITY_RETURN_REQUESTED ? communityUrl : accountCentreUrl);
     const TOAST_DURATION_MS = 5000;

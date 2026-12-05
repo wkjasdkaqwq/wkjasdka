@@ -5,7 +5,7 @@ const COMMUNITY_URL = `${COMMUNITY_ORIGIN}/community.html`;
 const COMMUNITY_SSO_CALLBACK_URL = `${COMMUNITY_ORIGIN}/community/sso/callback`;
 const COMMUNITY_SSO_CLIENT_ID = "wkjasdka-community";
 const CONNECT_ORIGIN = "https://connect.specialgo.net";
-const CONNECT_URL = `${CONNECT_ORIGIN}/`;
+const CONNECT_URL = `${CONNECT_ORIGIN}/next=${encodeURIComponent(COMMUNITY_URL)}`;
 const COMMUNITY_CONNECT_SSO_CALLBACK_URL = `${CONNECT_ORIGIN}/community/sso/callback`;
 const COMMUNITY_CONNECT_SSO_CLIENT_ID = "wkjasdka-community-connect";
 const COMMUNITY_SSO_STATE_COOKIE = "wkjasdka_community_sso_state";
