@@ -126,8 +126,17 @@
     .community-platform-row {
       display: flex;
       align-items: center;
-      gap: 16px;
+      flex-wrap: wrap;
+      column-gap: 14px;
+      row-gap: 2px;
       width: 100%;
+      min-width: 0;
+    }
+    .community-platform-identity {
+      display: flex;
+      flex: 0 1 auto;
+      align-items: center;
+      gap: 16px;
       min-width: 0;
     }
     .community-logo-container {
@@ -167,6 +176,13 @@
     }
     .community-platform-url:hover { text-decoration: underline; }
     .community-platform-url:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+    .community-platform-access {
+      flex: 0 1 auto;
+      max-width: 100%;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.4;
+    }
     .community-logo-container img {
       display: block;
       width: 100%;
@@ -210,6 +226,12 @@
         min-height: calc(100vh - 48px);
         min-height: calc(100dvh - 48px);
       }
+      .community-platform-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+      }
+      .community-platform-identity { width: 100%; }
     }
     @media (max-width: 420px) {
       .community-heading-intro {
@@ -255,15 +277,18 @@
       <hr class="community-divider" aria-hidden="true">
       <div class="community-content">
         <div class="community-platform-row">
-          <div class="community-logo-container" aria-label="Liuyanlin Community logo">
-            <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
-          </div>
-          <div class="community-platform-details">
-            <div class="community-platform-copy">
-              <div class="community-platform-title">Liuyanlin Community</div>
-              <a class="community-platform-url" href="https://liuyanlin.wkjasdka.net" target="_blank" rel="noopener noreferrer" aria-label="Open Liuyanlin Community website">liuyanlin.wkjasdka.net</a>
+          <div class="community-platform-identity">
+            <div class="community-logo-container" aria-label="Liuyanlin Community logo">
+              <img src="https://liuyanlin.wkjasdka.net/index/community2.png" alt="Liuyanlin Community" width="743" height="215">
+            </div>
+            <div class="community-platform-details">
+              <div class="community-platform-copy">
+                <div class="community-platform-title">Liuyanlin Community</div>
+                <a class="community-platform-url" href="https://liuyanlin.wkjasdka.net" target="_blank" rel="noopener noreferrer" aria-label="Open Liuyanlin Community website">liuyanlin.wkjasdka.net</a>
+              </div>
             </div>
           </div>
+          <span class="community-platform-access">is requesting access to your data</span>
         </div>
       </div>
       <button class="community-confirm-button" id="communityConfirmButton" type="button" disabled>Confirm</button>
