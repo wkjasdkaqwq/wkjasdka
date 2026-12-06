@@ -675,7 +675,7 @@
         <section class="passkey-help-card" aria-label="Passkey information">
           <div class="passkey-help-main">
             <span class="passkey-help-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/question-diamond.svg" alt=""></span>
-            <p class="passkey-help-copy">You can check where a passkey was created on this device and whether it is still valid.</p>
+            <p class="passkey-help-copy">Check whether a passkey registered to your account can be used to verify your identity.</p>
           </div>
           <div class="passkey-help-actions">
             <button class="save-button" id="passkeyCheckButton" type="button">Check</button>
@@ -945,6 +945,7 @@
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passkeyContent = document.getElementById('passkeyContent');
+      const passkeyCheckButton = document.getElementById('passkeyCheckButton');
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
       const passkeyStatus = document.getElementById('passkeyStatus');
@@ -1203,6 +1204,17 @@
         };
       }
 
+      function parsePasskeyRequestOptions(options) {
+        return {
+          ...options,
+          challenge: decodeBase64Url(options.challenge),
+          allowCredentials: (options.allowCredentials || []).map(credential => ({
+            ...credential,
+            id: decodeBase64Url(credential.id)
+          }))
+        };
+      }
+
       function serializePasskeyCredential(credential) {
         const response = credential.response;
         return {
@@ -1215,6 +1227,23 @@
             clientDataJSON: encodeBase64Url(response.clientDataJSON),
             attestationObject: encodeBase64Url(response.attestationObject),
             transports: typeof response.getTransports === 'function' ? response.getTransports() : []
+          }
+        };
+      }
+
+      function serializePasskeyAssertion(credential) {
+        const response = credential.response;
+        return {
+          id: credential.id,
+          rawId: encodeBase64Url(credential.rawId),
+          type: credential.type,
+          authenticatorAttachment: credential.authenticatorAttachment,
+          clientExtensionResults: credential.getClientExtensionResults(),
+          response: {
+            clientDataJSON: encodeBase64Url(response.clientDataJSON),
+            authenticatorData: encodeBase64Url(response.authenticatorData),
+            signature: encodeBase64Url(response.signature),
+            userHandle: response.userHandle ? encodeBase64Url(response.userHandle) : undefined
           }
         };
       }
@@ -1269,12 +1298,13 @@
       }
 
       async function createPasskey() {
-        if (passkeyCreateButton.disabled) return;
+        if (passkeyCreateButton.disabled || passkeyCheckButton.disabled) return;
         if (!window.PublicKeyCredential || !navigator.credentials?.create) {
           setPasskeyStatus('This browser does not support passkey creation.', 'error');
           return;
         }
         passkeyCreateButton.disabled = true;
+        passkeyCheckButton.disabled = true;
         passkeyCreateButton.setAttribute('aria-busy', 'true');
         setPasskeyStatus('Preparing passkey creation…');
         try {
@@ -1319,10 +1349,74 @@
           setPasskeyStatus(message, 'error');
         } finally {
           passkeyCreateButton.disabled = false;
+          passkeyCheckButton.disabled = false;
           passkeyCreateButton.removeAttribute('aria-busy');
         }
       }
 
+      async function checkPasskey() {
+        if (passkeyCheckButton.disabled || passkeyCreateButton.disabled) return;
+        if (!window.PublicKeyCredential || !navigator.credentials?.get) {
+          setPasskeyStatus('This browser does not support passkey verification.', 'error');
+          return;
+        }
+        passkeyCheckButton.disabled = true;
+        passkeyCreateButton.disabled = true;
+        passkeyCheckButton.setAttribute('aria-busy', 'true');
+        setPasskeyStatus('Preparing passkey verification…');
+        try {
+          const optionsResponse = await fetch(`${API_BASE}/api/account/passkeys/authentication-options`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          });
+          const optionsResult = await optionsResponse.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(optionsResponse, optionsResult)) return;
+          if (!optionsResponse.ok || optionsResult.success !== true) {
+            throw new Error(optionsResult.message || 'Unable to start passkey verification. Please try again.');
+          }
+          if (optionsResult.noPasskeys === true) {
+            setPasskeyStatus('No passkeys have been created yet.');
+            return;
+          }
+          if (!optionsResult.options) {
+            throw new Error('Unable to start passkey verification. Please try again.');
+          }
+
+          setPasskeyStatus('Follow your browser or device prompts to verify a passkey.');
+          const credential = await navigator.credentials.get({
+            publicKey: parsePasskeyRequestOptions(optionsResult.options)
+          });
+          if (!credential) throw new Error('Passkey verification was cancelled.');
+
+          const verificationResponse = await fetch(`${API_BASE}/api/account/passkeys/authenticate`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: serializePasskeyAssertion(credential) })
+          });
+          const verificationResult = await verificationResponse.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(verificationResponse, verificationResult)) return;
+          if (!verificationResponse.ok || verificationResult.success !== true || verificationResult.verified !== true) {
+            throw new Error(verificationResult.message || 'Passkey verification failed. Please try again.');
+          }
+          setPasskeyStatus('Passkey verified successfully.', 'success');
+        } catch (error) {
+          const message = error.name === 'NotAllowedError'
+            ? 'Passkey verification was cancelled or timed out. Try again when ready.'
+            : (error.message || 'Unable to verify this passkey. Please try again.');
+          setPasskeyStatus(message, 'error');
+        } finally {
+          passkeyCheckButton.disabled = false;
+          passkeyCreateButton.disabled = false;
+          passkeyCheckButton.removeAttribute('aria-busy');
+        }
+      }
+
+      passkeyCheckButton.addEventListener('click', checkPasskey);
       passkeyCreateButton.addEventListener('click', createPasskey);
 
       let securityScrollSaveTimer = null;

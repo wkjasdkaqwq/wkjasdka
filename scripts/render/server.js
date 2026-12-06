@@ -23,7 +23,12 @@ const {
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const { PasswordVerificationTickets } = require("./password-verification");
 const { RecentSecurityVerifications } = require("./recent-security-verification");
-const { generateRegistrationOptions, verifyRegistrationResponse } = require("@simplewebauthn/server");
+const {
+    generateAuthenticationOptions,
+    generateRegistrationOptions,
+    verifyAuthenticationResponse,
+    verifyRegistrationResponse
+} = require("@simplewebauthn/server");
 const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
@@ -530,6 +535,20 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE INDEX IF NOT EXISTS account_passkey_challenges_expires_idx
         ON account_passkey_registration_challenges (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_passkey_authentication_challenges (
+            challenge TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_passkey_auth_challenges_expires_idx
+        ON account_passkey_authentication_challenges (expires_at)
     `);
 
     await pool.query(`
@@ -1260,6 +1279,150 @@ app.post("/api/account/passkeys/register", requireSession, requireRecentSecurity
     } catch (error) {
         console.warn("Passkey registration response rejected:", error.message);
         return res.status(400).json({ success: false, message: "Passkey creation could not be verified. Please try again." });
+    }
+});
+
+app.post("/api/account/passkeys/authentication-options", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const username = req.loginSession.username;
+        const passkeys = await pool.query(
+            `SELECT credential_id, transports
+             FROM account_passkeys
+             WHERE username = $1
+             ORDER BY created_at DESC`,
+            [username]
+        );
+        if (passkeys.rowCount === 0) {
+            return res.status(200).json({ success: true, noPasskeys: true });
+        }
+
+        const options = await generateAuthenticationOptions({
+            rpID: WEBAUTHN_RP_ID,
+            timeout: 120_000,
+            userVerification: "required",
+            challenge: crypto.randomBytes(32),
+            allowCredentials: passkeys.rows.map(passkey => ({
+                id: passkey.credential_id,
+                transports: passkey.transports
+            }))
+        });
+        const expiresAt = new Date(Date.now() + WEBAUTHN_CHALLENGE_TTL_MS).toISOString();
+        await pool.query(
+            `DELETE FROM account_passkey_authentication_challenges
+             WHERE expires_at <= NOW()
+                OR (username = $1 AND session_token_hash = $2)`,
+            [username, req.loginSession.token_hash]
+        );
+        await pool.query(
+            `INSERT INTO account_passkey_authentication_challenges
+                (challenge, username, session_token_hash, expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [options.challenge, username, req.loginSession.token_hash, expiresAt]
+        );
+        return res.status(200).json({ success: true, options });
+    } catch (error) {
+        console.error("Passkey authentication options failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to start passkey verification right now." });
+    }
+});
+
+app.post("/api/account/passkeys/authenticate", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const response = req.body?.credential;
+    if (!response || response.type !== "public-key"
+        || typeof response.id !== "string" || typeof response.rawId !== "string"
+        || response.id !== response.rawId
+        || !response.response || typeof response.response.clientDataJSON !== "string"
+        || typeof response.response.authenticatorData !== "string"
+        || typeof response.response.signature !== "string") {
+        return res.status(400).json({ success: false, message: "The passkey verification response is incomplete." });
+    }
+
+    let challenge;
+    let passkey;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const pending = await client.query(
+            `SELECT challenge
+             FROM account_passkey_authentication_challenges
+             WHERE username = $1
+               AND session_token_hash = $2
+               AND expires_at > NOW()
+             ORDER BY created_at DESC
+             LIMIT 1
+             FOR UPDATE`,
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "Passkey verification expired. Please try again." });
+        }
+        challenge = pending.rows[0].challenge;
+        await client.query(
+            "DELETE FROM account_passkey_authentication_challenges WHERE challenge = $1",
+            [challenge]
+        );
+        const storedPasskey = await client.query(
+            `SELECT credential_id, public_key, counter, transports
+             FROM account_passkeys
+             WHERE username = $1 AND credential_id = $2
+             LIMIT 1`,
+            [req.loginSession.username, response.id]
+        );
+        await client.query("COMMIT");
+        if (storedPasskey.rowCount !== 1) {
+            return res.status(400).json({ success: false, message: "This passkey is not registered for this account." });
+        }
+        passkey = storedPasskey.rows[0];
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Passkey authentication challenge lookup failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify this passkey right now." });
+    } finally {
+        if (client) client.release();
+    }
+
+    let verification;
+    try {
+        verification = await verifyAuthenticationResponse({
+            response,
+            expectedChallenge: challenge,
+            expectedOrigin: WEBAUTHN_ORIGIN,
+            expectedRPID: WEBAUTHN_RP_ID,
+            credential: {
+                id: passkey.credential_id,
+                publicKey: new Uint8Array(passkey.public_key),
+                counter: Number(passkey.counter),
+                transports: passkey.transports
+            },
+            requireUserVerification: true
+        });
+    } catch (error) {
+        console.warn("Passkey authentication response rejected:", error.message);
+        return res.status(400).json({ success: false, message: "Passkey verification failed. Please try again." });
+    }
+    if (!verification.verified || !verification.authenticationInfo?.userVerified) {
+        return res.status(400).json({ success: false, message: "Passkey verification failed. Please try again." });
+    }
+
+    try {
+        const { newCounter, credentialDeviceType, credentialBackedUp } = verification.authenticationInfo;
+        const updated = await pool.query(
+            `UPDATE account_passkeys
+             SET counter = $1, device_type = $2, backed_up = $3
+             WHERE username = $4 AND credential_id = $5`,
+            [newCounter, credentialDeviceType, credentialBackedUp, req.loginSession.username, passkey.credential_id]
+        );
+        if (updated.rowCount !== 1) {
+            return res.status(400).json({ success: false, message: "This passkey is no longer registered for this account." });
+        }
+        return res.status(200).json({ success: true, verified: true });
+    } catch (error) {
+        console.error("Passkey authentication result could not be saved:", error.message);
+        return res.status(503).json({ success: false, message: "Passkey verification succeeded, but its status could not be saved." });
     }
 });
 
