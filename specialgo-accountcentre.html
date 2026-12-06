@@ -1240,12 +1240,7 @@
           const name = document.createElement('span');
           name.className = 'passkey-platform-name';
           name.textContent = passkey.displayName || 'Passkey';
-          const metadata = document.createElement('span');
-          metadata.className = 'passkey-platform-meta';
-          metadata.textContent = passkey.backedUp
-            ? 'Cloud backup confirmed by authenticator'
-            : (passkey.deviceType === 'multiDevice' ? 'Sync-capable; cloud backup not confirmed' : 'Device-bound; sync not supported');
-          item.append(name, metadata);
+          item.append(name);
           passkeyPlatformList.append(item);
         }
         passkeyPlatformList.hidden = passkeys.length === 0;
@@ -1316,14 +1311,7 @@
           }
 
           await loadAccountPasskeys({ quiet: true });
-          const passkey = registrationResult.passkey;
-          if (passkey.backedUp) {
-            setPasskeyStatus('Passkey created. The authenticator confirms cloud backup; your browser or operating system manages the provider and sync.', 'success');
-          } else if (passkey.deviceType === 'multiDevice') {
-            setPasskeyStatus('Passkey created and sync-capable, but cloud backup is not confirmed yet. Check that sync is enabled in your chosen provider.', 'success');
-          } else {
-            setPasskeyStatus('Passkey created, but this authenticator reports a device-bound credential that will not sync automatically.', 'error');
-          }
+          setPasskeyStatus('Passkey created.', 'success');
         } catch (error) {
           const message = error.name === 'NotAllowedError'
             ? 'Passkey creation was cancelled or timed out. Try again when ready.'
