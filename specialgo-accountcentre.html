@@ -498,7 +498,7 @@
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
     .passkey-platform-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-    .passkey-platform-item.is-passkey-verification-transitioning { transition: background-color 250ms ease, box-shadow 250ms ease, border-color 250ms ease; }
+    .passkey-platform-item.is-passkey-verification-transitioning { transition: background-color 350ms ease, box-shadow 350ms ease, border-color 350ms ease; }
     .passkey-platform-item.is-passkey-verification-glowing { border-color: var(--accent); background-color: rgba(255, 128, 0, .14); box-shadow: 0 0 0 5px rgba(255, 128, 0, .2), 0 8px 22px rgba(255, 128, 0, .24); }
     .passkey-platform-item.is-verification-instant { transition: none !important; }
     .passkey-platform-item.is-verification-fading { transition-duration: 300ms !important; }
@@ -1629,11 +1629,11 @@
           void item.offsetWidth;
         });
         setPasskeyVerificationGlow(false);
-        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 250);
+        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 350);
         schedulePasskeyVerificationGlow(token, () => {
           setPasskeyVerificationGlow(true);
           schedulePasskeyVerificationGlow(token, stopPasskeyVerificationGlow, 5000);
-        }, 900);
+        }, 1300);
       }
 
       async function createPasskey() {
