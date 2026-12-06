@@ -459,7 +459,6 @@
     .two-step-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
     .two-step-description p { margin: 0; }
     .two-step-description-title { font-size: 1rem; font-weight: 700; line-height: 1.25; }
-    .two-step-preview-state { margin: 12px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
     .two-step-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 24px; }
     .two-step-actions .save-button { min-width: 96px; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
@@ -616,7 +615,6 @@
           <p class="two-step-description-title">Your account is protected by two-step verification</p>
           <p>An extra layer of security helps prevent your account from being compromised.</p>
         </div>
-        <p class="two-step-preview-state" id="twoStepVerificationPreviewStatus" role="status" aria-live="polite">Preview only. This setting is not saved and does not change how you sign in.</p>
         <div class="two-step-actions">
           <button class="save-button" id="twoStepVerificationButton" type="button" aria-pressed="false">Enable</button>
         </div>
@@ -874,7 +872,6 @@
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
-      const twoStepVerificationPreviewStatus = document.getElementById('twoStepVerificationPreviewStatus');
       let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
@@ -1214,9 +1211,6 @@
         twoStepVerificationPreviewEnabled = !twoStepVerificationPreviewEnabled;
         twoStepVerificationButton.textContent = twoStepVerificationPreviewEnabled ? 'Disable' : 'Enable';
         twoStepVerificationButton.setAttribute('aria-pressed', String(twoStepVerificationPreviewEnabled));
-        twoStepVerificationPreviewStatus.textContent = twoStepVerificationPreviewEnabled
-          ? 'Preview: enabled. This setting is not saved and does not change how you sign in.'
-          : 'Preview only. This setting is not saved and does not change how you sign in.';
       });
 
       function setProfileStatus(message, state = '', clearAfter = 0) {
