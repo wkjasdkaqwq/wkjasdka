@@ -483,10 +483,6 @@
     html.dark-mode .passkey-help-icon img { filter: brightness(0) invert(1); }
     .passkey-help-copy { margin: 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-help-actions { display: flex; justify-content: flex-end; }
-    .passkey-check-button { transition: background-color 600ms ease, box-shadow 600ms ease, filter 600ms ease; }
-    .passkey-check-button.is-verification-glowing { background-color: var(--accent-hover); box-shadow: 0 0 0 5px rgba(255, 128, 0, .22), 0 8px 22px rgba(255, 128, 0, .3); filter: brightness(1.12); }
-    .passkey-check-button.is-verification-instant { transition: none !important; }
-    .passkey-check-button.is-verification-fading { transition-duration: 300ms !important; }
     .passkey-create-section { margin-top: 50px; }
     .passkey-create-description { margin: 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-create-actions { display: flex; align-items: center; margin-top: 16px; }
@@ -510,6 +506,10 @@
     .passkey-action-button:disabled { opacity: .42; cursor: wait; pointer-events: none; }
     .passkey-action-button:disabled:hover { border-color: var(--line); background: transparent; }
     .passkey-action-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .passkey-action-button.is-passkey-verification-transitioning { transition: background-color 600ms ease, box-shadow 600ms ease, border-color 600ms ease, color 600ms ease; }
+    .passkey-action-button.is-passkey-verification-glowing { border-color: var(--accent); background-color: rgba(255, 128, 0, .17); box-shadow: 0 0 0 5px rgba(255, 128, 0, .22), 0 8px 22px rgba(255, 128, 0, .3); }
+    .passkey-action-button.is-verification-instant { transition: none !important; }
+    .passkey-action-button.is-verification-fading { transition-duration: 300ms !important; }
     .passkey-action-icon { display: block; width: 14px; height: 14px; object-fit: contain; }
     .passkey-action-icon--masked { background-color: currentColor; -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/dash-circle.svg") center / contain no-repeat; mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/dash-circle.svg") center / contain no-repeat; }
     .passkey-delete-button { color: #b42318; }
@@ -690,7 +690,7 @@
             <p class="passkey-help-copy">Check whether a passkey registered to your account can be used to verify your identity.</p>
           </div>
           <div class="passkey-help-actions">
-            <button class="save-button passkey-check-button" id="passkeyCheckButton" type="button">Check</button>
+            <button class="save-button" id="passkeyCheckButton" type="button">Check</button>
           </div>
         </section>
         <section class="passkey-create-section" aria-label="Create a passkey">
@@ -985,6 +985,7 @@
       let passkeyActionControlsLocked = false;
       let passkeyVerificationGlowActive = false;
       let passkeyVerificationGlowToken = 0;
+      let passkeyVerificationGlowTargets = [];
       const passkeyVerificationGlowTimers = new Set();
       const passkeyRenameDialog = document.getElementById('passkeyRenameDialog');
       const passkeyRenameForm = document.getElementById('passkeyRenameForm');
@@ -1348,6 +1349,9 @@
               icon.setAttribute('aria-hidden', 'true');
               button.append(icon);
               button.addEventListener('click', () => {
+                if (passkeyVerificationGlowActive && passkeyVerificationGlowTargets.includes(button)) {
+                  stopPasskeyVerificationGlow();
+                }
                 if (option.action === 'rename') openPasskeyRename(passkey, button);
                 else openPasskeyDelete(passkey, button);
               });
@@ -1571,11 +1575,15 @@
       }
 
       function setPasskeyVerificationGlow(instant) {
-        if (instant) passkeyCheckButton.classList.add('is-verification-instant');
-        else passkeyCheckButton.classList.remove('is-verification-instant');
-        passkeyCheckButton.classList.add('is-verification-glowing');
+        passkeyVerificationGlowTargets.forEach(button => {
+          if (instant) button.classList.add('is-verification-instant');
+          else button.classList.remove('is-verification-instant');
+          button.classList.add('is-passkey-verification-glowing');
+        });
         if (instant) {
-          window.requestAnimationFrame(() => passkeyCheckButton.classList.remove('is-verification-instant'));
+          window.requestAnimationFrame(() => {
+            passkeyVerificationGlowTargets.forEach(button => button.classList.remove('is-verification-instant'));
+          });
         }
       }
 
@@ -1584,24 +1592,43 @@
         passkeyVerificationGlowActive = false;
         passkeyVerificationGlowToken += 1;
         clearPasskeyVerificationGlowTimers();
-        passkeyCheckButton.classList.remove('is-verification-instant');
-        passkeyCheckButton.classList.add('is-verification-fading');
-        passkeyCheckButton.classList.remove('is-verification-glowing');
+        const targets = [...passkeyVerificationGlowTargets];
+        targets.forEach(button => {
+          button.classList.remove('is-verification-instant');
+          button.classList.add('is-verification-fading');
+          button.classList.remove('is-passkey-verification-glowing');
+        });
         schedulePasskeyVerificationGlow(passkeyVerificationGlowToken, () => {
-          passkeyCheckButton.classList.remove('is-verification-fading');
+          targets.forEach(button => button.classList.remove('is-verification-fading', 'is-passkey-verification-transitioning'));
+          passkeyVerificationGlowTargets = [];
         }, 300);
       }
 
-      function startPasskeyVerificationGlow() {
+      function startPasskeyVerificationGlow(credential) {
+        const credentialIds = new Set([credential.id, encodeBase64Url(credential.rawId)].filter(Boolean));
+        const targets = Array.from(passkeyPlatformList.querySelectorAll('.passkey-action-button'))
+          .filter(button => credentialIds.has(button.dataset.credentialId));
+        if (!targets.length) {
+          if (passkeyVerificationGlowActive) stopPasskeyVerificationGlow();
+          return;
+        }
+
+        passkeyVerificationGlowTargets.forEach(button => {
+          button.classList.remove('is-verification-instant', 'is-verification-fading', 'is-passkey-verification-glowing', 'is-passkey-verification-transitioning');
+        });
         passkeyVerificationGlowToken += 1;
         const token = passkeyVerificationGlowToken;
         clearPasskeyVerificationGlowTimers();
-        passkeyCheckButton.classList.remove('is-verification-fading', 'is-verification-instant', 'is-verification-glowing');
+        passkeyVerificationGlowTargets = targets;
         passkeyVerificationGlowActive = true;
+        targets.forEach(button => {
+          button.classList.add('is-passkey-verification-transitioning');
+          void button.offsetWidth;
+        });
         setPasskeyVerificationGlow(false);
-        schedulePasskeyVerificationGlow(token, () => passkeyCheckButton.classList.remove('is-verification-glowing'), 600);
+        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(button => button.classList.remove('is-passkey-verification-glowing')), 600);
         schedulePasskeyVerificationGlow(token, () => setPasskeyVerificationGlow(true), 2200);
-        schedulePasskeyVerificationGlow(token, () => passkeyCheckButton.classList.remove('is-verification-glowing'), 2800);
+        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(button => button.classList.remove('is-passkey-verification-glowing')), 2800);
         schedulePasskeyVerificationGlow(token, () => setPasskeyVerificationGlow(true), 4400);
         schedulePasskeyVerificationGlow(token, stopPasskeyVerificationGlow, 5000);
       }
@@ -1656,10 +1683,6 @@
       }
 
       async function checkPasskey() {
-        if (passkeyVerificationGlowActive) {
-          stopPasskeyVerificationGlow();
-          return;
-        }
         if (passkeyActionControlsLocked || passkeyCheckButton.disabled || passkeyCreateButton.disabled) return;
         if (!window.PublicKeyCredential || !navigator.credentials?.get) {
           return;
@@ -1703,7 +1726,7 @@
           if (!verificationResponse.ok || verificationResult.success !== true || verificationResult.verified !== true) {
             throw new Error(verificationResult.message || 'Passkey verification failed. Please try again.');
           }
-          startPasskeyVerificationGlow();
+          startPasskeyVerificationGlow(credential);
         } catch (error) {
           console.warn('Passkey verification failed:', error);
         } finally {
