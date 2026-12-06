@@ -458,7 +458,7 @@
     .two-step-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
     .two-step-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
     .two-step-description p { margin: 0; }
-    .two-step-description-title { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+    .two-step-description-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
     .two-step-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 24px; }
     .two-step-actions .save-button { min-width: 96px; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
@@ -572,7 +572,7 @@
       .settings-nav::-webkit-scrollbar { display: none; }
       .setting-tab { min-height: 42px; padding-inline: 15px; font-size: .86rem; scroll-margin-inline: 16px; }
       .settings-panel { min-height: 0; overflow: visible; }
-      .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; gap: 14px; height: auto; min-height: calc(100dvh - 24px); padding: 8px 16px 16px; }
+      .settings-shell.is-security-subpage { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content minmax(0, 1fr); align-content: stretch; gap: 14px; height: auto; min-height: calc(100dvh - 24px); padding: 8px 16px 16px; }
       .settings-shell.is-security-subpage .security-subpage-header { grid-column: 1; grid-row: 1; align-items: center; min-height: 59px; margin: 8px -16px 0; padding: 0 16px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
       .settings-shell.is-security-subpage .security-subpage-panel { grid-column: 1; grid-row: 2; }
       .account-actions { padding-top: 12px; }
