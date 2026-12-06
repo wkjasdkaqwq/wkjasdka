@@ -1038,6 +1038,7 @@
       ]);
 
       let initialSecurityRouteRender = true;
+      let initialSecurityVerificationPending = false;
 
       function getSecurityVerifyUrl(route) {
         const verifyUrl = new URL('https://specialgo.net/verify');
@@ -1065,6 +1066,8 @@
           }
           window.history.replaceState({ accountSection: 'tab-security', securityOption: route, passwordVerified: true }, '', route);
           renderCurrentRoute(true);
+          initialSecurityVerificationPending = false;
+          revealAccountCentre();
         } catch (_) {
           window.location.replace(getSecurityVerifyUrl(route));
         }
@@ -1142,6 +1145,7 @@
             ? new URLSearchParams(window.location.hash.slice(1)).get('ticket')
             : null;
           if (verificationTicket) {
+            initialSecurityVerificationPending = true;
             window.history.replaceState({ accountSection: 'tab-security', securityOption: route }, '', route);
             void consumeSecurityVerificationTicket(verificationTicket, route);
             return;
@@ -2491,12 +2495,12 @@
           accountActions.hidden = false;
           accountSettings.hidden = false;
           if (!await loadSignedInDevices()) return;
-          revealAccountCentre();
+          if (!initialSecurityVerificationPending) revealAccountCentre();
         } catch (error) {
           authStatus.textContent = error.message || 'We could not verify your account. Please try again later.';
           authStatus.hidden = false;
           console.error('[account-centre] Session verification failed.', error);
-          revealAccountCentre();
+          if (!initialSecurityVerificationPending) revealAccountCentre();
         }
       }
 
