@@ -498,15 +498,16 @@
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
     .passkey-platform-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-    .passkey-platform-item.is-passkey-verification-transitioning { transition: background-color 600ms ease, box-shadow 600ms ease, border-color 600ms ease; }
+    .passkey-platform-item.is-passkey-verification-transitioning { transition: background-color 250ms ease, box-shadow 250ms ease, border-color 250ms ease; }
     .passkey-platform-item.is-passkey-verification-glowing { border-color: var(--accent); background-color: rgba(255, 128, 0, .14); box-shadow: 0 0 0 5px rgba(255, 128, 0, .2), 0 8px 22px rgba(255, 128, 0, .24); }
     .passkey-platform-item.is-verification-instant { transition: none !important; }
     .passkey-platform-item.is-verification-fading { transition-duration: 300ms !important; }
     .passkey-platform-name { min-width: 0; overflow: hidden; color: var(--text); font-size: .88rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
-    .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease; }
+    .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
+    .passkey-action-button:active { transform: scale(.92); }
     .passkey-action-button:disabled { opacity: .42; cursor: wait; pointer-events: none; }
     .passkey-action-button:disabled:hover { border-color: var(--line); background: transparent; }
     .passkey-action-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -1628,9 +1629,11 @@
           void item.offsetWidth;
         });
         setPasskeyVerificationGlow(false);
-        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 600);
-        schedulePasskeyVerificationGlow(token, () => setPasskeyVerificationGlow(true), 2200);
-        schedulePasskeyVerificationGlow(token, stopPasskeyVerificationGlow, 5000);
+        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 250);
+        schedulePasskeyVerificationGlow(token, () => {
+          setPasskeyVerificationGlow(true);
+          schedulePasskeyVerificationGlow(token, stopPasskeyVerificationGlow, 5000);
+        }, 900);
       }
 
       async function createPasskey() {
