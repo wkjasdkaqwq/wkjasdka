@@ -455,6 +455,7 @@
     .privacy-option-copy { display: grid; gap: 4px; min-width: 0; }
     .privacy-option-copy strong { font-size: .88rem; }
     .privacy-option-copy span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .two-step-preview-state { margin: 14px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -603,7 +604,24 @@
       <button class="security-subpage-back" id="securitySubpageBack" type="button" aria-label="Back to Security" title="Back to Security"><img src="https://specialgo.net/resource/icon/bootstrap-icons/arrow-left.svg" alt=""></button>
       <h1 class="security-subpage-title" id="securitySubpageTitle" tabindex="-1"></h1>
     </header>
-    <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden></section>
+    <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden>
+      <div id="twoStepVerificationContent" hidden>
+        <section class="privacy-card" aria-labelledby="twoStepVerificationCardTitle">
+          <header class="privacy-card-header">
+            <h2 id="twoStepVerificationCardTitle">Extra sign-in protection</h2>
+            <p>Add an extra step when signing in to help protect your account.</p>
+          </header>
+          <label class="privacy-option" for="twoStepVerificationSwitch">
+            <span class="privacy-option-copy">
+              <strong>Two-step verification</strong>
+              <span id="twoStepVerificationSwitchState" aria-live="polite">Off</span>
+            </span>
+            <input class="privacy-switch" id="twoStepVerificationSwitch" type="checkbox" role="switch" aria-label="Two-step verification (preview only)">
+          </label>
+          <p class="two-step-preview-state">This switch is a preview only. It is not saved and does not change how you sign in.</p>
+        </section>
+      </div>
+    </section>
 
     <section class="settings-panel" id="panel-personal" role="tabpanel" aria-labelledby="tab-personal" tabindex="0">
         <div class="welcome-card" id="welcomeCard" hidden>
@@ -854,6 +872,9 @@
       const securitySubpageTitle = document.getElementById('securitySubpageTitle');
       const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
+      const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
+      const twoStepVerificationSwitch = document.getElementById('twoStepVerificationSwitch');
+      const twoStepVerificationSwitchState = document.getElementById('twoStepVerificationSwitchState');
       const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
@@ -1156,6 +1177,7 @@
           }
           activateTab(tabByRoute.get('/security'));
           panels.forEach(panel => { panel.hidden = true; });
+          twoStepVerificationContent.hidden = route !== '/security/2fa';
           securitySubpageTitle.textContent = title;
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
@@ -1187,6 +1209,9 @@
         });
       });
       securitySubpageBack.addEventListener('click', () => window.history.back());
+      twoStepVerificationSwitch.addEventListener('change', () => {
+        twoStepVerificationSwitchState.textContent = twoStepVerificationSwitch.checked ? 'On (preview only)' : 'Off';
+      });
 
       function setProfileStatus(message, state = '', clearAfter = 0) {
         if (profileStatusTimer) window.clearTimeout(profileStatusTimer);
