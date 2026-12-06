@@ -496,9 +496,6 @@
     html.dark-mode .passkey-create-icon { filter: brightness(0) invert(1); }
     .passkey-create-divider { margin: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
-    .passkey-status { margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
-    .passkey-status.is-success { color: #218457; }
-    .passkey-status.is-error { color: #b42318; }
     .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
     .passkey-platform-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
     .passkey-platform-name { color: var(--text); font-size: .88rem; font-weight: 650; }
@@ -689,7 +686,6 @@
           <hr class="passkey-create-divider" aria-hidden="true">
           <p class="passkey-platform-description">Passkeys are created on the following platforms.</p>
           <ul class="passkey-platform-list" id="passkeyPlatformList" aria-label="Registered passkeys" hidden></ul>
-          <p class="passkey-status" id="passkeyStatus" role="status" aria-live="polite" hidden></p>
         </section>
       </div>
     </section>
@@ -948,7 +944,6 @@
       const passkeyCheckButton = document.getElementById('passkeyCheckButton');
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
-      const passkeyStatus = document.getElementById('passkeyStatus');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
       let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
@@ -1170,12 +1165,6 @@
         }
       }
 
-      function setPasskeyStatus(message, state = '') {
-        passkeyStatus.textContent = message;
-        passkeyStatus.className = `passkey-status${state ? ` is-${state}` : ''}`;
-        passkeyStatus.hidden = !message;
-      }
-
       function decodeBase64Url(value) {
         const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
         const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
@@ -1275,8 +1264,7 @@
         passkeyPlatformList.hidden = passkeys.length === 0;
       }
 
-      async function loadAccountPasskeys({ quiet = false } = {}) {
-        if (!quiet) setPasskeyStatus('Loading passkeys…');
+      async function loadAccountPasskeys() {
         try {
           const response = await fetch(`${API_BASE}/api/account/passkeys`, {
             credentials: 'include',
@@ -1288,11 +1276,9 @@
             throw new Error(result.message || 'Unable to load passkeys. Please try again.');
           }
           renderPasskeyList(result.passkeys);
-          if (!quiet && result.passkeys.length === 0) setPasskeyStatus('No passkeys have been created yet.');
-          else if (!quiet) setPasskeyStatus('');
           return true;
         } catch (error) {
-          setPasskeyStatus(error.message || 'Unable to load passkeys. Please try again.', 'error');
+          console.warn('Passkey list could not be loaded:', error);
           return false;
         }
       }
@@ -1300,13 +1286,11 @@
       async function createPasskey() {
         if (passkeyCreateButton.disabled || passkeyCheckButton.disabled) return;
         if (!window.PublicKeyCredential || !navigator.credentials?.create) {
-          setPasskeyStatus('This browser does not support passkey creation.', 'error');
           return;
         }
         passkeyCreateButton.disabled = true;
         passkeyCheckButton.disabled = true;
         passkeyCreateButton.setAttribute('aria-busy', 'true');
-        setPasskeyStatus('Preparing passkey creation…');
         try {
           const optionsResponse = await fetch(`${API_BASE}/api/account/passkeys/registration-options`, {
             method: 'POST',
@@ -1321,7 +1305,6 @@
             throw new Error(optionsResult.message || 'Unable to start passkey creation. Please try again.');
           }
 
-          setPasskeyStatus('Follow your browser or device prompts to create a passkey.');
           const credential = await navigator.credentials.create({
             publicKey: parsePasskeyCreationOptions(optionsResult.options)
           });
@@ -1340,13 +1323,9 @@
             throw new Error(registrationResult.message || 'Passkey could not be saved. Please try again.');
           }
 
-          await loadAccountPasskeys({ quiet: true });
-          setPasskeyStatus('Passkey created.', 'success');
+          await loadAccountPasskeys();
         } catch (error) {
-          const message = error.name === 'NotAllowedError'
-            ? 'Passkey creation was cancelled or timed out. Try again when ready.'
-            : (error.message || 'Unable to create this passkey. Please try again.');
-          setPasskeyStatus(message, 'error');
+          console.warn('Passkey creation failed:', error);
         } finally {
           passkeyCreateButton.disabled = false;
           passkeyCheckButton.disabled = false;
@@ -1357,13 +1336,11 @@
       async function checkPasskey() {
         if (passkeyCheckButton.disabled || passkeyCreateButton.disabled) return;
         if (!window.PublicKeyCredential || !navigator.credentials?.get) {
-          setPasskeyStatus('This browser does not support passkey verification.', 'error');
           return;
         }
         passkeyCheckButton.disabled = true;
         passkeyCreateButton.disabled = true;
         passkeyCheckButton.setAttribute('aria-busy', 'true');
-        setPasskeyStatus('Preparing passkey verification…');
         try {
           const optionsResponse = await fetch(`${API_BASE}/api/account/passkeys/authentication-options`, {
             method: 'POST',
@@ -1378,14 +1355,12 @@
             throw new Error(optionsResult.message || 'Unable to start passkey verification. Please try again.');
           }
           if (optionsResult.noPasskeys === true) {
-            setPasskeyStatus('No passkeys have been created yet.');
             return;
           }
           if (!optionsResult.options) {
             throw new Error('Unable to start passkey verification. Please try again.');
           }
 
-          setPasskeyStatus('Follow your browser or device prompts to verify a passkey.');
           const credential = await navigator.credentials.get({
             publicKey: parsePasskeyRequestOptions(optionsResult.options)
           });
@@ -1403,12 +1378,8 @@
           if (!verificationResponse.ok || verificationResult.success !== true || verificationResult.verified !== true) {
             throw new Error(verificationResult.message || 'Passkey verification failed. Please try again.');
           }
-          setPasskeyStatus('Passkey verified successfully.', 'success');
         } catch (error) {
-          const message = error.name === 'NotAllowedError'
-            ? 'Passkey verification was cancelled or timed out. Try again when ready.'
-            : (error.message || 'Unable to verify this passkey. Please try again.');
-          setPasskeyStatus(message, 'error');
+          console.warn('Passkey verification failed:', error);
         } finally {
           passkeyCheckButton.disabled = false;
           passkeyCreateButton.disabled = false;
