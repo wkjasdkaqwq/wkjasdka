@@ -1784,8 +1784,9 @@
       }
 
       function scheduleSecurityScrollSave() {
-        if (currentSecurityRoute() !== '/security' || securityScrollSaveTimer !== null) return;
-        securityScrollSaveTimer = window.setTimeout(saveSecurityScroll, 120);
+        if (currentSecurityRoute() !== '/security') return;
+        if (securityScrollSaveTimer !== null) window.clearTimeout(securityScrollSaveTimer);
+        securityScrollSaveTimer = window.setTimeout(saveSecurityScroll, 250);
       }
 
       function restoreSecurityScroll(state = window.history.state) {
