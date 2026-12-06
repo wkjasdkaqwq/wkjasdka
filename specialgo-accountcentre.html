@@ -474,6 +474,15 @@
     html.dark-mode .two-step-method-icon, html.dark-mode .two-step-method-chevron { filter: brightness(0) invert(1); }
     .two-step-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 24px; }
     .two-step-actions .save-button { min-width: 96px; }
+    .passkey-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
+    .passkey-help-card { display: flex; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .passkey-help-main { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 16px; }
+    .passkey-help-icon { display: grid; width: 48px; height: 48px; place-items: center; }
+    .passkey-help-icon img { display: block; width: 24px; height: 24px; object-fit: contain; }
+    html:not(.dark-mode) .passkey-help-icon img { filter: brightness(0) saturate(100%); }
+    html.dark-mode .passkey-help-icon img { filter: brightness(0) invert(1); }
+    .passkey-help-copy { margin: 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
+    .passkey-help-actions { display: flex; justify-content: flex-end; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -641,6 +650,17 @@
         <div class="two-step-actions">
           <button class="save-button" id="twoStepVerificationButton" type="button" aria-pressed="false">Enable</button>
         </div>
+      </div>
+      <div class="passkey-content" id="passkeyContent" hidden>
+        <section class="passkey-help-card" aria-label="Passkey information">
+          <div class="passkey-help-main">
+            <span class="passkey-help-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/question-diamond.svg" alt=""></span>
+            <p class="passkey-help-copy">You can check where a passkey was created on this device and whether it is still valid.</p>
+          </div>
+          <div class="passkey-help-actions">
+            <button class="save-button" id="passkeyCheckButton" type="button">Check</button>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -894,6 +914,7 @@
       const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
+      const passkeyContent = document.getElementById('passkeyContent');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
       let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
@@ -1199,6 +1220,7 @@
           activateTab(tabByRoute.get('/security'));
           panels.forEach(panel => { panel.hidden = true; });
           twoStepVerificationContent.hidden = route !== '/security/2fa';
+          passkeyContent.hidden = route !== '/security/passkey';
           securitySubpageTitle.textContent = title;
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
