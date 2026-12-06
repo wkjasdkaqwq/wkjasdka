@@ -1630,8 +1630,6 @@
         setPasskeyVerificationGlow(false);
         schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 600);
         schedulePasskeyVerificationGlow(token, () => setPasskeyVerificationGlow(true), 2200);
-        schedulePasskeyVerificationGlow(token, () => passkeyVerificationGlowTargets.forEach(item => item.classList.remove('is-passkey-verification-glowing')), 2800);
-        schedulePasskeyVerificationGlow(token, () => setPasskeyVerificationGlow(true), 4400);
         schedulePasskeyVerificationGlow(token, stopPasskeyVerificationGlow, 5000);
       }
 
