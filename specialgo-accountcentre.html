@@ -483,6 +483,16 @@
     html.dark-mode .passkey-help-icon img { filter: brightness(0) invert(1); }
     .passkey-help-copy { margin: 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-help-actions { display: flex; justify-content: flex-end; }
+    .passkey-create-section { margin-top: 50px; }
+    .passkey-create-description { margin: 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
+    .passkey-create-actions { display: flex; align-items: center; margin-top: 16px; }
+    .passkey-create-button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; transition: border-color .16s ease, background-color .16s ease; }
+    .passkey-create-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
+    .passkey-create-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .passkey-create-icon { display: block; width: 16px; height: 16px; object-fit: contain; }
+    html:not(.dark-mode) .passkey-create-icon { filter: brightness(0) saturate(100%); }
+    html.dark-mode .passkey-create-icon { filter: brightness(0) invert(1); }
+    .passkey-create-divider { margin: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -660,6 +670,13 @@
           <div class="passkey-help-actions">
             <button class="save-button" id="passkeyCheckButton" type="button">Check</button>
           </div>
+        </section>
+        <section class="passkey-create-section" aria-label="Create a passkey">
+          <p class="passkey-create-description">You can create a passkey on this device or on a security key.</p>
+          <div class="passkey-create-actions">
+            <button class="passkey-create-button" id="passkeyCreateButton" type="button"><img class="passkey-create-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus.svg" alt="" aria-hidden="true">Create</button>
+          </div>
+          <hr class="passkey-create-divider" aria-hidden="true">
         </section>
       </div>
     </section>
