@@ -270,6 +270,15 @@
     .quick-login-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--text); font-size: .82rem; font-weight: 620; line-height: 1.3; text-align: center; }
     .quick-login-brand { display: inline-flex; align-items: center; gap: 5px; margin-left: 5px; white-space: nowrap; vertical-align: -0.15em; }
     .quick-login-icon { display: block; width: 15px; height: 15px; object-fit: contain; }
+    .login-help { margin-top: 64px; }
+    .login-help-heading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: .92rem; font-weight: 700; line-height: 1.35; }
+    .login-help-icon { display: block; width: 18px; height: 18px; object-fit: contain; }
+    .login-help-divider { margin: 8px 0 10px; border: 0; border-top: 1px solid var(--line); }
+    .login-help-links { display: grid; gap: 7px; }
+    .login-help-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: var(--accent-hover); font-size: .85rem; font-weight: 650; line-height: 1.4; text-decoration: none; }
+    .login-help-link:hover, .login-help-link:focus-visible { color: var(--accent); text-decoration: none; }
+    .login-help-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+    .login-help-dot { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     .toast-stack {
       position: fixed;
       z-index: 1000;
@@ -419,6 +428,7 @@
       --shadow: 0 24px 70px rgba(0, 0, 0, .34);
     }
     html.dark-mode .quick-login-icon { filter: invert(1); }
+    html.dark-mode .login-help-icon, html.dark-mode .login-help-dot { filter: invert(1); }
     html.dark-mode .field input::placeholder { color: #819099; }
     html.dark-mode .field input.is-empty-invalid,
     html.dark-mode .field input.is-empty-invalid:focus { border-color: #ff938b; box-shadow: 0 0 0 4px rgba(255, 147, 139, .16); }
@@ -524,6 +534,14 @@
             <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/apple.svg" alt="" aria-hidden="true"><span>Apple account</span></span></span></button>
             <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/facebook.svg" alt="" aria-hidden="true"><span>Facebook account</span></span></span></button>
           </div>
+        </section>
+        <section class="login-help" aria-labelledby="loginHelpHeading">
+          <h2 class="login-help-heading" id="loginHelpHeading"><img class="login-help-icon" src="resource/icon/bootstrap-icons/question-circle.svg" alt="" aria-hidden="true">Need Help When Logging In?</h2>
+          <hr class="login-help-divider">
+          <nav class="login-help-links" aria-label="Login help options">
+            <a class="login-help-link" href="specialgo-recovery.html"><img class="login-help-dot" src="resource/icon/bootstrap-icons/dot.svg" alt="" aria-hidden="true">Forgot Password</a>
+            <a class="login-help-link" href="specialgo-recovery.html"><img class="login-help-dot" src="resource/icon/bootstrap-icons/dot.svg" alt="" aria-hidden="true">Account Hacked</a>
+          </nav>
         </section>
       </div>
     </section>
