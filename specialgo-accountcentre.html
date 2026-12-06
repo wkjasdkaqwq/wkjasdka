@@ -493,6 +493,7 @@
     html:not(.dark-mode) .passkey-create-icon { filter: brightness(0) saturate(100%); }
     html.dark-mode .passkey-create-icon { filter: brightness(0) invert(1); }
     .passkey-create-divider { margin: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
+    .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -677,6 +678,7 @@
             <button class="passkey-create-button" id="passkeyCreateButton" type="button"><img class="passkey-create-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus.svg" alt="" aria-hidden="true">Create</button>
           </div>
           <hr class="passkey-create-divider" aria-hidden="true">
+          <p class="passkey-platform-description">Passkeys are created on the following platforms.</p>
         </section>
       </div>
     </section>
