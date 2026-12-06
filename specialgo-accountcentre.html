@@ -500,6 +500,14 @@
     .passkey-platform-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
     .passkey-platform-name { color: var(--text); font-size: .88rem; font-weight: 650; }
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
+    .passkey-platform-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .passkey-action-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: .78rem; cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease; }
+    .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
+    .passkey-action-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .passkey-action-icon { width: 14px; height: 14px; object-fit: contain; }
+    .passkey-delete-button { color: #b42318; }
+    html.dark-mode .passkey-action-icon { filter: brightness(0) invert(1); }
+    html.dark-mode .passkey-delete-button { color: #ff9384; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -925,6 +933,29 @@
       </div>
     </div>
   </dialog>
+  <dialog class="signed-in-device-rename-dialog" id="passkeyRenameDialog" aria-labelledby="passkeyRenameTitle">
+    <form class="signed-in-device-rename-form" id="passkeyRenameForm" novalidate>
+      <h2 id="passkeyRenameTitle">Rename passkey</h2>
+      <label for="passkeyRenameInput">Passkey name</label>
+      <input id="passkeyRenameInput" name="displayName" type="text" maxlength="48" autocomplete="off" required readonly>
+      <p class="signed-in-device-rename-error" id="passkeyRenameError" role="alert" hidden></p>
+      <div class="signed-in-device-rename-actions">
+        <button class="secondary-button" id="cancelPasskeyRename" type="button">Cancel</button>
+        <button class="save-button" id="savePasskeyRename" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="signed-in-device-signout-dialog" id="passkeyDeleteDialog" aria-labelledby="passkeyDeleteTitle" aria-describedby="passkeyDeleteCopy">
+    <div class="signed-in-device-signout-content">
+      <h2 id="passkeyDeleteTitle">Delete this passkey?</h2>
+      <p class="signed-in-device-signout-copy" id="passkeyDeleteCopy"></p>
+      <p class="signed-in-device-rename-error" id="passkeyDeleteError" role="alert" hidden></p>
+      <div class="signed-in-device-signout-actions">
+        <button class="secondary-button" id="cancelPasskeyDelete" type="button">Cancel</button>
+        <button class="save-button" id="confirmPasskeyDelete" type="button">Delete</button>
+      </div>
+    </div>
+  </dialog>
   <p class="auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
   <script>
     (() => {
@@ -944,6 +975,17 @@
       const passkeyCheckButton = document.getElementById('passkeyCheckButton');
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
+      const passkeyRenameDialog = document.getElementById('passkeyRenameDialog');
+      const passkeyRenameForm = document.getElementById('passkeyRenameForm');
+      const passkeyRenameInput = document.getElementById('passkeyRenameInput');
+      const passkeyRenameError = document.getElementById('passkeyRenameError');
+      const cancelPasskeyRename = document.getElementById('cancelPasskeyRename');
+      const savePasskeyRename = document.getElementById('savePasskeyRename');
+      const passkeyDeleteDialog = document.getElementById('passkeyDeleteDialog');
+      const passkeyDeleteCopy = document.getElementById('passkeyDeleteCopy');
+      const passkeyDeleteError = document.getElementById('passkeyDeleteError');
+      const cancelPasskeyDelete = document.getElementById('cancelPasskeyDelete');
+      const confirmPasskeyDelete = document.getElementById('confirmPasskeyDelete');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
       let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
@@ -969,6 +1011,8 @@
       let pendingSignedInDeviceRename = null;
       let pendingSignedInDeviceSignOut = null;
       let pendingSignedInDeviceInfo = null;
+      let pendingPasskeyRename = null;
+      let pendingPasskeyDelete = null;
       let accountCentreDeviceDialogScrollLock = null;
       const profileCard = document.getElementById('profileCard');
       const profileForm = document.getElementById('profileForm');
@@ -1259,10 +1303,217 @@
           name.className = 'passkey-platform-name';
           name.textContent = passkey.displayName || 'Passkey';
           item.append(name);
+          if (typeof passkey.credentialId === 'string' && passkey.credentialId) {
+            const actions = document.createElement('div');
+            actions.className = 'passkey-platform-actions';
+            [
+              { action: 'rename', label: 'Rename', icon: 'pencil.svg', className: '' },
+              { action: 'delete', label: 'Delete', icon: 'trash.svg', className: 'passkey-delete-button' }
+            ].forEach(option => {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.className = `passkey-action-button ${option.className}`.trim();
+              button.dataset.passkeyAction = option.action;
+              button.dataset.credentialId = passkey.credentialId;
+              button.setAttribute('aria-label', `${option.label} ${passkey.displayName || 'Passkey'}`);
+              const icon = document.createElement('img');
+              icon.className = 'passkey-action-icon';
+              icon.src = `${API_BASE}/resource/icon/bootstrap-icons/${option.icon}`;
+              icon.alt = '';
+              icon.setAttribute('aria-hidden', 'true');
+              const label = document.createElement('span');
+              label.textContent = option.label;
+              button.append(icon, label);
+              button.addEventListener('click', () => {
+                if (option.action === 'rename') openPasskeyRename(passkey, button);
+                else openPasskeyDelete(passkey, button);
+              });
+              actions.append(button);
+            });
+            item.append(actions);
+          }
           passkeyPlatformList.append(item);
         }
         passkeyPlatformList.hidden = passkeys.length === 0;
       }
+
+      function focusPasskeyAction(credentialId, action, fallbackTarget) {
+        const target = credentialId && action
+          ? Array.from(passkeyPlatformList.querySelectorAll('[data-passkey-action]'))
+            .find(button => button.dataset.credentialId === credentialId && button.dataset.passkeyAction === action)
+          : null;
+        const focusTarget = target || (fallbackTarget?.isConnected ? fallbackTarget : null) || passkeyCreateButton;
+        if (!focusTarget) return;
+        try { focusTarget.focus({ preventScroll: true }); }
+        catch (_) { focusTarget.focus(); }
+      }
+
+      function showPasskeyDialogError(element, message) {
+        element.textContent = message || '';
+        element.hidden = !message;
+      }
+
+      function openPasskeyRename(passkey, returnFocusTarget) {
+        pendingPasskeyRename = {
+          credentialId: passkey.credentialId,
+          displayName: passkey.displayName || 'Passkey',
+          returnFocusTarget,
+          restoreFocusAfterRefresh: false
+        };
+        passkeyRenameInput.value = pendingPasskeyRename.displayName;
+        passkeyRenameInput.readOnly = true;
+        passkeyRenameInput.removeAttribute('aria-invalid');
+        showPasskeyDialogError(passkeyRenameError, '');
+        savePasskeyRename.disabled = false;
+        cancelPasskeyRename.disabled = false;
+        savePasskeyRename.removeAttribute('aria-busy');
+        lockAccountCentrePageScroll();
+        passkeyRenameDialog.showModal();
+        try { cancelPasskeyRename.focus({ preventScroll: true }); }
+        catch (_) { cancelPasskeyRename.focus(); }
+      }
+
+      passkeyRenameInput.addEventListener('click', () => {
+        if (!pendingPasskeyRename || !passkeyRenameInput.readOnly) return;
+        passkeyRenameInput.readOnly = false;
+        passkeyRenameInput.focus();
+        passkeyRenameInput.select();
+      });
+      passkeyRenameInput.addEventListener('input', () => {
+        passkeyRenameInput.removeAttribute('aria-invalid');
+        showPasskeyDialogError(passkeyRenameError, '');
+      });
+      passkeyRenameForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const pending = pendingPasskeyRename;
+        if (!pending || savePasskeyRename.disabled) return;
+        const displayName = passkeyRenameInput.value.trim().replace(/\s+/gu, ' ');
+        if (!displayName || Array.from(displayName).length > 48) {
+          passkeyRenameInput.readOnly = false;
+          passkeyRenameInput.setAttribute('aria-invalid', 'true');
+          showPasskeyDialogError(passkeyRenameError, 'Enter a name between 1 and 48 characters.');
+          passkeyRenameInput.focus();
+          return;
+        }
+        savePasskeyRename.disabled = true;
+        cancelPasskeyRename.disabled = true;
+        savePasskeyRename.setAttribute('aria-busy', 'true');
+        showPasskeyDialogError(passkeyRenameError, '');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/passkeys/${encodeURIComponent(pending.credentialId)}`, {
+            method: 'PATCH',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(response, result)) return;
+          if (!response.ok || result.success !== true) {
+            throw new Error(result.message || 'Unable to rename this passkey. Please try again.');
+          }
+          pending.restoreFocusAfterRefresh = true;
+          await closeSignedInDeviceDialog(passkeyRenameDialog);
+          await loadAccountPasskeys();
+          focusPasskeyAction(pending.credentialId, 'rename', passkeyCreateButton);
+        } catch (error) {
+          showPasskeyDialogError(passkeyRenameError, error.message || 'Unable to rename this passkey. Please try again.');
+          savePasskeyRename.disabled = false;
+          cancelPasskeyRename.disabled = false;
+          savePasskeyRename.removeAttribute('aria-busy');
+        }
+      });
+
+      passkeyRenameDialog.addEventListener('close', () => {
+        const pending = pendingPasskeyRename;
+        pendingPasskeyRename = null;
+        unlockAccountCentrePageScroll();
+        if (!pending?.restoreFocusAfterRefresh) {
+          focusPasskeyAction(pending?.credentialId, 'rename', pending?.returnFocusTarget);
+        }
+      });
+      passkeyRenameDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (savePasskeyRename.disabled) return;
+        closeSignedInDeviceDialog(passkeyRenameDialog);
+      });
+      passkeyRenameDialog.addEventListener('click', event => {
+        if (event.target !== passkeyRenameDialog) return;
+        if (savePasskeyRename.disabled) return;
+        if (!passkeyRenameInput.readOnly) {
+          passkeyRenameInput.readOnly = true;
+          passkeyRenameInput.blur();
+          return;
+        }
+        closeSignedInDeviceDialog(passkeyRenameDialog);
+      });
+      cancelPasskeyRename.addEventListener('click', () => closeSignedInDeviceDialog(passkeyRenameDialog));
+
+      function openPasskeyDelete(passkey, returnFocusTarget) {
+        pendingPasskeyDelete = {
+          credentialId: passkey.credentialId,
+          returnFocusTarget,
+          restoreFocusAfterRefresh: false
+        };
+        const displayName = passkey.displayName || 'Passkey';
+        passkeyDeleteCopy.textContent = `“${displayName}” will be removed from this account and can no longer be used to verify it.`;
+        showPasskeyDialogError(passkeyDeleteError, '');
+        confirmPasskeyDelete.disabled = false;
+        cancelPasskeyDelete.disabled = false;
+        confirmPasskeyDelete.removeAttribute('aria-busy');
+        lockAccountCentrePageScroll();
+        passkeyDeleteDialog.showModal();
+        try { cancelPasskeyDelete.focus({ preventScroll: true }); }
+        catch (_) { cancelPasskeyDelete.focus(); }
+      }
+
+      passkeyDeleteDialog.addEventListener('close', () => {
+        const pending = pendingPasskeyDelete;
+        pendingPasskeyDelete = null;
+        unlockAccountCentrePageScroll();
+        if (!pending?.restoreFocusAfterRefresh) {
+          focusPasskeyAction(pending?.credentialId, 'delete', pending?.returnFocusTarget);
+        }
+      });
+      passkeyDeleteDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (confirmPasskeyDelete.disabled) return;
+        closeSignedInDeviceDialog(passkeyDeleteDialog);
+      });
+      passkeyDeleteDialog.addEventListener('click', event => {
+        if (event.target === passkeyDeleteDialog && !confirmPasskeyDelete.disabled) closeSignedInDeviceDialog(passkeyDeleteDialog);
+      });
+      cancelPasskeyDelete.addEventListener('click', () => closeSignedInDeviceDialog(passkeyDeleteDialog));
+      confirmPasskeyDelete.addEventListener('click', async () => {
+        const pending = pendingPasskeyDelete;
+        if (!pending || confirmPasskeyDelete.disabled) return;
+        confirmPasskeyDelete.disabled = true;
+        cancelPasskeyDelete.disabled = true;
+        confirmPasskeyDelete.setAttribute('aria-busy', 'true');
+        showPasskeyDialogError(passkeyDeleteError, '');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/passkeys/${encodeURIComponent(pending.credentialId)}`, {
+            method: 'DELETE',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(response, result)) return;
+          if (!response.ok || result.success !== true) {
+            throw new Error(result.message || 'Unable to delete this passkey. Please try again.');
+          }
+          pending.restoreFocusAfterRefresh = true;
+          await closeSignedInDeviceDialog(passkeyDeleteDialog);
+          await loadAccountPasskeys();
+          const nextAction = passkeyPlatformList.querySelector('[data-passkey-action="rename"]');
+          focusPasskeyAction(nextAction?.dataset.credentialId, 'rename', passkeyCreateButton);
+        } catch (error) {
+          showPasskeyDialogError(passkeyDeleteError, error.message || 'Unable to delete this passkey. Please try again.');
+          confirmPasskeyDelete.disabled = false;
+          cancelPasskeyDelete.disabled = false;
+          confirmPasskeyDelete.removeAttribute('aria-busy');
+        }
+      });
 
       async function loadAccountPasskeys() {
         try {
@@ -1324,6 +1575,7 @@
           }
 
           await loadAccountPasskeys();
+          openPasskeyRename(registrationResult.passkey, passkeyCreateButton);
         } catch (error) {
           console.warn('Passkey creation failed:', error);
         } finally {
@@ -2328,7 +2580,8 @@
       }
 
       function unlockAccountCentrePageScroll() {
-        if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || signedInDeviceInfoDialog.open || !accountCentreDeviceDialogScrollLock) return;
+        if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || signedInDeviceInfoDialog.open
+          || passkeyRenameDialog.open || passkeyDeleteDialog.open || !accountCentreDeviceDialogScrollLock) return;
         const lock = accountCentreDeviceDialogScrollLock;
         accountCentreDeviceDialogScrollLock = null;
         Object.entries(lock.bodyStyles).forEach(([property, value]) => {

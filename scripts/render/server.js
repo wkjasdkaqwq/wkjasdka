@@ -1105,7 +1105,7 @@ app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerificati
     res.set("Cache-Control", "no-store");
     try {
         const result = await pool.query(
-            `SELECT display_name, device_type, backed_up, created_at
+            `SELECT credential_id, display_name, device_type, backed_up, created_at
              FROM account_passkeys
              WHERE username = $1
              ORDER BY created_at DESC, credential_id ASC`,
@@ -1114,6 +1114,7 @@ app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerificati
         return res.status(200).json({
             success: true,
             passkeys: result.rows.map(passkey => ({
+                credentialId: passkey.credential_id,
                 displayName: passkey.display_name,
                 deviceType: passkey.device_type,
                 backedUp: passkey.backed_up,
@@ -1123,6 +1124,63 @@ app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerificati
     } catch (error) {
         console.error("Passkey list request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your passkeys right now." });
+    }
+});
+
+app.patch("/api/account/passkeys/:credentialId", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const credentialId = req.params.credentialId;
+    const displayName = normalizeSessionDeviceName(req.body?.displayName);
+    if (typeof credentialId !== "string" || !/^[A-Za-z0-9_-]{1,2048}$/.test(credentialId)) {
+        return res.status(400).json({ success: false, message: "Invalid passkey identifier." });
+    }
+    if (!displayName) {
+        return res.status(400).json({ success: false, message: "Enter a passkey name of 1 to 48 characters." });
+    }
+    try {
+        const result = await pool.query(
+            `UPDATE account_passkeys
+             SET display_name = $3
+             WHERE username = $1 AND credential_id = $2
+             RETURNING credential_id, display_name`,
+            [req.loginSession.username, credentialId, displayName]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "Passkey not found." });
+        }
+        return res.status(200).json({
+            success: true,
+            passkey: {
+                credentialId: result.rows[0].credential_id,
+                displayName: result.rows[0].display_name
+            }
+        });
+    } catch (error) {
+        console.error("Passkey rename request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to rename this passkey right now." });
+    }
+});
+
+app.delete("/api/account/passkeys/:credentialId", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const credentialId = req.params.credentialId;
+    if (typeof credentialId !== "string" || !/^[A-Za-z0-9_-]{1,2048}$/.test(credentialId)) {
+        return res.status(400).json({ success: false, message: "Invalid passkey identifier." });
+    }
+    try {
+        const result = await pool.query(
+            `DELETE FROM account_passkeys
+             WHERE username = $1 AND credential_id = $2
+             RETURNING credential_id`,
+            [req.loginSession.username, credentialId]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(404).json({ success: false, message: "Passkey not found." });
+        }
+        return res.status(200).json({ success: true });
+    } catch (error) {
+        console.error("Passkey deletion request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to delete this passkey right now." });
     }
 });
 
@@ -1250,9 +1308,9 @@ app.post("/api/account/passkeys/register", requireSession, requireRecentSecurity
             `INSERT INTO account_passkeys
                 (credential_id, username, public_key, counter, transports, device_type, backed_up, display_name)
              VALUES ($1, $2, $3, $4, $5, $6, $7,
-                'Passkey ' || ((SELECT COUNT(*) + 1 FROM account_passkeys WHERE username = $2)::TEXT))
+                'Passkey')
              ON CONFLICT (credential_id) DO NOTHING
-             RETURNING display_name, device_type, backed_up, created_at`,
+             RETURNING credential_id, display_name, device_type, backed_up, created_at`,
             [
                 credential.id,
                 req.loginSession.username,
@@ -1270,6 +1328,7 @@ app.post("/api/account/passkeys/register", requireSession, requireRecentSecurity
         return res.status(201).json({
             success: true,
             passkey: {
+                credentialId: passkey.credential_id,
                 displayName: passkey.display_name,
                 deviceType: passkey.device_type,
                 backedUp: passkey.backed_up,
