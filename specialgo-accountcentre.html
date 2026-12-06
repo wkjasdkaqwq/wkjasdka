@@ -497,11 +497,11 @@
     .passkey-create-divider { margin: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
-    .passkey-platform-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-    .passkey-platform-name { color: var(--text); font-size: .88rem; font-weight: 650; }
+    .passkey-platform-item { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .passkey-platform-name { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text); font-size: .88rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
-    .passkey-platform-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-    .passkey-action-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: .78rem; cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease; }
+    .passkey-platform-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+    .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
     .passkey-action-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .passkey-action-icon { width: 14px; height: 14px; object-fit: contain; }
@@ -1316,14 +1316,13 @@
               button.dataset.passkeyAction = option.action;
               button.dataset.credentialId = passkey.credentialId;
               button.setAttribute('aria-label', `${option.label} ${passkey.displayName || 'Passkey'}`);
+              button.title = `${option.label} ${passkey.displayName || 'Passkey'}`;
               const icon = document.createElement('img');
               icon.className = 'passkey-action-icon';
               icon.src = `${API_BASE}/resource/icon/bootstrap-icons/${option.icon}`;
               icon.alt = '';
               icon.setAttribute('aria-hidden', 'true');
-              const label = document.createElement('span');
-              label.textContent = option.label;
-              button.append(icon, label);
+              button.append(icon);
               button.addEventListener('click', () => {
                 if (option.action === 'rename') openPasskeyRename(passkey, button);
                 else openPasskeyDelete(passkey, button);
