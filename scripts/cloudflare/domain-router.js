@@ -15,6 +15,16 @@ const SPECIALGO_PAGES = new Set([
   "/specialgo-recovery.html",
   "/specialgo-verify.html",
 ]);
+const SECURITY_VERIFY_TARGETS = new Set([
+  "/security/2fa",
+  "/security/passkey",
+  "/security/password",
+  "/security/phone-number",
+  "/security/email",
+  "/security/authenticator",
+  "/security/login-request",
+  "/security/recovery-code",
+]);
 
 function redirectToHttps(url) {
   const secure = new URL(url.href);
@@ -309,6 +319,10 @@ export default {
         const canonical = new URL(incoming.href);
         canonical.pathname = canonical.pathname.slice(0, -1);
         return Response.redirect(canonical.toString(), 301);
+      }
+
+      if (incoming.pathname === "/verify" && !SECURITY_VERIFY_TARGETS.has(incoming.searchParams.get("next"))) {
+        return Response.redirect("https://account.specialgo.net/", 302);
       }
 
       if (incoming.pathname === "/community.html") {

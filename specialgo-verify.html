@@ -208,7 +208,11 @@
         ['/security/recovery-code', 'Recovery code']
       ]);
       const requestedRoute = new URLSearchParams(window.location.search).get('next');
-      const nextRoute = routeTitles.has(requestedRoute) ? requestedRoute : '/security';
+      if (!routeTitles.has(requestedRoute)) {
+        window.location.replace(`${ACCOUNT_BASE}/`);
+        return;
+      }
+      const nextRoute = requestedRoute;
       const currentPassword = document.getElementById('currentPassword');
       const verifyForm = document.getElementById('verifyForm');
       const continueButton = document.getElementById('continueButton');
