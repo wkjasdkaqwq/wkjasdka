@@ -94,6 +94,7 @@
     .security-subpage-back img { display: block; width: 20px; height: 20px; object-fit: contain; }
     .security-subpage-back:hover { background: var(--field); }
     .security-subpage-back:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    html:not(.dark-mode) .security-subpage-back img { filter: brightness(0) saturate(100%); }
     html.dark-mode .security-subpage-back img { filter: brightness(0) invert(1); }
     .security-subpage-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: left; }
     .security-subpage-panel { grid-column: 2; grid-row: 1; }
