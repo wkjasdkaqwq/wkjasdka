@@ -265,8 +265,12 @@
     .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
     .account-centre-platform-pill[hidden] { display: none; }
-    .account-sign-in-option-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-    .account-sign-in-option-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; text-align: left; text-decoration: none; cursor: pointer; }
+    .account-sign-in-option-list { display: flex; flex-direction: column; gap: 0; margin: 14px 0 0; padding: 0; list-style: none; }
+    .account-sign-in-option-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 0; background: var(--field); color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; text-align: left; text-decoration: none; cursor: pointer; }
+    .account-sign-in-option-list > li + li .account-sign-in-option-button { border-top: 0; }
+    .account-sign-in-option-list > li:first-child .account-sign-in-option-button { border-radius: 27px 27px 0 0; }
+    .account-sign-in-option-list > li:last-child .account-sign-in-option-button { border-radius: 0 0 27px 27px; }
+    .account-sign-in-option-list > li:first-child:last-child .account-sign-in-option-button { border-radius: 27px; }
     .account-sign-in-option-button:hover { border-color: var(--focus); }
     .account-sign-in-option-icon { flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; }
     html.dark-mode .account-sign-in-option-icon { filter: brightness(0) invert(1); }
