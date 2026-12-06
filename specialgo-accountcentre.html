@@ -853,6 +853,7 @@
       const securitySubpageTitle = document.getElementById('securitySubpageTitle');
       const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
+      const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
       const accountStatusCard = document.getElementById('accountStatusCard');
@@ -1068,9 +1069,53 @@
         }
       }
 
+      let securityScrollSaveTimer = null;
+      if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+
+      function currentSecurityRoute() {
+        return window.location.pathname.replace(/\/+$/, '') || '/';
+      }
+
+      function saveSecurityScroll() {
+        if (currentSecurityRoute() !== '/security') return;
+        if (securityScrollSaveTimer !== null) {
+          window.clearTimeout(securityScrollSaveTimer);
+          securityScrollSaveTimer = null;
+        }
+        const previousState = window.history.state && typeof window.history.state === 'object'
+          ? window.history.state
+          : {};
+        const nextState = {
+          ...previousState,
+          accountSection: 'tab-security',
+          securityScrollX: window.scrollX || 0,
+          securityScrollY: window.scrollY || 0,
+          securityPanelScrollLeft: securityPanel.scrollLeft || 0,
+          securityPanelScrollTop: securityPanel.scrollTop || 0
+        };
+        window.history.replaceState(nextState, '', `${window.location.pathname}${window.location.search}${window.location.hash}`);
+      }
+
+      function scheduleSecurityScrollSave() {
+        if (currentSecurityRoute() !== '/security' || securityScrollSaveTimer !== null) return;
+        securityScrollSaveTimer = window.setTimeout(saveSecurityScroll, 120);
+      }
+
       function restoreSecurityScroll(state = window.history.state) {
-        if (!state || !Number.isFinite(state.securityScrollY)) return;
-        window.requestAnimationFrame(() => window.scrollTo(state.securityScrollX || 0, state.securityScrollY));
+        if (!state || ![
+          state.securityScrollX,
+          state.securityScrollY,
+          state.securityPanelScrollLeft,
+          state.securityPanelScrollTop
+        ].some(Number.isFinite)) return;
+        window.requestAnimationFrame(() => {
+          window.scrollTo(
+            Number.isFinite(state.securityScrollX) ? state.securityScrollX : 0,
+            Number.isFinite(state.securityScrollY) ? state.securityScrollY : 0
+          );
+          securityPanel.scrollLeft = Number.isFinite(state.securityPanelScrollLeft) ? state.securityPanelScrollLeft : 0;
+          securityPanel.scrollTop = Number.isFinite(state.securityPanelScrollTop) ? state.securityPanelScrollTop : 0;
+        });
       }
 
       function renderCurrentRoute(moveFocus = false) {
@@ -1111,6 +1156,7 @@
 
       function navigateToTab(tab, moveFocus = false) {
         const route = routeByTabId.get(tab.id) || '/';
+        saveSecurityScroll();
         if (window.location.pathname !== route) {
           window.history.pushState({ accountSection: tab.id }, '', `${route}${window.location.search}`);
         }
@@ -1123,6 +1169,7 @@
           const route = link.getAttribute('href');
           if (!securitySubpageTitlesByRoute.has(route)) return;
           event.preventDefault();
+          saveSecurityScroll();
           window.location.assign(getSecurityVerifyUrl(route));
         });
       });
@@ -1777,6 +1824,12 @@
       }
 
       tabs.forEach(tab => tab.addEventListener('click', () => navigateToTab(tab)));
+      window.addEventListener('scroll', scheduleSecurityScrollSave, { passive: true });
+      securityPanel.addEventListener('scroll', scheduleSecurityScrollSave, { passive: true });
+      window.addEventListener('pagehide', saveSecurityScroll);
+      window.addEventListener('pageshow', () => {
+        if (currentSecurityRoute() === '/security') restoreSecurityScroll(window.history.state);
+      });
       tablist.addEventListener('keydown', event => {
         const currentIndex = tabs.indexOf(document.activeElement);
         if (currentIndex < 0) return;
@@ -1796,7 +1849,6 @@
           return;
         }
         renderCurrentRoute();
-        if (route === '/security') restoreSecurityScroll(event.state);
       });
       renderCurrentRoute();
 
