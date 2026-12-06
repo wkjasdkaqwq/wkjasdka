@@ -340,7 +340,7 @@
     html.dark-mode .security-reauth-error { color: #ff9384 !important; }
     .security-reauth-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 4px; }
     .security-reauth-actions button { min-height: 40px; }
-    .security-reauth-actions button:disabled { opacity: .55; cursor: wait; }
+    .security-reauth-actions button:disabled { opacity: .55; cursor: not-allowed; }
     @media (prefers-reduced-motion: reduce) { .security-reauth-dialog[open] { animation: none; } }
     @keyframes signed-in-device-menu-in { from { opacity: 0; transform: translate(5px, -50%) scale(.96); } to { opacity: 1; transform: translate(0, -50%) scale(1); } }
     @keyframes signed-in-device-menu-out { from { opacity: 1; transform: translate(0, -50%) scale(1); } to { opacity: 0; transform: translate(5px, -50%) scale(.96); } }
@@ -833,14 +833,14 @@
     </div>
   </dialog>
   <dialog class="signed-in-device-rename-dialog" id="signedInDeviceRenameDialog" aria-labelledby="signedInDeviceRenameTitle">
-    <form class="signed-in-device-rename-form" id="signedInDeviceRenameForm">
+    <form class="signed-in-device-rename-form" id="signedInDeviceRenameForm" novalidate>
       <h2 id="signedInDeviceRenameTitle">Rename device</h2>
       <label for="signedInDeviceRenameInput">Device name</label>
       <input id="signedInDeviceRenameInput" name="deviceName" type="text" maxlength="48" autocomplete="off" required>
       <p class="signed-in-device-rename-error" id="signedInDeviceRenameError" role="alert" hidden></p>
       <div class="signed-in-device-rename-actions">
         <button class="secondary-button" id="cancelSignedInDeviceRename" type="button">Cancel</button>
-        <button class="save-button" id="saveSignedInDeviceRename" type="submit">Save</button>
+        <button class="save-button" id="saveSignedInDeviceRename" type="submit" disabled>Save</button>
       </div>
     </form>
   </dialog>
@@ -855,7 +855,7 @@
     </div>
   </dialog>
   <dialog class="security-reauth-dialog" id="securityReauthDialog" aria-labelledby="securityReauthTitle" aria-describedby="securityReauthDescription">
-    <form class="security-reauth-content" id="securityReauthForm">
+    <form class="security-reauth-content" id="securityReauthForm" novalidate>
       <h2 id="securityReauthTitle">Verify your password</h2>
       <p id="securityReauthDescription">Enter your current account password to continue to this security setting.</p>
       <label for="securityReauthPassword">Current password</label>
@@ -863,7 +863,7 @@
       <p class="security-reauth-error" id="securityReauthError" role="alert" hidden></p>
       <div class="security-reauth-actions">
         <button class="secondary-button" id="cancelSecurityReauth" type="button">Cancel</button>
-        <button class="save-button" id="submitSecurityReauth" type="submit">Verify</button>
+        <button class="save-button" id="submitSecurityReauth" type="submit" disabled>Verify</button>
       </div>
     </form>
   </dialog>
@@ -1076,6 +1076,7 @@
       function closeSecurityReauth() {
         pendingSecurityRoute = null;
         securityReauthPassword.value = '';
+        submitSecurityReauth.disabled = true;
         securityReauthError.hidden = true;
         if (securityReauthDialog.open) securityReauthDialog.close();
       }
@@ -1083,10 +1084,15 @@
       function openSecurityReauth(route) {
         pendingSecurityRoute = route;
         securityReauthPassword.value = '';
+        submitSecurityReauth.disabled = true;
         securityReauthError.hidden = true;
         if (!securityReauthDialog.open) securityReauthDialog.showModal();
         window.requestAnimationFrame(() => securityReauthPassword.focus({ preventScroll: true }));
       }
+
+      securityReauthPassword.addEventListener('input', () => {
+        submitSecurityReauth.disabled = securityReauthInProgress || securityReauthPassword.value.length === 0;
+      });
 
       function restoreSecurityScroll(state = window.history.state) {
         if (!state || !Number.isFinite(state.securityScrollY)) return;
@@ -1095,7 +1101,7 @@
 
       async function verifySecurityPassword(event) {
         event.preventDefault();
-        if (securityReauthInProgress || !pendingSecurityRoute || !securityReauthForm.reportValidity()) return;
+        if (securityReauthInProgress || !pendingSecurityRoute || securityReauthPassword.value.length === 0) return;
         securityReauthInProgress = true;
         submitSecurityReauth.disabled = true;
         cancelSecurityReauth.disabled = true;
@@ -1133,7 +1139,7 @@
           securityReauthError.hidden = false;
         } finally {
           securityReauthInProgress = false;
-          submitSecurityReauth.disabled = false;
+          submitSecurityReauth.disabled = securityReauthPassword.value.length === 0;
           cancelSecurityReauth.disabled = false;
         }
       }
@@ -2167,6 +2173,7 @@
         pendingSignedInDeviceRename = { session, returnFocusTarget, restoreFocusAfterRefresh: false };
         signedInDeviceRenameInput.value = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceRenameInput.readOnly = true;
+        updateSignedInDeviceRenameButton();
         signedInDeviceRenameError.textContent = '';
         signedInDeviceRenameError.hidden = true;
         lockAccountCentrePageScroll();
@@ -2174,6 +2181,13 @@
         try { cancelSignedInDeviceRename.focus({ preventScroll: true }); }
         catch (_) { cancelSignedInDeviceRename.focus(); }
       }
+
+      function updateSignedInDeviceRenameButton() {
+        saveSignedInDeviceRename.disabled = saveSignedInDeviceRename.getAttribute('aria-busy') === 'true'
+          || signedInDeviceRenameInput.value.trim().length === 0;
+      }
+
+      signedInDeviceRenameInput.addEventListener('input', updateSignedInDeviceRenameButton);
 
       signedInDeviceRenameInput.addEventListener('pointerdown', () => { signedInDeviceRenameInput.readOnly = false; });
       signedInDeviceRenameInput.addEventListener('click', () => { signedInDeviceRenameInput.readOnly = false; });
@@ -2247,8 +2261,8 @@
           signedInDeviceRenameError.textContent = error.message || 'Unable to rename this device. Please try again.';
           signedInDeviceRenameError.hidden = false;
         } finally {
-          saveSignedInDeviceRename.disabled = false;
           saveSignedInDeviceRename.removeAttribute('aria-busy');
+          updateSignedInDeviceRenameButton();
         }
       });
 
