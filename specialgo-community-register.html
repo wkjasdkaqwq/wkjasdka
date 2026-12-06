@@ -563,6 +563,9 @@
       const confirmButton = document.getElementById('communityConfirmButton');
       let sessionReady = false;
       let registrationInProgress = false;
+      let sessionMonitorInProgress = false;
+      let lastSessionMonitorAt = 0;
+      const sessionMonitorIntervalMs = 30_000;
 
       function isAllowedReturnUrl(value) {
         try {
@@ -627,6 +630,46 @@
           confirmButton.disabled = false;
           confirmButton.textContent = 'Try again';
         }
+      }
+
+      async function monitorSession() {
+        if (!sessionReady || registrationInProgress || sessionMonitorInProgress || document.visibilityState !== 'visible') return;
+        const now = Date.now();
+        if (now - lastSessionMonitorAt < 3_000) return;
+        lastSessionMonitorAt = now;
+        sessionMonitorInProgress = true;
+        try {
+          const response = await fetch('/community-api/session', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.status === 401) {
+            sessionReady = false;
+            window.location.replace(ssoStartUrl.toString());
+            return;
+          }
+          if (!response.ok) return;
+          const result = await readJson(response);
+          if (result.success !== true || typeof result.username !== 'string' || !result.username.trim()) return;
+          if (result.communityRegistered === true) {
+            try { window.sessionStorage.removeItem(nextStorageKey); } catch (_) {}
+            window.location.replace(returnUrl);
+          }
+        } catch (_) {
+          // Leave the current screen usable during a transient network failure.
+        } finally {
+          sessionMonitorInProgress = false;
+        }
+      }
+
+      function setupSessionMonitor() {
+        const checkWhenVisible = () => {
+          if (document.visibilityState === 'visible') void monitorSession();
+        };
+        window.setInterval(checkWhenVisible, sessionMonitorIntervalMs);
+        document.addEventListener('visibilitychange', checkWhenVisible);
+        window.addEventListener('focus', checkWhenVisible);
       }
 
       async function registerCommunityAccount() {
@@ -780,6 +823,7 @@
       }
       setupSharingSwitches();
       setupSharingDisclosureAnimations();
+      setupSessionMonitor();
       void checkSession();
     })();
   </script>
