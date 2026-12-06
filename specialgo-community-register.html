@@ -404,6 +404,11 @@
         max-width: calc(100% - 64px - 16px + 3px);
       }
     }
+    @media (min-width: 548px) and (max-width: 760px) and (orientation: landscape) {
+      .community-platform-row { flex-direction: row; align-items: center; }
+      .community-platform-identity { width: auto; }
+      .community-platform-access { margin-left: 0; max-width: 100%; }
+    }
     @media (max-width: 420px) {
       .community-platform { gap: 6px; flex-wrap: wrap; white-space: normal; }
       .community-platform-logo { width: 72px; }
