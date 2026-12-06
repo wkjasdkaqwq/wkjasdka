@@ -1070,11 +1070,17 @@
       }
 
       let securityScrollSaveTimer = null;
-      if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
 
       function currentSecurityRoute() {
         return window.location.pathname.replace(/\/+$/, '') || '/';
       }
+
+      function syncSecurityScrollRestoration() {
+        if ('scrollRestoration' in window.history) {
+          window.history.scrollRestoration = currentSecurityRoute() === '/security' ? 'manual' : 'auto';
+        }
+      }
+      syncSecurityScrollRestoration();
 
       function saveSecurityScroll() {
         if (currentSecurityRoute() !== '/security') return;
@@ -1120,6 +1126,7 @@
 
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        syncSecurityScrollRestoration();
         const isInitialRouteRender = initialSecurityRouteRender;
         initialSecurityRouteRender = false;
         const tab = tabByRoute.get(route);
@@ -1160,6 +1167,7 @@
         if (window.location.pathname !== route) {
           window.history.pushState({ accountSection: tab.id }, '', `${route}${window.location.search}`);
         }
+        syncSecurityScrollRestoration();
         activateTab(tab, moveFocus);
       }
 
@@ -1828,6 +1836,7 @@
       securityPanel.addEventListener('scroll', scheduleSecurityScrollSave, { passive: true });
       window.addEventListener('pagehide', saveSecurityScroll);
       window.addEventListener('pageshow', () => {
+        syncSecurityScrollRestoration();
         if (currentSecurityRoute() === '/security') restoreSecurityScroll(window.history.state);
       });
       tablist.addEventListener('keydown', event => {
