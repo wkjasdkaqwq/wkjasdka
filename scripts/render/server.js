@@ -21,6 +21,7 @@ const {
     putAvatarObject
 } = require("./avatar-storage");
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
+const { PasswordVerificationTickets } = require("./password-verification");
 const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
@@ -54,6 +55,7 @@ const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
 const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 const PASSWORD_VERIFY_MAX_FAILURES = 5;
 const passwordVerifyAttempts = new Map();
+const passwordVerificationTickets = new PasswordVerificationTickets();
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
@@ -1005,11 +1007,21 @@ app.post("/api/account/verify-password", requireSession, async (req, res) => {
         }
 
         passwordVerifyAttempts.delete(username);
-        return res.status(200).json({ success: true });
+        const verificationTicket = passwordVerificationTickets.issue(req.loginSession.token_hash);
+        return res.status(200).json({ success: true, verificationTicket });
     } catch (error) {
         console.error("Account password verification failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to verify your password right now." });
     }
+});
+
+app.post("/api/account/consume-password-verification", requireSession, (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const ticket = req.body?.ticket;
+    if (!passwordVerificationTickets.consume(ticket, req.loginSession.token_hash)) {
+        return res.status(403).json({ success: false, message: "Password verification has expired. Please try again." });
+    }
+    return res.status(200).json({ success: true });
 });
 
 app.patch("/api/account/sessions/:sessionId", requireSession, async (req, res) => {

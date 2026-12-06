@@ -13,6 +13,7 @@ const SPECIALGO_PAGES = new Set([
   "/specialgo.html",
   "/specialgo-register.html",
   "/specialgo-recovery.html",
+  "/specialgo-verify.html",
 ]);
 
 function redirectToHttps(url) {
@@ -304,7 +305,7 @@ export default {
         });
       }
 
-      if (incoming.pathname === "/register/" || incoming.pathname === "/recovery/") {
+      if (incoming.pathname === "/register/" || incoming.pathname === "/recovery/" || incoming.pathname === "/verify/") {
         const canonical = new URL(incoming.href);
         canonical.pathname = canonical.pathname.slice(0, -1);
         return Response.redirect(canonical.toString(), 301);
@@ -340,6 +341,7 @@ export default {
         "/": "/specialgo.html",
         "/register": "/specialgo-register.html",
         "/recovery": "/specialgo-recovery.html",
+        "/verify": "/specialgo-verify.html",
       };
       const assetPath =
         incoming.pathname.startsWith("/index/") ||

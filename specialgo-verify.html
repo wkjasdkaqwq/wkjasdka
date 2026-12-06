@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="Verify your SpecialGo account password to continue to a security setting.">
+  <title>Verify your identity · SpecialGo</title>
+  <script>
+    (function () {
+      const themeKey = 'wkjasdka-dark-mode';
+      const root = document.documentElement;
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      const savedTheme = () => {
+        try {
+          const value = localStorage.getItem(themeKey);
+          if (value === 'dark' || value === 'true') return 'dark';
+          if (value === 'light' || value === 'false') return 'light';
+          return 'system';
+        } catch (_) {
+          return 'system';
+        }
+      };
+      const applyTheme = () => {
+        const preference = savedTheme();
+        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      };
+      applyTheme();
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey || event.key === null) applyTheme();
+      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (savedTheme() === 'system') applyTheme();
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f5f7;
+      --surface: #ffffff;
+      --field: #fbfcfd;
+      --text: #263238;
+      --muted: #697780;
+      --line: #e2e7eb;
+      --accent: #ff8000;
+      --accent-hover: #e97100;
+      --focus: rgba(255, 128, 0, .2);
+      --shadow: 0 24px 70px rgba(32, 44, 54, .13);
+    }
+    html.dark-mode {
+      color-scheme: dark;
+      --page: #111518;
+      --surface: #1b2227;
+      --field: #151b1f;
+      --text: #edf2f4;
+      --muted: #a5b1b8;
+      --line: #343e44;
+      --accent: #ff922e;
+      --accent-hover: #ffab57;
+      --focus: rgba(255, 146, 46, .24);
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--page);
+      color: var(--text);
+      transition: background-color .22s ease, color .22s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input { font: inherit; }
+    a, button { touch-action: manipulation; }
+    ::selection { background: #e67e22; color: #fff; }
+    .verify-shell { width: min(100%, 430px); }
+    .brand {
+      display: block;
+      width: fit-content;
+      margin: 0 auto 24px;
+      color: var(--text);
+      font-size: .9rem;
+      font-weight: 800;
+      letter-spacing: .18em;
+      text-decoration: none;
+    }
+    .verify-card {
+      padding: clamp(22px, 6vw, 34px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .security-mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      margin-bottom: 20px;
+      border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+      color: var(--accent-hover);
+    }
+    .security-mark svg { width: 23px; height: 23px; }
+    h1 { margin: 0; font-size: clamp(1.45rem, 5vw, 1.75rem); font-weight: 730; letter-spacing: -.035em; line-height: 1.2; }
+    .intro { margin: 11px 0 25px; color: var(--muted); font-size: .92rem; line-height: 1.55; }
+    .intro strong { color: var(--text); font-weight: 650; }
+    .verify-form { display: grid; gap: 9px; }
+    label { color: var(--text); font-size: .83rem; font-weight: 650; }
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      outline: none;
+      background: var(--field);
+      color: var(--text);
+      font-size: 1rem;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    input[aria-invalid="true"] { border-color: #d92d20; }
+    .error { margin: 3px 0 0; color: #b42318; font-size: .83rem; line-height: 1.45; }
+    html.dark-mode .error { color: #ff9384; }
+    .continue-button {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 8px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color .15s ease, opacity .15s ease, transform .15s ease;
+    }
+    .continue-button:hover:not(:disabled) { background: var(--accent-hover); }
+    .continue-button:active:not(:disabled) { transform: translateY(1px); }
+    .continue-button:disabled { opacity: .48; cursor: not-allowed; }
+    .cancel-link {
+      display: block;
+      width: fit-content;
+      margin: 20px auto 0;
+      color: var(--muted);
+      font-size: .86rem;
+      text-decoration: none;
+    }
+    .cancel-link:hover { color: var(--accent-hover); }
+    .privacy-note { margin: 19px 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; text-align: center; }
+    @media (max-width: 480px) {
+      body { padding: 18px; }
+      .brand { margin-bottom: 18px; }
+      .verify-card { border-radius: 17px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="verify-shell">
+    <a class="brand" href="https://specialgo.net/" aria-label="SpecialGo home">SPECIALGO</a>
+    <section class="verify-card" aria-labelledby="verifyTitle">
+      <div class="security-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 19 6v5c0 4.5-2.8 8-7 10-4.2-2-7-5.5-7-10V6l7-3Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      </div>
+      <h1 id="verifyTitle">Verify it's you</h1>
+      <p class="intro">Enter your current account password to continue to <strong id="destinationName">Security settings</strong>.</p>
+      <form class="verify-form" id="verifyForm" novalidate>
+        <label for="currentPassword">Current password</label>
+        <input id="currentPassword" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="verifyError">
+        <p class="error" id="verifyError" role="alert" aria-live="polite" hidden></p>
+        <button class="continue-button" id="continueButton" type="submit" disabled>Continue</button>
+      </form>
+      <a class="cancel-link" href="https://account.specialgo.net/security" id="cancelLink">Cancel and return to Security</a>
+      <p class="privacy-note">Your password is checked securely and is never stored on this page.</p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const API_BASE = 'https://specialgo.net';
+      const ACCOUNT_BASE = 'https://account.specialgo.net';
+      const routeTitles = new Map([
+        ['/security/2fa', 'Two-step verification'],
+        ['/security/passkey', 'Passkey'],
+        ['/security/password', 'Password'],
+        ['/security/phone-number', 'Phone number'],
+        ['/security/email', 'Email address'],
+        ['/security/authenticator', 'Authenticator'],
+        ['/security/login-request', 'Push login request'],
+        ['/security/recovery-code', 'Recovery code']
+      ]);
+      const requestedRoute = new URLSearchParams(window.location.search).get('next');
+      const nextRoute = routeTitles.has(requestedRoute) ? requestedRoute : '/security';
+      const currentPassword = document.getElementById('currentPassword');
+      const verifyForm = document.getElementById('verifyForm');
+      const continueButton = document.getElementById('continueButton');
+      const verifyError = document.getElementById('verifyError');
+      const destinationName = document.getElementById('destinationName');
+      const cancelLink = document.getElementById('cancelLink');
+      let inProgress = false;
+      destinationName.textContent = routeTitles.get(nextRoute) || 'Security settings';
+
+      cancelLink.addEventListener('click', event => {
+        event.preventDefault();
+        currentPassword.value = '';
+        window.location.replace(`${ACCOUNT_BASE}/security`);
+      });
+      window.addEventListener('pagehide', () => { currentPassword.value = ''; });
+
+      currentPassword.addEventListener('input', () => {
+        continueButton.disabled = inProgress || currentPassword.value.length === 0;
+        currentPassword.removeAttribute('aria-invalid');
+        verifyError.hidden = true;
+      });
+
+      verifyForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (inProgress || currentPassword.value.length === 0) return;
+        inProgress = true;
+        continueButton.disabled = true;
+        continueButton.textContent = 'Verifying…';
+        verifyError.hidden = true;
+        currentPassword.removeAttribute('aria-invalid');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/verify-password`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: currentPassword.value })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            const loginUrl = new URL('/', API_BASE);
+            loginUrl.searchParams.set('next', 'accountcentre');
+            window.location.replace(loginUrl.href);
+            return;
+          }
+          if (!response.ok || result.success !== true) {
+            verifyError.textContent = response.status === 403
+              ? 'The password is incorrect. Try again.'
+              : (result.message || 'Unable to verify your password. Try again.');
+            verifyError.hidden = false;
+            currentPassword.setAttribute('aria-invalid', 'true');
+            currentPassword.select();
+            return;
+          }
+          if (typeof result.verificationTicket !== 'string' || !/^[a-f0-9]{64}$/i.test(result.verificationTicket)) {
+            verifyError.textContent = 'Unable to complete verification. Please try again.';
+            verifyError.hidden = false;
+            return;
+          }
+          currentPassword.value = '';
+          const destination = new URL(nextRoute, ACCOUNT_BASE);
+          if (routeTitles.has(nextRoute)) destination.hash = `ticket=${encodeURIComponent(result.verificationTicket)}`;
+          window.location.replace(destination.href);
+        } catch (_) {
+          verifyError.textContent = 'Connection timeout. Please try again.';
+          verifyError.hidden = false;
+        } finally {
+          inProgress = false;
+          continueButton.disabled = currentPassword.value.length === 0;
+          continueButton.textContent = 'Continue';
+        }
+      });
+      window.requestAnimationFrame(() => currentPassword.focus({ preventScroll: true }));
+    })();
+  </script>
+</body>
+</html>
