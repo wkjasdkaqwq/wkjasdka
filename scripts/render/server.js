@@ -22,6 +22,8 @@ const {
 } = require("./avatar-storage");
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const { PasswordVerificationTickets } = require("./password-verification");
+const { RecentSecurityVerifications } = require("./recent-security-verification");
+const { generateRegistrationOptions, verifyRegistrationResponse } = require("@simplewebauthn/server");
 const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
@@ -56,6 +58,10 @@ const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 const PASSWORD_VERIFY_MAX_FAILURES = 5;
 const passwordVerifyAttempts = new Map();
 const passwordVerificationTickets = new PasswordVerificationTickets();
+const recentSecurityVerifications = new RecentSecurityVerifications();
+const WEBAUTHN_RP_ID = "specialgo.net";
+const WEBAUTHN_ORIGIN = "https://account.specialgo.net";
+const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
@@ -177,7 +183,7 @@ async function acquireRegistrationLocks(client, keys) {
     }
 }
 
-app.use(express.json({ limit: "10kb" }));
+app.use(express.json({ limit: "64kb" }));
 app.set("trust proxy", 1);
 app.use(cors({
     origin: [
@@ -354,6 +360,17 @@ function clearCommunitySessionCookie(res) {
     });
 }
 
+function requireRecentSecurityVerification(req, res, next) {
+    if (!recentSecurityVerifications.has(req.loginSession?.token_hash)) {
+        return res.status(403).json({
+            success: false,
+            verificationRequired: true,
+            message: "Verify your password again before managing passkeys."
+        });
+    }
+    return next();
+}
+
 async function requireCommunitySession(req, res, next) {
     res.set("Cache-Control", "no-store");
     const token = getRequestCookie(req, COMMUNITY_SESSION_COOKIE);
@@ -473,6 +490,46 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE INDEX IF NOT EXISTS login_sessions_expires_at_idx
         ON login_sessions (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_webauthn_users (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            user_id TEXT NOT NULL UNIQUE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_passkeys (
+            credential_id TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            public_key BYTEA NOT NULL,
+            counter BIGINT NOT NULL DEFAULT 0,
+            transports TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+            device_type TEXT NOT NULL CHECK (device_type IN ('singleDevice', 'multiDevice')),
+            backed_up BOOLEAN NOT NULL DEFAULT FALSE,
+            display_name TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_passkeys_username_created_idx
+        ON account_passkeys (username, created_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_passkey_registration_challenges (
+            challenge TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_passkey_challenges_expires_idx
+        ON account_passkey_registration_challenges (expires_at)
     `);
 
     await pool.query(`
@@ -1021,7 +1078,189 @@ app.post("/api/account/consume-password-verification", requireSession, (req, res
     if (!passwordVerificationTickets.consume(ticket, req.loginSession.token_hash)) {
         return res.status(403).json({ success: false, message: "Password verification has expired. Please try again." });
     }
+    recentSecurityVerifications.mark(req.loginSession.token_hash);
     return res.status(200).json({ success: true });
+});
+
+app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const result = await pool.query(
+            `SELECT display_name, device_type, backed_up, created_at
+             FROM account_passkeys
+             WHERE username = $1
+             ORDER BY created_at DESC, credential_id ASC`,
+            [req.loginSession.username]
+        );
+        return res.status(200).json({
+            success: true,
+            passkeys: result.rows.map(passkey => ({
+                displayName: passkey.display_name,
+                deviceType: passkey.device_type,
+                backedUp: passkey.backed_up,
+                createdAt: passkey.created_at
+            }))
+        });
+    } catch (error) {
+        console.error("Passkey list request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your passkeys right now." });
+    }
+});
+
+app.post("/api/account/passkeys/registration-options", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const username = req.loginSession.username;
+        const userId = crypto.randomBytes(32).toString("base64url");
+        await pool.query(
+            `INSERT INTO account_webauthn_users (username, user_id)
+             VALUES ($1, $2)
+             ON CONFLICT (username) DO NOTHING`,
+            [username, userId]
+        );
+        const userResult = await pool.query(
+            "SELECT user_id FROM account_webauthn_users WHERE username = $1 LIMIT 1",
+            [username]
+        );
+        if (userResult.rowCount !== 1) throw new Error("Could not load the account's WebAuthn user handle.");
+
+        const existingPasskeys = await pool.query(
+            `SELECT credential_id, transports
+             FROM account_passkeys
+             WHERE username = $1`,
+            [username]
+        );
+        const options = await generateRegistrationOptions({
+            rpName: "SpecialGo",
+            rpID: WEBAUTHN_RP_ID,
+            userID: Buffer.from(userResult.rows[0].user_id, "base64url"),
+            userName: username,
+            userDisplayName: username,
+            challenge: crypto.randomBytes(32),
+            timeout: 120_000,
+            attestationType: "none",
+            preferredAuthenticatorType: "localDevice",
+            excludeCredentials: existingPasskeys.rows.map(passkey => ({
+                id: passkey.credential_id,
+                transports: passkey.transports
+            })),
+            authenticatorSelection: {
+                authenticatorAttachment: "platform",
+                residentKey: "required",
+                requireResidentKey: true,
+                userVerification: "required"
+            }
+        });
+        const expiresAt = new Date(Date.now() + WEBAUTHN_CHALLENGE_TTL_MS).toISOString();
+        await pool.query(
+            `DELETE FROM account_passkey_registration_challenges
+             WHERE expires_at <= NOW()
+                OR (username = $1 AND session_token_hash = $2)`,
+            [username, req.loginSession.token_hash]
+        );
+        await pool.query(
+            `INSERT INTO account_passkey_registration_challenges
+                (challenge, username, session_token_hash, expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [options.challenge, username, req.loginSession.token_hash, expiresAt]
+        );
+        return res.status(200).json({ success: true, options });
+    } catch (error) {
+        console.error("Passkey registration options failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to start passkey creation right now." });
+    }
+});
+
+app.post("/api/account/passkeys/register", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const response = req.body?.credential;
+    if (!response || response.type !== "public-key" || typeof response.id !== "string"
+        || !response.response || typeof response.response.clientDataJSON !== "string"
+        || typeof response.response.attestationObject !== "string") {
+        return res.status(400).json({ success: false, message: "The passkey registration response is incomplete." });
+    }
+
+    let challenge;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const pending = await client.query(
+            `SELECT challenge
+             FROM account_passkey_registration_challenges
+             WHERE username = $1
+               AND session_token_hash = $2
+               AND expires_at > NOW()
+             ORDER BY created_at DESC
+             LIMIT 1
+             FOR UPDATE`,
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "Passkey setup expired. Please try again." });
+        }
+        challenge = pending.rows[0].challenge;
+        await client.query(
+            "DELETE FROM account_passkey_registration_challenges WHERE challenge = $1",
+            [challenge]
+        );
+        await client.query("COMMIT");
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Passkey registration challenge lookup failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify passkey setup right now." });
+    } finally {
+        if (client) client.release();
+    }
+
+    try {
+        const verification = await verifyRegistrationResponse({
+            response,
+            expectedChallenge: challenge,
+            expectedOrigin: WEBAUTHN_ORIGIN,
+            expectedRPID: WEBAUTHN_RP_ID,
+            requireUserVerification: true
+        });
+        if (!verification.verified || !verification.registrationInfo) {
+            return res.status(400).json({ success: false, message: "The authenticator could not verify this passkey." });
+        }
+
+        const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+        const saved = await pool.query(
+            `INSERT INTO account_passkeys
+                (credential_id, username, public_key, counter, transports, device_type, backed_up, display_name)
+             VALUES ($1, $2, $3, $4, $5, $6, $7,
+                'Passkey ' || ((SELECT COUNT(*) + 1 FROM account_passkeys WHERE username = $2)::TEXT))
+             ON CONFLICT (credential_id) DO NOTHING
+             RETURNING display_name, device_type, backed_up, created_at`,
+            [
+                credential.id,
+                req.loginSession.username,
+                Buffer.from(credential.publicKey),
+                credential.counter,
+                credential.transports || [],
+                credentialDeviceType,
+                credentialBackedUp
+            ]
+        );
+        if (saved.rowCount !== 1) {
+            return res.status(409).json({ success: false, message: "This passkey is already registered." });
+        }
+        const passkey = saved.rows[0];
+        return res.status(201).json({
+            success: true,
+            passkey: {
+                displayName: passkey.display_name,
+                deviceType: passkey.device_type,
+                backedUp: passkey.backed_up,
+                createdAt: passkey.created_at
+            }
+        });
+    } catch (error) {
+        console.warn("Passkey registration response rejected:", error.message);
+        return res.status(400).json({ success: false, message: "Passkey creation could not be verified. Please try again." });
+    }
 });
 
 app.patch("/api/account/sessions/:sessionId", requireSession, async (req, res) => {
@@ -1297,6 +1536,9 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE community_account_links SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_webauthn_users SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
             updatedUsername = requestedUsername;
         }

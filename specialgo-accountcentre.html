@@ -488,12 +488,21 @@
     .passkey-create-actions { display: flex; align-items: center; margin-top: 16px; }
     .passkey-create-button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; transition: border-color .16s ease, background-color .16s ease; }
     .passkey-create-button:hover { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
+    .passkey-create-button:disabled { opacity: .62; cursor: wait; }
+    .passkey-create-button:disabled:hover { border-color: var(--line); background: var(--surface); }
     .passkey-create-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .passkey-create-icon { display: block; width: 16px; height: 16px; object-fit: contain; }
     html:not(.dark-mode) .passkey-create-icon { filter: brightness(0) saturate(100%); }
     html.dark-mode .passkey-create-icon { filter: brightness(0) invert(1); }
     .passkey-create-divider { margin: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
+    .passkey-status { margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+    .passkey-status.is-success { color: #218457; }
+    .passkey-status.is-error { color: #b42318; }
+    .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .passkey-platform-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .passkey-platform-name { color: var(--text); font-size: .88rem; font-weight: 650; }
+    .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -673,12 +682,14 @@
           </div>
         </section>
         <section class="passkey-create-section" aria-label="Create a passkey">
-          <p class="passkey-create-description">You can create a passkey on this device or on a security key.</p>
+          <p class="passkey-create-description">Create a passkey using a platform authenticator. Your browser or operating system chooses the credential provider; sync to Google Password Manager or iCloud Keychain depends on your settings.</p>
           <div class="passkey-create-actions">
             <button class="passkey-create-button" id="passkeyCreateButton" type="button"><img class="passkey-create-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus.svg" alt="" aria-hidden="true">Create</button>
           </div>
           <hr class="passkey-create-divider" aria-hidden="true">
           <p class="passkey-platform-description">Passkeys are created on the following platforms.</p>
+          <ul class="passkey-platform-list" id="passkeyPlatformList" aria-label="Registered passkeys" hidden></ul>
+          <p class="passkey-status" id="passkeyStatus" role="status" aria-live="polite" hidden></p>
         </section>
       </div>
     </section>
@@ -934,6 +945,9 @@
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passkeyContent = document.getElementById('passkeyContent');
+      const passkeyCreateButton = document.getElementById('passkeyCreateButton');
+      const passkeyPlatformList = document.getElementById('passkeyPlatformList');
+      const passkeyStatus = document.getElementById('passkeyStatus');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
       let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
@@ -1155,6 +1169,174 @@
         }
       }
 
+      function setPasskeyStatus(message, state = '') {
+        passkeyStatus.textContent = message;
+        passkeyStatus.className = `passkey-status${state ? ` is-${state}` : ''}`;
+        passkeyStatus.hidden = !message;
+      }
+
+      function decodeBase64Url(value) {
+        const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+        const binary = window.atob(padded);
+        return Uint8Array.from(binary, character => character.charCodeAt(0));
+      }
+
+      function encodeBase64Url(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+      }
+
+      function parsePasskeyCreationOptions(options) {
+        return {
+          ...options,
+          challenge: decodeBase64Url(options.challenge),
+          user: { ...options.user, id: decodeBase64Url(options.user.id) },
+          excludeCredentials: (options.excludeCredentials || []).map(credential => ({
+            ...credential,
+            id: decodeBase64Url(credential.id)
+          }))
+        };
+      }
+
+      function serializePasskeyCredential(credential) {
+        const response = credential.response;
+        return {
+          id: credential.id,
+          rawId: encodeBase64Url(credential.rawId),
+          type: credential.type,
+          authenticatorAttachment: credential.authenticatorAttachment,
+          clientExtensionResults: credential.getClientExtensionResults(),
+          response: {
+            clientDataJSON: encodeBase64Url(response.clientDataJSON),
+            attestationObject: encodeBase64Url(response.attestationObject),
+            transports: typeof response.getTransports === 'function' ? response.getTransports() : []
+          }
+        };
+      }
+
+      function handlePasskeyAuthResponse(response, result) {
+        if (response.status === 401) {
+          clearSession();
+          window.location.replace(getLoginUrl());
+          return true;
+        }
+        if (response.status === 403 && result.verificationRequired === true) {
+          window.location.replace(getSecurityVerifyUrl('/security/passkey'));
+          return true;
+        }
+        return false;
+      }
+
+      function renderPasskeyList(passkeys) {
+        passkeyPlatformList.replaceChildren();
+        for (const passkey of passkeys) {
+          const item = document.createElement('li');
+          item.className = 'passkey-platform-item';
+          const name = document.createElement('span');
+          name.className = 'passkey-platform-name';
+          name.textContent = passkey.displayName || 'Passkey';
+          const metadata = document.createElement('span');
+          metadata.className = 'passkey-platform-meta';
+          metadata.textContent = passkey.backedUp
+            ? 'Cloud backup confirmed by authenticator'
+            : (passkey.deviceType === 'multiDevice' ? 'Sync-capable; cloud backup not confirmed' : 'Device-bound; sync not supported');
+          item.append(name, metadata);
+          passkeyPlatformList.append(item);
+        }
+        passkeyPlatformList.hidden = passkeys.length === 0;
+      }
+
+      async function loadAccountPasskeys({ quiet = false } = {}) {
+        if (!quiet) setPasskeyStatus('Loading passkeys…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/passkeys`, {
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(response, result)) return false;
+          if (!response.ok || result.success !== true || !Array.isArray(result.passkeys)) {
+            throw new Error(result.message || 'Unable to load passkeys. Please try again.');
+          }
+          renderPasskeyList(result.passkeys);
+          if (!quiet && result.passkeys.length === 0) setPasskeyStatus('No passkeys have been created yet.');
+          else if (!quiet) setPasskeyStatus('');
+          return true;
+        } catch (error) {
+          setPasskeyStatus(error.message || 'Unable to load passkeys. Please try again.', 'error');
+          return false;
+        }
+      }
+
+      async function createPasskey() {
+        if (passkeyCreateButton.disabled) return;
+        if (!window.PublicKeyCredential || !navigator.credentials?.create) {
+          setPasskeyStatus('This browser does not support passkey creation.', 'error');
+          return;
+        }
+        passkeyCreateButton.disabled = true;
+        passkeyCreateButton.setAttribute('aria-busy', 'true');
+        setPasskeyStatus('Preparing passkey creation…');
+        try {
+          const optionsResponse = await fetch(`${API_BASE}/api/account/passkeys/registration-options`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          });
+          const optionsResult = await optionsResponse.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(optionsResponse, optionsResult)) return;
+          if (!optionsResponse.ok || optionsResult.success !== true || !optionsResult.options) {
+            throw new Error(optionsResult.message || 'Unable to start passkey creation. Please try again.');
+          }
+
+          setPasskeyStatus('Follow your browser or device prompts to create a passkey.');
+          const credential = await navigator.credentials.create({
+            publicKey: parsePasskeyCreationOptions(optionsResult.options)
+          });
+          if (!credential) throw new Error('Passkey creation was cancelled.');
+
+          const registrationResponse = await fetch(`${API_BASE}/api/account/passkeys/register`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ credential: serializePasskeyCredential(credential) })
+          });
+          const registrationResult = await registrationResponse.json().catch(() => ({}));
+          if (handlePasskeyAuthResponse(registrationResponse, registrationResult)) return;
+          if (!registrationResponse.ok || registrationResult.success !== true || !registrationResult.passkey) {
+            throw new Error(registrationResult.message || 'Passkey could not be saved. Please try again.');
+          }
+
+          await loadAccountPasskeys({ quiet: true });
+          const passkey = registrationResult.passkey;
+          if (passkey.backedUp) {
+            setPasskeyStatus('Passkey created. The authenticator confirms cloud backup; your browser or operating system manages the provider and sync.', 'success');
+          } else if (passkey.deviceType === 'multiDevice') {
+            setPasskeyStatus('Passkey created and sync-capable, but cloud backup is not confirmed yet. Check that sync is enabled in your chosen provider.', 'success');
+          } else {
+            setPasskeyStatus('Passkey created, but this authenticator reports a device-bound credential that will not sync automatically.', 'error');
+          }
+        } catch (error) {
+          const message = error.name === 'NotAllowedError'
+            ? 'Passkey creation was cancelled or timed out. Try again when ready.'
+            : (error.message || 'Unable to create this passkey. Please try again.');
+          setPasskeyStatus(message, 'error');
+        } finally {
+          passkeyCreateButton.disabled = false;
+          passkeyCreateButton.removeAttribute('aria-busy');
+        }
+      }
+
+      passkeyCreateButton.addEventListener('click', createPasskey);
+
       let securityScrollSaveTimer = null;
 
       function currentSecurityRoute() {
@@ -1240,6 +1422,7 @@
           panels.forEach(panel => { panel.hidden = true; });
           twoStepVerificationContent.hidden = route !== '/security/2fa';
           passkeyContent.hidden = route !== '/security/passkey';
+          if (route === '/security/passkey') void loadAccountPasskeys();
           securitySubpageTitle.textContent = title;
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
