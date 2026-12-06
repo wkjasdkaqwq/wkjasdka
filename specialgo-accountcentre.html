@@ -455,7 +455,12 @@
     .privacy-option-copy { display: grid; gap: 4px; min-width: 0; }
     .privacy-option-copy strong { font-size: .88rem; }
     .privacy-option-copy span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
-    .two-step-preview-state { margin: 14px 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .two-step-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
+    .two-step-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
+    .two-step-description p { margin: 0; }
+    .two-step-preview-state { margin: 12px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    .two-step-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 24px; }
+    .two-step-actions .save-button { min-width: 96px; }
     .always-on-badge { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(33, 132, 87, .1); color: #218457; font-size: .76rem; font-weight: 700; }
     .privacy-switch {
       appearance: none;
@@ -605,21 +610,15 @@
       <h1 class="security-subpage-title" id="securitySubpageTitle" tabindex="-1"></h1>
     </header>
     <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden>
-      <div id="twoStepVerificationContent" hidden>
-        <section class="privacy-card" aria-labelledby="twoStepVerificationCardTitle">
-          <header class="privacy-card-header">
-            <h2 id="twoStepVerificationCardTitle">Extra sign-in protection</h2>
-            <p>Add an extra step when signing in to help protect your account.</p>
-          </header>
-          <label class="privacy-option" for="twoStepVerificationSwitch">
-            <span class="privacy-option-copy">
-              <strong>Two-step verification</strong>
-              <span id="twoStepVerificationSwitchState" aria-live="polite">Off</span>
-            </span>
-            <input class="privacy-switch" id="twoStepVerificationSwitch" type="checkbox" role="switch" aria-label="Two-step verification (preview only)">
-          </label>
-          <p class="two-step-preview-state">This switch is a preview only. It is not saved and does not change how you sign in.</p>
-        </section>
+      <div class="two-step-content" id="twoStepVerificationContent" hidden>
+        <div class="two-step-description">
+          <p>Your account is protected by two-step verification.</p>
+          <p>An extra layer of security helps prevent your account from being compromised.</p>
+        </div>
+        <p class="two-step-preview-state" id="twoStepVerificationPreviewStatus" role="status" aria-live="polite">Preview only. This setting is not saved and does not change how you sign in.</p>
+        <div class="two-step-actions">
+          <button class="save-button" id="twoStepVerificationButton" type="button" aria-pressed="false">Enable</button>
+        </div>
       </div>
     </section>
 
@@ -873,8 +872,9 @@
       const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
-      const twoStepVerificationSwitch = document.getElementById('twoStepVerificationSwitch');
-      const twoStepVerificationSwitchState = document.getElementById('twoStepVerificationSwitchState');
+      const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
+      const twoStepVerificationPreviewStatus = document.getElementById('twoStepVerificationPreviewStatus');
+      let twoStepVerificationPreviewEnabled = false;
       const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
@@ -1209,8 +1209,13 @@
         });
       });
       securitySubpageBack.addEventListener('click', () => window.history.back());
-      twoStepVerificationSwitch.addEventListener('change', () => {
-        twoStepVerificationSwitchState.textContent = twoStepVerificationSwitch.checked ? 'On (preview only)' : 'Off';
+      twoStepVerificationButton.addEventListener('click', () => {
+        twoStepVerificationPreviewEnabled = !twoStepVerificationPreviewEnabled;
+        twoStepVerificationButton.textContent = twoStepVerificationPreviewEnabled ? 'Disable' : 'Enable';
+        twoStepVerificationButton.setAttribute('aria-pressed', String(twoStepVerificationPreviewEnabled));
+        twoStepVerificationPreviewStatus.textContent = twoStepVerificationPreviewEnabled
+          ? 'Preview: enabled. This setting is not saved and does not change how you sign in.'
+          : 'Preview only. This setting is not saved and does not change how you sign in.';
       });
 
       function setProfileStatus(message, state = '', clearAfter = 0) {
