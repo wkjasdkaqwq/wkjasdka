@@ -498,6 +498,11 @@
     .passkey-platform-description { margin: 8px 0 0; color: var(--text); font-size: .9rem; line-height: 1.5; }
     .passkey-platform-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
     .passkey-platform-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .passkey-platform-skeleton { pointer-events: none; }
+    .passkey-platform-skeleton-name { display: block; width: clamp(110px, 35%, 220px); height: 12px; border-radius: 999px; background: var(--line); opacity: .72; }
+    .passkey-platform-skeleton-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
+    .passkey-platform-skeleton-action { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--field); opacity: .72; }
+    .passkey-platform-list-state { padding: 8px 2px; color: var(--muted); font-size: .85rem; }
     .passkey-platform-item.is-passkey-verification-transitioning { transition: background-color 350ms ease, box-shadow 350ms ease, border-color 350ms ease; }
     .passkey-platform-item.is-passkey-verification-glowing { border-color: var(--accent); background-color: rgba(255, 128, 0, .14); box-shadow: 0 0 0 5px rgba(255, 128, 0, .2), 0 8px 22px rgba(255, 128, 0, .24); }
     .passkey-platform-item.is-verification-instant { transition: none !important; }
@@ -701,7 +706,10 @@
           </div>
           <hr class="passkey-create-divider" aria-hidden="true">
           <p class="passkey-platform-description">Passkeys are created on the following platforms.</p>
-          <ul class="passkey-platform-list" id="passkeyPlatformList" aria-label="Registered passkeys" hidden></ul>
+          <ul class="passkey-platform-list" id="passkeyPlatformList" aria-label="Registered passkeys" aria-busy="true">
+            <li class="passkey-platform-item passkey-platform-skeleton" aria-hidden="true"><span class="passkey-platform-skeleton-name"></span><span class="passkey-platform-skeleton-actions"><span class="passkey-platform-skeleton-action"></span><span class="passkey-platform-skeleton-action"></span></span></li>
+            <li class="passkey-platform-item passkey-platform-skeleton" aria-hidden="true"><span class="passkey-platform-skeleton-name"></span><span class="passkey-platform-skeleton-actions"><span class="passkey-platform-skeleton-action"></span><span class="passkey-platform-skeleton-action"></span></span></li>
+          </ul>
         </section>
       </div>
     </section>
@@ -1316,6 +1324,30 @@
         });
       }
 
+      function showPasskeyListLoadingState() {
+        const hasRenderedPasskeys = passkeyPlatformList.querySelector('.passkey-platform-item:not(.passkey-platform-skeleton)');
+        passkeyPlatformList.setAttribute('aria-busy', 'true');
+        if (hasRenderedPasskeys) return;
+        passkeyPlatformList.replaceChildren();
+        for (let index = 0; index < 2; index += 1) {
+          const item = document.createElement('li');
+          item.className = 'passkey-platform-item passkey-platform-skeleton';
+          item.setAttribute('aria-hidden', 'true');
+          const name = document.createElement('span');
+          name.className = 'passkey-platform-skeleton-name';
+          const actions = document.createElement('span');
+          actions.className = 'passkey-platform-skeleton-actions';
+          for (let actionIndex = 0; actionIndex < 2; actionIndex += 1) {
+            const action = document.createElement('span');
+            action.className = 'passkey-platform-skeleton-action';
+            actions.append(action);
+          }
+          item.append(name, actions);
+          passkeyPlatformList.append(item);
+        }
+        passkeyPlatformList.hidden = false;
+      }
+
       function renderPasskeyList(passkeys) {
         passkeyPlatformList.replaceChildren();
         for (const passkey of passkeys) {
@@ -1364,6 +1396,7 @@
           passkeyPlatformList.append(item);
         }
         passkeyPlatformList.hidden = passkeys.length === 0;
+        passkeyPlatformList.removeAttribute('aria-busy');
       }
 
       function focusPasskeyAction(credentialId, action, fallbackTarget) {
@@ -1545,6 +1578,7 @@
       });
 
       async function loadAccountPasskeys() {
+        showPasskeyListLoadingState();
         try {
           const response = await fetch(`${API_BASE}/api/account/passkeys`, {
             credentials: 'include',
@@ -1559,7 +1593,16 @@
           return true;
         } catch (error) {
           console.warn('Passkey list could not be loaded:', error);
+          if (!passkeyPlatformList.querySelector('.passkey-platform-item:not(.passkey-platform-skeleton)')) {
+            const state = document.createElement('li');
+            state.className = 'passkey-platform-list-state';
+            state.textContent = 'Unable to load passkeys. Please try again later.';
+            passkeyPlatformList.replaceChildren(state);
+            passkeyPlatformList.hidden = false;
+          }
           return false;
+        } finally {
+          passkeyPlatformList.removeAttribute('aria-busy');
         }
       }
 
