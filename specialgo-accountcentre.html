@@ -461,9 +461,8 @@
     .two-step-description-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
     .two-step-methods-card { margin-top: 24px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
     .two-step-method-list { margin: 0; padding: 0; list-style: none; }
-    .two-step-method-list li + li { border-top: 1px solid var(--line); }
-    .two-step-method-link { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 16px; color: var(--text); text-decoration: none; transition: background-color .16s ease; }
-    .two-step-method-link:hover { background: var(--field); }
+    .two-step-method-link { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text); text-decoration: none; }
+    .two-step-method-link:hover { background: transparent; color: var(--accent-hover); }
     .two-step-method-link:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
     .two-step-method-icon { display: block; flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; }
     .two-step-method-label { flex: 1 1 auto; min-width: 0; font-size: .88rem; }
