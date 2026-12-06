@@ -458,6 +458,7 @@
     .two-step-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
     .two-step-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
     .two-step-description p { margin: 0; }
+    .two-step-description-title { font-size: 1rem; font-weight: 700; line-height: 1.25; }
     .two-step-preview-state { margin: 12px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
     .two-step-actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 24px; }
     .two-step-actions .save-button { min-width: 96px; }
@@ -612,7 +613,7 @@
     <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden>
       <div class="two-step-content" id="twoStepVerificationContent" hidden>
         <div class="two-step-description">
-          <p>Your account is protected by two-step verification.</p>
+          <p class="two-step-description-title">Your account is protected by two-step verification</p>
           <p>An extra layer of security helps prevent your account from being compromised.</p>
         </div>
         <p class="two-step-preview-state" id="twoStepVerificationPreviewStatus" role="status" aria-live="polite">Preview only. This setting is not saved and does not change how you sign in.</p>
