@@ -684,10 +684,9 @@
     .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 12px 20px 12px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
     .email-address-toggle:hover { border-color: var(--accent); }
     .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 999px; }
-    .email-address-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+    .email-address-copy { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; }
     .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
-    .email-address-unverified { color: #b45e0c; font-size: .78rem; font-weight: 650; line-height: 1.3; }
-    html.dark-mode .email-address-unverified { color: #ffc082; }
+    .email-address-unverified-icon { display: block; flex: 0 0 18px; width: 18px; height: 18px; filter: invert(66%) sepia(94%) saturate(1236%) hue-rotate(359deg) brightness(103%) contrast(104%); }
     .email-address-chevron { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; transition: transform .28s ease; }
     html:not(.dark-mode) .email-address-chevron { filter: brightness(0) saturate(100%); }
     html.dark-mode .email-address-chevron { filter: brightness(0) invert(1); }
@@ -1566,13 +1565,14 @@
         const value = document.createElement('span');
         value.className = 'email-address-value';
         value.textContent = email;
-        copy.append(value);
         if (!verified) {
-          const status = document.createElement('span');
-          status.className = 'email-address-unverified';
-          status.textContent = 'Not verified';
-          copy.append(status);
+          const statusIcon = document.createElement('img');
+          statusIcon.className = 'email-address-unverified-icon';
+          statusIcon.src = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-x.svg';
+          statusIcon.alt = 'Not verified';
+          copy.append(statusIcon);
         }
+        copy.append(value);
         const chevron = document.createElement('img');
         chevron.className = 'email-address-chevron';
         chevron.src = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg';
