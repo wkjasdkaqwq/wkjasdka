@@ -673,7 +673,7 @@
     .email-security-note { margin-top: 16px; }
     .email-add-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
     .email-add-button { display: inline-flex; align-items: center; gap: 7px; }
-    .email-add-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .email-add-button:focus-visible, .email-add-button.is-email-modal-return-focus:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
     .email-add-icon { display: block; width: 16px; height: 16px; object-fit: contain; }
     html:not(.dark-mode) .email-add-icon { filter: brightness(0) saturate(100%); }
     html.dark-mode .email-add-icon { filter: brightness(0) invert(1); }
@@ -737,7 +737,8 @@
     .email-modal-resend:disabled { color: #697780; text-decoration: none; cursor: wait; }
     .email-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 2px; }
     .email-modal-primary { display: inline-flex; align-items: center; justify-content: center; min-width: 128px; min-height: 48px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 999px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .9rem; font-weight: 650; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
-    .email-modal-close:focus-visible, .email-modal-primary:focus-visible, .email-modal-resend:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    .email-modal-close:focus-visible, .email-modal-close.is-email-modal-initial-focus:focus,
+    .email-modal-primary:focus-visible, .email-modal-resend:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
     .email-modal-primary:disabled { opacity: .55; cursor: wait; }
     @media (hover: hover) and (pointer: fine) {
       .email-modal-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
@@ -1433,6 +1434,7 @@
       let emailModalReturnFocus = null;
       let emailModalBackgroundState = [];
       let emailModalBodyStyles = null;
+      let emailModalFocusTimer = 0;
       let emailModalScrollY = 0;
       let emailModalCodeSent = false;
       let emailModalBusy = false;
@@ -1690,11 +1692,18 @@
         document.body.style.width = '100%';
         document.body.style.overflow = 'hidden';
         isolateEmailModalBackground();
-        window.setTimeout(() => emailAddCloseButton.focus({ preventScroll: true }), 30);
+        emailAddCloseButton.classList.add('is-email-modal-initial-focus');
+        emailModalFocusTimer = window.setTimeout(() => {
+          emailModalFocusTimer = 0;
+          if (emailAddModal.classList.contains('open')) emailAddCloseButton.focus({ preventScroll: true });
+        }, 30);
       }
 
       function closeEmailModal(restoreFocus = true) {
         if (!emailAddModal.classList.contains('open')) return;
+        window.clearTimeout(emailModalFocusTimer);
+        emailModalFocusTimer = 0;
+        emailAddCloseButton.classList.remove('is-email-modal-initial-focus');
         emailAddModal.classList.remove('open');
         emailAddModal.setAttribute('aria-hidden', 'true');
         restoreEmailModalBackground();
@@ -1718,6 +1727,7 @@
         emailAddSubmitButton.textContent = 'Send code';
         setEmailModalStatus('');
         if (restoreFocus && emailModalReturnFocus && emailModalReturnFocus.isConnected) {
+          if (emailModalReturnFocus === emailAddButton) emailAddButton.classList.add('is-email-modal-return-focus');
           emailModalReturnFocus.focus({ preventScroll: true });
         }
       }
@@ -1815,6 +1825,7 @@
       }
 
       emailAddButton.addEventListener('click', openEmailModal);
+      emailAddButton.addEventListener('blur', () => emailAddButton.classList.remove('is-email-modal-return-focus'));
       emailAddCloseButton.addEventListener('click', () => closeEmailModal());
       emailAddModal.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
