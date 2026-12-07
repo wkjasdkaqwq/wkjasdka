@@ -2065,6 +2065,7 @@
             restoreSecurityScroll();
             void loadPasskeyValidCount();
             void loadPasswordStatus();
+            if (!isInitialRouteRender) void loadSignedInDevices();
           }
           return;
         }
@@ -2121,6 +2122,7 @@
         if (route === '/security') {
           void loadPasskeyValidCount();
           void loadPasswordStatus();
+          void loadSignedInDevices();
         }
       }
 
