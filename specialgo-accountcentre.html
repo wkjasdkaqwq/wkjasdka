@@ -479,7 +479,7 @@
     .password-logout-option input:checked::before { transform: translateX(var(--password-switch-x, 20px)); }
     .password-logout-option input.is-dragging::before { transition: none; }
     .password-logout-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .password-form-actions { display: flex; justify-content: flex-end; margin-top: -3px; padding-top: 0; }
+    .password-form-actions { display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 0; }
     .password-form-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
     .password-form-status.is-error { color: #b42318; }
     .password-form-status.is-success { color: #218457; }
@@ -721,7 +721,7 @@
             <label for="confirmPasswordInput">Confirm new password</label>
             <input id="confirmPasswordInput" name="confirmPassword" type="password" autocomplete="new-password" maxlength="1024" required>
           </div>
-          <div class="password-form-actions"><button class="save-button" id="updatePasswordButton" type="submit">Update password</button></div>
+          <div class="password-form-actions"><button class="save-button" id="updatePasswordButton" type="submit">Reset</button></div>
           <div class="password-device-options">
             <p class="password-description">After changing your password, you’ll be signed out on your other devices. You can also choose to keep them signed in.</p>
             <div class="password-logout-option">
@@ -2000,7 +2000,7 @@
           passwordFormStatus.textContent = error.message || 'Unable to change your password.';
         } finally {
           updatePasswordButton.disabled = false;
-          updatePasswordButton.textContent = 'Update password';
+          updatePasswordButton.textContent = 'Reset';
         }
       });
 
