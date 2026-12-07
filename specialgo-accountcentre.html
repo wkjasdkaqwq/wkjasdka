@@ -679,7 +679,8 @@
     html.dark-mode .email-add-icon { filter: brightness(0) invert(1); }
     .email-add-divider { margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); }
     .email-section-title { margin: 8px 0 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.25; }
-    .email-address-value { margin: 25px 0 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .email-address-card { margin-top: 25px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .email-address-value { margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
@@ -966,7 +967,9 @@
         </div>
         <hr class="email-add-divider" aria-hidden="true">
         <h2 class="email-section-title">Your recovery email</h2>
-        <p class="email-address-value" id="emailAddressValue" hidden></p>
+        <div class="email-address-card" id="emailAddressCard" hidden>
+          <p class="email-address-value" id="emailAddressValue"></p>
+        </div>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
         <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
@@ -1281,6 +1284,7 @@
       const passwordContent = document.getElementById('passwordContent');
       const phoneNumberContent = document.getElementById('phoneNumberContent');
       const emailContent = document.getElementById('emailContent');
+      const emailAddressCard = document.getElementById('emailAddressCard');
       const emailAddressValue = document.getElementById('emailAddressValue');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
@@ -4112,7 +4116,7 @@
           updateProfile(result);
           const accountEmail = typeof result.email === 'string' ? result.email.trim() : '';
           emailAddressValue.textContent = accountEmail || 'No email address is linked to this account.';
-          emailAddressValue.hidden = false;
+          emailAddressCard.hidden = false;
           welcomeCard.hidden = false;
           accountStatusCard.hidden = false;
           profileCard.hidden = false;
