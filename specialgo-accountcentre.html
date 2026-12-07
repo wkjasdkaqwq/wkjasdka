@@ -681,24 +681,24 @@
     .email-section-title { margin: 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.25; }
     .email-recovery-change-note { max-width: 62ch; margin: 8px 0 6px; color: var(--muted); font-size: .9rem; line-height: 1.55; }
     .email-address-card { margin-top: 25px; overflow: visible; }
-    .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 12px 20px 12px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
+    .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; padding: 10px 18px 10px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
     .email-address-toggle:hover { border-color: var(--accent); }
     .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 999px; }
-    .email-address-copy { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; }
-    .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
-    .email-address-unverified-icon { display: block; flex: 0 0 18px; width: 18px; height: 18px; filter: invert(66%) sepia(94%) saturate(1236%) hue-rotate(359deg) brightness(103%) contrast(104%); }
-    .email-address-chevron { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; transition: transform .28s ease; }
+    .email-address-copy { display: flex; flex: 1 1 auto; align-items: center; gap: 7px; min-width: 0; }
+    .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.12rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .email-address-unverified-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; filter: invert(66%) sepia(94%) saturate(1236%) hue-rotate(359deg) brightness(103%) contrast(104%); }
+    .email-address-chevron { display: block; flex: 0 0 14px; width: 14px; height: 14px; object-fit: contain; transition: transform .28s ease; }
     html:not(.dark-mode) .email-address-chevron { filter: brightness(0) saturate(100%); }
     html.dark-mode .email-address-chevron { filter: brightness(0) invert(1); }
     .email-address-card.is-expanded .email-address-chevron { transform: rotate(180deg); }
     .email-address-details { max-height: 0; margin-top: 0; overflow: hidden; opacity: 0; border-top: 1px solid transparent; transform: translateY(-6px); transition: max-height .34s cubic-bezier(.22, 1, .36, 1), margin-top .28s ease, opacity .2s ease, border-color .2s ease, transform .28s ease; }
     .email-address-card.is-expanded .email-address-details { max-height: 320px; margin-top: 10px; opacity: 1; border-top-color: var(--line); transform: translateY(0); }
-    .email-address-details-inner { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
-    .email-address-card.is-expanded .email-address-details-inner { padding: 12px 20px 12px 10px; transform: translateY(0); }
+    .email-address-details-inner { display: flex; flex-direction: column; gap: 10px; padding: 0 18px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
+    .email-address-card.is-expanded .email-address-details-inner { padding: 10px 18px 10px 10px; transform: translateY(0); }
     .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .email-verification-label, .email-address-date-label { color: var(--text); font-size: .88rem; line-height: 1.4; }
+    .email-verification-label, .email-address-date-label { color: var(--text); font-size: .84rem; line-height: 1.4; }
     .email-address-date-label { color: var(--muted); }
-    .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .88rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+    .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .84rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
     .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     .email-verification-switch::before { position: absolute; top: 10px; left: 0; width: 44px; height: 24px; border: 1px solid var(--line); border-radius: 999px; background: var(--line); content: ''; transition: background-color .18s ease, border-color .18s ease; }
     .email-verification-switch::after { position: absolute; top: 13px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
