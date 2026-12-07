@@ -462,9 +462,25 @@
     .two-step-description p { margin: 0; }
     .two-step-description-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
     .password-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
-    .password-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
-    .password-description p { margin: 0; }
-    .password-description-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
+    .password-form { display: grid; gap: 18px; max-width: 640px; }
+    .password-description { margin: 0; font-size: .9rem; line-height: 1.55; }
+    .password-field { display: grid; gap: 8px; }
+    .password-field label { font-size: .9rem; line-height: 1.4; }
+    .password-field input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .92rem; transition: border-color .16s ease, box-shadow .16s ease; }
+    .password-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .password-strength { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    .password-strength.is-valid { color: #218457; }
+    .password-logout-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); cursor: pointer; }
+    .password-logout-option span { font-size: .9rem; line-height: 1.4; }
+    .password-logout-option input { appearance: none; flex: 0 0 48px; width: 48px; height: 28px; margin: 0; border: 0; border-radius: 999px; background: #aeb4bc; cursor: pointer; transition: background-color .18s ease; }
+    .password-logout-option input::before { display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; content: ""; transition: transform .18s ease; }
+    .password-logout-option input:checked { background: var(--accent); }
+    .password-logout-option input:checked::before { transform: translateX(20px); }
+    .password-logout-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .password-form-actions { display: flex; justify-content: flex-end; padding-top: 4px; }
+    .password-form-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+    .password-form-status.is-error { color: #b42318; }
+    .password-form-status.is-success { color: #218457; }
     .two-step-methods-card { margin-top: 24px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
     .two-step-method-list { margin: 0; padding: 0; list-style: none; }
     .two-step-method-link { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text); text-decoration: none; }
@@ -692,10 +708,25 @@
         </div>
       </div>
       <div class="password-content" id="passwordContent" hidden>
-        <div class="password-description">
-          <p class="password-description-title">Your password protects your account</p>
-          <p>Use a strong, unique password to help keep your account secure.</p>
-        </div>
+        <form class="password-form" id="passwordForm" novalidate>
+          <p class="password-description">Please choose a strong password and do not reuse it for other accounts.</p>
+          <div class="password-field">
+            <label for="newPasswordInput">New password</label>
+            <input id="newPasswordInput" name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
+            <p class="password-strength" id="passwordStrength" aria-live="polite">Password strength: Use at least 8 characters. For a stronger password, add uppercase and lowercase letters or special characters.</p>
+          </div>
+          <div class="password-field">
+            <label for="confirmPasswordInput">Confirm new password</label>
+            <input id="confirmPasswordInput" name="confirmPassword" type="password" autocomplete="new-password" maxlength="1024" required>
+          </div>
+          <p class="password-description">After changing your password, you’ll be signed out on your other devices. You can also choose to keep them signed in.</p>
+          <label class="password-logout-option" for="logoutOtherDevicesInput">
+            <span>Sign out of other devices</span>
+            <input id="logoutOtherDevicesInput" name="logoutOtherDevices" type="checkbox" checked>
+          </label>
+          <p class="password-form-status" id="passwordFormStatus" role="status" aria-live="polite"></p>
+          <div class="password-form-actions"><button class="save-button" id="updatePasswordButton" type="submit">Update password</button></div>
+        </form>
       </div>
       <div class="passkey-content" id="passkeyContent" hidden>
         <section class="passkey-help-card" aria-label="Passkey information">
@@ -993,6 +1024,14 @@
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passwordContent = document.getElementById('passwordContent');
+      const passwordForm = document.getElementById('passwordForm');
+      const newPasswordInput = document.getElementById('newPasswordInput');
+      const confirmPasswordInput = document.getElementById('confirmPasswordInput');
+      const passwordStrength = document.getElementById('passwordStrength');
+      const logoutOtherDevicesInput = document.getElementById('logoutOtherDevicesInput');
+      const passwordFormStatus = document.getElementById('passwordFormStatus');
+      const updatePasswordButton = document.getElementById('updatePasswordButton');
+      const passwordLastChanged = document.getElementById('passwordLastChanged');
       const passkeyContent = document.getElementById('passkeyContent');
       const passkeyCheckButton = document.getElementById('passkeyCheckButton');
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
@@ -1833,6 +1872,91 @@
         }
       }
 
+      function formatPasswordChangedAt(value) {
+        if (!value) return 'No changes';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? 'No changes' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', ' ')}`;
+      }
+
+      async function loadPasswordStatus() {
+        try {
+          const response = await fetch(`${API_BASE}/api/account/password/status`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to load password status.');
+          passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
+        } catch (error) {
+          console.warn('Password status could not be loaded:', error);
+        }
+      }
+
+      function updatePasswordStrength() {
+        const password = newPasswordInput.value;
+        const longEnough = password.length >= 8;
+        const varied = /[a-z]/.test(password) && /[A-Z]/.test(password) && /[^a-zA-Z0-9]/.test(password);
+        passwordStrength.classList.toggle('is-valid', longEnough && varied);
+        passwordStrength.textContent = longEnough && varied
+          ? 'Password strength: Strong'
+          : 'Password strength: Please use at least 8 characters. For a stronger password, add uppercase and lowercase letters or special characters.';
+      }
+
+      newPasswordInput.addEventListener('input', updatePasswordStrength);
+      passwordForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        passwordFormStatus.className = 'password-form-status';
+        passwordFormStatus.textContent = '';
+        const newPassword = newPasswordInput.value;
+        if (newPassword.length < 8) {
+          passwordFormStatus.classList.add('is-error');
+          passwordFormStatus.textContent = 'Use a password with at least 8 characters.';
+          newPasswordInput.focus();
+          return;
+        }
+        if (newPassword !== confirmPasswordInput.value) {
+          passwordFormStatus.classList.add('is-error');
+          passwordFormStatus.textContent = 'The passwords do not match.';
+          confirmPasswordInput.focus();
+          return;
+        }
+        updatePasswordButton.disabled = true;
+        updatePasswordButton.textContent = 'Updating…';
+        try {
+          const response = await fetch(`${API_BASE}/api/account/password/change`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ newPassword, logoutOtherDevices: logoutOtherDevicesInput.checked })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/password'));
+            return;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to change your password.');
+          passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
+          passwordForm.reset();
+          logoutOtherDevicesInput.checked = true;
+          updatePasswordStrength();
+          passwordFormStatus.classList.add('is-success');
+          passwordFormStatus.textContent = 'Your password has been updated.';
+        } catch (error) {
+          passwordFormStatus.classList.add('is-error');
+          passwordFormStatus.textContent = error.message || 'Unable to change your password.';
+        } finally {
+          updatePasswordButton.disabled = false;
+          updatePasswordButton.textContent = 'Update password';
+        }
+      });
+
       function restoreSecurityScroll(state = window.history.state) {
         let savedState = state;
         if (!savedState || ![
@@ -1872,6 +1996,7 @@
           if (route === '/security') {
             restoreSecurityScroll();
             void loadPasskeyValidCount();
+            void loadPasswordStatus();
           }
           return;
         }
@@ -1925,7 +2050,10 @@
         }
         syncSecurityScrollRestoration();
         activateTab(tab, moveFocus);
-        if (route === '/security') void loadPasskeyValidCount();
+        if (route === '/security') {
+          void loadPasskeyValidCount();
+          void loadPasswordStatus();
+        }
       }
 
       document.querySelectorAll('.account-sign-in-option-button[href]').forEach(link => {

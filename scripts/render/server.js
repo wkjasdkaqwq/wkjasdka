@@ -444,6 +444,11 @@ async function initializeDatabase() {
     `);
 
     await pool.query(`
+        ALTER TABLE login_users
+        ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ
+    `);
+
+    await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS login_users_username_case_insensitive_idx
         ON login_users (LOWER(username))
     `);
@@ -1031,6 +1036,70 @@ app.get("/api/account/sessions", requireSession, async (req, res) => {
     } catch (error) {
         console.error("Signed-in devices request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load signed-in devices right now." });
+    }
+});
+
+app.get("/api/account/password/status", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            "SELECT password_changed_at FROM login_users WHERE username = $1 LIMIT 1",
+            [req.loginSession.username]
+        );
+        if (result.rowCount !== 1) return res.status(404).json({ success: false });
+        return res.status(200).json({ success: true, lastChanged: result.rows[0].password_changed_at });
+    } catch (error) {
+        console.error("Password status request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load password status right now." });
+    }
+});
+
+app.post("/api/account/password/change", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const newPassword = req.body?.newPassword;
+    const logoutOtherDevices = req.body?.logoutOtherDevices;
+    if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 1024) {
+        return res.status(400).json({ success: false, message: "Use a password with at least 8 characters." });
+    }
+    if (typeof logoutOtherDevices !== "boolean") {
+        return res.status(400).json({ success: false, message: "Choose whether to sign out of other devices." });
+    }
+
+    const salt = crypto.randomBytes(32).toString("hex");
+    let client;
+    try {
+        const passwordHash = (await scryptAsync(newPassword, salt, PASSWORD_KEY_LENGTH)).toString("hex");
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const updated = await client.query(
+            `UPDATE login_users
+             SET password_salt = $2, password_hash = $3, password_changed_at = NOW()
+             WHERE username = $1
+             RETURNING password_changed_at`,
+            [req.loginSession.username, salt, passwordHash]
+        );
+        if (updated.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "Account not found." });
+        }
+        let signedOutCount = 0;
+        if (logoutOtherDevices) {
+            const revoked = await client.query(
+                "DELETE FROM login_sessions WHERE username = $1 AND token_hash <> $2",
+                [req.loginSession.username, req.loginSession.token_hash]
+            );
+            signedOutCount = revoked.rowCount;
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({
+            success: true,
+            lastChanged: updated.rows[0].password_changed_at,
+            signedOutCount
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Password change failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to change your password right now." });
+    } finally {
+        if (client) client.release();
     }
 });
 
