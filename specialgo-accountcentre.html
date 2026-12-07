@@ -693,18 +693,17 @@
     .email-address-details-inner { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
     .email-address-card.is-expanded .email-address-details-inner { padding: 12px 20px 12px 10px; transform: translateY(0); }
     .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .email-verification-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
     .email-verification-label, .email-address-date-label { color: var(--text); font-size: .88rem; line-height: 1.4; }
-    .email-verification-note { color: var(--muted); font-size: .78rem; line-height: 1.35; }
     .email-address-date-label { color: var(--muted); }
     .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .88rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
-    .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--line); cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
-    .email-verification-switch::after { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
-    .email-verification-switch[aria-checked="true"] { border-color: var(--accent); background: var(--accent); }
+    .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .email-verification-switch::before { position: absolute; top: 10px; left: 0; width: 44px; height: 24px; border: 1px solid var(--line); border-radius: 999px; background: var(--line); content: ''; transition: background-color .18s ease, border-color .18s ease; }
+    .email-verification-switch::after { position: absolute; top: 13px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
+    .email-verification-switch[aria-checked="true"]::before { border-color: var(--accent); background: var(--accent); }
     .email-verification-switch[aria-checked="true"]::after { transform: translateX(20px); }
     .email-verification-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     @media (prefers-reduced-motion: reduce) {
-      .email-address-chevron, .email-address-details, .email-address-details-inner, .email-verification-switch, .email-verification-switch::after { transition-duration: .01ms; }
+      .email-address-chevron, .email-address-details, .email-address-details-inner, .email-verification-switch::before, .email-verification-switch::after { transition-duration: .01ms; }
     }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
@@ -1001,11 +1000,12 @@
           <div class="email-address-details" id="emailAddressDetails" aria-hidden="true" inert>
             <div class="email-address-details-inner">
               <div class="email-verification-setting">
-                <div class="email-verification-copy">
-                  <span class="email-verification-label" id="emailVerificationLabel">Use for account verification</span>
-                  <span class="email-verification-note">Receive security notifications</span>
-                </div>
+                <span class="email-verification-label" id="emailVerificationLabel">Use for account verification</span>
                 <button class="email-verification-switch" id="emailVerificationSwitch" type="button" role="switch" aria-label="Use for account verification" aria-checked="true"></button>
+              </div>
+              <div class="email-verification-setting">
+                <span class="email-verification-label" id="emailSecurityNotificationsLabel">Receive security notifications</span>
+                <button class="email-verification-switch" id="emailSecurityNotificationsSwitch" type="button" role="switch" aria-label="Receive security notifications" aria-checked="true"></button>
               </div>
               <div class="email-address-date-row">
                 <span class="email-address-date-label">Added date</span>
@@ -1337,6 +1337,7 @@
       const emailAddressValue = document.getElementById('emailAddressValue');
       const emailAddressDetails = document.getElementById('emailAddressDetails');
       const emailVerificationSwitch = document.getElementById('emailVerificationSwitch');
+      const emailSecurityNotificationsSwitch = document.getElementById('emailSecurityNotificationsSwitch');
       const emailAddedDate = document.getElementById('emailAddedDate');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
@@ -1348,9 +1349,11 @@
         emailAddressDetails.setAttribute('aria-hidden', String(!expanded));
         emailAddressDetails.inert = !expanded;
       });
-      emailVerificationSwitch.addEventListener('click', () => {
-        const enabled = emailVerificationSwitch.getAttribute('aria-checked') !== 'true';
-        emailVerificationSwitch.setAttribute('aria-checked', String(enabled));
+      [emailVerificationSwitch, emailSecurityNotificationsSwitch].forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+          const enabled = toggle.getAttribute('aria-checked') !== 'true';
+          toggle.setAttribute('aria-checked', String(enabled));
+        });
       });
       const phoneNumberOptionStatus = document.getElementById('phoneNumberOptionStatus');
       const phoneNumberPageStatus = document.getElementById('phoneNumberPageStatus');
