@@ -1677,7 +1677,7 @@
 
       function openEmailModal() {
         if (emailAddModal.classList.contains('open')) return;
-        emailModalReturnFocus = document.activeElement;
+        emailModalReturnFocus = emailAddButton;
         emailModalScrollY = window.scrollY;
         emailModalBodyStyles = ['position', 'top', 'left', 'right', 'width', 'overflow'].reduce((state, property) => {
           state[property] = document.body.style[property];
