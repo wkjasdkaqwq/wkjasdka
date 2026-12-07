@@ -1879,7 +1879,7 @@
       function formatPasswordChangedAt(value) {
         if (!value) return 'No changes';
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? 'Unavailable' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', ' ')}`;
+        return Number.isNaN(date.getTime()) ? 'Unavailable' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', '.')}`;
       }
 
       async function loadPasswordStatus() {
@@ -1971,7 +1971,7 @@
           return;
         }
         updatePasswordButton.disabled = true;
-        updatePasswordButton.textContent = 'Updating…';
+        let passwordUpdated = false;
         try {
           const response = await fetch(`${API_BASE}/api/account/password/change`, {
             method: 'POST',
@@ -1994,14 +1994,13 @@
           passwordForm.reset();
           logoutOtherDevicesInput.checked = true;
           updatePasswordStrength();
-          passwordFormStatus.classList.add('is-success');
-          passwordFormStatus.textContent = 'Your password has been updated.';
+          passwordUpdated = true;
+          window.history.back();
         } catch (error) {
           passwordFormStatus.classList.add('is-error');
           passwordFormStatus.textContent = error.message || 'Unable to change your password.';
         } finally {
-          updatePasswordButton.disabled = false;
-          updatePasswordButton.textContent = 'Reset';
+          if (!passwordUpdated) updatePasswordButton.disabled = false;
         }
       });
 
