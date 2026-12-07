@@ -484,10 +484,122 @@
     .phone-number-entry-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .phone-number-field input { width: 100%; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .92rem; }
     .phone-number-field input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .phone-number-entry-row .verification-input-row { flex: 1 1 auto; min-width: 0; }
+    .phone-number-field .verification-input-row > input { width: 100%; min-width: 0; min-height: 46px; padding: 11px 0 5px; border: 0; border-radius: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1rem; }
+    .phone-number-field .verification-input-row > input:focus-visible { border: 0; box-shadow: none; }
     .phone-number-helper, .phone-number-status { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .phone-number-status.is-error { color: #b42318; }
     .phone-number-status.is-success { color: #218457; }
     html.dark-mode .phone-number-status.is-error { color: #ff9384; }
+    .verification-input-row { display: flex; align-items: center; width: 100%; padding-inline-start: 6px; padding-inline-end: 6px; border-bottom: 1px solid var(--line); transition: border-color .18s ease, box-shadow .18s ease; }
+    .verification-input-row:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+    .verification-country { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: max-content; min-width: max-content; margin: 0 12px 2px 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; appearance: none; -webkit-appearance: none; transition: transform .16s ease; }
+    .verification-country:active { transform: translateY(1px) scale(.99); }
+    .verification-country:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    .verification-country[hidden] { display: none !important; }
+    .verification-country-flag { display: block; flex: 0 0 30px; width: 30px; height: 30px; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--field); object-fit: cover; }
+    .verification-country-name { flex: 0 0 auto; min-width: max-content; overflow: visible; color: var(--text); font-size: .88rem; font-weight: 600; white-space: nowrap; }
+    .verification-country-caret { flex: 0 0 7px; width: 7px; height: 7px; margin: -4px 2px 0 1px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
+    .verification-country-select { display: none !important; }
+    .country-modal { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 1rem; background: rgba(5,12,20,.68); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
+    .country-modal.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .country-dialog { position: relative; display: flex; flex-direction: column; width: min(440px, 100%); height: min(250px, calc(100vh - 2rem)); height: min(250px, calc(100dvh - 2rem)); overflow: visible; border: 1px solid #dfe4e8; border-radius: 18px; background: #fff; color: #263238; box-shadow: 0 24px 80px rgba(0,0,0,.32); transform: translateY(-18px) scale(.985); transition: transform .2s ease; }
+    .country-modal.open .country-dialog { transform: translateY(calc(-30px - var(--country-dialog-lift, 0px))) scale(1); }
+    .country-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem 1.35rem; border-bottom: 1px solid #e3e7eb; }
+    .country-header h2 { margin: 0; font-size: 1.2rem; }
+    .country-close { position: relative; z-index: 5; display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: #edf0f2; color: inherit; font-size: 1.6rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1); }
+    .country-form { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: .5rem 1.35rem .65rem; }
+    .country-label { display: block; margin-bottom: .4rem; font-size: .9rem; font-weight: 700; }
+    .country-picker { position: relative; }
+    .country-picker.is-open { z-index: 3; }
+    .country-select-card { position: relative; display: flex; flex: 0 1 auto; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 46px; gap: .8rem; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: var(--country-select-card-shadow, 0 4px 12px rgba(255,218,185,.38)); font-size: .95rem; font-weight: 600; line-height: 1.2; text-align: left; cursor: text; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .country-search-flag { display: block; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid rgba(185,93,22,.2); border-radius: 50%; object-fit: cover; pointer-events: none; }
+    .country-search { position: static; flex: 1 1 auto; width: 100%; min-width: 0; height: 1.5em; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; line-height: 1.5; opacity: 1; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
+    .country-search[readonly] { cursor: pointer; }
+    .country-search::placeholder { color: #888; opacity: 1; }
+    .country-search::-webkit-search-cancel-button, .country-search::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+    .country-select-card:has(.country-search:focus-visible) { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    .country-select-card:has(.country-search:disabled) { cursor: wait; opacity: .6; }
+    .country-picker.is-open .country-select-card:has(.country-search:focus-visible), .country-select-card:has(.country-search.is-mobile-focus-hidden) { outline: none; }
+    .country-picker.is-open .country-search:focus-visible:not(.is-mobile-focus-hidden) { box-shadow: inset 0 -2px 0 #64b5f6; }
+    .country-search-icon { width: 19px; height: 19px; flex: 0 0 auto; pointer-events: none; }
+    .country-picker.is-open .country-select-card { z-index: 2; border-color: #FFB380; border-radius: 24px 24px 0 0; background: #FFDAB9; color: #E67E22; box-shadow: none; transform: none; }
+    .country-dropdown { position: absolute; z-index: 3; top: calc(100% - 2px); left: 0; right: 0; padding: 0 .55rem .55rem; border: 2px solid #FFB380; border-top: 0; border-radius: 0 0 22px 22px; background: #FFDAB9; box-shadow: 0 8px 20px rgba(255,218,185,.4); animation: country-options-in .22s ease both; }
+    .country-dropdown[hidden], .country-choice[hidden], .country-no-results[hidden] { display: none; }
+    .country-divider { height: 1px; margin: 0 .4rem .45rem; background: #FFB380; }
+    .country-options { display: grid; gap: 0; max-height: 204px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; scrollbar-width: none; -ms-overflow-style: none; }
+    .country-options::-webkit-scrollbar { display: none; }
+    @keyframes country-options-in { from { opacity: 0; } to { opacity: 1; } }
+    .country-choice { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 44px; gap: .25rem; padding: .2rem .5rem; border: 0; border-radius: 6px; background: transparent; color: #ae5c20; font-size: .9rem; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    .country-choice-name { display: inline-flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; column-gap: .4rem; row-gap: .12rem; min-width: 0; }
+    .country-choice-flag { display: block; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid rgba(185,93,22,.2); border-radius: 50%; object-fit: cover; }
+    .country-choice-text { max-width: 100%; overflow-wrap: anywhere; }
+    .country-choice-code { flex: 0 0 auto; max-width: 100%; font-size: .72em; line-height: 1.1; opacity: .85; overflow-wrap: anywhere; }
+    .country-choice.is-active:not([aria-selected="true"]) { outline: 2px solid #e67e22; outline-offset: 1px; }
+    .country-choice-check { display: none; flex: 0 0 auto; font-size: 1rem; font-weight: 800; }
+    .country-choice[aria-selected="true"] .country-choice-check { display: block; }
+    .country-no-results { margin: .4rem .45rem; color: #765b4a; font-size: .9rem; }
+    .country-actions { position: absolute; z-index: 2; right: 1.35rem; bottom: .65rem; display: flex; justify-content: flex-end; }
+    .country-confirm { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 110px; min-width: 110px; min-height: 48px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .9rem; font-weight: 600; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .country-close:focus-visible, .country-confirm:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    .country-confirm:disabled { cursor: wait; opacity: .6; }
+    .country-close:focus { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) {
+      .country-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
+      .country-close:active { transform: scale(1.08); background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); }
+      .country-select-card:hover, .country-confirm:hover { transform: translateY(-2px) scale(1.035); border-color: #FF9966; background: #FFE4C4; box-shadow: 0 8px 20px rgba(255,218,185,.65); }
+      .country-select-card:active, .country-confirm:active { transform: scale(.97); box-shadow: 0 3px 9px rgba(255,218,185,.45); }
+      .country-select-card:active, .country-confirm:active { background: #FFC38D; border-color: #FF9C5A; }
+      .country-picker.is-open .country-select-card:active { background-color: #FFC38D; border-color: #FF9C5A; box-shadow: 0 3px 9px rgba(255,218,185,.45); }
+      .country-picker.is-open .country-select-card:hover, .country-picker.is-open .country-select-card:active { transform: none; }
+      .country-choice:not([aria-selected="true"]):hover { background: rgba(185,93,22,.1); }
+      .country-choice:active, .country-choice.is-gray-pressed { background: #f1f1f1; color: #4c4c4c; }
+    }
+    @media (hover: none), (pointer: coarse) {
+      .country-close:active, .country-close.is-touch-pressed { transform: translateY(2px) scale(.98); background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
+      .country-select-card:active, .country-confirm:active { transform: translateY(2px) scale(.98); background: #FFC38D; border-color: #FF9C5A; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
+      .country-picker.is-open .country-select-card:active { transform: none; }
+      .country-choice:active, .country-choice.is-gray-pressed { background: #f1f1f1; color: #4c4c4c; }
+    }
+    .country-options .country-choice[aria-selected="true"] { background: #dedede; color: #4c4c4c; }
+    .country-options .country-choice.is-gray-pressed { background: #f1f1f1; color: #4c4c4c; }
+    @media (prefers-reduced-motion: reduce) { .country-dialog { transition: none; } .country-dropdown { animation: none; } }
+    @media (max-height: 420px) {
+      .country-modal.open .country-dialog { transform: translateY(calc(-8px - var(--country-dialog-lift, 0px))) scale(1); }
+      .country-header { padding: .25rem 1.35rem; }
+      .country-form { padding: .3rem 1.35rem; }
+      .country-label { margin-bottom: .25rem; }
+    }
+    .verification-input-row input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 11px 0 5px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 1rem; ime-mode: disabled; }
+    html.dark-mode .country-dialog { background: #0d1a26; border-color: #26394d; color: #e0e0e0; }
+    html.dark-mode .country-header { border-color: #26394d; }
+    html.dark-mode .country-close { background: #1a2a3a; }
+    html.dark-mode .country-select-card, html.dark-mode .country-picker.is-open .country-select-card { border-color: #9A623D; background: #30251E; color: #F2B27F; }
+    html.dark-mode .country-select-card { --country-select-card-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    html.dark-mode .country-confirm { border-color: #9A623D; background: #30251E; color: #F2B27F; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    html.dark-mode .country-dropdown { border-color: #9A623D; background: #30251E; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
+    html.dark-mode .country-options .country-choice { color: #F2B27F; }
+    html.dark-mode .country-divider { background: #9A623D; }
+    html.dark-mode .country-search::placeholder { color: #a8a8a8; }
+    html.dark-mode .country-no-results { color: #d1b19a; }
+    html.dark-mode .country-options .country-choice[aria-selected="true"] { background: #3a3a3a; color: #dedede; }
+    html.dark-mode .country-options .country-choice.is-gray-pressed { background: #2b3a46; color: #dedede; }
+    @media (hover: hover) and (pointer: fine) {
+      html.dark-mode .country-close:hover { background: #422B1C; color: #ffe0c3; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
+      html.dark-mode .country-select-card:hover, html.dark-mode .country-confirm:hover { border-color: #E67E22; background: #49301F; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
+      html.dark-mode .country-close:active { background-color: #FFCF97; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); transition-duration: .4s, 0s, 0s, .4s; }
+      html.dark-mode .country-select-card:active, html.dark-mode .country-confirm:active { background-color: #FFCF97; border-color: #FF8142; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); transition-duration: .4s, .4s, 0s, 0s, 0s; }
+      html.dark-mode .country-picker.is-open .country-select-card:active { background: #FFCF97; border-color: #FF8142; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); }
+      html.dark-mode .country-choice:not([aria-selected="true"]):hover { background: rgba(255,255,255,.07); }
+      html.dark-mode .country-options .country-choice:active { background: #2b3a46; color: #dedede; }
+    }
+    @media (hover: none), (pointer: coarse) {
+      html.dark-mode .country-close:active, html.dark-mode .country-close.is-touch-pressed { background-color: #FFCF97; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .4s, 0s, 0s, .4s; }
+      html.dark-mode .country-select-card:active, html.dark-mode .country-select-card:active:hover, html.dark-mode .country-select-card.is-touch-pressed,
+      html.dark-mode .country-confirm:active, html.dark-mode .country-confirm.is-touch-pressed { background-color: #FFCF97; border-color: #FF8142; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .4s, .4s, 0s, 0s, 0s; }
+      html.dark-mode .country-picker.is-open .country-select-card:active { background: #FFCF97; border-color: #FF8142; color: #E67E22; }
+      html.dark-mode .country-options .country-choice:active, html.dark-mode .country-options .country-choice.is-gray-pressed { background: #2b3a46; color: #dedede; }
+    }
     .account-sign-in-option-count { margin-top: 4px; color: var(--muted); font-size: .72rem; line-height: 1.25; overflow-wrap: anywhere; }
     .phone-number-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
     .phone-number-actions .save-button, .phone-number-actions .secondary-button { min-height: 42px; }
@@ -775,10 +887,27 @@
           <div class="phone-number-field">
             <label for="phoneNumberInput">Phone number</label>
             <div class="phone-number-entry-row">
-              <input id="phoneNumberInput" name="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="+15551234567" maxlength="16" aria-describedby="phoneNumberHelper" required>
+              <div class="verification-input-row">
+                <button class="verification-country" id="phoneNumberCountryTrigger" type="button" aria-haspopup="dialog" aria-controls="phoneNumberCountryModal" aria-expanded="false" aria-label="Country calling code +44. Open country and region selector">
+                  <img class="verification-country-flag" id="phoneNumberCountryFlag" src="resource/circle-flags-2.8.0/flags/gb.svg" alt="" aria-hidden="true" decoding="sync">
+                  <span class="verification-country-name" id="phoneNumberCountryName">+44</span>
+                  <span class="verification-country-caret" aria-hidden="true"></span>
+                </button>
+                <select class="verification-country-select" id="phoneNumberCountrySelect" name="countryCallingCode" aria-label="Country calling code" hidden aria-hidden="true" tabindex="-1">
+                  <option value="+86" data-locale="zh-CN" data-flag-src="resource/circle-flags-2.8.0/flags/cn.svg">China (+86)</option>
+                  <option value="+33" data-locale="fr" data-flag-src="resource/circle-flags-2.8.0/flags/fr.svg">France (+33)</option>
+                  <option value="+49" data-locale="de" data-flag-src="resource/circle-flags-2.8.0/flags/de.svg">Germany (+49)</option>
+                  <option value="+852" data-locale="zh-HK" data-flag-src="resource/circle-flags-2.8.0/flags/hk.svg">Hong Kong (+852)</option>
+                  <option value="+853" data-locale="zh-MO" data-flag-src="resource/circle-flags-2.8.0/flags/mo.svg">Macao (+853)</option>
+                  <option value="+7" data-locale="ru" data-flag-src="resource/circle-flags-2.8.0/flags/ru.svg">Russia (+7)</option>
+                  <option value="+886" data-locale="zh-TW" data-flag-src="resource/circle-flags-2.8.0/flags/tw.svg">Taiwan (+886)</option>
+                  <option value="+44" data-locale="en" data-flag-src="resource/circle-flags-2.8.0/flags/gb.svg" selected>United Kingdom (+44)</option>
+                </select>
+                <input id="phoneNumberInput" name="phoneNumber" type="tel" inputmode="tel" autocomplete="tel-national" lang="en" autocapitalize="none" spellcheck="false" placeholder="Enter phone number" maxlength="20" aria-describedby="phoneNumberHelper" required>
+              </div>
               <button class="save-button" id="sendPhoneCodeButton" type="button">Send code</button>
             </div>
-            <p class="phone-number-helper" id="phoneNumberHelper">Use international format with a leading + and country code, for example +447712345678.</p>
+            <p class="phone-number-helper" id="phoneNumberHelper">Choose a country or region, then enter your phone number.</p>
           </div>
           <div class="phone-number-code-section" id="phoneNumberCodeSection" hidden>
             <div class="phone-number-field">
@@ -999,6 +1128,32 @@
       </section>
     </section>
   </main>
+  <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
+    <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">
+      <header class="country-header">
+        <h2 id="phoneNumberCountryModalTitle">Search countries or regions</h2>
+        <button class="country-close" id="phoneNumberCountryClose" type="button" aria-label="Close country and region dialog">&times;</button>
+      </header>
+      <div class="country-form">
+        <label class="country-label" id="phoneNumberCountryLabel" for="phoneNumberCountrySearch">Country or region</label>
+        <div class="country-picker" id="phoneNumberCountryPicker">
+          <div class="country-select-card" id="phoneNumberCountrySelectCard">
+            <img class="country-search-flag" id="phoneNumberCountrySearchFlag" src="resource/circle-flags-2.8.0/flags/cn.svg" alt="" aria-hidden="true">
+            <input class="country-search" id="phoneNumberCountrySearch" type="search" role="combobox" value="China (+86)" readonly autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="phoneNumberCountryOptions" aria-labelledby="phoneNumberCountryLabel">
+            <svg class="country-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+          </div>
+          <div class="country-dropdown" id="phoneNumberCountryDropdown" hidden>
+            <div class="country-divider" aria-hidden="true"></div>
+            <div class="country-options" id="phoneNumberCountryOptions" role="listbox" aria-labelledby="phoneNumberCountryLabel"></div>
+            <p class="country-no-results" id="phoneNumberCountryNoResults" role="status" hidden>No countries or calling codes found.</p>
+          </div>
+        </div>
+        <div class="country-actions">
+          <button class="country-confirm" id="phoneNumberCountryConfirm" type="button">Confirm</button>
+        </div>
+      </div>
+    </section>
+  </div>
   <dialog class="account-avatar-preview-dialog" id="avatarPreviewDialog" aria-label="Avatar preview">
     <div class="account-avatar-preview-backdrop" id="avatarPreviewBackdrop" aria-hidden="true"></div>
     <div class="account-avatar-preview-stage" id="avatarPreviewStage">
@@ -1099,6 +1254,7 @@
       const phoneNumberCurrentValue = document.getElementById('phoneNumberCurrentValue');
       const phoneNumberForm = document.getElementById('phoneNumberForm');
       const phoneNumberInput = document.getElementById('phoneNumberInput');
+      const phoneNumberCountrySelect = document.getElementById('phoneNumberCountrySelect');
       const sendPhoneCodeButton = document.getElementById('sendPhoneCodeButton');
       const phoneNumberCodeSection = document.getElementById('phoneNumberCodeSection');
       const phoneNumberCodeInput = document.getElementById('phoneNumberCodeInput');
@@ -1113,6 +1269,8 @@
       let phoneNumberSendCooldownUntil = 0;
       let phoneNumberCooldownTimer = null;
       let phoneNumberRequestBusy = false;
+      selectPhoneCountryFromBrowserLocale();
+      phoneNumberCountrySelect.addEventListener('change', formatPhoneNumberInput);
       const passwordForm = document.getElementById('passwordForm');
       const newPasswordInput = document.getElementById('newPasswordInput');
       const confirmPasswordInput = document.getElementById('confirmPasswordInput');
@@ -2005,6 +2163,104 @@
         phoneNumberOptionStatus.replaceChildren(icon, document.createTextNode('No options available'));
       }
 
+      function phoneNumberGroupSizes(digits, callingCode) {
+        if (callingCode === '+86') return [3, 4, 4];
+        if (callingCode === '+33') return digits.startsWith('0') ? [2, 2, 2, 2, 2] : [1, 2, 2, 2, 2];
+        if (callingCode === '+49') return digits.startsWith('01') ? [4, 4, 4] : [3, 4, 4];
+        if (callingCode === '+852' || callingCode === '+853') return [4, 4];
+        if (callingCode === '+7') return [3, 3, 2, 2];
+        if (callingCode === '+886') return digits.startsWith('0') ? [4, 3, 3] : [3, 3, 3];
+        if (callingCode === '+44') {
+          if (digits.startsWith('07')) return [5, 6];
+          if (digits.startsWith('7')) return [4, 6];
+          return digits.startsWith('0') ? [3, 4, 4] : [2, 4, 4];
+        }
+        return [3, 4, 4];
+      }
+
+      function formatPhoneNumberDigits(digits, callingCode) {
+        const groups = phoneNumberGroupSizes(digits, callingCode);
+        const parts = [];
+        let offset = 0;
+        for (const size of groups) {
+          if (offset >= digits.length) break;
+          parts.push(digits.slice(offset, offset + size));
+          offset += size;
+        }
+        while (offset < digits.length) {
+          parts.push(digits.slice(offset, offset + 4));
+          offset += 4;
+        }
+        return parts.join(' ');
+      }
+
+      function positionAfterPhoneNumberDigits(formatted, digitCount) {
+        if (digitCount <= 0) return 0;
+        let seen = 0;
+        for (let index = 0; index < formatted.length; index += 1) {
+          if (/\d/.test(formatted[index]) && ++seen === digitCount) return index + 1;
+        }
+        return formatted.length;
+      }
+
+      function formatPhoneNumberInput() {
+        const previousValue = phoneNumberInput.value;
+        const start = phoneNumberInput.selectionStart ?? previousValue.length;
+        const end = phoneNumberInput.selectionEnd ?? previousValue.length;
+        const digitsBeforeStart = previousValue.slice(0, start).replace(/\D/g, '').length;
+        const digitsBeforeEnd = previousValue.slice(0, end).replace(/\D/g, '').length;
+        const digits = previousValue.replace(/\D/g, '').slice(0, 15);
+        const formatted = formatPhoneNumberDigits(digits, phoneNumberCountrySelect.value);
+        if (formatted === previousValue) return;
+        phoneNumberInput.value = formatted;
+        if (document.activeElement === phoneNumberInput) {
+          phoneNumberInput.setSelectionRange(
+            positionAfterPhoneNumberDigits(formatted, digitsBeforeStart),
+            positionAfterPhoneNumberDigits(formatted, digitsBeforeEnd)
+          );
+        }
+      }
+
+      function getPhoneNumberE164() {
+        let digits = phoneNumberInput.value.replace(/\D/g, '');
+        if (['+33', '+44', '+49', '+886'].includes(phoneNumberCountrySelect.value) && digits.startsWith('0')) digits = digits.slice(1);
+        return `${phoneNumberCountrySelect.value}${digits}`;
+      }
+
+      function setPhoneNumberInputFromE164(phone) {
+        const normalized = typeof phone === 'string' ? phone.replace(/[^+\d]/g, '') : '';
+        const options = [...phoneNumberCountrySelect.options].sort((a, b) => b.value.length - a.value.length);
+        const match = options.find(option => normalized.startsWith(option.value));
+        if (match) phoneNumberCountrySelect.value = match.value;
+        const callingCode = match ? match.value : phoneNumberCountrySelect.value;
+        let digits = normalized.startsWith(callingCode) ? normalized.slice(callingCode.length).replace(/\D/g, '') : normalized.replace(/\D/g, '');
+        if (digits.length > 15) digits = digits.slice(0, 15);
+        phoneNumberInput.value = formatPhoneNumberDigits(digits, callingCode);
+        phoneNumberCountrySelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+
+      function matchPhoneCountryLocale(locale) {
+        const parts = String(locale || '').trim().replace(/_/g, '-').toLowerCase().split('-');
+        if (parts[0] === 'zh') {
+          if (parts.includes('hans')) return 'zh-CN';
+          for (const region of ['hk', 'tw', 'mo']) if (parts.includes(region)) return `zh-${region.toUpperCase()}`;
+          return parts.includes('hant') ? 'zh-TW' : 'zh-CN';
+        }
+        return ['en', 'ru', 'de', 'fr'].includes(parts[0]) ? parts[0] : null;
+      }
+
+      function selectPhoneCountryFromBrowserLocale() {
+        const preferences = [...(navigator.languages || []), navigator.language];
+        let locale = null;
+        for (const preference of preferences) {
+          locale = matchPhoneCountryLocale(preference);
+          if (locale) break;
+        }
+        const matchingOption = [...phoneNumberCountrySelect.options].find(option => option.dataset.locale === locale);
+        if (matchingOption) phoneNumberCountrySelect.value = matchingOption.value;
+        phoneNumberCountrySelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+
       function maskPhoneNumberForDisplay(phone) {
         if (typeof phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phone)) return '';
         return `${phone.slice(0, 3)}${'•'.repeat(Math.max(3, phone.length - 5))}${phone.slice(-2)}`;
@@ -2048,7 +2304,8 @@
           phoneNumberCurrentValue.textContent = verifiedPhone;
           phoneNumberForm.hidden = Boolean(verifiedPhone && !pendingPhone);
           phoneNumberCancelActions.hidden = true;
-          phoneNumberInput.value = pendingPhone || '';
+          if (pendingPhone) setPhoneNumberInputFromE164(pendingPhone);
+          else phoneNumberInput.value = '';
           phoneNumberCodeSentTo = pendingPhone;
           phoneNumberCodeDestination.textContent = maskPhoneNumberForDisplay(pendingPhone) || pendingPhone;
           phoneNumberCodeSection.hidden = !pendingPhone;
@@ -2342,24 +2599,27 @@
         twoStepVerificationButton.setAttribute('aria-pressed', String(twoStepVerificationPreviewEnabled));
       });
 
-      phoneNumberInput.addEventListener('input', () => {
-        const value = phoneNumberInput.value.trim();
+      function handlePhoneNumberEntryChange() {
+        formatPhoneNumberInput();
+        const value = getPhoneNumberE164();
         if (phoneNumberCodeSentTo && value !== phoneNumberCodeSentTo && !phoneNumberCodeSection.hidden) {
           phoneNumberCodeSection.hidden = true;
           phoneNumberCancelActions.hidden = false;
           phoneNumberCodeInput.value = '';
           setPhoneNumberStatus('The phone number changed. Request a new code for this number.');
         }
-      });
+      }
+      phoneNumberInput.addEventListener('input', handlePhoneNumberEntryChange);
+      phoneNumberCountrySelect.addEventListener('change', handlePhoneNumberEntryChange);
       phoneNumberCodeInput.addEventListener('input', () => {
         phoneNumberCodeInput.value = phoneNumberCodeInput.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 5);
       });
 
       sendPhoneCodeButton.addEventListener('click', async () => {
         if (phoneNumberRequestBusy || sendPhoneCodeButton.disabled) return;
-        const phoneNumber = phoneNumberInput.value.trim();
+        const phoneNumber = getPhoneNumberE164();
         if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
-          setPhoneNumberStatus('Enter a valid international phone number, including + and the country code.', 'error');
+          setPhoneNumberStatus('Enter a valid phone number for the selected country or region.', 'error');
           phoneNumberInput.focus();
           return;
         }
@@ -2388,7 +2648,6 @@
             if (response.status === 429) startPhoneNumberCooldown(60);
             throw new Error(result.message || 'Unable to send a verification code right now.');
           }
-          phoneNumberInput.value = phoneNumber;
           phoneNumberCodeSentTo = phoneNumber;
           phoneNumberCodeDestination.textContent = result.maskedPhoneNumber || maskPhoneNumberForDisplay(phoneNumber);
           phoneNumberCodeSection.hidden = false;
@@ -4215,5 +4474,6 @@
       loadAccount();
     })();
   </script>
+  <script src="./scripts/phone-number-country-picker.js"></script>
 </body>
 </html>
