@@ -671,13 +671,14 @@
     .security-placeholder-description { max-width: 62ch; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
     .email-main-description { color: var(--text); font-size: 1rem; font-weight: 700; }
     .email-security-note { margin-top: 16px; }
-    .email-add-actions { display: flex; justify-content: flex-end; margin-top: 20px; }
+    .email-add-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
     .email-add-button { display: inline-flex; align-items: center; gap: 7px; }
     .email-add-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .email-add-icon { display: block; width: 16px; height: 16px; object-fit: contain; }
     html:not(.dark-mode) .email-add-icon { filter: brightness(0) saturate(100%); }
     html.dark-mode .email-add-icon { filter: brightness(0) invert(1); }
     .email-add-divider { margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); }
+    .email-section-title { margin: 8px 0 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.25; }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
@@ -963,6 +964,7 @@
           <button class="secondary-button email-add-button" id="emailAddButton" type="button"><img class="email-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">Add</button>
         </div>
         <hr class="email-add-divider" aria-hidden="true">
+        <h2 class="email-section-title">Your recovery email</h2>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
         <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
