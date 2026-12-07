@@ -712,7 +712,7 @@
     .email-modal.open .email-dialog { transform: translateY(-30px) scale(1); }
     .email-modal-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem 1.35rem; border-bottom: 1px solid #e3e7eb; }
     .email-modal-header h2 { margin: 0; font-size: 1.2rem; }
-    .email-modal-close { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: #edf0f2; color: inherit; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+    .email-modal-close { display: grid; flex: 0 0 38px; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: #edf0f2; color: inherit; font-size: 1.6rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1); }
     .email-modal-form { display: grid; gap: 14px; padding: 16px 1.35rem 20px; }
     .email-modal-field { display: grid; gap: 8px; min-width: 0; }
     .email-modal-label { font-size: .9rem; font-weight: 700; }
@@ -725,14 +725,25 @@
     .email-modal-status.is-error { color: #b42318; }
     .email-modal-status.is-success { color: #218457; }
     .email-modal-code-section[hidden] { display: none; }
-    .email-modal-resend { justify-self: start; padding: 0; border: 0; background: transparent; color: #c86412; font: inherit; font-size: .82rem; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .email-modal-resend { justify-self: start; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: #c86412; font: inherit; font-size: .82rem; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background-color .16s ease, color .16s ease; }
     .email-modal-resend:disabled { color: #697780; text-decoration: none; cursor: wait; }
     .email-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 2px; }
-    .email-modal-cancel, .email-modal-primary { display: inline-flex; align-items: center; justify-content: center; min-width: 104px; min-height: 46px; padding: .6rem 1rem; border-radius: 999px; font-size: .9rem; font-weight: 650; cursor: pointer; touch-action: manipulation; }
-    .email-modal-cancel { border: 1px solid #dfe4e8; background: transparent; color: inherit; }
-    .email-modal-primary { border: 2px solid #FFB380; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); }
-    .email-modal-close:focus-visible, .email-modal-cancel:focus-visible, .email-modal-primary:focus-visible, .email-modal-resend:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
+    .email-modal-primary { display: inline-flex; align-items: center; justify-content: center; min-width: 128px; min-height: 48px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 999px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .9rem; font-weight: 650; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .email-modal-close:focus-visible, .email-modal-primary:focus-visible, .email-modal-resend:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
     .email-modal-primary:disabled { opacity: .55; cursor: wait; }
+    @media (hover: hover) and (pointer: fine) {
+      .email-modal-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
+      .email-modal-close:active { transform: scale(1.08); background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); transition-duration: .1s; }
+      .email-modal-primary:hover:not(:disabled) { transform: translateY(-2px) scale(1.035); border-color: #FF9966; background: #FFE4C4; box-shadow: 0 8px 20px rgba(255,218,185,.65); }
+      .email-modal-primary:active:not(:disabled) { transform: scale(.97); border-color: #FF9C5A; background: #FFC38D; box-shadow: 0 3px 9px rgba(255,218,185,.45); transition-duration: .1s; }
+      .email-modal-resend:hover:not(:disabled) { background: rgba(185,93,22,.1); color: #ae5c20; }
+      .email-modal-resend:active:not(:disabled) { transform: scale(.97); background: #f1f1f1; color: #4c4c4c; transition-duration: .1s; }
+    }
+    @media (hover: none), (pointer: coarse) {
+      .email-modal-close:active { transform: translateY(2px) scale(.98); background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .1s; }
+      .email-modal-primary:active:not(:disabled) { transform: translateY(2px) scale(.98); border-color: #FF9C5A; background: #FFC38D; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .1s; }
+      .email-modal-resend:active:not(:disabled) { transform: translateY(1px) scale(.98); background: #f1f1f1; color: #4c4c4c; transition-duration: .1s; }
+    }
     html.dark-mode .email-dialog { border-color: #26394d; background: #0d1a26; color: #e0e0e0; }
     html.dark-mode .email-modal-header { border-color: #26394d; }
     html.dark-mode .email-modal-close { background: #1a2a3a; }
@@ -741,8 +752,22 @@
     html.dark-mode .email-modal-helper, html.dark-mode .email-modal-status { color: #a8b3bc; }
     html.dark-mode .email-modal-status.is-error { color: #ff9384; }
     html.dark-mode .email-modal-status.is-success { color: #76d3a4; }
-    html.dark-mode .email-modal-cancel { border-color: #33485d; }
     html.dark-mode .email-modal-primary { border-color: #9A623D; background: #30251E; color: #F2B27F; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    html.dark-mode .email-modal-resend { color: #f2b27f; }
+    @media (hover: hover) and (pointer: fine) {
+      html.dark-mode .email-modal-close:hover { background: #4a382b; color: #ffc08a; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+      html.dark-mode .email-modal-close:active { background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.45); }
+      html.dark-mode .email-modal-primary:hover:not(:disabled) { border-color: #d18a58; background: #4a382b; color: #ffc08a; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+      html.dark-mode .email-modal-primary:active:not(:disabled) { border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 3px 9px rgba(255,218,185,.4); }
+      html.dark-mode .email-modal-resend:hover:not(:disabled) { background: rgba(242,178,127,.12); color: #ffc08a; }
+      html.dark-mode .email-modal-resend:active:not(:disabled) { background: #3a3a3a; color: #dedede; }
+    }
+    @media (hover: none), (pointer: coarse) {
+      html.dark-mode .email-modal-close:active { background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.45); }
+      html.dark-mode .email-modal-primary:active:not(:disabled) { border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.45); }
+      html.dark-mode .email-modal-resend:active:not(:disabled) { background: #3a3a3a; color: #dedede; }
+    }
+    @media (prefers-reduced-motion: reduce) { .email-modal-close, .email-modal-primary, .email-modal-resend { transition-duration: .01ms; } }
     @media (max-height: 420px) { .email-modal.open .email-dialog { transform: translateY(-8px) scale(1); } .email-modal-header { padding-block: .3rem; } .email-modal-form { gap: 9px; padding-block: 10px; } }
     @media (prefers-reduced-motion: reduce) { .email-dialog, .email-modal, .email-address-chevron, .email-address-details, .email-address-details-inner, .email-verification-switch::before, .email-verification-switch::after { transition-duration: .01ms; } }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
@@ -1275,7 +1300,6 @@
         </div>
         <p class="email-modal-status" id="emailAddStatus" role="status" aria-live="polite"></p>
         <div class="email-modal-actions">
-          <button class="email-modal-cancel" id="emailAddCancelButton" type="button">Cancel</button>
           <button class="email-modal-primary" id="emailAddSubmitButton" type="submit">Send code</button>
         </div>
       </form>
@@ -1387,7 +1411,6 @@
       const emailAddStatus = document.getElementById('emailAddStatus');
       const emailAddSubmitButton = document.getElementById('emailAddSubmitButton');
       const emailAddResendButton = document.getElementById('emailAddResendButton');
-      const emailAddCancelButton = document.getElementById('emailAddCancelButton');
       const emailAddCloseButton = document.getElementById('emailAddModalClose');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
@@ -1752,7 +1775,6 @@
 
       emailAddButton.addEventListener('click', openEmailModal);
       emailAddCloseButton.addEventListener('click', () => closeEmailModal());
-      emailAddCancelButton.addEventListener('click', () => closeEmailModal());
       emailAddModal.addEventListener('click', event => { if (event.target === emailAddModal) closeEmailModal(); });
       emailAddModal.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
