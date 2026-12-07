@@ -669,6 +669,7 @@
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
     .security-placeholder-content { width: 100%; max-width: 680px; }
     .security-placeholder-description { max-width: 62ch; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+    .email-main-description { color: var(--text); font-size: 1rem; font-weight: 700; }
     .email-security-note { margin-top: 30px; }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
@@ -949,7 +950,7 @@
         </section>
       </div>
       <div class="security-placeholder-content" id="emailContent" hidden>
-        <p class="security-placeholder-description">Manage the email address used for account recovery and important security updates.</p>
+        <p class="security-placeholder-description email-main-description">Manage the email address used for account recovery and important security updates.</p>
         <p class="security-placeholder-description email-security-note">If you have trouble signing in, or if we detect suspicious activity, Echo will contact you at your recovery email address.<br>If you change your recovery email address, Echo will continue sending sign-in verification codes and security information to your previous address for one month after the change.</p>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
