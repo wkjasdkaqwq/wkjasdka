@@ -1879,7 +1879,7 @@
       function formatPasswordChangedAt(value) {
         if (!value) return 'No changes';
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? 'No changes' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', ' ')}`;
+        return Number.isNaN(date.getTime()) ? 'Unavailable' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', ' ')}`;
       }
 
       async function loadPasswordStatus() {
@@ -1895,6 +1895,7 @@
           passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
         } catch (error) {
           console.warn('Password status could not be loaded:', error);
+          passwordLastChanged.textContent = 'Unavailable';
         }
       }
 
