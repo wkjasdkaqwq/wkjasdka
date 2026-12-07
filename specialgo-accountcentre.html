@@ -466,7 +466,7 @@
     .password-description p { margin: 0; }
     .password-description-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
     .password-last-changed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; line-height: 1.4; }
-    .password-last-changed time { color: var(--text); font-variant-numeric: tabular-nums; }
+    .password-last-changed > span { color: var(--text); font-variant-numeric: tabular-nums; }
     .two-step-methods-card { margin-top: 24px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
     .two-step-method-list { margin: 0; padding: 0; list-style: none; }
     .two-step-method-link { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--text); text-decoration: none; }
@@ -698,9 +698,8 @@
           <p class="password-description-title">Your password protects your account</p>
           <p>Use a strong, unique password to help keep your account secure.</p>
         </div>
-        <div class="password-last-changed" aria-label="Password change history">
-          <span>Last changed:</span>
-          <time id="passwordLastChanged">No changes</time>
+        <div class="password-last-changed" aria-label="Password change status">
+          <span id="passwordLastChanged">No changes</span>
         </div>
       </div>
       <div class="passkey-content" id="passkeyContent" hidden>
