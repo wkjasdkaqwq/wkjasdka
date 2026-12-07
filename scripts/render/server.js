@@ -1101,6 +1101,22 @@ app.post("/api/account/consume-password-verification", requireSession, (req, res
     return res.status(200).json({ success: true });
 });
 
+app.get("/api/account/passkeys/count", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const result = await pool.query(
+            `SELECT COUNT(*)::int AS count
+             FROM account_passkeys
+             WHERE username = $1`,
+            [req.loginSession.username]
+        );
+        return res.status(200).json({ success: true, count: result.rows[0]?.count ?? 0 });
+    } catch (error) {
+        console.error("Passkey count request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load passkey count right now." });
+    }
+});
+
 app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {

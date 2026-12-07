@@ -455,6 +455,8 @@
     .privacy-option-copy { display: grid; gap: 4px; min-width: 0; }
     .privacy-option-copy strong { font-size: .88rem; }
     .privacy-option-copy span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .account-sign-in-option-copy { display: grid; gap: 3px; min-width: 0; }
+    .account-sign-in-option-count { color: var(--muted); font-size: .76rem; line-height: 1.25; }
     .two-step-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
     .two-step-description { display: grid; gap: 8px; margin: 0; font-size: .9rem; line-height: 1.55; }
     .two-step-description p { margin: 0; }
@@ -822,7 +824,7 @@
         <h2 id="accountSignInOptionsTitle">Account sign-in options</h2>
         <ul class="account-sign-in-option-list" aria-label="Sign-in methods">
           <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span>Two-step verification</span></a></li>
-          <li><a class="account-sign-in-option-button" href="/security/passkey"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span>Passkey</span></a></li>
+          <li><a class="account-sign-in-option-button" href="/security/passkey"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Passkey</span><span class="account-sign-in-option-count" id="passkeyValidCount" aria-live="polite">— valid</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/password"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/three-dots.svg" alt="" aria-hidden="true"><span>Password</span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/phone-number"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span>Phone number</span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/email"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span>Email address</span></a></li>
@@ -984,6 +986,7 @@
       const passkeyCheckButton = document.getElementById('passkeyCheckButton');
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
+      const passkeyValidCount = document.getElementById('passkeyValidCount');
       let passkeyActionControlsLocked = false;
       let passkeyVerificationGlowActive = false;
       let passkeyVerificationGlowToken = 0;
@@ -1798,6 +1801,27 @@
         securityScrollSaveTimer = window.setTimeout(saveSecurityScroll, 250);
       }
 
+      async function loadPasskeyValidCount() {
+        try {
+          const response = await fetch(`${API_BASE}/api/account/passkeys/count`, {
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true || !Number.isInteger(result.count) || result.count < 0) {
+            throw new Error(result.message || 'Unable to load passkey count.');
+          }
+          passkeyValidCount.textContent = `${result.count} valid`;
+        } catch (error) {
+          console.warn('Passkey count could not be loaded:', error);
+        }
+      }
+
       function restoreSecurityScroll(state = window.history.state) {
         let savedState = state;
         if (!savedState || ![
@@ -1834,7 +1858,10 @@
         const tab = tabByRoute.get(route);
         if (tab) {
           activateTab(tab, moveFocus);
-          if (route === '/security') restoreSecurityScroll();
+          if (route === '/security') {
+            restoreSecurityScroll();
+            void loadPasskeyValidCount();
+          }
           return;
         }
         const title = securitySubpageTitlesByRoute.get(route);
@@ -1886,6 +1913,7 @@
         }
         syncSecurityScrollRestoration();
         activateTab(tab, moveFocus);
+        if (route === '/security') void loadPasskeyValidCount();
       }
 
       document.querySelectorAll('.account-sign-in-option-button[href]').forEach(link => {
