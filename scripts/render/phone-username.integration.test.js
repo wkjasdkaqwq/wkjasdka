@@ -154,6 +154,12 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
         });
         return { status: response.status, body: await response.json() };
     }
+    async function communityApi(path, communityToken) {
+        const response = await fetch(`${base}${path}`, {
+            headers: { Cookie: `wkjasdka_community_session=${communityToken}` }, cache: "no-store"
+        });
+        return { status: response.status, body: await response.json() };
+    }
     let nextUid = 1000;
     async function createUser(username) {
         const uid = ++nextUid;
@@ -302,11 +308,25 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
     await t.test("rename retains the exact verified number, timestamp, emails, sessions and send history; old OTP is invalidated", async () => {
         const user = await createUser("phone_original");
         const secondToken = await addSession(user.username);
+        await db.query(
+            "UPDATE login_users SET created_at = $2, password_changed_at = $3 WHERE username = $1",
+            [user.username, "2018-04-03T02:01:00.123456Z", fixedTime]
+        );
         const verifiedPhone = "+12025550111";
         const pendingPhone = "+12025550112";
         await recent(user.token);
         await addPhone(user.username, verifiedPhone);
         await addPending(user.username, user.token, pendingPhone);
+        await db.query("INSERT INTO community_account_links (username, linked_at, link_method) VALUES ($1, $2, 'explicit_confirmation')", [user.username, fixedTime]);
+        const communitySourceSession = await db.query("SELECT token_hash FROM login_sessions WHERE token_hash = $1 AND username = $2", [hash(user.token), user.username]);
+        const communityToken = crypto.randomBytes(32).toString("hex");
+        const communityTokenHash = hash(communityToken);
+        await db.query(
+            "INSERT INTO community_sessions (token_hash, username, source_session_hash, expires_at) VALUES ($1, $2, $3, NOW() + INTERVAL '1 day')",
+            [communityTokenHash, user.username, communitySourceSession.rows[0].token_hash]
+        );
+        const communitySessionBefore = await db.query("SELECT token_hash, source_session_hash, expires_at::text AS expires_at FROM community_sessions WHERE token_hash = $1", [communityTokenHash]);
+        const passwordMetadataBefore = (await db.query("SELECT password_salt, password_hash FROM login_users WHERE username = $1", [user.username])).rows[0];
         const email = (await db.query("INSERT INTO account_email_addresses (username, email, created_at) VALUES ($1, $2, $3) RETURNING email_id, created_at::text", [user.username, "verified@example.test", fixedTime])).rows[0];
         const unverified = (await db.query("INSERT INTO account_email_unverified_addresses (username, email, created_at) VALUES ($1, $2, $3) RETURNING id, created_at::text", [user.username, "unverified@example.test", fixedTime])).rows[0];
         const event = (await db.query("INSERT INTO account_phone_send_events (username, phone_hash, ip_hash, created_at) VALUES ($1, $2, $3, $4) RETURNING id, phone_hash, ip_hash, created_at::text", [user.username, "fictional-phone-hash", "fictional-ip-hash", fixedTime])).rows[0];
@@ -321,6 +341,30 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
         assert.equal(renamed.status, 200);
         assert.equal(renamed.body.uid, String(user.uid));
         assert.equal(renamed.body.username, "phone_renamed");
+        const passwordMetadata = await db.query("SELECT password_salt, password_hash, password_changed_at::text AS password_changed_at, created_at::text AS created_at FROM login_users WHERE username = $1", [renamed.body.username]);
+        const originalMetadata = await db.query("SELECT password_salt, password_hash FROM login_users WHERE username = $1", [user.username]);
+        assert.equal(originalMetadata.rowCount, 0);
+        assert.equal(passwordMetadata.rowCount, 1);
+        assert.deepEqual(
+            { password_salt: passwordMetadata.rows[0].password_salt, password_hash: passwordMetadata.rows[0].password_hash },
+            passwordMetadataBefore
+        );
+        assert.equal(passwordMetadata.rows[0].password_changed_at, "2020-01-02 03:04:05.123456+00");
+        assert.equal(passwordMetadata.rows[0].created_at, "2018-04-03 02:01:00.123456+00");
+        assert.equal((await api("GET", "/api/account/password/status", user.token)).body.lastChanged, "2020-01-02T03:04:05.123Z");
+        assert.deepEqual(
+            (await db.query("SELECT token_hash, source_session_hash, expires_at::text AS expires_at, username FROM community_sessions WHERE token_hash = $1", [communityTokenHash])).rows,
+            [{ ...communitySessionBefore.rows[0], username: renamed.body.username }]
+        );
+        const communityStatus = await communityApi("/api/community/session", communityToken);
+        assert.equal(communityStatus.status, 200);
+        assert.equal(communityStatus.body.success, true);
+        assert.equal(communityStatus.body.username, renamed.body.username);
+        assert.equal(communityStatus.body.communityRegistered, true);
+        assert.deepEqual(
+            (await db.query("SELECT username, linked_at::text AS linked_at, link_method FROM community_account_links WHERE username = $1", [renamed.body.username])).rows,
+            [{ username: renamed.body.username, linked_at: "2020-01-02 03:04:05.123456+00", link_method: "explicit_confirmation" }]
+        );
         const after = await phoneRows(verifiedPhone);
         assert.deepEqual(after, [{ ...before[0], username: "phone_renamed" }]);
         const statusAfter = await api("GET", "/api/account/phone-number", user.token);
@@ -356,11 +400,15 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
 
     await t.test("rename with no verified phone succeeds without creating one", async () => {
         const user = await createUser("phone_empty");
+        await db.query("UPDATE login_users SET password_changed_at = NULL WHERE username = $1", [user.username]);
         assert.equal((await api("PUT", "/api/account/profile", user.token, { username: "phone_empty_new" })).status, 200);
         const status = await api("GET", "/api/account/phone-number", user.token);
         assert.equal(status.status, 200);
         assert.equal(status.body.phoneNumber, null);
         assert.equal(status.body.verifiedAt, null);
+        assert.equal((await db.query("SELECT password_changed_at FROM login_users WHERE username = $1", ["phone_empty_new"])).rows[0].password_changed_at, null);
+        assert.equal((await api("GET", "/api/account/password/status", user.token)).body.lastChanged, null);
+        assert.equal((await api("POST", "/api/login", null, { username: "phone_empty_new", password })).status, 200);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_phone_numbers WHERE username = ANY($1::text[])", [[user.username, "phone_empty_new"]])).rows[0].n, 0);
     });
 

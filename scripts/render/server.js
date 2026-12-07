@@ -2531,12 +2531,15 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
         let updatedUsername = currentUsername;
         if (requestedUsername.toLowerCase() !== currentUsername.toLowerCase()) {
             await client.query(
-                `INSERT INTO login_users (username, password_salt, password_hash)
-                 VALUES ($1, $2, $3)`,
-                [requestedUsername, current.rows[0].password_salt, current.rows[0].password_hash]
+                `INSERT INTO login_users (username, password_salt, password_hash, password_changed_at, created_at)
+                 SELECT $1, password_salt, password_hash, password_changed_at, created_at
+                 FROM login_users
+                 WHERE username = $2`,
+                [requestedUsername, currentUsername]
             );
             await client.query("UPDATE account_profiles SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE community_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE community_account_links SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_webauthn_users SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
