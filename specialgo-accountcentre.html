@@ -696,11 +696,12 @@
     .email-verification-label, .email-address-date-label { color: var(--text); font-size: .88rem; line-height: 1.4; }
     .email-address-date-label { color: var(--muted); }
     .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .88rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
-    .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     .email-verification-switch::before { position: absolute; top: 10px; left: 0; width: 44px; height: 24px; border: 1px solid var(--line); border-radius: 999px; background: var(--line); content: ''; transition: background-color .18s ease, border-color .18s ease; }
     .email-verification-switch::after { position: absolute; top: 13px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
     .email-verification-switch[aria-checked="true"]::before { border-color: var(--accent); background: var(--accent); }
     .email-verification-switch[aria-checked="true"]::after { transform: translateX(20px); }
+    .email-verification-switch.is-dragging::after { transform: translateX(var(--switch-drag-offset, 0px)); transition: none; }
     .email-verification-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     @media (prefers-reduced-motion: reduce) {
       .email-address-chevron, .email-address-details, .email-address-details-inner, .email-verification-switch::before, .email-verification-switch::after { transition-duration: .01ms; }
@@ -1350,7 +1351,65 @@
         emailAddressDetails.inert = !expanded;
       });
       [emailVerificationSwitch, emailSecurityNotificationsSwitch].forEach((toggle) => {
+        let dragCandidate = false;
+        let dragging = false;
+        let pointerId = null;
+        let startX = 0;
+        let progress = 0;
+        let suppressClick = false;
+
+        const updateDragProgress = (event) => {
+          const rect = toggle.getBoundingClientRect();
+          progress = Math.max(0, Math.min(1, (event.clientX - rect.left - 12) / 20));
+          toggle.style.setProperty('--switch-drag-offset', `${progress * 20}px`);
+          toggle.setAttribute('aria-checked', String(progress >= 0.5));
+        };
+
+        toggle.addEventListener('pointerdown', (event) => {
+          if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+          dragCandidate = true;
+          dragging = false;
+          pointerId = event.pointerId;
+          startX = event.clientX;
+          if (typeof toggle.setPointerCapture === 'function') toggle.setPointerCapture(pointerId);
+        });
+        toggle.addEventListener('pointermove', (event) => {
+          if (!dragCandidate || event.pointerId !== pointerId) return;
+          if (!dragging && Math.abs(event.clientX - startX) < 3) return;
+          if (!dragging) toggle.classList.add('is-dragging');
+          dragging = true;
+          updateDragProgress(event);
+        });
+        toggle.addEventListener('pointerup', (event) => {
+          if (!dragCandidate || event.pointerId !== pointerId) return;
+          if (dragging) {
+            updateDragProgress(event);
+            toggle.classList.remove('is-dragging');
+            toggle.style.removeProperty('--switch-drag-offset');
+            suppressClick = true;
+            window.setTimeout(() => { suppressClick = false; }, 0);
+          }
+          if (typeof toggle.hasPointerCapture === 'function' && toggle.hasPointerCapture(pointerId)) toggle.releasePointerCapture(pointerId);
+          dragCandidate = false;
+          dragging = false;
+          pointerId = null;
+        });
+        toggle.addEventListener('pointercancel', (event) => {
+          if (!dragCandidate || event.pointerId !== pointerId) return;
+          if (dragging) {
+            toggle.setAttribute('aria-checked', String(progress >= 0.5));
+            toggle.classList.remove('is-dragging');
+            toggle.style.removeProperty('--switch-drag-offset');
+          }
+          dragCandidate = false;
+          dragging = false;
+          pointerId = null;
+        });
         toggle.addEventListener('click', () => {
+          if (suppressClick) {
+            suppressClick = false;
+            return;
+          }
           const enabled = toggle.getAttribute('aria-checked') !== 'true';
           toggle.setAttribute('aria-checked', String(enabled));
         });
