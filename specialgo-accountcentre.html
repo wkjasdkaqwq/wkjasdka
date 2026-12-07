@@ -470,12 +470,14 @@
     .password-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
     .password-strength { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
     .password-strength.is-valid { color: #218457; }
-    .password-logout-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 2px; padding-top: 16px; border-top: 1px solid var(--line); cursor: pointer; }
+    .password-device-options { display: grid; gap: 18px; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .password-logout-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .password-logout-option span { font-size: .9rem; line-height: 1.4; }
-    .password-logout-option input { appearance: none; flex: 0 0 48px; width: 48px; height: 28px; margin: 0; border: 0; border-radius: 999px; background: #aeb4bc; cursor: pointer; transition: background-color .18s ease; }
-    .password-logout-option input::before { display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; content: ""; transition: transform .18s ease; }
+    .password-logout-option input { appearance: none; flex: 0 0 48px; width: 48px; height: 28px; margin: 0; border: 0; border-radius: 999px; background: #aeb4bc; cursor: pointer; touch-action: pan-y; transition: background-color .18s ease; }
+    .password-logout-option input::before { display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; content: ""; transform: translateX(var(--password-switch-x, 0px)); transition: transform .18s ease; }
     .password-logout-option input:checked { background: var(--accent); }
-    .password-logout-option input:checked::before { transform: translateX(20px); }
+    .password-logout-option input:checked::before { transform: translateX(var(--password-switch-x, 20px)); }
+    .password-logout-option input.is-dragging::before { transition: none; }
     .password-logout-option input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .password-form-actions { display: flex; justify-content: flex-end; padding-top: 4px; }
     .password-form-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
@@ -719,11 +721,13 @@
             <label for="confirmPasswordInput">Confirm new password</label>
             <input id="confirmPasswordInput" name="confirmPassword" type="password" autocomplete="new-password" maxlength="1024" required>
           </div>
-          <label class="password-logout-option" for="logoutOtherDevicesInput">
-            <span>Sign out of other devices</span>
-            <input id="logoutOtherDevicesInput" name="logoutOtherDevices" type="checkbox" checked>
-          </label>
-          <p class="password-description">After changing your password, you’ll be signed out on your other devices. You can also choose to keep them signed in.</p>
+          <div class="password-device-options">
+            <p class="password-description">After changing your password, you’ll be signed out on your other devices. You can also choose to keep them signed in.</p>
+            <div class="password-logout-option">
+              <span id="logoutOtherDevicesLabel">Sign out of other devices</span>
+              <input id="logoutOtherDevicesInput" name="logoutOtherDevices" type="checkbox" role="switch" aria-labelledby="logoutOtherDevicesLabel" checked>
+            </div>
+          </div>
           <p class="password-form-status" id="passwordFormStatus" role="status" aria-live="polite"></p>
           <div class="password-form-actions"><button class="save-button" id="updatePasswordButton" type="submit">Update password</button></div>
         </form>
@@ -1903,6 +1907,49 @@
           ? 'Password strength: Strong'
           : 'Password strength: Please use at least 8 characters. For a stronger password, add uppercase and lowercase letters or special characters.';
       }
+
+      let logoutSwitchDrag = null;
+      let suppressLogoutSwitchClick = false;
+      logoutOtherDevicesInput.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        logoutSwitchDrag = { pointerId: event.pointerId, startX: event.clientX, initialChecked: logoutOtherDevicesInput.checked, dragging: false };
+        logoutOtherDevicesInput.setPointerCapture(event.pointerId);
+      });
+      logoutOtherDevicesInput.addEventListener('pointermove', event => {
+        if (!logoutSwitchDrag || event.pointerId !== logoutSwitchDrag.pointerId) return;
+        const delta = event.clientX - logoutSwitchDrag.startX;
+        if (!logoutSwitchDrag.dragging && Math.abs(delta) < 3) return;
+        logoutSwitchDrag.dragging = true;
+        logoutOtherDevicesInput.classList.add('is-dragging');
+        const position = Math.max(0, Math.min(20, (logoutSwitchDrag.initialChecked ? 20 : 0) + delta));
+        logoutOtherDevicesInput.style.setProperty('--password-switch-x', `${position}px`);
+        const checked = position >= 10;
+        if (logoutOtherDevicesInput.checked !== checked) {
+          logoutOtherDevicesInput.checked = checked;
+          logoutOtherDevicesInput.dispatchEvent(new Event('input', { bubbles: true }));
+          logoutOtherDevicesInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      function finishLogoutSwitchDrag(event, cancelled = false) {
+        if (!logoutSwitchDrag || event.pointerId !== logoutSwitchDrag.pointerId) return;
+        if (cancelled && logoutOtherDevicesInput.checked !== logoutSwitchDrag.initialChecked) {
+          logoutOtherDevicesInput.checked = logoutSwitchDrag.initialChecked;
+          logoutOtherDevicesInput.dispatchEvent(new Event('input', { bubbles: true }));
+          logoutOtherDevicesInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (logoutSwitchDrag.dragging && !cancelled) {
+          suppressLogoutSwitchClick = true;
+          window.setTimeout(() => { suppressLogoutSwitchClick = false; }, 0);
+        }
+        logoutSwitchDrag = null;
+        logoutOtherDevicesInput.classList.remove('is-dragging');
+        logoutOtherDevicesInput.style.removeProperty('--password-switch-x');
+      }
+      logoutOtherDevicesInput.addEventListener('pointerup', event => finishLogoutSwitchDrag(event));
+      logoutOtherDevicesInput.addEventListener('pointercancel', event => finishLogoutSwitchDrag(event, true));
+      logoutOtherDevicesInput.addEventListener('click', event => {
+        if (suppressLogoutSwitchClick) event.preventDefault();
+      });
 
       newPasswordInput.addEventListener('input', updatePasswordStrength);
       passwordForm.addEventListener('submit', async event => {
