@@ -2795,9 +2795,12 @@
       window.addEventListener('scroll', scheduleSecurityScrollSave, { passive: true });
       securityPanel.addEventListener('scroll', scheduleSecurityScrollSave, { passive: true });
       window.addEventListener('pagehide', saveSecurityScroll);
-      window.addEventListener('pageshow', () => {
+      window.addEventListener('pageshow', event => {
         syncSecurityScrollRestoration();
-        if (currentSecurityRoute() === '/security') restoreSecurityScroll(window.history.state);
+        if (currentSecurityRoute() === '/security') {
+          restoreSecurityScroll(window.history.state);
+          if (event.persisted) void loadSignedInDevices();
+        }
       });
       tablist.addEventListener('keydown', event => {
         const currentIndex = tabs.indexOf(document.activeElement);
