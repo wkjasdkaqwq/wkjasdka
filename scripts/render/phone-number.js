@@ -44,11 +44,27 @@ function getClientIp(req) {
     return typeof req.ip === "string" && req.ip ? req.ip : "unknown";
 }
 
+function classifyTextbeltRejection(result, status) {
+    const message = typeof result?.error === "string" ? result.error.toLowerCase() : "";
+    const quota = /quota|credit|balance|insufficient funds/.test(message);
+    const authentication = /invalid.{0,20}key|key.{0,20}invalid|key.{0,20}expired|unauthori[sz]ed|authentication/.test(message);
+    if (quota && authentication) return "authentication_or_quota";
+    if (quota) return "quota_or_credit";
+    if (authentication) return "authentication";
+    if (/incomplete request|missing.{0,20}(phone|message|key)/.test(message)) return "invalid_request";
+    if (/rate.limit|too many|throttl/.test(message) || status === 429) return "rate_limit";
+    if (/country|region|destination|phone|number|carrier|voip/.test(message)) return "destination";
+    if (status === 401 || status === 403) return "authentication_or_access";
+    if (status >= 500 && status <= 599) return "provider_server";
+    return "other_rejection";
+}
+
 module.exports = {
     normalizeE164Phone,
     maskPhoneNumber,
     createPhoneChallengeId,
     generateAlphaNumericCode,
     normalizeAlphaNumericCode,
-    getClientIp
+    getClientIp,
+    classifyTextbeltRejection
 };

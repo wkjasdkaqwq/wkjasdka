@@ -29,7 +29,8 @@ const {
     createPhoneChallengeId,
     generateAlphaNumericCode,
     normalizeAlphaNumericCode,
-    getClientIp
+    getClientIp,
+    classifyTextbeltRejection
 } = require("./phone-number");
 const {
     generateAuthenticationOptions,
@@ -1083,6 +1084,9 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
     }
     let client;
+    let stage = "rate_limit_database";
+    let providerStatus = null;
+    let providerRejection = null;
     try {
         const phoneHash = hmacRegistrationValue(`phone:${phone}`);
         const ipHash = hmacRegistrationValue(`ip:${getClientIp(req)}`);
@@ -1113,6 +1117,7 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         await client.query("COMMIT");
         client.release();
         client = null;
+        stage = "provider_request";
         const challengeId = createPhoneChallengeId();
         const message = `SpecialGo verification code: ${code}. It expires in 5 minutes. Do not share it.`;
         const body = new URLSearchParams({ phone, message, key: apiKey });
@@ -1121,9 +1126,15 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         let provider;
         try {
             const response = await fetch("https://textbelt.com/text", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, signal: controller.signal });
+            providerStatus = response.status;
+            stage = "provider_response";
             provider = await response.json();
-            if (!response.ok || provider?.success !== true) throw new Error("Text provider rejected request");
+            if (!response.ok || provider?.success !== true) {
+                providerRejection = classifyTextbeltRejection(provider, response.status);
+                throw new Error("Text provider rejected request");
+            }
         } finally { clearTimeout(timeout); }
+        stage = "pending_database";
         const expiresAt = new Date(Date.now() + 5 * 60_000);
         await pool.query(
             `INSERT INTO account_phone_pending_otps (username, phone_number, session_token_hash, userid, code_hash, expires_at, attempts)
@@ -1134,8 +1145,15 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
             [req.loginSession.username, phone, req.loginSession.token_hash, challengeId, codeHash, expiresAt]
         );
         return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(phone), expiresAt, expiresInSeconds: 300, retryAfterSeconds: 60, resendAfterSeconds: 60 });
-    } catch (_error) {
+    } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
+        const reason = stage === "provider_response"
+            ? (providerRejection || (error?.name === "AbortError" ? "timeout" : "invalid_response"))
+            : stage === "provider_request" ? (error?.name === "AbortError" ? "timeout" : "network_or_request") : "database_or_internal";
+        const diagnostic = { stage, reason };
+        if (Number.isInteger(providerStatus) && providerStatus >= 100 && providerStatus <= 599) diagnostic.providerStatus = providerStatus;
+        if (stage.endsWith("_database") && typeof error?.code === "string" && /^[0-9A-Z]{5}$/.test(error.code)) diagnostic.sqlState = error.code;
+        console.error("Phone verification send failed:", JSON.stringify(diagnostic));
         return res.status(503).json({ success: false, message: "Unable to send a verification code right now." });
     } finally { if (client) client.release(); }
 });

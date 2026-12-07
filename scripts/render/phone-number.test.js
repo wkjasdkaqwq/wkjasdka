@@ -5,7 +5,8 @@ const {
     maskPhoneNumber,
     createPhoneChallengeId,
     generateAlphaNumericCode,
-    normalizeAlphaNumericCode
+    normalizeAlphaNumericCode,
+    classifyTextbeltRejection
 } = require("./phone-number");
 
 test("accepts only E.164 phone numbers with 8 to 15 digits", () => {
@@ -37,4 +38,16 @@ test("normalizes valid alphanumeric codes and rejects malformed values", () => {
     for (const invalid of ["", "12345", "ABCDE", "AB1CD", "ABO2D", "ABC-2", "ABCDE6"]) {
         assert.equal(normalizeAlphaNumericCode(invalid), "");
     }
+});
+
+test("classifies provider rejections without returning raw provider messages", () => {
+    assert.equal(classifyTextbeltRejection({ error: "Out of quota" }, 200), "quota_or_credit");
+    assert.equal(classifyTextbeltRejection({ error: "Invalid API key" }, 200), "authentication");
+    assert.equal(classifyTextbeltRejection({ error: "Invalid API key or no quota remaining" }, 200), "authentication_or_quota");
+    assert.equal(classifyTextbeltRejection({ error: "Incomplete request" }, 400), "invalid_request");
+    assert.equal(classifyTextbeltRejection({ error: "Too many requests" }, 429), "rate_limit");
+    assert.equal(classifyTextbeltRejection({ error: "Phone number rejected" }, 200), "destination");
+    assert.equal(classifyTextbeltRejection({}, 503), "provider_server");
+    assert.equal(classifyTextbeltRejection({ error: "Unexpected private detail" }, 200), "other_rejection");
+    assert.equal(classifyTextbeltRejection(null, 200), "other_rejection");
 });
