@@ -1046,10 +1046,10 @@ app.get("/api/account/phone-number", requireSession, async (req, res) => {
         const result = await pool.query(
             `SELECT verified.phone_number, verified.verified_at, pending.phone_number AS pending_phone_number,
                     pending.expires_at AS pending_expires_at, pending.created_at AS pending_created_at
-             FROM (SELECT $1::text AS username) current_user
-             LEFT JOIN account_phone_numbers verified ON verified.username = current_user.username
+             FROM (SELECT $1::text AS username) requested_account
+             LEFT JOIN account_phone_numbers verified ON verified.username = requested_account.username
              LEFT JOIN account_phone_pending_otps pending
-               ON pending.username = current_user.username AND pending.session_token_hash = $2
+               ON pending.username = requested_account.username AND pending.session_token_hash = $2
                   AND pending.expires_at > NOW() AND pending.attempts < 5`,
             [req.loginSession.username, req.loginSession.token_hash]
         );
@@ -1063,7 +1063,8 @@ app.get("/api/account/phone-number", requireSession, async (req, res) => {
             pendingExpiresAt: row.pending_expires_at || null,
             resendAvailableAt: resendAt && resendAt > new Date() ? resendAt : null
         });
-    } catch (_error) {
+    } catch (error) {
+        console.error("Phone number status query failed:", error.message);
         return res.status(503).json({ success: false, message: "Phone settings are temporarily unavailable." });
     }
 });
