@@ -1651,7 +1651,7 @@
           }
         });
         const seen = new Set();
-        emailAddressRows = rows.sort((a, b) => Number(b.verified) - Number(a.verified)).filter((row) => {
+        emailAddressRows = rows.filter((row) => {
           const key = row.email.toLowerCase();
           if (seen.has(key)) return false;
           seen.add(key);

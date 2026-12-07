@@ -1514,6 +1514,18 @@ app.post("/api/account/emails/send-code", requireSession, requireRecentSecurityV
             `registration-email:${email}`
         ]);
 
+        // A username change can finish while this request waits for the user lock.
+        // Do not create a pending OTP or rate-limit event for the stale username.
+        const currentSession = await client.query(
+            `SELECT 1 FROM login_sessions
+             WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()`,
+            [req.loginSession.token_hash, username]
+        );
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
         const existing = await client.query(
             `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
              UNION ALL

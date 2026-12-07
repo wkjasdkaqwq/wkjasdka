@@ -125,7 +125,8 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
     const renameRaceToken = await createUser("renameconcurrent", 107);
     const renameFirstToken = await createUser("renamefirst", 108);
     const sendToken = await createUser("senduser", 109);
-    await Promise.all([recent(alice), recent(bob), recent(limitsUser), recent(renameToken), recent(raceToken), recent(renameRaceToken), recent(renameFirstToken), recent(sendToken)]);
+    const sendRenameToken = await createUser("sendrename", 110);
+    await Promise.all([recent(alice), recent(bob), recent(limitsUser), recent(renameToken), recent(raceToken), recent(renameRaceToken), recent(renameFirstToken), recent(sendToken), recent(sendRenameToken)]);
 
     const waitForLockWaiters = async expected => {
         for (let i = 0; i < 100; i += 1) {
@@ -334,6 +335,33 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         const retry = await api("POST", "/api/account/emails", renameFirstToken, { email: "retry-after-rename@example.test" });
         assert.equal(retry.status, 201);
         assert.equal((await db.query("SELECT username FROM account_email_unverified_addresses WHERE id = $1", [retry.body.emailAddress.id])).rows[0].username, "renamedfirst");
+    });
+
+    await t.test("send-code with a stale username after a concurrent rename is safely retryable", async () => {
+        const holder = await db.connect();
+        let sendRequest;
+        let renameRequest;
+        const email = "send-rename-race@example.test";
+        const emailsBeforeRace = fakeEmails.length;
+        try {
+            await holder.query("BEGIN");
+            await holder.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["account-email-user:sendrename"]);
+            renameRequest = api("PUT", "/api/account/profile", sendRenameToken, { username: "sendrenamed" });
+            await waitForLockWaiters(1);
+            sendRequest = api("POST", "/api/account/emails/send-code", sendRenameToken, { email });
+            await waitForLockWaiters(2);
+            await holder.query("COMMIT");
+        } finally {
+            await holder.query("ROLLBACK").catch(() => {});
+            holder.release();
+        }
+        const [sent, renamed] = await Promise.all([sendRequest, renameRequest]);
+        assert.equal(renamed.status, 200);
+        assert.equal(sent.status, 409);
+        assert.equal(sent.body.message, "Your account or session changed. Please try again.");
+        assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_pending_otps WHERE username IN ('sendrename', 'sendrenamed')")).rows[0].n, 0);
+        assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_send_events WHERE username IN ('sendrename', 'sendrenamed')")).rows[0].n, 0);
+        assert.equal(fakeEmails.length, emailsBeforeRace);
     });
 
     await t.test("username change preserves both email lists and invalidates username-bound OTP", async () => {
