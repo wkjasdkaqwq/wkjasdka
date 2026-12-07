@@ -692,7 +692,9 @@
     .email-address-details-inner { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
     .email-address-card.is-expanded .email-address-details-inner { padding: 12px 20px 12px 10px; transform: translateY(0); }
     .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .email-verification-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
     .email-verification-label, .email-address-date-label { color: var(--text); font-size: .88rem; line-height: 1.4; }
+    .email-verification-note { color: var(--muted); font-size: .78rem; line-height: 1.35; }
     .email-address-date-label { color: var(--muted); }
     .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .88rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
     .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--line); cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
@@ -997,7 +999,10 @@
           <div class="email-address-details" id="emailAddressDetails" aria-hidden="true" inert>
             <div class="email-address-details-inner">
               <div class="email-verification-setting">
-                <span class="email-verification-label" id="emailVerificationLabel">Use for account verification</span>
+                <div class="email-verification-copy">
+                  <span class="email-verification-label" id="emailVerificationLabel">Use for account verification</span>
+                  <span class="email-verification-note">Receive security notifications</span>
+                </div>
                 <button class="email-verification-switch" id="emailVerificationSwitch" type="button" role="switch" aria-label="Use for account verification" aria-checked="true"></button>
               </div>
               <div class="email-address-date-row">
