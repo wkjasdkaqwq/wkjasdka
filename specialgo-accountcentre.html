@@ -716,8 +716,15 @@
     .email-modal-form { display: grid; gap: 14px; padding: 16px 1.35rem 20px; }
     .email-modal-field { display: grid; gap: 8px; min-width: 0; }
     .email-modal-label { font-size: .9rem; font-weight: 700; }
-    .email-input-capsule { display: flex; align-items: center; min-width: 0; min-height: 50px; padding: 0 16px; border: 2px solid #FFB380; border-radius: 999px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
-    .email-input-capsule:focus-within { border-color: #ff9966; box-shadow: 0 0 0 3px rgba(255,128,0,.18), 0 4px 12px rgba(255,218,185,.38); }
+    .email-input-capsule { display: flex; align-items: center; min-width: 0; min-height: 50px; padding: 0 16px; border: 2px solid #FFB380; border-radius: 999px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-color .3s ease, box-shadow .3s ease, background-color .3s ease, color .3s ease; }
+    .email-input-capsule:focus-within { border-color: #ff9966; background: #FFE4C4; color: #c86412; box-shadow: 0 0 0 3px rgba(255,128,0,.18), 0 4px 12px rgba(255,218,185,.38); }
+    @media (hover: hover) and (pointer: fine) {
+      .email-input-capsule:hover { transform: translateY(-2px) scale(1.015); border-color: #FF9966; background: #FFE4C4; color: #c86412; box-shadow: 0 8px 20px rgba(255,218,185,.65); }
+      .email-input-capsule:active { transform: translateY(1px) scale(.98); border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 3px 9px rgba(255,218,185,.45); transition-duration: .1s; }
+    }
+    @media (hover: none), (pointer: coarse) {
+      .email-input-capsule:active { transform: translateY(2px) scale(.98); border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .1s; }
+    }
     .email-input-capsule input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: .96rem; }
     .email-input-capsule input::placeholder { color: #8a6a55; opacity: 1; }
     .email-input-capsule input:read-only { opacity: .76; }
@@ -749,6 +756,14 @@
     html.dark-mode .email-modal-close { background: #1a2a3a; }
     html.dark-mode .email-input-capsule { border-color: #9A623D; background: #30251E; color: #F2B27F; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
     html.dark-mode .email-input-capsule input::placeholder { color: #c3a18a; }
+    html.dark-mode .email-input-capsule:focus-within { border-color: #d18a58; background: #3d2d23; color: #ffc08a; box-shadow: 0 0 0 3px rgba(242,178,127,.18), 0 4px 12px rgba(0,0,0,.24); }
+    @media (hover: hover) and (pointer: fine) {
+      html.dark-mode .email-input-capsule:hover { border-color: #d18a58; background: #4a382b; color: #ffc08a; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+      html.dark-mode .email-input-capsule:active { border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 3px 9px rgba(255,218,185,.4); }
+    }
+    @media (hover: none), (pointer: coarse) {
+      html.dark-mode .email-input-capsule:active { border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.45); }
+    }
     html.dark-mode .email-modal-helper, html.dark-mode .email-modal-status { color: #a8b3bc; }
     html.dark-mode .email-modal-status.is-error { color: #ff9384; }
     html.dark-mode .email-modal-status.is-success { color: #76d3a4; }
@@ -1280,7 +1295,7 @@
   <div class="email-modal" id="emailAddModal" aria-hidden="true">
     <section class="email-dialog" role="dialog" aria-modal="true" aria-labelledby="emailAddModalTitle" aria-describedby="emailAddModalHelper">
       <header class="email-modal-header">
-        <h2 id="emailAddModalTitle">添加电子邮箱</h2>
+        <h2 id="emailAddModalTitle">Add an email address</h2>
         <button class="email-modal-close" id="emailAddModalClose" type="button" aria-label="Close dialog">&times;</button>
       </header>
       <form class="email-modal-form" id="emailAddForm" novalidate>
@@ -1775,7 +1790,6 @@
 
       emailAddButton.addEventListener('click', openEmailModal);
       emailAddCloseButton.addEventListener('click', () => closeEmailModal());
-      emailAddModal.addEventListener('click', event => { if (event.target === emailAddModal) closeEmailModal(); });
       emailAddModal.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
           event.preventDefault();
