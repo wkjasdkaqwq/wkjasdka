@@ -520,6 +520,14 @@ async function initializeDatabase() {
         ON account_phone_pending_otps (expires_at)
     `);
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_phone_send_reservations (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            challenge_id TEXT NOT NULL UNIQUE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS account_phone_send_events (
             id BIGSERIAL PRIMARY KEY,
             username TEXT NOT NULL,
@@ -1106,18 +1114,38 @@ app.post("/api/logout", requireSession, async (req, res) => {
     return res.status(200).json({ success: true });
 });
 
+// Call while holding phone-account:<username>. A request can have passed
+// requireSession before a rename or revocation. Keep the session locked until
+// commit so revocation cannot complete ahead of a previously authorized write.
+async function isAccountSessionCurrent(client, session) {
+    const result = await client.query(
+        `SELECT 1 FROM login_sessions
+         WHERE token_hash = $1 AND username = $2 FOR KEY SHARE`,
+        [session.token_hash, session.username]
+    );
+    if (result.rowCount !== 1) return false;
+    // Check after acquiring the row lock: NOW() is frozen at transaction start.
+    const active = await client.query(
+        "SELECT 1 FROM login_sessions WHERE token_hash = $1 AND expires_at > clock_timestamp()",
+        [session.token_hash]
+    );
+    return active.rowCount === 1;
+}
+
 app.get("/api/account/phone-number", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
             `SELECT verified.phone_number, verified.verified_at, pending.phone_number AS pending_phone_number,
                     pending.expires_at AS pending_expires_at, pending.created_at AS pending_created_at
-             FROM (SELECT $1::text AS username) requested_account
-             LEFT JOIN account_phone_numbers verified ON verified.username = requested_account.username
+             FROM login_sessions session
+             LEFT JOIN account_phone_numbers verified ON verified.username = session.username
              LEFT JOIN account_phone_pending_otps pending
-               ON pending.username = requested_account.username AND pending.session_token_hash = $2
-                  AND pending.expires_at > NOW() AND pending.attempts < 5`,
-            [req.loginSession.username, req.loginSession.token_hash]
+               ON pending.username = session.username AND pending.session_token_hash = session.token_hash
+                  AND pending.expires_at > NOW() AND pending.attempts < 5
+             WHERE session.token_hash = $1 AND session.expires_at > NOW()`,
+            [req.loginSession.token_hash]
         );
+        if (result.rowCount !== 1) return res.status(401).json({ success: false, message: "Unauthenticated" });
         const row = result.rows[0];
         const resendAt = row.pending_created_at ? new Date(new Date(row.pending_created_at).getTime() + 60_000) : null;
         return res.status(200).json({
@@ -1141,13 +1169,16 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
     if (!apiKey) return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
     let code;
     let codeHash;
+    let challengeId;
     try {
         code = generateAlphaNumericCode();
         codeHash = hmacRegistrationValue(`phone-verification-code:${req.loginSession.username}:${phone}:${code}`);
+        challengeId = createPhoneChallengeId();
     } catch (_error) {
         return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
     }
     let client;
+    let reservationCreated = false;
     let stage = "rate_limit_database";
     let providerStatus = null;
     let providerRejection = null;
@@ -1157,6 +1188,10 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`, `phone-target:${phoneHash}`, `phone-ip:${ipHash}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
+        }
         const already = await client.query("SELECT 1 FROM account_phone_numbers WHERE phone_number = $1 AND username <> $2 LIMIT 1", [phone, req.loginSession.username]);
         if (already.rowCount) {
             await client.query("ROLLBACK");
@@ -1178,11 +1213,18 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
             return res.status(429).json({ success: false, message: "Please wait before requesting another verification code." });
         }
         await client.query("INSERT INTO account_phone_send_events (username, phone_hash, ip_hash) VALUES ($1, $2, $3)", [req.loginSession.username, phoneHash, ipHash]);
+        await client.query(
+            `INSERT INTO account_phone_send_reservations (username, session_token_hash, challenge_id)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (username) DO UPDATE SET session_token_hash = EXCLUDED.session_token_hash,
+               challenge_id = EXCLUDED.challenge_id, created_at = NOW()`,
+            [req.loginSession.username, req.loginSession.token_hash, challengeId]
+        );
         await client.query("COMMIT");
+        reservationCreated = true;
         client.release();
         client = null;
         stage = "provider_request";
-        const challengeId = createPhoneChallengeId();
         const message = `SpecialGo verification code: ${code}. It expires in 5 minutes. Do not share it.`;
         const body = new URLSearchParams({ phone, message, key: apiKey });
         const controller = new AbortController();
@@ -1200,7 +1242,22 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         } finally { clearTimeout(timeout); }
         stage = "pending_database";
         const expiresAt = new Date(Date.now() + 5 * 60_000);
-        await pool.query(
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        const sessionCurrent = await isAccountSessionCurrent(client, req.loginSession);
+        const reservation = await client.query(
+            `DELETE FROM account_phone_send_reservations
+             WHERE username = $1 AND session_token_hash = $2 AND challenge_id = $3
+             RETURNING challenge_id`,
+            [req.loginSession.username, req.loginSession.token_hash, challengeId]
+        );
+        if (!sessionCurrent || reservation.rowCount !== 1) {
+            await client.query("COMMIT");
+            reservationCreated = false;
+            return res.status(409).json({ success: false, message: "This verification request was cancelled or your account changed. Request a new code." });
+        }
+        await client.query(
             `INSERT INTO account_phone_pending_otps (username, phone_number, session_token_hash, userid, code_hash, expires_at, attempts)
              VALUES ($1, $2, $3, $4, $5, $6, 0)
              ON CONFLICT (username) DO UPDATE SET phone_number = EXCLUDED.phone_number,
@@ -1208,9 +1265,16 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
                expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()`,
             [req.loginSession.username, phone, req.loginSession.token_hash, challengeId, codeHash, expiresAt]
         );
+        await client.query("COMMIT");
+        reservationCreated = false;
         return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(phone), expiresAt, expiresInSeconds: 300, retryAfterSeconds: 60, resendAfterSeconds: 60 });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
+        if (reservationCreated) {
+            // Only remove this send's reservation: a newer request may have replaced it.
+            const connection = client || pool;
+            await connection.query("DELETE FROM account_phone_send_reservations WHERE challenge_id = $1", [challengeId]).catch(() => {});
+        }
         const reason = stage === "provider_response"
             ? (providerRejection || (error?.name === "AbortError" ? "timeout" : "invalid_response"))
             : stage === "provider_request" ? (error?.name === "AbortError" ? "timeout" : "network_or_request") : "database_or_internal";
@@ -1230,6 +1294,10 @@ app.post("/api/account/phone-number/verify-code", requireSession, requireRecentS
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
+        }
         const pending = await client.query(
             `SELECT phone_number, code_hash, attempts FROM account_phone_pending_otps
              WHERE username = $1 AND session_token_hash = $2 AND expires_at > NOW() AND attempts < 5 FOR UPDATE`,
@@ -1254,6 +1322,7 @@ app.post("/api/account/phone-number/verify-code", requireSession, requireRecentS
             [req.loginSession.username, record.phone_number]
         );
         await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [req.loginSession.username]);
+        await client.query("DELETE FROM account_phone_send_reservations WHERE username = $1", [req.loginSession.username]);
         await client.query("COMMIT");
         return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(saved.rows[0].phone_number), verifiedAt: saved.rows[0].verified_at });
     } catch (error) {
@@ -1269,8 +1338,16 @@ app.delete("/api/account/phone-number/pending", requireSession, requireRecentSec
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
+        }
         await client.query(
             "DELETE FROM account_phone_pending_otps WHERE username = $1 AND session_token_hash = $2",
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        await client.query(
+            "DELETE FROM account_phone_send_reservations WHERE username = $1 AND session_token_hash = $2",
             [req.loginSession.username, req.loginSession.token_hash]
         );
         await client.query("COMMIT");
@@ -1287,8 +1364,13 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
+        }
         await client.query("DELETE FROM account_phone_numbers WHERE username = $1", [req.loginSession.username]);
         await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [req.loginSession.username]);
+        await client.query("DELETE FROM account_phone_send_reservations WHERE username = $1", [req.loginSession.username]);
         await client.query("COMMIT");
         return res.status(200).json({ success: true });
     } catch (_error) {
@@ -2423,7 +2505,10 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             `account-profile:${currentUsername.toLowerCase()}`,
             `account-username:${requestedUsername.toLowerCase()}`,
             `account-email-user:${currentUsername.toLowerCase()}`,
-            `account-email-user:${requestedUsername.toLowerCase()}`
+            `account-email-user:${requestedUsername.toLowerCase()}`,
+            // Phone endpoints use the exact stored username as their lock key.
+            `phone-account:${currentUsername}`,
+            `phone-account:${requestedUsername}`
         ]);
         const current = await client.query(
             `SELECT users.password_salt, users.password_hash, profile.nickname
@@ -2433,6 +2518,11 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
              FOR UPDATE OF users, profile`,
             [currentUsername]
         );
+        // Match password changes' user-then-session lock order before any write.
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
+        }
         if (current.rowCount !== 1) {
             await client.query("ROLLBACK");
             return res.status(404).json({ success: false, message: "Account profile not found." });
@@ -2454,6 +2544,11 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_phone_numbers SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_phone_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            // Phone OTP hashes include the old username, so invalidate rather than migrate them.
+            await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [currentUsername]);
+            await client.query("DELETE FROM account_phone_send_reservations WHERE username = $1", [currentUsername]);
             await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
             updatedUsername = requestedUsername;
         }
