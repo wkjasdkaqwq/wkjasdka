@@ -703,6 +703,25 @@ async function initializeDatabase() {
         ON account_email_addresses (username, created_at DESC)
     `);
 
+    // Unverified addresses are deliberately separate from globally unique,
+    // trusted account addresses. They must not reserve an address for login.
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_unverified_addresses (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS account_email_unverified_addresses_user_email_ci_idx
+        ON account_email_unverified_addresses (username, LOWER(email))
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_email_unverified_addresses_user_created_idx
+        ON account_email_unverified_addresses (username, created_at DESC)
+    `);
+
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_email_pending_otps (
             username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
@@ -1281,9 +1300,14 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
 app.get("/api/account/emails", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date
-             FROM account_email_addresses
-             WHERE username = $1
+            `SELECT email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date, verified
+             FROM (
+                 SELECT email_id, email, created_at, TRUE AS verified
+                 FROM account_email_addresses WHERE username = $1
+                 UNION ALL
+                 SELECT id AS email_id, email, created_at, FALSE AS verified
+                 FROM account_email_unverified_addresses WHERE username = $1
+             ) AS addresses
              ORDER BY created_at, email_id`,
             [req.loginSession.username]
         );
@@ -1292,13 +1316,84 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
             emailAddresses: result.rows.map(row => ({
                 id: row.email_id,
                 email: row.email,
-                addedDate: row.added_date
+                addedDate: row.added_date,
+                verified: row.verified
             }))
         });
     } catch (error) {
         console.error("Account email addresses request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your email addresses right now." });
     }
+});
+
+app.post("/api/account/emails", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const email = normalizeRegistrationEmail(req.body?.email);
+    if (!email) return res.status(400).json({ success: false, message: "Enter a valid email address." });
+
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        // This lock is also held by the verification and username-change flows.
+        await acquireRegistrationLocks(client, [`account-email-user:${username.toLowerCase()}`]);
+        // A rename may have completed after requireSession read this username.
+        const currentSession = await client.query(
+            `SELECT 1 FROM login_sessions
+             WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()`,
+            [req.loginSession.token_hash, username]
+        );
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const existing = await client.query(
+            `SELECT 1 FROM account_profiles WHERE username = $1 AND LOWER(email) = LOWER($2)
+             UNION ALL
+             SELECT 1 FROM account_email_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)
+             UNION ALL
+             SELECT 1 FROM account_email_unverified_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)
+             LIMIT 1`,
+            [username, email]
+        );
+        if (existing.rowCount > 0) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This email address is already added to your account." });
+        }
+
+        const count = await client.query(
+            `SELECT COUNT(*)::int AS count FROM account_email_unverified_addresses WHERE username = $1`,
+            [username]
+        );
+        if (count.rows[0].count >= 50) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "You can add at most 50 unverified email addresses." });
+        }
+
+        const added = await client.query(
+            `INSERT INTO account_email_unverified_addresses (username, email)
+             VALUES ($1, $2)
+             RETURNING id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date`,
+            [username, email]
+        );
+        await client.query("COMMIT");
+        return res.status(201).json({
+            success: true,
+            emailAddress: {
+                id: added.rows[0].id,
+                email: added.rows[0].email,
+                addedDate: added.rows[0].added_date,
+                verified: false
+            }
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (error.code === "23505") {
+            return res.status(409).json({ success: false, message: "This email address is already added to your account." });
+        }
+        console.error("Account email add failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to add this email address right now." });
+    } finally { if (client) client.release(); }
 });
 
 app.post("/api/account/emails/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
@@ -1487,8 +1582,14 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
         }
 
         const added = await client.query(
-            `INSERT INTO account_email_addresses (username, email)
-             VALUES ($1, $2)
+            `WITH unverified AS (
+                 DELETE FROM account_email_unverified_addresses
+                 WHERE username = $1 AND LOWER(email) = LOWER($2)
+                 RETURNING id, created_at
+             )
+             INSERT INTO account_email_addresses (email_id, username, email, created_at)
+             SELECT COALESCE((SELECT id FROM unverified), gen_random_uuid()), $1, $2,
+                    COALESCE((SELECT created_at FROM unverified), NOW())
              RETURNING email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date`,
             [username, email]
         );
@@ -1499,7 +1600,8 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
             emailAddress: {
                 id: added.rows[0].email_id,
                 email: added.rows[0].email,
-                addedDate: added.rows[0].added_date
+                addedDate: added.rows[0].added_date,
+                verified: true
             }
         });
     } catch (error) {
@@ -2319,7 +2421,9 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [
             `account-profile:${currentUsername.toLowerCase()}`,
-            `account-username:${requestedUsername.toLowerCase()}`
+            `account-username:${requestedUsername.toLowerCase()}`,
+            `account-email-user:${currentUsername.toLowerCase()}`,
+            `account-email-user:${requestedUsername.toLowerCase()}`
         ]);
         const current = await client.query(
             `SELECT users.password_salt, users.password_hash, profile.nickname
@@ -2347,6 +2451,9 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_webauthn_users SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_email_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("DELETE FROM login_users WHERE username = $1", [currentUsername]);
             updatedUsername = requestedUsername;
         }

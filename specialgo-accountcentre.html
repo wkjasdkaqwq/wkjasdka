@@ -684,13 +684,16 @@
     .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 12px 20px 12px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
     .email-address-toggle:hover { border-color: var(--accent); }
     .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 999px; }
-    .email-address-value { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .email-address-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+    .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .email-address-unverified { color: #b45e0c; font-size: .78rem; font-weight: 650; line-height: 1.3; }
+    html.dark-mode .email-address-unverified { color: #ffc082; }
     .email-address-chevron { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; transition: transform .28s ease; }
     html:not(.dark-mode) .email-address-chevron { filter: brightness(0) saturate(100%); }
     html.dark-mode .email-address-chevron { filter: brightness(0) invert(1); }
     .email-address-card.is-expanded .email-address-chevron { transform: rotate(180deg); }
     .email-address-details { max-height: 0; margin-top: 0; overflow: hidden; opacity: 0; border-top: 1px solid transparent; transform: translateY(-6px); transition: max-height .34s cubic-bezier(.22, 1, .36, 1), margin-top .28s ease, opacity .2s ease, border-color .2s ease, transform .28s ease; }
-    .email-address-card.is-expanded .email-address-details { max-height: 220px; margin-top: 10px; opacity: 1; border-top-color: var(--line); transform: translateY(0); }
+    .email-address-card.is-expanded .email-address-details { max-height: 320px; margin-top: 10px; opacity: 1; border-top-color: var(--line); transform: translateY(0); }
     .email-address-details-inner { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
     .email-address-card.is-expanded .email-address-details-inner { padding: 12px 20px 12px 10px; transform: translateY(0); }
     .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -704,8 +707,14 @@
     .email-verification-switch[aria-checked="true"]::after { transform: translateX(20px); }
     .email-verification-switch.is-dragging::after { transform: translateX(var(--switch-drag-offset, 0px)); transition: none; }
     .email-verification-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .email-verification-switch:disabled { opacity: .5; cursor: not-allowed; }
+    .email-verify-button { align-self: flex-end; }
     .email-address-card + .email-address-card { margin-top: 12px; }
+    .email-group-divider { margin: 20px 0 0; border: 0; border-top: 1px solid var(--line); }
+    .email-group-divider + .email-address-card { margin-top: 20px; }
     .email-address-list:empty { display: none; }
+    .email-list-error { margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+    .email-list-retry { padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; text-decoration: underline; cursor: pointer; }
     .email-modal { position: fixed; inset: 0; z-index: 9600; display: grid; place-items: center; padding: 1rem; background: rgba(5,12,20,.68); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
     .email-modal.open { opacity: 1; visibility: visible; pointer-events: auto; }
     .email-dialog { display: flex; flex-direction: column; width: min(440px, 100%); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid #dfe4e8; border-radius: 18px; background: #fff; color: #263238; box-shadow: 0 24px 80px rgba(0,0,0,.32); transform: translateY(-18px) scale(.985); transition: transform .2s ease; }
@@ -1068,11 +1077,12 @@
         <p class="security-placeholder-description email-main-description">Manage the email address associated with your account.</p>
         <p class="security-placeholder-description email-security-note">If you have trouble signing in, or if we detect suspicious activity, SpecialGo will contact you at your email address.</p>
         <div class="email-add-actions">
-          <button class="secondary-button email-add-button" id="emailAddButton" type="button"><img class="email-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">Add</button>
+          <button class="secondary-button email-add-button" id="emailAddButton" type="button" disabled><img class="email-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">Add</button>
         </div>
         <hr class="email-add-divider" aria-hidden="true">
         <p class="email-recovery-change-note">If you change your email address, SpecialGo will continue sending sign-in verification codes and security information to your previous address for one month after the change.</p>
         <h2 class="email-section-title">Your email address</h2>
+        <p class="email-list-error" id="emailListError" role="status" hidden>Unable to load all email addresses. <button class="email-list-retry" id="emailListRetry" type="button">Try again</button></p>
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
@@ -1305,7 +1315,7 @@
           <div class="email-input-capsule">
             <input id="emailAddInput" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="Enter your email address" aria-describedby="emailAddModalHelper">
           </div>
-          <p class="email-modal-helper" id="emailAddModalHelper">A verification code will be sent to this email address.</p>
+          <p class="email-modal-helper" id="emailAddModalHelper">This email address will be added as unverified.</p>
         </div>
         <div class="email-modal-field email-modal-code-section" id="emailAddCodeSection" hidden>
           <label class="email-modal-label" for="emailAddCodeInput">Verification code</label>
@@ -1316,7 +1326,7 @@
         </div>
         <p class="email-modal-status" id="emailAddStatus" role="status" aria-live="polite"></p>
         <div class="email-modal-actions">
-          <button class="email-modal-primary" id="emailAddSubmitButton" type="submit">Send code</button>
+          <button class="email-modal-primary" id="emailAddSubmitButton" type="submit">Confirm</button>
         </div>
       </form>
     </section>
@@ -1417,9 +1427,13 @@
       const phoneNumberContent = document.getElementById('phoneNumberContent');
       const emailContent = document.getElementById('emailContent');
       const emailAddressList = document.getElementById('emailAddressList');
+      const emailListError = document.getElementById('emailListError');
+      const emailListRetry = document.getElementById('emailListRetry');
       const emailAddButton = document.getElementById('emailAddButton');
       const emailAddModal = document.getElementById('emailAddModal');
       const emailAddDialog = emailAddModal.querySelector('.email-dialog');
+      const emailAddModalTitle = document.getElementById('emailAddModalTitle');
+      const emailAddModalHelper = document.getElementById('emailAddModalHelper');
       const emailAddForm = document.getElementById('emailAddForm');
       const emailAddInput = document.getElementById('emailAddInput');
       const emailAddCodeSection = document.getElementById('emailAddCodeSection');
@@ -1438,8 +1452,12 @@
       let emailModalScrollY = 0;
       let emailModalCodeSent = false;
       let emailModalBusy = false;
+      let emailModalMode = 'add';
       let emailModalEmail = '';
       let emailResendTimer = 0;
+      let emailAddressRows = [];
+      let emailProfileAddress = '';
+      let emailProfileDate = '';
       const emailCapsulePresses = new Map();
 
       emailAddDialog.querySelectorAll('.email-input-capsule').forEach(capsule => {
@@ -1532,25 +1550,35 @@
         });
       }
 
-      function createEmailAddressCard(email, addedDate, index) {
+      function createEmailAddressCard(email, addedDate, verified, index) {
         const card = document.createElement('div');
         card.className = 'email-address-card';
         card.dataset.email = email;
+        card.dataset.verified = String(verified);
         const detailsId = `emailAddressDetails-${index}`;
         const toggle = document.createElement('button');
         toggle.className = 'email-address-toggle';
         toggle.type = 'button';
         toggle.setAttribute('aria-expanded', 'false');
         toggle.setAttribute('aria-controls', detailsId);
+        const copy = document.createElement('span');
+        copy.className = 'email-address-copy';
         const value = document.createElement('span');
         value.className = 'email-address-value';
         value.textContent = email;
+        copy.append(value);
+        if (!verified) {
+          const status = document.createElement('span');
+          status.className = 'email-address-unverified';
+          status.textContent = 'Not verified';
+          copy.append(status);
+        }
         const chevron = document.createElement('img');
         chevron.className = 'email-address-chevron';
         chevron.src = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg';
         chevron.alt = '';
         chevron.setAttribute('aria-hidden', 'true');
-        toggle.append(value, chevron);
+        toggle.append(copy, chevron);
 
         const details = document.createElement('div');
         details.className = 'email-address-details';
@@ -1574,10 +1602,11 @@
           inputSwitch.type = 'button';
           inputSwitch.setAttribute('role', 'switch');
           inputSwitch.setAttribute('aria-label', ariaLabel);
-          inputSwitch.setAttribute('aria-checked', 'true');
+          inputSwitch.setAttribute('aria-checked', String(verified));
+          inputSwitch.disabled = !verified;
           row.append(label, inputSwitch);
           inner.append(row);
-          wireEmailSwitch(inputSwitch);
+          if (verified) wireEmailSwitch(inputSwitch);
         });
 
         const dateRow = document.createElement('div');
@@ -1591,6 +1620,15 @@
         if (/^\d{4}\.\d{2}\.\d{2}$/.test(addedDate)) dateValue.dateTime = addedDate.replace(/\./g, '-');
         dateRow.append(dateLabel, dateValue);
         inner.append(dateRow);
+        if (!verified) {
+          const verifyButton = document.createElement('button');
+          verifyButton.className = 'secondary-button email-verify-button';
+          verifyButton.type = 'button';
+          verifyButton.textContent = 'Verify';
+          verifyButton.setAttribute('aria-label', `Verify ${email}`);
+          verifyButton.addEventListener('click', () => openEmailModal(email, verifyButton));
+          inner.append(verifyButton);
+        }
 
         details.append(inner);
         card.append(toggle, details);
@@ -1606,21 +1644,81 @@
 
       function renderEmailAddresses(primaryEmail, primaryDate, additionalAddresses = []) {
         const rows = [];
-        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '' });
+        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '', verified: true });
         additionalAddresses.forEach((address) => {
           if (address && typeof address.email === 'string' && address.email.trim()) {
-            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '' });
+            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '', verified: address.verified === true });
           }
         });
         const seen = new Set();
-        const uniqueRows = rows.filter((row) => {
-          const key = row.email.toLocaleLowerCase();
+        emailAddressRows = rows.sort((a, b) => Number(b.verified) - Number(a.verified)).filter((row) => {
+          const key = row.email.toLowerCase();
           if (seen.has(key)) return false;
           seen.add(key);
           return true;
         });
-        emailAddressList.replaceChildren(...uniqueRows.map((row, index) => createEmailAddressCard(row.email, row.addedDate, index + 1)));
+        updateEmailAddressList();
       }
+
+      function updateEmailAddressList() {
+        const previousCards = new Map([...emailAddressList.querySelectorAll('.email-address-card')].map(card => [
+          card.dataset.email.toLowerCase(),
+          {
+            verified: card.dataset.verified === 'true',
+            expanded: card.classList.contains('is-expanded'),
+            switches: [...card.querySelectorAll('.email-verification-switch')].map(input => input.getAttribute('aria-checked'))
+          }
+        ]));
+        const rows = [...emailAddressRows].sort((a, b) => {
+          if (a.verified !== b.verified) return a.verified ? 1 : -1;
+          return a.email.toLowerCase().localeCompare(b.email.toLowerCase(), 'en');
+        });
+        const children = [];
+        rows.forEach((row, index) => {
+          if (index > 0 && !rows[index - 1].verified && row.verified) {
+            const divider = document.createElement('hr');
+            divider.className = 'email-group-divider';
+            divider.setAttribute('aria-hidden', 'true');
+            children.push(divider);
+          }
+          const card = createEmailAddressCard(row.email, row.addedDate, row.verified, index + 1);
+          const previous = previousCards.get(row.email.toLowerCase());
+          if (previous?.expanded) card.querySelector('.email-address-toggle').click();
+          if (previous && previous.verified === row.verified) {
+            card.querySelectorAll('.email-verification-switch').forEach((input, switchIndex) => {
+              if (previous.switches[switchIndex]) input.setAttribute('aria-checked', previous.switches[switchIndex]);
+            });
+          }
+          children.push(card);
+        });
+        emailAddressList.replaceChildren(...children);
+      }
+
+      function validEmailAddressList(result) {
+        return result?.success === true && Array.isArray(result.emailAddresses)
+          && result.emailAddresses.every(address => address && typeof address.email === 'string' && typeof address.verified === 'boolean');
+      }
+
+      emailListRetry.addEventListener('click', async () => {
+        emailListRetry.disabled = true;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || !validEmailAddressList(result)) throw new Error('Unable to load email addresses.');
+          renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses);
+          emailListError.hidden = true;
+          emailAddButton.disabled = false;
+        } catch (_) {
+          emailListError.hidden = false;
+        } finally {
+          emailListRetry.disabled = false;
+        }
+      });
 
       function setEmailModalStatus(message, type = '') {
         emailAddStatus.textContent = message;
@@ -1640,7 +1738,10 @@
           } else {
             emailAddSubmitButton.disabled = left > 0 || emailModalBusy;
           }
-          if (!left) window.clearInterval(emailResendTimer);
+          if (!left) {
+            window.clearInterval(emailResendTimer);
+            emailResendTimer = 0;
+          }
         };
         update();
         if (seconds > 0) emailResendTimer = window.setInterval(update, 250);
@@ -1665,9 +1766,15 @@
         emailModalBackgroundState = [];
       }
 
-      function openEmailModal() {
+      function openEmailModal(email = '', returnFocus = emailAddButton) {
         if (emailAddModal.classList.contains('open')) return;
-        emailModalReturnFocus = emailAddButton;
+        emailModalMode = email ? 'verify' : 'add';
+        emailModalReturnFocus = returnFocus;
+        emailAddModalTitle.textContent = email ? 'Verify email address' : 'Add an email address';
+        emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : 'This email address will be added as unverified.';
+        emailAddInput.value = email;
+        emailAddInput.readOnly = Boolean(email);
+        emailAddSubmitButton.textContent = email ? 'Send code' : 'Confirm';
         emailModalScrollY = window.scrollY;
         emailModalBodyStyles = ['position', 'top', 'left', 'right', 'width', 'overflow'].reduce((state, property) => {
           state[property] = document.body.style[property];
@@ -1706,6 +1813,7 @@
         emailModalBodyStyles = null;
         emailModalCodeSent = false;
         emailModalBusy = false;
+        emailModalMode = 'add';
         emailModalEmail = '';
         emailAddForm.reset();
         emailAddInput.readOnly = false;
@@ -1714,11 +1822,60 @@
         emailAddResendButton.disabled = false;
         emailAddResendButton.textContent = 'Send another code';
         emailAddSubmitButton.disabled = false;
-        emailAddSubmitButton.textContent = 'Send code';
+        emailAddSubmitButton.textContent = 'Confirm';
         setEmailModalStatus('');
-        if (restoreFocus && emailModalReturnFocus && emailModalReturnFocus.isConnected) {
-          if (emailModalReturnFocus === emailAddButton) emailAddButton.classList.add('is-email-modal-return-focus');
-          emailModalReturnFocus.focus({ preventScroll: true });
+        if (restoreFocus) {
+          const target = emailModalReturnFocus && emailModalReturnFocus.isConnected ? emailModalReturnFocus : emailAddButton;
+          if (target === emailAddButton) emailAddButton.classList.add('is-email-modal-return-focus');
+          target.focus({ preventScroll: true });
+        }
+      }
+
+      async function addUnverifiedEmail() {
+        const candidate = emailAddInput.value.trim().toLowerCase();
+        if (!emailAddInput.checkValidity() || !candidate) {
+          setEmailModalStatus('Enter a valid email address to continue.', 'error');
+          emailAddInput.focus({ preventScroll: true });
+          return;
+        }
+        emailModalBusy = true;
+        emailAddInput.readOnly = true;
+        emailAddSubmitButton.disabled = true;
+        setEmailModalStatus('Adding your email address…');
+        let added = false;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: candidate }),
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/email'));
+            return;
+          }
+          if (!response.ok) throw new Error(result.message || 'Unable to add this email address. Please try again.');
+          if (result.success !== true || !result.emailAddress || typeof result.emailAddress.email !== 'string' || result.emailAddress.email.toLowerCase() !== candidate || result.emailAddress.verified !== false) {
+            throw new Error('Unable to add this email address. Please try again.');
+          }
+          emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== candidate);
+          emailAddressRows.push({ email: result.emailAddress.email, addedDate: result.emailAddress.addedDate || '', verified: false });
+          updateEmailAddressList();
+          added = true;
+        } catch (error) {
+          setEmailModalStatus(error.message || 'Unable to add this email address. Please try again.', 'error');
+        } finally {
+          emailModalBusy = false;
+          emailAddInput.readOnly = false;
+          emailAddSubmitButton.disabled = false;
+          if (added) closeEmailModal();
         }
       }
 
@@ -1746,6 +1903,10 @@
           if (response.status === 401) {
             clearSession();
             window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/email'));
             return;
           }
           if (!response.ok) {
@@ -1782,6 +1943,7 @@
         emailAddSubmitButton.disabled = true;
         emailAddResendButton.disabled = true;
         setEmailModalStatus('Verifying your email address…');
+        let verified = false;
         try {
           const response = await fetch(`${API_BASE}/api/account/emails/verify-code`, {
             method: 'POST',
@@ -1796,13 +1958,18 @@
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok) throw new Error(result.message || 'Unable to verify this email address. Please try again.');
-          if (result.emailAddress && typeof result.emailAddress.email === 'string') {
-            const index = emailAddressList.querySelectorAll('.email-address-card').length + 1;
-            emailAddressList.append(createEmailAddressCard(result.emailAddress.email, result.emailAddress.addedDate || '', index));
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/email'));
+            return;
           }
-          setEmailModalStatus('Your email address has been verified and saved.', 'success');
-          window.setTimeout(() => closeEmailModal(), 850);
+          if (!response.ok) throw new Error(result.message || 'Unable to verify this email address. Please try again.');
+          if (result.success !== true || !result.emailAddress || typeof result.emailAddress.email !== 'string' || result.emailAddress.email.toLowerCase() !== emailModalEmail || result.emailAddress.verified !== true) throw new Error('Unable to verify this email address. Please try again.');
+          emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== result.emailAddress.email.toLowerCase());
+          emailAddressRows.push({ email: result.emailAddress.email, addedDate: result.emailAddress.addedDate || '', verified: true });
+          updateEmailAddressList();
+          emailModalReturnFocus = [...emailAddressList.querySelectorAll('.email-address-card')]
+            .find(card => card.dataset.email.toLowerCase() === result.emailAddress.email.toLowerCase())?.querySelector('.email-address-toggle') || emailAddButton;
+          verified = true;
         } catch (error) {
           setEmailModalStatus(error.message || 'Unable to verify this email address. Please try again.', 'error');
         } finally {
@@ -1810,11 +1977,12 @@
           if (emailAddModal.classList.contains('open')) {
             emailAddSubmitButton.disabled = false;
             if (emailAddResendButton.textContent === 'Send another code') emailAddResendButton.disabled = false;
+            if (verified) closeEmailModal();
           }
         }
       }
 
-      emailAddButton.addEventListener('click', openEmailModal);
+      emailAddButton.addEventListener('click', () => openEmailModal());
       emailAddButton.addEventListener('blur', () => emailAddButton.classList.remove('is-email-modal-return-focus'));
       emailAddCloseButton.addEventListener('click', () => closeEmailModal());
       emailAddModal.addEventListener('click', event => {
@@ -1841,7 +2009,8 @@
       emailAddForm.addEventListener('submit', event => {
         event.preventDefault();
         if (emailModalBusy) return;
-        if (emailModalCodeSent) verifyAndSaveEmail();
+        if (emailModalMode === 'add') addUnverifiedEmail();
+        else if (emailModalCodeSent) verifyAndSaveEmail();
         else sendEmailVerificationCode();
       });
       emailAddCodeInput.addEventListener('input', () => {
@@ -4674,6 +4843,7 @@
             throw new Error(result.message || 'We could not load your account profile. Please try again.');
           }
           let additionalEmailAddresses = [];
+          let emailListLoaded = false;
           try {
             const emailResponse = await fetch(`${API_BASE}/api/account/emails`, {
               method: 'GET',
@@ -4687,8 +4857,12 @@
               window.location.replace(getLoginUrl());
               return;
             }
-            if (emailResponse.ok && Array.isArray(emailResult.emailAddresses)) additionalEmailAddresses = emailResult.emailAddresses;
-            else if (!emailResponse.ok) console.warn('[account-centre] Could not load additional email addresses.', emailResult.message || emailResponse.status);
+            if (emailResponse.ok && validEmailAddressList(emailResult)) {
+              additionalEmailAddresses = emailResult.emailAddresses;
+              emailListLoaded = true;
+            } else {
+              console.warn('[account-centre] Could not load additional email addresses.');
+            }
           } catch (emailError) {
             console.warn('[account-centre] Could not load additional email addresses.', emailError);
           }
@@ -4696,7 +4870,11 @@
           updateProfile(result);
           const accountEmail = typeof result.email === 'string' ? result.email.trim() : '';
           const createdDate = typeof result.createdDate === 'string' && /^\d{4}\.\d{2}\.\d{2}$/.test(result.createdDate) ? result.createdDate : '';
+          emailProfileAddress = accountEmail;
+          emailProfileDate = createdDate;
           renderEmailAddresses(accountEmail, createdDate, additionalEmailAddresses);
+          emailListError.hidden = emailListLoaded;
+          emailAddButton.disabled = !emailListLoaded;
           welcomeCard.hidden = false;
           accountStatusCard.hidden = false;
           profileCard.hidden = false;
