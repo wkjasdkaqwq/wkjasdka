@@ -1851,6 +1851,7 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
             `SELECT profile.uid, profile.username, profile.email, profile.nickname, profile.first_name, profile.last_name, profile.gender,
+                    to_char(profile.created_at, 'YYYY.MM.DD') AS created_date,
                     to_char(profile.birth_date, 'YYYY-MM-DD') AS birth_date,
                     to_jsonb(profile)->>'avatar_key' AS avatar_key,
                     EXISTS (
@@ -1871,6 +1872,7 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
             uid: String(profile.uid),
             username: profile.username,
             email: profile.email,
+            createdDate: profile.created_date,
             nickname: profile.nickname,
             firstName: profile.first_name,
             lastName: profile.last_name,

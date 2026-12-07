@@ -679,8 +679,30 @@
     html.dark-mode .email-add-icon { filter: brightness(0) invert(1); }
     .email-add-divider { margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); }
     .email-section-title { margin: 8px 0 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.25; }
-    .email-address-card { margin-top: 25px; padding: 12px 20px 12px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-    .email-address-value { margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .email-address-card { margin-top: 25px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 12px 20px 12px 10px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+    .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: -4px; border-radius: 16px; }
+    .email-address-value { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 1.2rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .email-address-chevron { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; transition: transform .28s ease; }
+    html:not(.dark-mode) .email-address-chevron { filter: brightness(0) saturate(100%); }
+    html.dark-mode .email-address-chevron { filter: brightness(0) invert(1); }
+    .email-address-card.is-expanded .email-address-chevron { transform: rotate(180deg); }
+    .email-address-details { max-height: 0; overflow: hidden; opacity: 0; border-top: 1px solid transparent; transition: max-height .32s ease, opacity .2s ease, border-color .2s ease; }
+    .email-address-card.is-expanded .email-address-details { max-height: 220px; opacity: 1; border-top-color: var(--line); }
+    .email-address-details-inner { display: flex; flex-direction: column; gap: 12px; padding: 0 20px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
+    .email-address-card.is-expanded .email-address-details-inner { padding: 12px 20px 12px 10px; transform: translateY(0); }
+    .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .email-verification-label, .email-address-date-label { color: var(--text); font-size: .88rem; line-height: 1.4; }
+    .email-address-date-label { color: var(--muted); }
+    .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .88rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+    .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--line); cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
+    .email-verification-switch::after { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
+    .email-verification-switch[aria-checked="true"] { border-color: var(--accent); background: var(--accent); }
+    .email-verification-switch[aria-checked="true"]::after { transform: translateX(20px); }
+    .email-verification-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+      .email-address-chevron, .email-address-details, .email-address-details-inner, .email-verification-switch, .email-verification-switch::after { transition-duration: .01ms; }
+    }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
@@ -968,7 +990,26 @@
         <hr class="email-add-divider" aria-hidden="true">
         <h2 class="email-section-title">Your recovery email</h2>
         <div class="email-address-card" id="emailAddressCard" hidden>
-          <p class="email-address-value" id="emailAddressValue"></p>
+          <button class="email-address-toggle" id="emailAddressToggle" type="button" aria-expanded="false" aria-controls="emailAddressDetails">
+            <span class="email-address-value" id="emailAddressValue"></span>
+            <img class="email-address-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
+          </button>
+          <div class="email-address-details" id="emailAddressDetails" aria-hidden="true" inert>
+            <div class="email-address-details-inner">
+              <div class="email-verification-setting">
+                <span class="email-verification-label" id="emailVerificationLabel">Use for account verification</span>
+                <button class="email-verification-switch" id="emailVerificationSwitch" type="button" role="switch" aria-label="Use for account verification" aria-checked="true"></button>
+              </div>
+              <div class="email-address-date-row">
+                <span class="email-address-date-label">Added date</span>
+                <time class="email-address-date-value" id="emailAddedDate"></time>
+              </div>
+              <div class="email-address-date-row">
+                <span class="email-address-date-label">Last used time</span>
+                <span class="email-address-date-value" id="emailLastUsedDate">Not recorded</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
@@ -1285,10 +1326,25 @@
       const phoneNumberContent = document.getElementById('phoneNumberContent');
       const emailContent = document.getElementById('emailContent');
       const emailAddressCard = document.getElementById('emailAddressCard');
+      const emailAddressToggle = document.getElementById('emailAddressToggle');
       const emailAddressValue = document.getElementById('emailAddressValue');
+      const emailAddressDetails = document.getElementById('emailAddressDetails');
+      const emailVerificationSwitch = document.getElementById('emailVerificationSwitch');
+      const emailAddedDate = document.getElementById('emailAddedDate');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
+      emailAddressToggle.addEventListener('click', () => {
+        const expanded = emailAddressToggle.getAttribute('aria-expanded') !== 'true';
+        emailAddressToggle.setAttribute('aria-expanded', String(expanded));
+        emailAddressCard.classList.toggle('is-expanded', expanded);
+        emailAddressDetails.setAttribute('aria-hidden', String(!expanded));
+        emailAddressDetails.inert = !expanded;
+      });
+      emailVerificationSwitch.addEventListener('click', () => {
+        const enabled = emailVerificationSwitch.getAttribute('aria-checked') !== 'true';
+        emailVerificationSwitch.setAttribute('aria-checked', String(enabled));
+      });
       const phoneNumberOptionStatus = document.getElementById('phoneNumberOptionStatus');
       const phoneNumberPageStatus = document.getElementById('phoneNumberPageStatus');
       const phoneNumberCurrentSection = document.getElementById('phoneNumberCurrentSection');
@@ -4116,6 +4172,9 @@
           updateProfile(result);
           const accountEmail = typeof result.email === 'string' ? result.email.trim() : '';
           emailAddressValue.textContent = accountEmail || 'No email address is linked to this account.';
+          const createdDate = typeof result.createdDate === 'string' && /^\d{4}\.\d{2}\.\d{2}$/.test(result.createdDate) ? result.createdDate : '';
+          emailAddedDate.textContent = createdDate || '—';
+          if (createdDate) emailAddedDate.dateTime = createdDate.replace(/\./g, '-');
           emailAddressCard.hidden = false;
           welcomeCard.hidden = false;
           accountStatusCard.hidden = false;
