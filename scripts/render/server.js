@@ -687,6 +687,51 @@ async function initializeDatabase() {
     `);
 
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_addresses (
+            email_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS account_email_addresses_email_case_insensitive_idx
+        ON account_email_addresses (LOWER(email))
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_email_addresses_user_created_idx
+        ON account_email_addresses (username, created_at DESC)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_pending_otps (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL,
+            attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_email_pending_otps_expires_idx
+        ON account_email_pending_otps (expires_at)
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_send_events (
+            id BIGSERIAL PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            email_hash TEXT NOT NULL,
+            ip_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_email_send_user_idx ON account_email_send_events (username, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_email_send_email_idx ON account_email_send_events (email_hash, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_email_send_ip_idx ON account_email_send_events (ip_hash, created_at DESC)`);
+
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS registration_email_challenges (
             email TEXT PRIMARY KEY,
             code_hash TEXT NOT NULL,
@@ -1230,6 +1275,238 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
     } catch (_error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
         return res.status(503).json({ success: false, message: "Unable to remove the phone number right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.get("/api/account/emails", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date
+             FROM account_email_addresses
+             WHERE username = $1
+             ORDER BY created_at, email_id`,
+            [req.loginSession.username]
+        );
+        return res.status(200).json({
+            success: true,
+            emailAddresses: result.rows.map(row => ({
+                id: row.email_id,
+                email: row.email,
+                addedDate: row.added_date
+            }))
+        });
+    } catch (error) {
+        console.error("Account email addresses request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your email addresses right now." });
+    }
+});
+
+app.post("/api/account/emails/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const email = normalizeRegistrationEmail(req.body?.email);
+    if (!email) return res.status(400).json({ success: false, message: "Enter a valid email address." });
+
+    const apiKey = (process.env.RESEND_API_KEY || "").trim();
+    const fromEmail = (process.env.RESEND_FROM_EMAIL || "").trim();
+    if (!apiKey || !fromEmail) {
+        return res.status(503).json({ success: false, message: "Email verification is not configured yet." });
+    }
+
+    const username = req.loginSession.username;
+    let code;
+    let codeHash;
+    let emailHash;
+    let ipHash;
+    try {
+        code = generateAlphaNumericCode();
+        codeHash = hmacRegistrationValue(`account-email-verification:${username}:${email}:${code}`);
+        emailHash = hmacRegistrationValue(`account-email-target:${email}`);
+        ipHash = hmacRegistrationValue(`account-email-ip:${getClientIp(req)}`);
+    } catch (_error) {
+        return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [
+            `account-email-user:${username.toLowerCase()}`,
+            `account-email-target:${emailHash}`,
+            `account-email-ip:${ipHash}`,
+            `registration-email:${email}`
+        ]);
+
+        const existing = await client.query(
+            `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM account_email_addresses WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
+             LIMIT 1`,
+            [email]
+        );
+        if (existing.rowCount > 0) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This email address is already linked to an account." });
+        }
+
+        const limits = await client.query(
+            `SELECT
+               COUNT(*) FILTER (WHERE username = $1 AND created_at > NOW() - INTERVAL '1 hour') AS account_hour,
+               MAX(created_at) FILTER (WHERE username = $1) AS account_last,
+               COUNT(*) FILTER (WHERE email_hash = $2 AND created_at > NOW() - INTERVAL '1 hour') AS email_hour,
+               MAX(created_at) FILTER (WHERE email_hash = $2) AS email_last,
+               COUNT(*) FILTER (WHERE ip_hash = $3 AND created_at > NOW() - INTERVAL '1 hour') AS ip_hour
+             FROM account_email_send_events`,
+            [username, emailHash, ipHash]
+        );
+        const limit = limits.rows[0];
+        const coolingDown = [limit.account_last, limit.email_last].some(value => value && Date.now() - new Date(value).getTime() < 60_000);
+        if (coolingDown || Number(limit.account_hour) >= 5 || Number(limit.email_hour) >= 5 || Number(limit.ip_hour) >= 20) {
+            await client.query("ROLLBACK");
+            return res.status(429).json({ success: false, message: "Please wait before requesting another verification code.", retryAfterSeconds: 60 });
+        }
+
+        await client.query("DELETE FROM account_email_send_events WHERE created_at < NOW() - INTERVAL '2 days'");
+        await client.query(
+            `INSERT INTO account_email_send_events (username, email_hash, ip_hash)
+             VALUES ($1, $2, $3)`,
+            [username, emailHash, ipHash]
+        );
+        await client.query(
+            `INSERT INTO account_email_pending_otps (username, email, session_token_hash, code_hash, attempts, created_at, expires_at)
+             VALUES ($1, $2, $3, $4, 0, NOW(), NOW() + ($5::double precision * INTERVAL '1 millisecond'))
+             ON CONFLICT (username) DO UPDATE SET
+                email = EXCLUDED.email,
+                session_token_hash = EXCLUDED.session_token_hash,
+                code_hash = EXCLUDED.code_hash,
+                attempts = 0,
+                created_at = NOW(),
+                expires_at = EXCLUDED.expires_at`,
+            [username, email, req.loginSession.token_hash, codeHash, REGISTRATION_CODE_TTL_MS]
+        );
+        await client.query("COMMIT");
+        client.release();
+        client = null;
+
+        const { Resend } = await import("resend");
+        const resend = new Resend(apiKey);
+        const result = await resend.emails.send({
+            from: fromEmail,
+            to: [email],
+            subject: "Add an email address to your SpecialGo account",
+            text: `Your SpecialGo email verification code is ${code}. It expires in 10 minutes. Do not share this code with anyone.`,
+            html: `<p>Your SpecialGo email verification code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>This code expires in 10 minutes. Do not share it with anyone.</p>`
+        });
+        if (result?.error) {
+            await pool.query(
+                `UPDATE account_email_pending_otps
+                 SET expires_at = NOW()
+                 WHERE username = $1 AND email = $2 AND code_hash = $3`,
+                [username, email, codeHash]
+            );
+            console.error("Account email verification was rejected by Resend:", result.error.message || "Unknown error");
+            return res.status(503).json({ success: false, message: "Unable to send the verification email right now." });
+        }
+        return res.status(200).json({ success: true, expiresInSeconds: REGISTRATION_CODE_TTL_MS / 1000, retryAfterSeconds: 60 });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (codeHash) {
+            await pool.query(
+                `UPDATE account_email_pending_otps
+                 SET expires_at = NOW()
+                 WHERE username = $1 AND email = $2 AND code_hash = $3`,
+                [username, email, codeHash]
+            ).catch(() => {});
+        }
+        if (error.code === "23505") return res.status(409).json({ success: false, message: "This email address is already linked to an account." });
+        console.error("Account email verification request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable." });
+    } finally { if (client) client.release(); }
+});
+
+app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const email = normalizeRegistrationEmail(req.body?.email);
+    const code = normalizeAlphaNumericCode(req.body?.code);
+    if (!email || !code) {
+        return res.status(400).json({ success: false, message: "Enter a valid email address and 5-character verification code." });
+    }
+
+    const username = req.loginSession.username;
+    let expectedCodeHash;
+    let targetHash;
+    try {
+        expectedCodeHash = hmacRegistrationValue(`account-email-verification:${username}:${email}:${code}`);
+        targetHash = hmacRegistrationValue(`account-email-target:${email}`);
+    } catch (_error) {
+        return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable." });
+    }
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [
+            `account-email-user:${username.toLowerCase()}`,
+            `account-email-target:${targetHash}`,
+            `registration-email:${email}`
+        ]);
+        const pending = await client.query(
+            `SELECT email, code_hash, attempts
+             FROM account_email_pending_otps
+             WHERE username = $1 AND email = $2 AND session_token_hash = $3
+               AND expires_at > NOW() AND attempts < $4
+             LIMIT 1 FOR UPDATE`,
+            [username, email, req.loginSession.token_hash, REGISTRATION_CODE_ATTEMPT_LIMIT]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "The verification code is invalid or expired. Request a new code." });
+        }
+
+        if (!safeHexEqual(pending.rows[0].code_hash, expectedCodeHash)) {
+            await client.query("UPDATE account_email_pending_otps SET attempts = attempts + 1 WHERE username = $1", [username]);
+            await client.query("COMMIT");
+            return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
+        }
+
+        const existing = await client.query(
+            `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM account_email_addresses WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
+             LIMIT 1`,
+            [email]
+        );
+        if (existing.rowCount > 0) {
+            await client.query("DELETE FROM account_email_pending_otps WHERE username = $1", [username]);
+            await client.query("COMMIT");
+            return res.status(409).json({ success: false, message: "This email address is already linked to an account." });
+        }
+
+        const added = await client.query(
+            `INSERT INTO account_email_addresses (username, email)
+             VALUES ($1, $2)
+             RETURNING email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date`,
+            [username, email]
+        );
+        await client.query("DELETE FROM account_email_pending_otps WHERE username = $1", [username]);
+        await client.query("COMMIT");
+        return res.status(201).json({
+            success: true,
+            emailAddress: {
+                id: added.rows[0].email_id,
+                email: added.rows[0].email,
+                addedDate: added.rows[0].added_date
+            }
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (error.code === "23505") return res.status(409).json({ success: false, message: "This email address is already linked to an account." });
+        console.error("Account email verification check failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to verify this email address right now." });
     } finally { if (client) client.release(); }
 });
 
@@ -2192,6 +2469,8 @@ app.post("/api/register/send-code", async (req, res) => {
             const existingEmail = await client.query(
                 `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
                  UNION ALL
+                 SELECT 1 FROM account_email_addresses WHERE LOWER(email) = LOWER($1)
+                 UNION ALL
                  SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
                  LIMIT 1`,
                 [email]
@@ -2419,6 +2698,8 @@ app.post("/api/register/complete", async (req, res) => {
         await acquireRegistrationLocks(client, [`registration-email:${email}`, "registration-uid-allocation"]);
         const existingEmail = await client.query(
             `SELECT 1 FROM account_profiles WHERE LOWER(email) = LOWER($1)
+             UNION ALL
+             SELECT 1 FROM account_email_addresses WHERE LOWER(email) = LOWER($1)
              UNION ALL
              SELECT 1 FROM login_users WHERE LOWER(username) = LOWER($1)
              LIMIT 1`,
