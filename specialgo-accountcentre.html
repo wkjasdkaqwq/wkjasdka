@@ -667,6 +667,22 @@
     .passkey-platform-item.is-verification-fading { transition-duration: 300ms !important; }
     .passkey-platform-name { min-width: 0; overflow: hidden; color: var(--text); font-size: .88rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
+    .security-placeholder-content { display: grid; align-content: start; gap: 18px; width: 100%; max-width: 680px; }
+    .security-placeholder-description { max-width: 62ch; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+    .security-placeholder-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .security-placeholder-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 13px; background: var(--field); }
+    .security-placeholder-icon img { display: block; width: 20px; height: 20px; object-fit: contain; }
+    html:not(.dark-mode) .security-placeholder-icon img { filter: brightness(0) saturate(100%); }
+    html.dark-mode .security-placeholder-icon img { filter: brightness(0) invert(1); }
+    .security-placeholder-copy { display: grid; gap: 5px; min-width: 0; }
+    .security-placeholder-copy h2 { margin: 0; color: var(--text); font-size: .92rem; font-weight: 650; line-height: 1.3; }
+    .security-placeholder-copy p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .security-placeholder-status { flex: 0 0 auto; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--muted); font-size: .72rem; font-weight: 650; line-height: 1.2; white-space: nowrap; }
+    @media (max-width: 520px) {
+      .security-placeholder-card { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 16px; }
+      .security-placeholder-icon { width: 38px; height: 38px; }
+      .security-placeholder-status { grid-column: 2; justify-self: start; }
+    }
     .passkey-platform-actions { grid-column: 2; justify-self: end; display: flex; align-items: center; gap: 6px; }
     .passkey-action-button { display: inline-flex; flex: 0 0 36px; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .16s ease, background .16s ease, color .16s ease, transform .12s ease; }
     .passkey-action-button:hover { border-color: var(--accent); background: var(--focus); }
@@ -943,6 +959,38 @@
           <hr class="passkey-create-divider" aria-hidden="true">
           <p class="passkey-platform-description">Passkeys are created on the following platforms.</p>
           <ul class="passkey-platform-list" id="passkeyPlatformList" aria-label="Registered passkeys" hidden></ul>
+        </section>
+      </div>
+      <div class="security-placeholder-content" id="emailContent" hidden>
+        <p class="security-placeholder-description">Manage the email address used for account recovery and important security updates.</p>
+        <section class="security-placeholder-card" aria-label="Email address settings">
+          <span class="security-placeholder-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt=""></span>
+          <div class="security-placeholder-copy"><h2>Email address</h2><p>Email address management is not connected yet.</p></div>
+          <span class="security-placeholder-status">Not available yet</span>
+        </section>
+      </div>
+      <div class="security-placeholder-content" id="authenticatorContent" hidden>
+        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
+        <section class="security-placeholder-card" aria-label="Authenticator app settings">
+          <span class="security-placeholder-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt=""></span>
+          <div class="security-placeholder-copy"><h2>Authenticator app</h2><p>Authenticator enrollment and verification are not connected yet.</p></div>
+          <span class="security-placeholder-status">Not available yet</span>
+        </section>
+      </div>
+      <div class="security-placeholder-content" id="loginRequestContent" hidden>
+        <p class="security-placeholder-description">Review login requests and the trusted devices that can approve them.</p>
+        <section class="security-placeholder-card" aria-label="Push login request settings">
+          <span class="security-placeholder-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt=""></span>
+          <div class="security-placeholder-copy"><h2>Trusted devices</h2><p>Login-request and device-approval settings are not connected yet.</p></div>
+          <span class="security-placeholder-status">Not available yet</span>
+        </section>
+      </div>
+      <div class="security-placeholder-content" id="recoveryCodeContent" hidden>
+        <p class="security-placeholder-description">Recovery codes provide a backup way to access your account if you cannot use your usual verification method.</p>
+        <section class="security-placeholder-card" aria-label="Recovery code settings">
+          <span class="security-placeholder-icon" aria-hidden="true"><img src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt=""></span>
+          <div class="security-placeholder-copy"><h2>Recovery codes</h2><p>Recovery-code generation and management are not connected yet.</p></div>
+          <span class="security-placeholder-status">Not available yet</span>
         </section>
       </div>
     </section>
@@ -1248,6 +1296,10 @@
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passwordContent = document.getElementById('passwordContent');
       const phoneNumberContent = document.getElementById('phoneNumberContent');
+      const emailContent = document.getElementById('emailContent');
+      const authenticatorContent = document.getElementById('authenticatorContent');
+      const loginRequestContent = document.getElementById('loginRequestContent');
+      const recoveryCodeContent = document.getElementById('recoveryCodeContent');
       const phoneNumberOptionStatus = document.getElementById('phoneNumberOptionStatus');
       const phoneNumberPageStatus = document.getElementById('phoneNumberPageStatus');
       const phoneNumberCurrentSection = document.getElementById('phoneNumberCurrentSection');
@@ -2543,6 +2595,10 @@
           passwordContent.hidden = route !== '/security/password';
           phoneNumberContent.hidden = route !== '/security/phone-number';
           passkeyContent.hidden = true;
+          emailContent.hidden = route !== '/security/email';
+          authenticatorContent.hidden = route !== '/security/authenticator';
+          loginRequestContent.hidden = route !== '/security/login-request';
+          recoveryCodeContent.hidden = route !== '/security/recovery-code';
           securitySubpageTitle.textContent = title;
           accountSettings.classList.add('is-security-subpage');
           if (route === '/security/passkey') {
