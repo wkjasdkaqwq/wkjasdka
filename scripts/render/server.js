@@ -23,7 +23,14 @@ const {
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const { PasswordVerificationTickets } = require("./password-verification");
 const { RecentSecurityVerifications } = require("./recent-security-verification");
-const { normalizeE164Phone, maskPhoneNumber, createOtpUserId, getClientIp } = require("./phone-number");
+const {
+    normalizeE164Phone,
+    maskPhoneNumber,
+    createPhoneChallengeId,
+    generateAlphaNumericCode,
+    normalizeAlphaNumericCode,
+    getClientIp
+} = require("./phone-number");
 const {
     generateAuthenticationOptions,
     generateRegistrationOptions,
@@ -71,9 +78,6 @@ const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
-const REGISTRATION_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const REGISTRATION_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-const REGISTRATION_CODE_DIGITS = "23456789";
 
 function getRegistrationHmacSecret() {
     const secret = process.env.EMAIL_OTP_HMAC_SECRET;
@@ -95,21 +99,6 @@ function safeHexEqual(left, right) {
         return false;
     }
     return crypto.timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
-}
-
-function generateRegistrationCode() {
-    const characters = [
-        REGISTRATION_CODE_LETTERS[crypto.randomInt(REGISTRATION_CODE_LETTERS.length)],
-        REGISTRATION_CODE_DIGITS[crypto.randomInt(REGISTRATION_CODE_DIGITS.length)]
-    ];
-    while (characters.length < 5) {
-        characters.push(REGISTRATION_CODE_ALPHABET[crypto.randomInt(REGISTRATION_CODE_ALPHABET.length)]);
-    }
-    for (let index = characters.length - 1; index > 0; index -= 1) {
-        const swapIndex = crypto.randomInt(index + 1);
-        [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
-    }
-    return characters.join("");
 }
 
 function normalizeRegistrationEmail(value) {
@@ -516,11 +505,15 @@ async function initializeDatabase() {
             phone_number TEXT NOT NULL,
             session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
             userid TEXT NOT NULL UNIQUE,
+            code_hash TEXT,
             expires_at TIMESTAMPTZ NOT NULL,
             attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query(`ALTER TABLE account_phone_pending_otps ADD COLUMN IF NOT EXISTS code_hash TEXT`);
+    await pool.query(`DELETE FROM account_phone_pending_otps WHERE code_hash IS NULL`);
+    await pool.query(`ALTER TABLE account_phone_pending_otps ALTER COLUMN code_hash SET NOT NULL`);
     await pool.query(`
         CREATE INDEX IF NOT EXISTS account_phone_pending_expires_idx
         ON account_phone_pending_otps (expires_at)
@@ -1080,6 +1073,14 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
     if (!phone) return res.status(400).json({ success: false, message: "Enter a valid international phone number." });
     const apiKey = process.env.TEXTBELT_API_KEY;
     if (!apiKey) return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
+    let code;
+    let codeHash;
+    try {
+        code = generateAlphaNumericCode();
+        codeHash = hmacRegistrationValue(`phone-verification-code:${req.loginSession.username}:${phone}:${code}`);
+    } catch (_error) {
+        return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
+    }
     let client;
     try {
         const phoneHash = hmacRegistrationValue(`phone:${phone}`);
@@ -1111,24 +1112,25 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
         await client.query("COMMIT");
         client.release();
         client = null;
-        const userid = createOtpUserId();
-        const body = new URLSearchParams({ phone, userid, key: apiKey, lifetime: "300", length: "6" });
+        const challengeId = createPhoneChallengeId();
+        const message = `SpecialGo verification code: ${code}. It expires in 5 minutes. Do not share it.`;
+        const body = new URLSearchParams({ phone, message, key: apiKey });
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10_000);
         let provider;
         try {
-            const response = await fetch("https://textbelt.com/otp/generate", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, signal: controller.signal });
+            const response = await fetch("https://textbelt.com/text", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, signal: controller.signal });
             provider = await response.json();
             if (!response.ok || provider?.success !== true) throw new Error("Text provider rejected request");
         } finally { clearTimeout(timeout); }
         const expiresAt = new Date(Date.now() + 5 * 60_000);
         await pool.query(
-            `INSERT INTO account_phone_pending_otps (username, phone_number, session_token_hash, userid, expires_at, attempts)
-             VALUES ($1, $2, $3, $4, $5, 0)
+            `INSERT INTO account_phone_pending_otps (username, phone_number, session_token_hash, userid, code_hash, expires_at, attempts)
+             VALUES ($1, $2, $3, $4, $5, $6, 0)
              ON CONFLICT (username) DO UPDATE SET phone_number = EXCLUDED.phone_number,
-               session_token_hash = EXCLUDED.session_token_hash, userid = EXCLUDED.userid,
+               session_token_hash = EXCLUDED.session_token_hash, userid = EXCLUDED.userid, code_hash = EXCLUDED.code_hash,
                expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()`,
-            [req.loginSession.username, phone, req.loginSession.token_hash, userid, expiresAt]
+            [req.loginSession.username, phone, req.loginSession.token_hash, challengeId, codeHash, expiresAt]
         );
         return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(phone), expiresAt, expiresInSeconds: 300, retryAfterSeconds: 60, resendAfterSeconds: 60 });
     } catch (_error) {
@@ -1138,17 +1140,15 @@ app.post("/api/account/phone-number/send-code", requireSession, requireRecentSec
 });
 
 app.post("/api/account/phone-number/verify-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
-    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
-    if (!/^\d{4,8}$/.test(code)) return res.status(400).json({ success: false, message: "Enter the verification code." });
-    const apiKey = process.env.TEXTBELT_API_KEY;
-    if (!apiKey) return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
+    const code = normalizeAlphaNumericCode(req.body?.code);
+    if (!code) return res.status(400).json({ success: false, message: "Enter the 5-character letter-and-number verification code." });
     let client;
     try {
         client = await pool.connect();
         await client.query("BEGIN");
         await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
         const pending = await client.query(
-            `SELECT phone_number, userid, attempts FROM account_phone_pending_otps
+            `SELECT phone_number, code_hash, attempts FROM account_phone_pending_otps
              WHERE username = $1 AND session_token_hash = $2 AND expires_at > NOW() AND attempts < 5 FOR UPDATE`,
             [req.loginSession.username, req.loginSession.token_hash]
         );
@@ -1157,15 +1157,8 @@ app.post("/api/account/phone-number/verify-code", requireSession, requireRecentS
             return res.status(400).json({ success: false, message: "The verification code has expired. Request a new code." });
         }
         const record = pending.rows[0];
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10_000);
-        let valid = false;
-        try {
-            const query = new URLSearchParams({ otp: code, userid: record.userid, key: apiKey });
-            const response = await fetch(`https://textbelt.com/otp/verify?${query}`, { signal: controller.signal });
-            const provider = await response.json();
-            valid = response.ok && provider?.success === true && provider?.isValidOtp === true;
-        } finally { clearTimeout(timeout); }
+        const expectedCodeHash = hmacRegistrationValue(`phone-verification-code:${req.loginSession.username}:${record.phone_number}:${code}`);
+        const valid = safeHexEqual(record.code_hash, expectedCodeHash);
         if (!valid) {
             await client.query("UPDATE account_phone_pending_otps SET attempts = attempts + 1 WHERE username = $1", [req.loginSession.username]);
             await client.query("COMMIT");
@@ -2165,7 +2158,7 @@ app.post("/api/register/send-code", async (req, res) => {
         getRegistrationHmacSecret();
         const ipAddress = req.ip || req.socket.remoteAddress || "unknown";
         const ipHash = hmacRegistrationValue(`registration-ip:${ipAddress}`);
-        code = generateRegistrationCode();
+        code = generateAlphaNumericCode();
         codeHash = hmacRegistrationValue(`registration-email-code:${email}:${code}`);
 
         await ensureDatabaseInitialized();

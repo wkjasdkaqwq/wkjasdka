@@ -783,8 +783,8 @@
           <div class="phone-number-code-section" id="phoneNumberCodeSection" hidden>
             <div class="phone-number-field">
               <label for="phoneNumberCodeInput">Verification code</label>
-              <input id="phoneNumberCodeInput" name="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="phoneNumberCodeHelper" required>
-              <p class="phone-number-helper" id="phoneNumberCodeHelper">Enter the 6-digit code sent to <span id="phoneNumberCodeDestination"></span>.</p>
+              <input id="phoneNumberCodeInput" name="verificationCode" type="text" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" pattern="[A-HJ-NP-Z2-9]{5}" maxlength="5" spellcheck="false" aria-describedby="phoneNumberCodeHelper" required>
+              <p class="phone-number-helper" id="phoneNumberCodeHelper">Enter the 5-character letter-and-number code sent to <span id="phoneNumberCodeDestination"></span>.</p>
             </div>
             <div class="phone-number-actions">
               <button class="secondary-button" id="cancelPhoneNumberEditButton" type="button">Cancel verification</button>
@@ -2352,7 +2352,7 @@
         }
       });
       phoneNumberCodeInput.addEventListener('input', () => {
-        phoneNumberCodeInput.value = phoneNumberCodeInput.value.replace(/\D/g, '').slice(0, 6);
+        phoneNumberCodeInput.value = phoneNumberCodeInput.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 5);
       });
 
       sendPhoneCodeButton.addEventListener('click', async () => {
@@ -2395,7 +2395,7 @@
           phoneNumberCancelActions.hidden = true;
           phoneNumberCodeInput.value = '';
           startPhoneNumberCooldown(result.resendAfterSeconds || result.retryAfterSeconds || 60);
-          setPhoneNumberStatus('A verification code was sent. It expires in 5 minutes.');
+          setPhoneNumberStatus('A 5-character verification code was sent. It expires in 5 minutes.');
           phoneNumberCodeInput.focus();
         } catch (error) {
           setPhoneNumberStatus(error.message || 'Unable to send a verification code right now.', 'error');
@@ -2409,8 +2409,8 @@
         event.preventDefault();
         if (phoneNumberRequestBusy) return;
         const code = phoneNumberCodeInput.value.trim();
-        if (!phoneNumberCodeSentTo || !/^\d{6}$/.test(code)) {
-          setPhoneNumberStatus('Enter the 6-digit verification code sent to your phone.', 'error');
+        if (!phoneNumberCodeSentTo || !/^[A-HJ-NP-Z2-9]{5}$/.test(code) || !/[A-Z]/.test(code) || !/[2-9]/.test(code)) {
+          setPhoneNumberStatus('Enter the 5-character letter-and-number verification code sent to your phone.', 'error');
           phoneNumberCodeInput.focus();
           return;
         }

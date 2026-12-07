@@ -1,6 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeE164Phone, maskPhoneNumber, createOtpUserId } = require("./phone-number");
+const {
+    normalizeE164Phone,
+    maskPhoneNumber,
+    createPhoneChallengeId,
+    generateAlphaNumericCode,
+    normalizeAlphaNumericCode
+} = require("./phone-number");
 
 test("accepts only E.164 phone numbers with 8 to 15 digits", () => {
     assert.equal(normalizeE164Phone("+14155552671"), "+14155552671");
@@ -9,10 +15,26 @@ test("accepts only E.164 phone numbers with 8 to 15 digits", () => {
     }
 });
 
-test("masks phone numbers and generates opaque provider user ids", () => {
+test("masks phone numbers and generates opaque phone challenge ids", () => {
     const mask = maskPhoneNumber("+14155552671");
     assert.match(mask, /^\+14•+71$/);
-    const id = createOtpUserId();
+    const id = createPhoneChallengeId();
     assert.match(id, /^[a-f0-9]{48}$/);
-    assert.notEqual(id, createOtpUserId());
+    assert.notEqual(id, createPhoneChallengeId());
+});
+
+test("generates the same five-character alphanumeric codes used by email verification", () => {
+    for (let index = 0; index < 100; index += 1) {
+        const code = generateAlphaNumericCode();
+        assert.match(code, /^[A-HJ-NP-Z2-9]{5}$/);
+        assert.match(code, /[A-Z]/);
+        assert.match(code, /[2-9]/);
+    }
+});
+
+test("normalizes valid alphanumeric codes and rejects malformed values", () => {
+    assert.equal(normalizeAlphaNumericCode("ab3cd"), "AB3CD");
+    for (const invalid of ["", "12345", "ABCDE", "AB1CD", "ABO2D", "ABC-2", "ABCDE6"]) {
+        assert.equal(normalizeAlphaNumericCode(invalid), "");
+    }
 });
