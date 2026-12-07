@@ -1751,6 +1751,7 @@
       passkeyCreateButton.addEventListener('click', createPasskey);
 
       let securityScrollSaveTimer = null;
+      const SECURITY_SCROLL_STORAGE_KEY = 'specialgo-account-security-scroll';
 
       function currentSecurityRoute() {
         return window.location.pathname.replace(/\/+$/, '') || '/';
@@ -1780,6 +1781,14 @@
           securityPanelScrollLeft: securityPanel.scrollLeft || 0,
           securityPanelScrollTop: securityPanel.scrollTop || 0
         };
+        try {
+          sessionStorage.setItem(SECURITY_SCROLL_STORAGE_KEY, JSON.stringify({
+            securityScrollX: nextState.securityScrollX,
+            securityScrollY: nextState.securityScrollY,
+            securityPanelScrollLeft: nextState.securityPanelScrollLeft,
+            securityPanelScrollTop: nextState.securityPanelScrollTop
+          }));
+        } catch (_) {}
         window.history.replaceState(nextState, '', `${window.location.pathname}${window.location.search}${window.location.hash}`);
       }
 
@@ -1790,19 +1799,29 @@
       }
 
       function restoreSecurityScroll(state = window.history.state) {
-        if (!state || ![
-          state.securityScrollX,
-          state.securityScrollY,
-          state.securityPanelScrollLeft,
-          state.securityPanelScrollTop
+        let savedState = state;
+        if (!savedState || ![
+          savedState.securityScrollX,
+          savedState.securityScrollY,
+          savedState.securityPanelScrollLeft,
+          savedState.securityPanelScrollTop
+        ].some(Number.isFinite)) {
+          try { savedState = JSON.parse(sessionStorage.getItem(SECURITY_SCROLL_STORAGE_KEY) || 'null'); }
+          catch (_) { savedState = null; }
+        }
+        if (!savedState || ![
+          savedState.securityScrollX,
+          savedState.securityScrollY,
+          savedState.securityPanelScrollLeft,
+          savedState.securityPanelScrollTop
         ].some(Number.isFinite)) return;
         window.requestAnimationFrame(() => {
           window.scrollTo(
-            Number.isFinite(state.securityScrollX) ? state.securityScrollX : 0,
-            Number.isFinite(state.securityScrollY) ? state.securityScrollY : 0
+            Number.isFinite(savedState.securityScrollX) ? savedState.securityScrollX : 0,
+            Number.isFinite(savedState.securityScrollY) ? savedState.securityScrollY : 0
           );
-          securityPanel.scrollLeft = Number.isFinite(state.securityPanelScrollLeft) ? state.securityPanelScrollLeft : 0;
-          securityPanel.scrollTop = Number.isFinite(state.securityPanelScrollTop) ? state.securityPanelScrollTop : 0;
+          securityPanel.scrollLeft = Number.isFinite(savedState.securityPanelScrollLeft) ? savedState.securityPanelScrollLeft : 0;
+          securityPanel.scrollTop = Number.isFinite(savedState.securityPanelScrollTop) ? savedState.securityPanelScrollTop : 0;
         });
       }
 
@@ -2557,7 +2576,11 @@
       window.addEventListener('popstate', event => {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
         if (securitySubpageTitlesByRoute.has(route) && event.state?.passwordVerified !== true) {
-          window.location.replace(getSecurityVerifyUrl(route));
+          let savedScroll = {};
+          try { savedScroll = JSON.parse(sessionStorage.getItem(SECURITY_SCROLL_STORAGE_KEY) || '{}'); }
+          catch (_) {}
+          window.history.replaceState({ ...savedScroll, accountSection: 'tab-security' }, '', `/security${window.location.search}`);
+          renderCurrentRoute();
           return;
         }
         renderCurrentRoute();
