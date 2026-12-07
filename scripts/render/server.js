@@ -23,6 +23,7 @@ const {
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const { PasswordVerificationTickets } = require("./password-verification");
 const { RecentSecurityVerifications } = require("./recent-security-verification");
+const { normalizeE164Phone, maskPhoneNumber, createOtpUserId, getClientIp } = require("./phone-number");
 const {
     generateAuthenticationOptions,
     generateRegistrationOptions,
@@ -501,6 +502,41 @@ async function initializeDatabase() {
         CREATE INDEX IF NOT EXISTS login_sessions_expires_at_idx
         ON login_sessions (expires_at)
     `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_phone_numbers (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            phone_number TEXT NOT NULL UNIQUE,
+            verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_phone_pending_otps (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            phone_number TEXT NOT NULL,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            userid TEXT NOT NULL UNIQUE,
+            expires_at TIMESTAMPTZ NOT NULL,
+            attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_phone_pending_expires_idx
+        ON account_phone_pending_otps (expires_at)
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_phone_send_events (
+            id BIGSERIAL PRIMARY KEY,
+            username TEXT NOT NULL,
+            phone_hash TEXT NOT NULL,
+            ip_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_phone_send_account_idx ON account_phone_send_events (username, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_phone_send_phone_idx ON account_phone_send_events (phone_hash, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_phone_send_ip_idx ON account_phone_send_events (ip_hash, created_at DESC)`);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_webauthn_users (
@@ -1010,6 +1046,179 @@ app.post("/api/logout", requireSession, async (req, res) => {
     await pool.query("DELETE FROM login_sessions WHERE token_hash = $1", [req.loginSession.token_hash]);
     clearSessionCookie(res);
     return res.status(200).json({ success: true });
+});
+
+app.get("/api/account/phone-number", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT verified.phone_number, verified.verified_at, pending.phone_number AS pending_phone_number,
+                    pending.expires_at AS pending_expires_at, pending.created_at AS pending_created_at
+             FROM (SELECT $1::text AS username) current_user
+             LEFT JOIN account_phone_numbers verified ON verified.username = current_user.username
+             LEFT JOIN account_phone_pending_otps pending
+               ON pending.username = current_user.username AND pending.session_token_hash = $2
+                  AND pending.expires_at > NOW() AND pending.attempts < 5`,
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        const row = result.rows[0];
+        const resendAt = row.pending_created_at ? new Date(new Date(row.pending_created_at).getTime() + 60_000) : null;
+        return res.status(200).json({
+            success: true,
+            phoneNumber: maskPhoneNumber(row.phone_number),
+            verifiedAt: row.verified_at || null,
+            pendingPhoneNumber: row.pending_phone_number || null,
+            pendingExpiresAt: row.pending_expires_at || null,
+            resendAvailableAt: resendAt && resendAt > new Date() ? resendAt : null
+        });
+    } catch (_error) {
+        return res.status(503).json({ success: false, message: "Phone settings are temporarily unavailable." });
+    }
+});
+
+app.post("/api/account/phone-number/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const phone = normalizeE164Phone(req.body?.phoneNumber);
+    if (!phone) return res.status(400).json({ success: false, message: "Enter a valid international phone number." });
+    const apiKey = process.env.TEXTBELT_API_KEY;
+    if (!apiKey) return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
+    let client;
+    try {
+        const phoneHash = hmacRegistrationValue(`phone:${phone}`);
+        const ipHash = hmacRegistrationValue(`ip:${getClientIp(req)}`);
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`, `phone-target:${phoneHash}`, `phone-ip:${ipHash}`]);
+        const already = await client.query("SELECT 1 FROM account_phone_numbers WHERE phone_number = $1 AND username <> $2 LIMIT 1", [phone, req.loginSession.username]);
+        if (already.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This phone number cannot be added to this account." });
+        }
+        const limits = await client.query(
+            `SELECT
+               (SELECT COUNT(*) FROM account_phone_send_events WHERE username = $1 AND created_at > NOW() - INTERVAL '1 hour') AS account_hour,
+               (SELECT MAX(created_at) FROM account_phone_send_events WHERE username = $1) AS account_last,
+               (SELECT COUNT(*) FROM account_phone_send_events WHERE phone_hash = $2 AND created_at > NOW() - INTERVAL '1 hour') AS phone_hour,
+               (SELECT MAX(created_at) FROM account_phone_send_events WHERE phone_hash = $2) AS phone_last,
+               (SELECT COUNT(*) FROM account_phone_send_events WHERE ip_hash = $3 AND created_at > NOW() - INTERVAL '1 hour') AS ip_hour`,
+            [req.loginSession.username, phoneHash, ipHash]
+        );
+        const limit = limits.rows[0];
+        const cooldown = [limit.account_last, limit.phone_last].some(value => value && Date.now() - new Date(value).getTime() < 60_000);
+        if (cooldown || Number(limit.account_hour) >= 5 || Number(limit.phone_hour) >= 5 || Number(limit.ip_hour) >= 20) {
+            await client.query("ROLLBACK");
+            return res.status(429).json({ success: false, message: "Please wait before requesting another verification code." });
+        }
+        await client.query("INSERT INTO account_phone_send_events (username, phone_hash, ip_hash) VALUES ($1, $2, $3)", [req.loginSession.username, phoneHash, ipHash]);
+        await client.query("COMMIT");
+        client.release();
+        client = null;
+        const userid = createOtpUserId();
+        const body = new URLSearchParams({ phone, userid, key: apiKey, lifetime: "300", length: "6" });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10_000);
+        let provider;
+        try {
+            const response = await fetch("https://textbelt.com/otp/generate", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, signal: controller.signal });
+            provider = await response.json();
+            if (!response.ok || provider?.success !== true) throw new Error("Text provider rejected request");
+        } finally { clearTimeout(timeout); }
+        const expiresAt = new Date(Date.now() + 5 * 60_000);
+        await pool.query(
+            `INSERT INTO account_phone_pending_otps (username, phone_number, session_token_hash, userid, expires_at, attempts)
+             VALUES ($1, $2, $3, $4, $5, 0)
+             ON CONFLICT (username) DO UPDATE SET phone_number = EXCLUDED.phone_number,
+               session_token_hash = EXCLUDED.session_token_hash, userid = EXCLUDED.userid,
+               expires_at = EXCLUDED.expires_at, attempts = 0, created_at = NOW()`,
+            [req.loginSession.username, phone, req.loginSession.token_hash, userid, expiresAt]
+        );
+        return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(phone), expiresAt, expiresInSeconds: 300, retryAfterSeconds: 60, resendAfterSeconds: 60 });
+    } catch (_error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        return res.status(503).json({ success: false, message: "Unable to send a verification code right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.post("/api/account/phone-number/verify-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    if (!/^\d{4,8}$/.test(code)) return res.status(400).json({ success: false, message: "Enter the verification code." });
+    const apiKey = process.env.TEXTBELT_API_KEY;
+    if (!apiKey) return res.status(503).json({ success: false, message: "Phone verification is temporarily unavailable." });
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        const pending = await client.query(
+            `SELECT phone_number, userid, attempts FROM account_phone_pending_otps
+             WHERE username = $1 AND session_token_hash = $2 AND expires_at > NOW() AND attempts < 5 FOR UPDATE`,
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "The verification code has expired. Request a new code." });
+        }
+        const record = pending.rows[0];
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10_000);
+        let valid = false;
+        try {
+            const query = new URLSearchParams({ otp: code, userid: record.userid, key: apiKey });
+            const response = await fetch(`https://textbelt.com/otp/verify?${query}`, { signal: controller.signal });
+            const provider = await response.json();
+            valid = response.ok && provider?.success === true && provider?.isValidOtp === true;
+        } finally { clearTimeout(timeout); }
+        if (!valid) {
+            await client.query("UPDATE account_phone_pending_otps SET attempts = attempts + 1 WHERE username = $1", [req.loginSession.username]);
+            await client.query("COMMIT");
+            return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
+        }
+        const saved = await client.query(
+            `INSERT INTO account_phone_numbers (username, phone_number) VALUES ($1, $2)
+             ON CONFLICT (username) DO UPDATE SET phone_number = EXCLUDED.phone_number, verified_at = NOW()
+             RETURNING phone_number, verified_at`,
+            [req.loginSession.username, record.phone_number]
+        );
+        await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [req.loginSession.username]);
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, maskedPhoneNumber: maskPhoneNumber(saved.rows[0].phone_number), verifiedAt: saved.rows[0].verified_at });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (error.code === "23505") return res.status(409).json({ success: false, message: "This phone number is already linked to another account." });
+        return res.status(503).json({ success: false, message: "Unable to verify this code right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.delete("/api/account/phone-number/pending", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        await client.query(
+            "DELETE FROM account_phone_pending_otps WHERE username = $1 AND session_token_hash = $2",
+            [req.loginSession.username, req.loginSession.token_hash]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true });
+    } catch (_error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        return res.status(503).json({ success: false, message: "Unable to cancel phone verification right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`phone-account:${req.loginSession.username}`]);
+        await client.query("DELETE FROM account_phone_numbers WHERE username = $1", [req.loginSession.username]);
+        await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [req.loginSession.username]);
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true });
+    } catch (_error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        return res.status(503).json({ success: false, message: "Unable to remove the phone number right now." });
+    } finally { if (client) client.release(); }
 });
 
 app.get("/api/account/sessions", requireSession, async (req, res) => {

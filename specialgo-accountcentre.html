@@ -475,6 +475,27 @@
     .password-field-error::after { top: -6px; border-bottom: 6px solid var(--surface); }
     .password-strength { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.5; }
     .password-strength.is-valid { color: #218457; }
+    .phone-number-content { display: grid; align-content: start; gap: 20px; max-width: 640px; }
+    .phone-number-content > p, .phone-number-current > p { margin: 0; font-size: .9rem; line-height: 1.55; }
+    .phone-number-current, .phone-number-form { display: grid; gap: 14px; }
+    .phone-number-current-label, .phone-number-field label { color: var(--muted); font-size: .84rem !important; font-weight: 650; }
+    .phone-number-current-value { font-size: 1rem !important; font-weight: 650; }
+    .phone-number-field { display: grid; gap: 8px; min-width: 0; }
+    .phone-number-entry-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .phone-number-field input { width: 100%; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .92rem; }
+    .phone-number-field input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .phone-number-helper, .phone-number-status { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .phone-number-status.is-error { color: #b42318; }
+    .phone-number-status.is-success { color: #218457; }
+    html.dark-mode .phone-number-status.is-error { color: #ff9384; }
+    .account-sign-in-option-count { margin-top: 4px; color: var(--muted); font-size: .72rem; line-height: 1.25; overflow-wrap: anywhere; }
+    .phone-number-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+    .phone-number-actions .save-button, .phone-number-actions .secondary-button { min-height: 42px; }
+    .phone-number-remove-button { min-height: 42px; padding: 0 6px; border: 0; background: transparent; color: #b42318; font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; }
+    html.dark-mode .phone-number-remove-button { color: #ff9384; }
+    .phone-number-remove-button:hover { text-decoration: underline; }
+    .phone-number-content[hidden], .phone-number-current[hidden], .phone-number-form[hidden], .phone-number-status[hidden], .phone-number-code-section[hidden], .phone-number-actions[hidden] { display: none; }
+    @media (max-width: 480px) { .phone-number-entry-row { align-items: stretch; flex-direction: column; } .phone-number-entry-row > button { width: 100%; } }
     .password-device-options { display: grid; gap: 18px; margin-top: -2px; padding-top: 8px; border-top: 1px solid var(--line); }
     .password-logout-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .password-logout-option span { font-size: .9rem; line-height: 1.4; }
@@ -705,7 +726,7 @@
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/passkey"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Passkey</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/authenticator"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Authenticator</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/email"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Email address</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
-            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/phone-number"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Phone number</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
+            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/phone-number"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Phone number</span><span class="two-step-method-unavailable" id="phoneNumberOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/login-request"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Devices used to verify sign-in</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/recovery-code"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Recovery code</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
           </ul>
@@ -739,6 +760,42 @@
           <p class="password-form-status" id="passwordFormStatus" role="status" aria-live="polite"></p>
         </form>
       </div>
+      <section class="phone-number-content" id="phoneNumberContent" hidden>
+        <p>Add a phone number to help secure your account. We’ll send a text message with a verification code to confirm it belongs to you.</p>
+        <p class="phone-number-status" id="phoneNumberPageStatus" role="status" aria-live="polite">Loading phone number…</p>
+        <div class="phone-number-current" id="phoneNumberCurrentSection" hidden>
+          <p class="phone-number-current-label">Verified phone number</p>
+          <p class="phone-number-current-value" id="phoneNumberCurrentValue"></p>
+          <div class="phone-number-actions">
+            <button class="secondary-button" id="changePhoneNumberButton" type="button">Change number</button>
+            <button class="phone-number-remove-button" id="removePhoneNumberButton" type="button">Remove</button>
+          </div>
+        </div>
+        <form class="phone-number-form" id="phoneNumberForm" novalidate hidden>
+          <div class="phone-number-field">
+            <label for="phoneNumberInput">Phone number</label>
+            <div class="phone-number-entry-row">
+              <input id="phoneNumberInput" name="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="+15551234567" maxlength="16" aria-describedby="phoneNumberHelper" required>
+              <button class="save-button" id="sendPhoneCodeButton" type="button">Send code</button>
+            </div>
+            <p class="phone-number-helper" id="phoneNumberHelper">Use international format with a leading + and country code, for example +447712345678.</p>
+          </div>
+          <div class="phone-number-code-section" id="phoneNumberCodeSection" hidden>
+            <div class="phone-number-field">
+              <label for="phoneNumberCodeInput">Verification code</label>
+              <input id="phoneNumberCodeInput" name="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="phoneNumberCodeHelper" required>
+              <p class="phone-number-helper" id="phoneNumberCodeHelper">Enter the 6-digit code sent to <span id="phoneNumberCodeDestination"></span>.</p>
+            </div>
+            <div class="phone-number-actions">
+              <button class="secondary-button" id="cancelPhoneNumberEditButton" type="button">Cancel verification</button>
+              <button class="save-button" id="verifyPhoneNumberButton" type="submit">Verify and save</button>
+            </div>
+          </div>
+          <div class="phone-number-actions" id="phoneNumberCancelActions" hidden>
+            <button class="secondary-button" id="cancelPhoneNumberChangeButton" type="button">Cancel</button>
+          </div>
+        </form>
+      </section>
       <div class="passkey-content" id="passkeyContent" hidden>
         <section class="passkey-help-card" aria-label="Passkey information">
           <div class="passkey-help-main">
@@ -1035,6 +1092,27 @@
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passwordContent = document.getElementById('passwordContent');
+      const phoneNumberContent = document.getElementById('phoneNumberContent');
+      const phoneNumberOptionStatus = document.getElementById('phoneNumberOptionStatus');
+      const phoneNumberPageStatus = document.getElementById('phoneNumberPageStatus');
+      const phoneNumberCurrentSection = document.getElementById('phoneNumberCurrentSection');
+      const phoneNumberCurrentValue = document.getElementById('phoneNumberCurrentValue');
+      const phoneNumberForm = document.getElementById('phoneNumberForm');
+      const phoneNumberInput = document.getElementById('phoneNumberInput');
+      const sendPhoneCodeButton = document.getElementById('sendPhoneCodeButton');
+      const phoneNumberCodeSection = document.getElementById('phoneNumberCodeSection');
+      const phoneNumberCodeInput = document.getElementById('phoneNumberCodeInput');
+      const phoneNumberCodeDestination = document.getElementById('phoneNumberCodeDestination');
+      const verifyPhoneNumberButton = document.getElementById('verifyPhoneNumberButton');
+      const cancelPhoneNumberEditButton = document.getElementById('cancelPhoneNumberEditButton');
+      const changePhoneNumberButton = document.getElementById('changePhoneNumberButton');
+      const cancelPhoneNumberChangeButton = document.getElementById('cancelPhoneNumberChangeButton');
+      const phoneNumberCancelActions = document.getElementById('phoneNumberCancelActions');
+      const removePhoneNumberButton = document.getElementById('removePhoneNumberButton');
+      let phoneNumberCodeSentTo = '';
+      let phoneNumberSendCooldownUntil = 0;
+      let phoneNumberCooldownTimer = null;
+      let phoneNumberRequestBusy = false;
       const passwordForm = document.getElementById('passwordForm');
       const newPasswordInput = document.getElementById('newPasswordInput');
       const confirmPasswordInput = document.getElementById('confirmPasswordInput');
@@ -1908,6 +1986,123 @@
         }
       }
 
+      function setPhoneNumberStatus(message = '', state = '') {
+        phoneNumberPageStatus.textContent = message;
+        phoneNumberPageStatus.className = `phone-number-status${state ? ` is-${state}` : ''}`;
+        phoneNumberPageStatus.hidden = !message;
+      }
+
+      function setPhoneNumberOptionStatus(maskedPhone = '') {
+        if (maskedPhone) {
+          phoneNumberOptionStatus.className = 'account-sign-in-option-count';
+          phoneNumberOptionStatus.textContent = maskedPhone;
+          return;
+        }
+        phoneNumberOptionStatus.className = 'two-step-method-unavailable';
+        const icon = document.createElement('span');
+        icon.className = 'two-step-method-unavailable-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        phoneNumberOptionStatus.replaceChildren(icon, document.createTextNode('No options available'));
+      }
+
+      function maskPhoneNumberForDisplay(phone) {
+        if (typeof phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phone)) return '';
+        return `${phone.slice(0, 3)}${'•'.repeat(Math.max(3, phone.length - 5))}${phone.slice(-2)}`;
+      }
+
+      function updatePhoneNumberCooldown() {
+        const remaining = Math.max(0, Math.ceil((phoneNumberSendCooldownUntil - Date.now()) / 1000));
+        sendPhoneCodeButton.disabled = phoneNumberRequestBusy || remaining > 0;
+        sendPhoneCodeButton.textContent = phoneNumberRequestBusy
+          ? 'Sending…'
+          : remaining > 0 ? `Resend code (${remaining}s)` : 'Send code';
+        if (remaining <= 0 && phoneNumberCooldownTimer) {
+          window.clearInterval(phoneNumberCooldownTimer);
+          phoneNumberCooldownTimer = null;
+        }
+      }
+
+      function startPhoneNumberCooldown(seconds) {
+        phoneNumberSendCooldownUntil = Date.now() + Math.max(0, Number(seconds) || 0) * 1000;
+        if (phoneNumberCooldownTimer) window.clearInterval(phoneNumberCooldownTimer);
+        updatePhoneNumberCooldown();
+        if (phoneNumberSendCooldownUntil > Date.now()) {
+          phoneNumberCooldownTimer = window.setInterval(updatePhoneNumberCooldown, 1000);
+        }
+      }
+
+      async function loadPhoneNumberStatus() {
+        setPhoneNumberStatus('Loading phone number…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/phone-number`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return false;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Phone settings are temporarily unavailable.');
+          const verifiedPhone = typeof result.phoneNumber === 'string' ? result.phoneNumber : '';
+          const pendingPhone = typeof result.pendingPhoneNumber === 'string' ? result.pendingPhoneNumber : '';
+          phoneNumberCurrentSection.hidden = !verifiedPhone;
+          phoneNumberCurrentValue.textContent = verifiedPhone;
+          phoneNumberForm.hidden = Boolean(verifiedPhone && !pendingPhone);
+          phoneNumberCancelActions.hidden = true;
+          phoneNumberInput.value = pendingPhone || '';
+          phoneNumberCodeSentTo = pendingPhone;
+          phoneNumberCodeDestination.textContent = maskPhoneNumberForDisplay(pendingPhone) || pendingPhone;
+          phoneNumberCodeSection.hidden = !pendingPhone;
+          phoneNumberCodeInput.value = '';
+          setPhoneNumberOptionStatus(verifiedPhone);
+          const resendAt = result.resendAvailableAt ? new Date(result.resendAvailableAt).getTime() : 0;
+          startPhoneNumberCooldown(Number.isFinite(resendAt) ? Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)) : 0);
+          setPhoneNumberStatus(pendingPhone ? 'A verification code is pending. Enter it below to verify this number.' : '');
+          return true;
+        } catch (error) {
+          console.warn('Phone number status could not be loaded:', error);
+          phoneNumberCurrentSection.hidden = true;
+          phoneNumberForm.hidden = true;
+          setPhoneNumberOptionStatus('');
+          setPhoneNumberStatus(error.message || 'Phone settings are temporarily unavailable.', 'error');
+          return false;
+        }
+      }
+
+      async function cancelPendingPhoneNumberVerification() {
+        if (phoneNumberRequestBusy) return;
+        phoneNumberRequestBusy = true;
+        cancelPhoneNumberEditButton.disabled = true;
+        cancelPhoneNumberChangeButton.disabled = true;
+        setPhoneNumberStatus('Cancelling phone verification…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/phone-number/pending`, {
+            method: 'DELETE', credentials: 'include', cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/phone-number'));
+            return;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to cancel phone verification.');
+          phoneNumberCodeSentTo = '';
+          phoneNumberCodeInput.value = '';
+          if (await loadPhoneNumberStatus()) setPhoneNumberStatus('Phone verification cancelled.');
+          (phoneNumberCurrentSection.hidden ? phoneNumberInput : changePhoneNumberButton).focus();
+        } catch (error) {
+          setPhoneNumberStatus(error.message || 'Unable to cancel phone verification.', 'error');
+        } finally {
+          phoneNumberRequestBusy = false;
+          cancelPhoneNumberEditButton.disabled = false;
+          cancelPhoneNumberChangeButton.disabled = false;
+          updatePhoneNumberCooldown();
+        }
+      }
+
       function updatePasswordStrength() {
         const password = newPasswordInput.value;
         const longEnough = password.length >= 8;
@@ -2065,6 +2260,7 @@
             restoreSecurityScroll();
             void loadPasskeyValidCount();
             void loadPasswordStatus();
+            void loadPhoneNumberStatus();
             if (!isInitialRouteRender) void loadSignedInDevices();
           }
           return;
@@ -2088,6 +2284,7 @@
           panels.forEach(panel => { panel.hidden = true; });
           twoStepVerificationContent.hidden = route !== '/security/2fa';
           passwordContent.hidden = route !== '/security/password';
+          phoneNumberContent.hidden = route !== '/security/phone-number';
           passkeyContent.hidden = true;
           securitySubpageTitle.textContent = title;
           accountSettings.classList.add('is-security-subpage');
@@ -2105,6 +2302,7 @@
           }
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
+          if (route === '/security/phone-number') void loadPhoneNumberStatus();
           if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
           return;
         }
@@ -2122,6 +2320,7 @@
         if (route === '/security') {
           void loadPasskeyValidCount();
           void loadPasswordStatus();
+          void loadPhoneNumberStatus();
           void loadSignedInDevices();
         }
       }
@@ -2141,6 +2340,165 @@
         twoStepVerificationPreviewEnabled = !twoStepVerificationPreviewEnabled;
         twoStepVerificationButton.textContent = twoStepVerificationPreviewEnabled ? 'Disable' : 'Enable';
         twoStepVerificationButton.setAttribute('aria-pressed', String(twoStepVerificationPreviewEnabled));
+      });
+
+      phoneNumberInput.addEventListener('input', () => {
+        const value = phoneNumberInput.value.trim();
+        if (phoneNumberCodeSentTo && value !== phoneNumberCodeSentTo && !phoneNumberCodeSection.hidden) {
+          phoneNumberCodeSection.hidden = true;
+          phoneNumberCancelActions.hidden = false;
+          phoneNumberCodeInput.value = '';
+          setPhoneNumberStatus('The phone number changed. Request a new code for this number.');
+        }
+      });
+      phoneNumberCodeInput.addEventListener('input', () => {
+        phoneNumberCodeInput.value = phoneNumberCodeInput.value.replace(/\D/g, '').slice(0, 6);
+      });
+
+      sendPhoneCodeButton.addEventListener('click', async () => {
+        if (phoneNumberRequestBusy || sendPhoneCodeButton.disabled) return;
+        const phoneNumber = phoneNumberInput.value.trim();
+        if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
+          setPhoneNumberStatus('Enter a valid international phone number, including + and the country code.', 'error');
+          phoneNumberInput.focus();
+          return;
+        }
+        phoneNumberRequestBusy = true;
+        updatePhoneNumberCooldown();
+        setPhoneNumberStatus('Sending a verification code…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/phone-number/send-code`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/phone-number'));
+            return;
+          }
+          if (!response.ok || result.success !== true) {
+            if (response.status === 429) startPhoneNumberCooldown(60);
+            throw new Error(result.message || 'Unable to send a verification code right now.');
+          }
+          phoneNumberInput.value = phoneNumber;
+          phoneNumberCodeSentTo = phoneNumber;
+          phoneNumberCodeDestination.textContent = result.maskedPhoneNumber || maskPhoneNumberForDisplay(phoneNumber);
+          phoneNumberCodeSection.hidden = false;
+          phoneNumberCancelActions.hidden = true;
+          phoneNumberCodeInput.value = '';
+          startPhoneNumberCooldown(result.resendAfterSeconds || result.retryAfterSeconds || 60);
+          setPhoneNumberStatus('A verification code was sent. It expires in 5 minutes.');
+          phoneNumberCodeInput.focus();
+        } catch (error) {
+          setPhoneNumberStatus(error.message || 'Unable to send a verification code right now.', 'error');
+        } finally {
+          phoneNumberRequestBusy = false;
+          updatePhoneNumberCooldown();
+        }
+      });
+
+      phoneNumberForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (phoneNumberRequestBusy) return;
+        const code = phoneNumberCodeInput.value.trim();
+        if (!phoneNumberCodeSentTo || !/^\d{6}$/.test(code)) {
+          setPhoneNumberStatus('Enter the 6-digit verification code sent to your phone.', 'error');
+          phoneNumberCodeInput.focus();
+          return;
+        }
+        phoneNumberRequestBusy = true;
+        verifyPhoneNumberButton.disabled = true;
+        verifyPhoneNumberButton.textContent = 'Verifying…';
+        setPhoneNumberStatus('Verifying your phone number…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/phone-number/verify-code`, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/phone-number'));
+            return;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to verify this code.');
+          phoneNumberCodeSentTo = '';
+          phoneNumberCodeInput.value = '';
+          await loadPhoneNumberStatus();
+          setPhoneNumberStatus('Phone number verified and saved.', 'success');
+          changePhoneNumberButton.focus();
+        } catch (error) {
+          setPhoneNumberStatus(error.message || 'Unable to verify this code.', 'error');
+        } finally {
+          phoneNumberRequestBusy = false;
+          verifyPhoneNumberButton.disabled = false;
+          verifyPhoneNumberButton.textContent = 'Verify and save';
+          updatePhoneNumberCooldown();
+        }
+      });
+
+      cancelPhoneNumberEditButton.addEventListener('click', () => {
+        void cancelPendingPhoneNumberVerification();
+      });
+      changePhoneNumberButton.addEventListener('click', () => {
+        if (phoneNumberRequestBusy) return;
+        phoneNumberForm.hidden = false;
+        phoneNumberCancelActions.hidden = false;
+        phoneNumberInput.value = '';
+        phoneNumberCodeSection.hidden = true;
+        phoneNumberCodeSentTo = '';
+        setPhoneNumberStatus('Enter the new phone number you want to verify.');
+        phoneNumberInput.focus();
+      });
+      cancelPhoneNumberChangeButton.addEventListener('click', () => {
+        void cancelPendingPhoneNumberVerification();
+      });
+      removePhoneNumberButton.addEventListener('click', async () => {
+        if (phoneNumberRequestBusy || !window.confirm('Remove the verified phone number from your account?')) return;
+        phoneNumberRequestBusy = true;
+        removePhoneNumberButton.disabled = true;
+        setPhoneNumberStatus('Removing phone number…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/phone-number`, {
+            method: 'DELETE',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/phone-number'));
+            return;
+          }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to remove the phone number.');
+          await loadPhoneNumberStatus();
+          setPhoneNumberStatus('Phone number removed.', 'success');
+          phoneNumberInput.focus();
+        } catch (error) {
+          setPhoneNumberStatus(error.message || 'Unable to remove the phone number.', 'error');
+        } finally {
+          phoneNumberRequestBusy = false;
+          removePhoneNumberButton.disabled = false;
+        }
       });
 
       function setProfileStatus(message, state = '', clearAfter = 0) {
