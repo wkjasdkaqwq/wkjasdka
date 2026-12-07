@@ -1847,13 +1847,13 @@
               passkeyContent.hidden = false;
               securitySubpageHeader.hidden = false;
               securitySubpagePanel.hidden = false;
-              if (moveFocus) { try { securitySubpageTitle.focus({ preventScroll: true }); } catch (_) { securitySubpageTitle.focus(); } }
+              if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
             });
             return;
           }
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
-          if (moveFocus) { try { securitySubpageTitle.focus({ preventScroll: true }); } catch (_) { securitySubpageTitle.focus(); } }
+          if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
           return;
         }
         activateTab(tabs[0], moveFocus);
