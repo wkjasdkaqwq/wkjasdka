@@ -2232,7 +2232,9 @@
         if (restoreFocus) {
           const target = emailModalReturnFocus && emailModalReturnFocus.isConnected ? emailModalReturnFocus : emailAddButton;
           if (target === emailAddButton) emailAddButton.classList.add('is-email-modal-return-focus');
-          target.focus({ preventScroll: true });
+          window.setTimeout(() => {
+            if (!emailAddModal.classList.contains('open') && target.isConnected) target.focus({ preventScroll: true });
+          }, 0);
         }
       }
 
