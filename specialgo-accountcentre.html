@@ -679,6 +679,7 @@
     html.dark-mode .email-add-icon { filter: brightness(0) invert(1); }
     .email-add-divider { margin: 8px 0 0; border: 0; border-top: 1px solid var(--line); }
     .email-section-title { margin: 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.25; }
+    .email-verified-count { margin: 6px 0 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
     .email-recovery-change-note { max-width: 62ch; margin: 8px 0 6px; color: var(--muted); font-size: .9rem; line-height: 1.55; }
     .email-address-card { margin-top: 25px; overflow: visible; }
     .email-address-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; padding: 10px 18px 10px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
@@ -1094,6 +1095,7 @@
         <hr class="email-add-divider" aria-hidden="true">
         <p class="email-recovery-change-note">If you change your email address, SpecialGo will continue sending sign-in verification codes and security information to your previous address for one month after the change.</p>
         <h2 class="email-section-title">Your email address</h2>
+        <p class="email-verified-count" id="emailVerifiedCount" aria-live="polite" hidden>0 verified email addresses</p>
         <p class="email-list-error" id="emailListError" role="status" hidden>Unable to load all email addresses. <button class="email-list-retry" id="emailListRetry" type="button">Try again</button></p>
         <p class="email-list-error" id="emailActionStatus" role="status" aria-live="polite" hidden></p>
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
@@ -1456,6 +1458,7 @@
       const phoneNumberContent = document.getElementById('phoneNumberContent');
       const emailContent = document.getElementById('emailContent');
       const emailAddressList = document.getElementById('emailAddressList');
+      const emailVerifiedCount = document.getElementById('emailVerifiedCount');
       const emailListError = document.getElementById('emailListError');
       const emailActionStatus = document.getElementById('emailActionStatus');
       const emailListRetry = document.getElementById('emailListRetry');
@@ -1773,6 +1776,9 @@
       }
 
       function updateEmailAddressList() {
+        const verifiedCount = emailAddressRows.filter(row => row.verified).length;
+        emailVerifiedCount.textContent = `${verifiedCount} verified email ${verifiedCount === 1 ? 'address' : 'addresses'}`;
+        emailVerifiedCount.hidden = false;
         const previousCards = new Map([...emailAddressList.querySelectorAll('.email-address-card')].map(card => [
           card.dataset.email.toLowerCase(),
           {
