@@ -716,8 +716,10 @@
     .email-verification-switch:disabled { opacity: .5; cursor: not-allowed; }
     .email-address-delete { align-self: flex-end; min-height: 38px; padding: .45rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; transition: background-color .18s ease, color .18s ease, opacity .18s ease; }
     .email-address-delete:disabled { background: var(--line); color: var(--muted); opacity: .65; cursor: not-allowed; }
-    .email-delete-text { margin-right: auto; padding: .55rem .25rem; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .88rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .email-delete-text { padding: .55rem .25rem; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: none; cursor: pointer; transition: color .12s ease; }
+    .email-delete-text:active:not(:disabled) { color: #E67E22; }
     .email-delete-text:disabled { color: var(--muted); cursor: wait; }
+    .email-delete-text:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
     .email-verify-button { align-self: flex-end; }
     .email-address-card + .email-address-card { margin-top: 12px; }
     .email-group-divider { margin: 20px 0 0; border: 0; border-top: 1px solid var(--line); }
@@ -1347,6 +1349,17 @@
       </form>
     </section>
   </div>
+  <dialog class="signed-in-device-signout-dialog email-pending-enable-delete-dialog" id="emailPendingEnableDeleteDialog" aria-labelledby="emailPendingEnableDeleteTitle" aria-describedby="emailPendingEnableDeleteCopy">
+    <div class="signed-in-device-signout-content">
+      <h2 id="emailPendingEnableDeleteTitle">Delete this email address?</h2>
+      <p class="signed-in-device-signout-copy" id="emailPendingEnableDeleteCopy"></p>
+      <p class="signed-in-device-rename-error" id="emailPendingEnableDeleteError" role="alert" hidden></p>
+      <div class="signed-in-device-signout-actions">
+        <button class="secondary-button" id="cancelEmailPendingEnableDelete" type="button">Cancel</button>
+        <button class="save-button" id="confirmEmailPendingEnableDelete" type="button">Delete</button>
+      </div>
+    </div>
+  </dialog>
   <dialog class="account-avatar-preview-dialog" id="avatarPreviewDialog" aria-label="Avatar preview">
     <div class="account-avatar-preview-backdrop" id="avatarPreviewBackdrop" aria-hidden="true"></div>
     <div class="account-avatar-preview-stage" id="avatarPreviewStage">
@@ -1460,6 +1473,11 @@
       const emailAddResendButton = document.getElementById('emailAddResendButton');
       const emailAddCloseButton = document.getElementById('emailAddModalClose');
       const emailAddDeleteButton = document.getElementById('emailAddDeleteButton');
+      const emailPendingEnableDeleteDialog = document.getElementById('emailPendingEnableDeleteDialog');
+      const emailPendingEnableDeleteCopy = document.getElementById('emailPendingEnableDeleteCopy');
+      const emailPendingEnableDeleteError = document.getElementById('emailPendingEnableDeleteError');
+      const cancelEmailPendingEnableDelete = document.getElementById('cancelEmailPendingEnableDelete');
+      const confirmEmailPendingEnableDelete = document.getElementById('confirmEmailPendingEnableDelete');
       const emailPreferenceDeliveryField = document.getElementById('emailPreferenceDeliveryField');
       const emailPreferenceDeliverySelect = document.getElementById('emailPreferenceDeliverySelect');
       const authenticatorContent = document.getElementById('authenticatorContent');
@@ -1480,6 +1498,7 @@
       let emailAddressRows = [];
       let emailPreferenceTransitionTimer = 0;
       let emailPreferenceRefreshRetries = 0;
+      let pendingEmailDelete = null;
       let emailProfileAddress = '';
       let emailProfileDate = '';
       let primaryEmailUseForVerification = true;
@@ -1709,7 +1728,10 @@
         deleteButton.textContent = 'Delete';
         deleteButton.disabled = currentlyUsable;
         deleteButton.setAttribute('aria-label', `Delete ${email}`);
-        deleteButton.addEventListener('click', () => deleteEmailAddress(email, deleteButton));
+        deleteButton.addEventListener('click', () => {
+          if (verificationState === 'pending_enable') openPendingEmailDeleteConfirmation(email, deleteButton);
+          else deleteEmailAddress(email, deleteButton);
+        });
         inner.append(deleteButton);
         details.append(inner);
         card.append(toggle, details);
@@ -1932,20 +1954,21 @@
         }
       }
 
-      async function deleteEmailAddress(email, actionButton, closeModalOnSuccess = false) {
-        if (!actionButton || actionButton.disabled) return;
+      async function deleteEmailAddress(email, actionButton, closeModalOnSuccess = false, inlineStatus = null) {
+        if (!actionButton || actionButton.disabled) return false;
         actionButton.disabled = true;
         emailModalBusy = closeModalOnSuccess;
         if (closeModalOnSuccess) setEmailModalStatus('Deleting this email address…');
-        else setEmailActionMessage('Deleting email address…');
+        else if (!inlineStatus) setEmailActionMessage('Deleting email address…');
+        if (inlineStatus) { inlineStatus.textContent = ''; inlineStatus.hidden = true; }
         try {
           const response = await fetch(`${API_BASE}/api/account/emails`, {
             method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
             credentials: 'include', cache: 'no-store'
           });
           const result = await response.json().catch(() => ({}));
-          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
-          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return false; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return false; }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to delete this email address.');
           if (typeof result.primaryEmail === 'string') {
             const promoted = emailAddressRows.find(row => row.email.toLowerCase() === result.primaryEmail.toLowerCase());
@@ -1968,14 +1991,65 @@
             emailModalBusy = false;
             closeEmailModal();
           }
+          return true;
         } catch (error) {
-          if (closeModalOnSuccess) setEmailModalStatus(error.message || 'Unable to delete this email address.', 'error');
+          if (inlineStatus) {
+            inlineStatus.textContent = error.message || 'Unable to delete this email address.';
+            inlineStatus.hidden = false;
+          } else if (closeModalOnSuccess) setEmailModalStatus(error.message || 'Unable to delete this email address.', 'error');
           else setEmailActionMessage(error.message || 'Unable to delete this email address.');
           actionButton.disabled = false;
+          return false;
         } finally {
           if (closeModalOnSuccess) emailModalBusy = false;
         }
       }
+
+      function openPendingEmailDeleteConfirmation(email, returnFocusTarget) {
+        if (emailPendingEnableDeleteDialog.open) return;
+        pendingEmailDelete = { email, returnFocusTarget };
+        emailPendingEnableDeleteCopy.textContent = `${email} is waiting to become available for account verification. Deleting it cancels the waiting period; adding it again will start a new 30-day period.`;
+        emailPendingEnableDeleteError.textContent = '';
+        emailPendingEnableDeleteError.hidden = true;
+        cancelEmailPendingEnableDelete.disabled = false;
+        confirmEmailPendingEnableDelete.disabled = false;
+        confirmEmailPendingEnableDelete.removeAttribute('aria-busy');
+        lockAccountCentrePageScroll();
+        emailPendingEnableDeleteDialog.showModal();
+        try { cancelEmailPendingEnableDelete.focus({ preventScroll: true }); }
+        catch (_) { cancelEmailPendingEnableDelete.focus(); }
+      }
+
+      emailPendingEnableDeleteDialog.addEventListener('close', () => {
+        const pending = pendingEmailDelete;
+        pendingEmailDelete = null;
+        unlockAccountCentrePageScroll();
+        const target = pending?.returnFocusTarget?.isConnected ? pending.returnFocusTarget : emailAddButton;
+        try { target.focus({ preventScroll: true }); }
+        catch (_) { target.focus(); }
+      });
+      emailPendingEnableDeleteDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (!confirmEmailPendingEnableDelete.disabled) closeSignedInDeviceDialog(emailPendingEnableDeleteDialog);
+      });
+      emailPendingEnableDeleteDialog.addEventListener('click', event => {
+        if (event.target === emailPendingEnableDeleteDialog && !confirmEmailPendingEnableDelete.disabled) {
+          closeSignedInDeviceDialog(emailPendingEnableDeleteDialog);
+        }
+      });
+      cancelEmailPendingEnableDelete.addEventListener('click', () => closeSignedInDeviceDialog(emailPendingEnableDeleteDialog));
+      confirmEmailPendingEnableDelete.addEventListener('click', async () => {
+        const pending = pendingEmailDelete;
+        if (!pending || confirmEmailPendingEnableDelete.disabled) return;
+        cancelEmailPendingEnableDelete.disabled = true;
+        confirmEmailPendingEnableDelete.setAttribute('aria-busy', 'true');
+        const deleted = await deleteEmailAddress(pending.email, confirmEmailPendingEnableDelete, false, emailPendingEnableDeleteError);
+        if (deleted) await closeSignedInDeviceDialog(emailPendingEnableDeleteDialog);
+        else {
+          cancelEmailPendingEnableDelete.disabled = false;
+          confirmEmailPendingEnableDelete.removeAttribute('aria-busy');
+        }
+      });
 
       emailListRetry.addEventListener('click', async () => {
         emailListRetry.disabled = true;
@@ -4739,7 +4813,8 @@
 
       function unlockAccountCentrePageScroll() {
         if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || signedInDeviceInfoDialog.open
-          || passkeyRenameDialog.open || passkeyDeleteDialog.open || !accountCentreDeviceDialogScrollLock) return;
+          || passkeyRenameDialog.open || passkeyDeleteDialog.open || emailPendingEnableDeleteDialog.open
+          || !accountCentreDeviceDialogScrollLock) return;
         const lock = accountCentreDeviceDialogScrollLock;
         accountCentreDeviceDialogScrollLock = null;
         Object.entries(lock.bodyStyles).forEach(([property, value]) => {
