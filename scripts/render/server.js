@@ -23,6 +23,12 @@ const {
 const { isSessionId, normalizeSessionDeviceName } = require("./session-devices");
 const { PasswordVerificationTickets } = require("./password-verification");
 const { RecentSecurityVerifications } = require("./recent-security-verification");
+const QRCode = require("qrcode");
+const {
+    generateSecret: generateTotpSecret,
+    buildOtpAuthUri,
+    findMatchingTotpStep
+} = require("./authenticator-totp");
 const {
     normalizeE164Phone,
     maskPhoneNumber,
@@ -79,6 +85,11 @@ const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
 const REGISTRATION_CODE_ATTEMPT_LIMIT = 5;
+const AUTHENTICATOR_SETUP_TTL_MS = 10 * 60 * 1000;
+const LOGIN_TOTP_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const AUTHENTICATOR_ATTEMPT_LIMIT = 5;
+const AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT = 5;
+const AUTHENTICATOR_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 function getRegistrationHmacSecret() {
     const secret = process.env.EMAIL_OTP_HMAC_SECRET;
@@ -92,6 +103,86 @@ function hmacRegistrationValue(value) {
     return crypto.createHmac("sha256", getRegistrationHmacSecret())
         .update(value, "utf8")
         .digest("hex");
+}
+
+function getAuthenticatorEncryptionKey() {
+    return Buffer.from(crypto.hkdfSync(
+        "sha256",
+        Buffer.from(getRegistrationHmacSecret(), "utf8"),
+        Buffer.from("specialgo-account-security", "utf8"),
+        Buffer.from("totp-secret-encryption-v1", "utf8"),
+        32
+    ));
+}
+
+function encryptAuthenticatorSecret(secret) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", getAuthenticatorEncryptionKey(), iv);
+    cipher.setAAD(Buffer.from("account_totp.secret.v1", "utf8"));
+    const ciphertext = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+    return {
+        ciphertext: ciphertext.toString("base64"),
+        iv: iv.toString("base64"),
+        tag: cipher.getAuthTag().toString("base64")
+    };
+}
+
+function decryptAuthenticatorSecret(row) {
+    const decipher = crypto.createDecipheriv(
+        "aes-256-gcm",
+        getAuthenticatorEncryptionKey(),
+        Buffer.from(row.secret_iv, "base64")
+    );
+    decipher.setAAD(Buffer.from("account_totp.secret.v1", "utf8"));
+    decipher.setAuthTag(Buffer.from(row.secret_tag, "base64"));
+    return Buffer.concat([
+        decipher.update(Buffer.from(row.secret_ciphertext, "base64")),
+        decipher.final()
+    ]).toString("utf8");
+}
+
+function isAuthenticatorManagementLocked(row) {
+    const attempts = Number(row?.management_failed_attempts || 0);
+    const windowStartedAt = row?.management_failure_window_started_at
+        ? new Date(row.management_failure_window_started_at).getTime()
+        : NaN;
+    return attempts >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT
+        && Number.isFinite(windowStartedAt)
+        && windowStartedAt > Date.now() - AUTHENTICATOR_FAILURE_WINDOW_MS;
+}
+
+function setAuthenticatorManagementRetryAfter(res, row) {
+    const windowStartedAt = row?.management_failure_window_started_at
+        ? new Date(row.management_failure_window_started_at).getTime()
+        : NaN;
+    const remainingMs = Number.isFinite(windowStartedAt)
+        ? Math.max(1000, windowStartedAt + AUTHENTICATOR_FAILURE_WINDOW_MS - Date.now())
+        : AUTHENTICATOR_FAILURE_WINDOW_MS;
+    res.set("Retry-After", String(Math.ceil(remainingMs / 1000)));
+}
+
+async function recordAuthenticatorManagementFailure(client, username) {
+    const result = await client.query(
+        `UPDATE account_totp
+         SET management_failed_attempts = CASE
+                WHEN management_failure_window_started_at IS NULL
+                  OR management_failure_window_started_at <= clock_timestamp() - ($2::double precision * INTERVAL '1 millisecond')
+                THEN 1 ELSE management_failed_attempts + 1 END,
+             management_failure_window_started_at = CASE
+                WHEN management_failure_window_started_at IS NULL
+                  OR management_failure_window_started_at <= clock_timestamp() - ($2::double precision * INTERVAL '1 millisecond')
+                THEN clock_timestamp() ELSE management_failure_window_started_at END
+         WHERE username = $1
+         RETURNING management_failed_attempts, management_failure_window_started_at`,
+        [username, AUTHENTICATOR_FAILURE_WINDOW_MS]
+    );
+    return result.rows[0];
+}
+
+function normalizeAuthenticatorCode(value) {
+    if (typeof value !== "string") return "";
+    const code = value.trim();
+    return /^\d{6}$/.test(code) ? code : "";
 }
 
 function safeHexEqual(left, right) {
@@ -491,6 +582,48 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE INDEX IF NOT EXISTS login_sessions_expires_at_idx
         ON login_sessions (expires_at)
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_totp (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            secret_ciphertext TEXT NOT NULL,
+            secret_iv TEXT NOT NULL,
+            secret_tag TEXT NOT NULL,
+            enabled_at TIMESTAMPTZ,
+            setup_expires_at TIMESTAMPTZ,
+            setup_attempts INTEGER NOT NULL DEFAULT 0,
+            management_failed_attempts INTEGER NOT NULL DEFAULT 0,
+            management_failure_window_started_at TIMESTAMPTZ,
+            last_used_step BIGINT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`ALTER TABLE account_totp ADD COLUMN IF NOT EXISTS management_failed_attempts INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE account_totp ADD COLUMN IF NOT EXISTS management_failure_window_started_at TIMESTAMPTZ`);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS login_totp_challenges (
+            token_hash TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            last_attempt_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS last_attempt_at TIMESTAMPTZ`);
+    await pool.query(`
+        UPDATE login_totp_challenges SET last_attempt_at = created_at
+        WHERE attempts > 0 AND last_attempt_at IS NULL
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS login_totp_challenges_expires_idx
+        ON login_totp_challenges (expires_at)
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS login_totp_challenges_failure_window_idx
+        ON login_totp_challenges (username, last_attempt_at)
     `);
 
     await pool.query(`
@@ -2648,6 +2781,277 @@ app.get("/api/account/passkeys/count", requireSession, async (req, res) => {
     }
 });
 
+app.get("/api/account/authenticator", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const result = await pool.query(
+            `SELECT enabled_at FROM account_totp WHERE username = $1`,
+            [req.loginSession.username]
+        );
+        const enabledAt = result.rows[0]?.enabled_at || null;
+        return res.status(200).json({ success: true, enabled: Boolean(enabledAt), enabledAt });
+    } catch (error) {
+        console.error("Authenticator status request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load authenticator status right now." });
+    }
+});
+
+app.post("/api/account/authenticator/setup", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    let client;
+    let secret;
+    let expiresAt;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
+        const current = await client.query(
+            `SELECT secret_ciphertext, secret_iv, secret_tag, enabled_at, setup_expires_at, setup_attempts,
+                    management_failed_attempts, management_failure_window_started_at
+             FROM account_totp WHERE username = $1 FOR UPDATE`,
+            [username]
+        );
+        if (current.rows[0]?.enabled_at) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "An authenticator is already enabled." });
+        }
+        if (isAuthenticatorManagementLocked(current.rows[0])) {
+            await client.query("ROLLBACK");
+            setAuthenticatorManagementRetryAfter(res, current.rows[0]);
+            return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+        }
+
+        const pending = current.rows[0];
+        if (pending?.setup_expires_at
+            && new Date(pending.setup_expires_at).getTime() > Date.now()
+            && pending.setup_attempts < AUTHENTICATOR_ATTEMPT_LIMIT) {
+            secret = decryptAuthenticatorSecret(pending);
+            expiresAt = pending.setup_expires_at;
+        } else {
+            secret = generateTotpSecret();
+            const encrypted = encryptAuthenticatorSecret(secret);
+            const saved = await client.query(
+                `INSERT INTO account_totp
+                    (username, secret_ciphertext, secret_iv, secret_tag, setup_expires_at, setup_attempts, last_used_step)
+                 VALUES ($1, $2, $3, $4, clock_timestamp() + ($5::double precision * INTERVAL '1 millisecond'), 0, NULL)
+                 ON CONFLICT (username) DO UPDATE SET
+                    secret_ciphertext = EXCLUDED.secret_ciphertext,
+                    secret_iv = EXCLUDED.secret_iv,
+                    secret_tag = EXCLUDED.secret_tag,
+                    enabled_at = NULL,
+                    setup_expires_at = EXCLUDED.setup_expires_at,
+                    setup_attempts = 0,
+                    last_used_step = NULL
+                 RETURNING setup_expires_at`,
+                [username, encrypted.ciphertext, encrypted.iv, encrypted.tag, AUTHENTICATOR_SETUP_TTL_MS]
+            );
+            expiresAt = saved.rows[0].setup_expires_at;
+        }
+        await client.query("COMMIT");
+
+        const otpauthUri = buildOtpAuthUri({ issuer: "SpecialGo", accountName: username, secret });
+        const qrDataUrl = await QRCode.toDataURL(otpauthUri, { errorCorrectionLevel: "M", margin: 2, width: 260 });
+        return res.status(200).json({ success: true, secret, qrDataUrl, expiresAt });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Authenticator setup failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to start authenticator setup right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.post("/api/account/authenticator/cancel-setup", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
+        const current = await client.query(
+            `SELECT enabled_at, management_failed_attempts, management_failure_window_started_at
+             FROM account_totp WHERE username = $1 FOR UPDATE`,
+            [username]
+        );
+        if (current.rows[0]?.enabled_at) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "An enabled authenticator cannot be cancelled as setup." });
+        }
+        if (isAuthenticatorManagementLocked(current.rows[0])) {
+            await client.query("ROLLBACK");
+            setAuthenticatorManagementRetryAfter(res, current.rows[0]);
+            return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+        }
+        if (!current.rows[0]) {
+            await client.query("COMMIT");
+            return res.status(200).json({ success: true, cancelled: false });
+        }
+
+        const replacementSecret = generateTotpSecret();
+        const encrypted = encryptAuthenticatorSecret(replacementSecret);
+        const cancelled = await client.query(
+            `UPDATE account_totp
+             SET secret_ciphertext = $2, secret_iv = $3, secret_tag = $4,
+                 setup_expires_at = NULL, setup_attempts = 0, last_used_step = NULL
+             WHERE username = $1 AND enabled_at IS NULL
+             RETURNING username`,
+            [username, encrypted.ciphertext, encrypted.iv, encrypted.tag]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, cancelled: cancelled.rowCount === 1 });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Authenticator setup cancellation failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to cancel authenticator setup right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.post("/api/account/authenticator/enable", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const code = normalizeAuthenticatorCode(req.body?.code);
+    if (!code) return res.status(400).json({ success: false, message: "Enter the current 6-digit authenticator code." });
+
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
+        const pending = await client.query(
+            `SELECT secret_ciphertext, secret_iv, secret_tag, setup_attempts,
+                    management_failed_attempts, management_failure_window_started_at
+             FROM account_totp
+             WHERE username = $1 AND enabled_at IS NULL
+               AND setup_expires_at > clock_timestamp()
+             LIMIT 1 FOR UPDATE`,
+            [username]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Authenticator setup has expired. Start setup again." });
+        }
+        if (isAuthenticatorManagementLocked(pending.rows[0])) {
+            await client.query("ROLLBACK");
+            setAuthenticatorManagementRetryAfter(res, pending.rows[0]);
+            return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+        }
+        if (pending.rows[0].setup_attempts >= AUTHENTICATOR_ATTEMPT_LIMIT) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Authenticator setup has expired. Start setup again." });
+        }
+
+        const secret = decryptAuthenticatorSecret(pending.rows[0]);
+        const matchedStep = findMatchingTotpStep(secret, code, Date.now(), 1);
+        if (matchedStep === null) {
+            await client.query("UPDATE account_totp SET setup_attempts = setup_attempts + 1 WHERE username = $1", [username]);
+            const failure = await recordAuthenticatorManagementFailure(client, username);
+            await client.query("COMMIT");
+            if (Number(failure.management_failed_attempts) >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT) {
+                setAuthenticatorManagementRetryAfter(res, failure);
+                return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+            }
+            return res.status(400).json({ success: false, message: "That code is incorrect or has expired. Try the current code from your authenticator app." });
+        }
+
+        const enabled = await client.query(
+            `UPDATE account_totp
+             SET enabled_at = clock_timestamp(), setup_expires_at = NULL, setup_attempts = 0,
+                 management_failed_attempts = 0, management_failure_window_started_at = NULL,
+                 last_used_step = $2
+             WHERE username = $1 AND enabled_at IS NULL
+             RETURNING enabled_at`,
+            [username, matchedStep]
+        );
+        if (enabled.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Authenticator setup changed. Please try again." });
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, enabled: true, enabledAt: enabled.rows[0].enabled_at });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Authenticator enable failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to enable your authenticator right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.post("/api/account/authenticator/disable", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const code = normalizeAuthenticatorCode(req.body?.code);
+    if (!code) return res.status(400).json({ success: false, message: "Enter the current 6-digit authenticator code." });
+
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
+        const active = await client.query(
+            `SELECT secret_ciphertext, secret_iv, secret_tag, last_used_step,
+                    management_failed_attempts, management_failure_window_started_at
+             FROM account_totp WHERE username = $1 AND enabled_at IS NOT NULL FOR UPDATE`,
+            [username]
+        );
+        if (active.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "No authenticator is currently enabled." });
+        }
+        if (isAuthenticatorManagementLocked(active.rows[0])) {
+            await client.query("ROLLBACK");
+            setAuthenticatorManagementRetryAfter(res, active.rows[0]);
+            return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+        }
+        const secret = decryptAuthenticatorSecret(active.rows[0]);
+        const matchedStep = findMatchingTotpStep(secret, code, Date.now(), 1);
+        if (matchedStep === null || (active.rows[0].last_used_step !== null
+            && matchedStep <= Number(active.rows[0].last_used_step))) {
+            const failure = await recordAuthenticatorManagementFailure(client, username);
+            await client.query("COMMIT");
+            if (Number(failure.management_failed_attempts) >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT) {
+                setAuthenticatorManagementRetryAfter(res, failure);
+                return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+            }
+            return res.status(400).json({ success: false, message: "That code is incorrect, expired, or has already been used." });
+        }
+        await client.query("DELETE FROM account_totp WHERE username = $1", [username]);
+        await client.query("DELETE FROM login_totp_challenges WHERE username = $1", [username]);
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, enabled: false });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Authenticator disable failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to disable your authenticator right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.get("/api/account/passkeys", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
@@ -3286,6 +3690,8 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             `account-username:${requestedUsername.toLowerCase()}`,
             `account-email-user:${currentUsername.toLowerCase()}`,
             `account-email-user:${requestedUsername.toLowerCase()}`,
+            `account-authenticator:${currentUsername.toLowerCase()}`,
+            `account-authenticator:${requestedUsername.toLowerCase()}`,
             // Phone endpoints use the exact stored username as their lock key.
             `phone-account:${currentUsername}`,
             `phone-account:${requestedUsername}`
@@ -3324,6 +3730,8 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_webauthn_users SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_totp SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("DELETE FROM login_totp_challenges WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             // Preference-code hashes include the username, so invalidate them on rename.
@@ -3405,24 +3813,179 @@ app.post("/api/login", async (req, res) => {
             return res.status(401).json({ success: false, message: "某些数据可能不对" });
         }
 
-        await pool.query("DELETE FROM login_sessions WHERE expires_at <= NOW()");
-        const sessionToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-        await pool.query(
-            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
-             VALUES ($1, $2, $3, $4)`,
-            [hashSessionToken(sessionToken), result.rows[0].username, expiresAt, getSessionUserAgent(req)]
-        );
+        const accountUsername = result.rows[0].username;
+        let client;
+        try {
+            client = await pool.connect();
+            await client.query("BEGIN");
+            await acquireRegistrationLocks(client, [`account-authenticator:${accountUsername.toLowerCase()}`]);
+            const authenticator = await client.query(
+                `SELECT 1 FROM account_totp WHERE username = $1 AND enabled_at IS NOT NULL FOR UPDATE`,
+                [accountUsername]
+            );
+            if (authenticator.rowCount === 1) {
+                await client.query(
+                    `DELETE FROM login_totp_challenges
+                     WHERE (last_attempt_at IS NULL AND expires_at <= clock_timestamp())
+                        OR last_attempt_at <= clock_timestamp() - ($1::double precision * INTERVAL '1 millisecond')`,
+                    [AUTHENTICATOR_FAILURE_WINDOW_MS]
+                );
+                const recentFailures = await client.query(
+                    `SELECT COALESCE(SUM(attempts), 0)::int AS attempts
+                     FROM login_totp_challenges
+                     WHERE username = $1
+                       AND last_attempt_at > clock_timestamp() - ($2::double precision * INTERVAL '1 millisecond')`,
+                    [accountUsername, AUTHENTICATOR_FAILURE_WINDOW_MS]
+                );
+                if (recentFailures.rows[0].attempts >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT) {
+                    await client.query("COMMIT");
+                    res.set("Retry-After", String(Math.ceil(AUTHENTICATOR_FAILURE_WINDOW_MS / 1000)));
+                    return res.status(429).json({
+                        success: false,
+                        message: "Too many incorrect authenticator codes. Please wait before trying again."
+                    });
+                }
 
-        setSessionCookie(res, sessionToken);
-        return res.status(200).json({
-            success: true,
-            message: "Login success",
-            expiresAt
-        });
+                const challengeToken = crypto.randomBytes(32).toString("hex");
+                await client.query(
+                    `INSERT INTO login_totp_challenges (token_hash, username, expires_at)
+                     VALUES ($1, $2, clock_timestamp() + ($3::double precision * INTERVAL '1 millisecond'))`,
+                    [hashSessionToken(challengeToken), accountUsername, LOGIN_TOTP_CHALLENGE_TTL_MS]
+                );
+                await client.query("COMMIT");
+                return res.status(200).json({
+                    success: true,
+                    authenticatorRequired: true,
+                    challengeToken,
+                    expiresInSeconds: LOGIN_TOTP_CHALLENGE_TTL_MS / 1000
+                });
+            }
+
+            await client.query("DELETE FROM login_sessions WHERE expires_at <= clock_timestamp()");
+            const sessionToken = crypto.randomBytes(32).toString("hex");
+            const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+            await client.query(
+                `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
+                 VALUES ($1, $2, $3, $4)`,
+                [hashSessionToken(sessionToken), accountUsername, expiresAt, getSessionUserAgent(req)]
+            );
+            await client.query("COMMIT");
+
+            setSessionCookie(res, sessionToken);
+            return res.status(200).json({
+                success: true,
+                message: "Login success",
+                expiresAt
+            });
+        } catch (error) {
+            if (client) await client.query("ROLLBACK").catch(() => {});
+            throw error;
+        } finally {
+            if (client) client.release();
+        }
     } catch (error) {
         console.error("Login request failed:", error.message);
         return res.status(503).json({ success: false, message: "登录服务暂时不可用，请稍后重试。" });
+    }
+});
+
+app.post("/api/login/verify-authenticator", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const challengeToken = typeof req.body?.challengeToken === "string" && /^[a-f0-9]{64}$/i.test(req.body.challengeToken)
+        ? req.body.challengeToken
+        : "";
+    const code = normalizeAuthenticatorCode(req.body?.code);
+    if (!challengeToken || !code) {
+        return res.status(400).json({ success: false, message: "Enter a valid authenticator challenge and 6-digit code." });
+    }
+
+    const challengeHash = hashSessionToken(challengeToken);
+    let client;
+    try {
+        await ensureDatabaseInitialized();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const owner = await client.query(
+            `SELECT username FROM login_totp_challenges
+             WHERE token_hash = $1 AND expires_at > clock_timestamp()`,
+            [challengeHash]
+        );
+        if (owner.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(401).json({
+                success: false,
+                restartLogin: true,
+                message: "The authenticator challenge is invalid or expired. Sign in again to receive a new challenge."
+            });
+        }
+        const username = owner.rows[0].username;
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        const result = await client.query(
+            `SELECT challenge.attempts, authenticator.secret_ciphertext, authenticator.secret_iv,
+                    authenticator.secret_tag, authenticator.last_used_step
+             FROM login_totp_challenges challenge
+             JOIN account_totp authenticator ON authenticator.username = challenge.username
+             WHERE challenge.token_hash = $1 AND challenge.username = $2
+               AND challenge.expires_at > clock_timestamp()
+               AND challenge.attempts < $3 AND authenticator.enabled_at IS NOT NULL
+             LIMIT 1 FOR UPDATE OF challenge, authenticator`,
+            [challengeHash, username, AUTHENTICATOR_ATTEMPT_LIMIT]
+        );
+        if (result.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(401).json({
+                success: false,
+                restartLogin: true,
+                message: "The authenticator challenge is invalid or expired. Sign in again to receive a new challenge."
+            });
+        }
+
+        const recentFailures = await client.query(
+            `SELECT COALESCE(SUM(attempts), 0)::int AS attempts
+             FROM login_totp_challenges
+             WHERE username = $1
+               AND last_attempt_at > clock_timestamp() - ($2::double precision * INTERVAL '1 millisecond')`,
+            [username, AUTHENTICATOR_FAILURE_WINDOW_MS]
+        );
+        if (recentFailures.rows[0].attempts >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT) {
+            await client.query("COMMIT");
+            res.set("Retry-After", String(Math.ceil(AUTHENTICATOR_FAILURE_WINDOW_MS / 1000)));
+            return res.status(429).json({
+                success: false,
+                message: "Too many incorrect authenticator codes. Please wait before trying again."
+            });
+        }
+
+        const secret = decryptAuthenticatorSecret(result.rows[0]);
+        const matchedStep = findMatchingTotpStep(secret, code, Date.now(), 1);
+        const lastUsedStep = result.rows[0].last_used_step === null ? null : Number(result.rows[0].last_used_step);
+        if (matchedStep === null || (lastUsedStep !== null && matchedStep <= lastUsedStep)) {
+            await client.query(
+                "UPDATE login_totp_challenges SET attempts = attempts + 1, last_attempt_at = clock_timestamp() WHERE token_hash = $1",
+                [challengeHash]
+            );
+            await client.query("COMMIT");
+            return res.status(401).json({ success: false, message: "The authenticator code is incorrect or expired." });
+        }
+
+        const sessionToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+        await client.query("UPDATE account_totp SET last_used_step = $2 WHERE username = $1", [username, matchedStep]);
+        await client.query("DELETE FROM login_totp_challenges WHERE token_hash = $1", [challengeHash]);
+        await client.query(
+            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
+             VALUES ($1, $2, $3, $4)`,
+            [hashSessionToken(sessionToken), username, expiresAt, getSessionUserAgent(req)]
+        );
+        await client.query("COMMIT");
+        setSessionCookie(res, sessionToken);
+        return res.status(200).json({ success: true, message: "Login success", expiresAt });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Authenticator login verification failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to verify your authenticator code right now." });
+    } finally {
+        if (client) client.release();
     }
 });
 

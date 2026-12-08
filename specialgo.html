@@ -58,6 +58,7 @@
       --shadow: 0 24px 70px rgba(32, 44, 54, .13);
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { min-height: 100%; margin: 0; }
     body {
       min-height: 100vh;
@@ -180,6 +181,13 @@
     .field { display: grid; gap: 8px; }
     .field label { font-size: .87rem; font-weight: 650; }
     .input-wrap { position: relative; }
+    .totp-field { margin-top: 2px; }
+    .totp-input { letter-spacing: .32em; font-variant-numeric: tabular-nums; text-align: center; }
+    .totp-hint { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .totp-status { min-height: 1.2em; margin: 0; color: var(--muted); font-size: .82rem; }
+    .totp-back { justify-self: center; min-height: 40px; padding: 4px 8px; border: 0; background: transparent; color: var(--accent-hover); font-size: .88rem; font-weight: 620; cursor: pointer; }
+    .totp-back:hover { color: var(--accent); text-decoration: underline; }
+    .totp-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
     .field input {
       width: 100%;
       min-height: 50px;
@@ -505,10 +513,10 @@
           <hr>
         </header>
         <form class="login-form" id="loginForm" novalidate>
-          <div class="field">
+          <div class="field" id="accountField">
             <input id="account" name="account" type="text" autocomplete="username" aria-label="Username, phone number or email address" placeholder="Username, phone number or email address" required>
           </div>
-          <div class="field">
+          <div class="field" id="passwordField">
             <div class="input-wrap">
               <input class="password-input" id="password" name="password" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password" required>
               <button class="password-toggle" id="passwordToggle" type="button" aria-label="Show password" aria-pressed="false">
@@ -523,8 +531,17 @@
             <span class="desktop-action-label">Sign in</span><span class="mobile-action-label">Login</span>
           </button>
           <button class="register-button" id="registerButton" type="button"><span class="desktop-action-label">Register</span><span class="mobile-action-label">Sign up</span></button>
+          <section class="totp-field" id="authenticatorPanel" aria-labelledby="authenticatorHeading" hidden>
+            <div class="field">
+              <label id="authenticatorHeading" for="authenticatorCode">Authenticator verification code</label>
+              <input class="totp-input" id="authenticatorCode" name="authenticatorCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="6-digit Authenticator code" aria-describedby="authenticatorHint authenticatorStatus" placeholder="000000">
+              <p class="totp-hint" id="authenticatorHint">Enter the 6-digit code from your authenticator app.</p>
+              <p class="totp-status" id="authenticatorStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+            </div>
+            <button class="totp-back" id="authenticatorBack" type="button">Back to username and password</button>
+          </section>
         </form>
-        <section class="quick-login" aria-labelledby="quickLoginHeading">
+        <section class="quick-login" id="quickLogin" aria-labelledby="quickLoginHeading">
           <h2 id="quickLoginHeading">Quick login</h2>
           <hr class="quick-login-divider">
           <div class="quick-login-buttons">
@@ -534,7 +551,7 @@
             <button class="quick-login-button" type="button"><span>Continue with <span class="quick-login-brand"><img class="quick-login-icon" src="resource/icon/bootstrap-icons/facebook.svg" alt="" aria-hidden="true"><span>Facebook account</span></span></span></button>
           </div>
         </section>
-        <section class="login-help" aria-labelledby="loginHelpHeading">
+        <section class="login-help" id="loginHelp" aria-labelledby="loginHelpHeading">
           <h2 class="login-help-heading" id="loginHelpHeading"><img class="login-help-icon" src="resource/icon/bootstrap-icons/question-circle.svg" alt="" aria-hidden="true">Need help when logging in?</h2>
           <hr class="login-help-divider">
           <nav class="login-help-links" aria-label="Login help options">
@@ -577,8 +594,23 @@
 
     const loginForm = document.getElementById('loginForm');
     const submitButton = loginForm.querySelector('.submit-button');
+    const accountInput = document.getElementById('account');
+    const accountField = document.getElementById('accountField');
+    const passwordField = document.getElementById('passwordField');
+    const authenticatorPanel = document.getElementById('authenticatorPanel');
+    const authenticatorCode = document.getElementById('authenticatorCode');
+    const authenticatorStatus = document.getElementById('authenticatorStatus');
+    const authenticatorBack = document.getElementById('authenticatorBack');
+    const registerButton = document.getElementById('registerButton');
+    const quickLogin = document.getElementById('quickLogin');
+    const loginHelp = document.getElementById('loginHelp');
+    const desktopActionLabel = submitButton.querySelector('.desktop-action-label');
+    const mobileActionLabel = submitButton.querySelector('.mobile-action-label');
     const requiredLoginFields = [...loginForm.querySelectorAll('input[required]')];
     let loginValidationAttempted = false;
+    let authenticatorRequired = false;
+    let challengeToken = null;
+    let submitLabels = ['Sign in', 'Login'];
     requiredLoginFields.forEach(field => {
       field.addEventListener('input', () => {
         if (!loginValidationAttempted) return;
@@ -1007,8 +1039,121 @@
       window.location.href = 'specialgo-register.html';
     });
 
+    function setSubmitLabels(desktop, mobile = desktop) {
+      desktopActionLabel.textContent = desktop;
+      mobileActionLabel.textContent = mobile;
+    }
+
+    function setSubmitLoading(loading, label) {
+      submitButton.disabled = loading;
+      authenticatorBack.disabled = loading && authenticatorRequired;
+      submitButton.setAttribute('aria-busy', String(loading));
+      if (loading) setSubmitLabels(label);
+      else setSubmitLabels(...submitLabels);
+    }
+
+    function clearChallenge() {
+      challengeToken = null;
+    }
+
+    function showAuthenticatorStep(token) {
+      challengeToken = token;
+      authenticatorRequired = true;
+      authenticatorCode.value = '';
+      authenticatorStatus.textContent = '';
+      accountField.hidden = true;
+      passwordField.hidden = true;
+      registerButton.hidden = true;
+      quickLogin.hidden = true;
+      loginHelp.hidden = true;
+      authenticatorPanel.hidden = false;
+      submitLabels = ['Verify code', 'Verify code'];
+      setSubmitLabels(...submitLabels);
+      authenticatorCode.focus();
+    }
+
+    function returnToCredentials() {
+      clearChallenge();
+      authenticatorRequired = false;
+      authenticatorCode.value = '';
+      authenticatorStatus.textContent = '';
+      authenticatorCode.removeAttribute('aria-invalid');
+      accountField.hidden = false;
+      passwordField.hidden = false;
+      registerButton.hidden = false;
+      quickLogin.hidden = false;
+      loginHelp.hidden = false;
+      authenticatorPanel.hidden = true;
+      submitLabels = ['Sign in', 'Login'];
+      setSubmitLabels(...submitLabels);
+      loginValidationAttempted = false;
+      requiredLoginFields.forEach(field => {
+        field.classList.remove('is-empty-invalid');
+        field.removeAttribute('aria-invalid');
+      });
+      accountInput.focus();
+    }
+
+    authenticatorCode.addEventListener('input', () => {
+      const digitsOnly = authenticatorCode.value.replace(/\D/g, '').slice(0, 6);
+      if (authenticatorCode.value !== digitsOnly) authenticatorCode.value = digitsOnly;
+      authenticatorCode.removeAttribute('aria-invalid');
+      authenticatorStatus.textContent = '';
+    });
+    authenticatorBack.addEventListener('click', returnToCredentials);
+    window.addEventListener('pagehide', clearChallenge, { once: true });
+
     loginForm.addEventListener('submit', async event => {
       event.preventDefault();
+      if (submitButton.disabled) return;
+      if (authenticatorRequired) {
+        const code = authenticatorCode.value.trim();
+        if (!/^\d{6}$/.test(code)) {
+          authenticatorCode.setAttribute('aria-invalid', 'true');
+          authenticatorStatus.textContent = 'Enter a valid 6-digit code.';
+          authenticatorCode.focus();
+          showToast('Enter a valid 6-digit Authenticator code.', 'error');
+          return;
+        }
+        if (!challengeToken) {
+          returnToCredentials();
+          showToast('Login session expired. Please sign in again.', 'error');
+          return;
+        }
+        setSubmitLoading(true, 'Verifying…');
+        let redirectScheduled = false;
+        try {
+          const response = await fetch(`${API_BASE}/api/login/verify-authenticator`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ challengeToken, code })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.ok && result.success === true) {
+            clearChallenge();
+            announceSessionChange();
+            redirectScheduled = true;
+            window.setTimeout(() => window.location.replace(postLoginUrl), 450);
+          } else if (result.restartLogin === true) {
+            returnToCredentials();
+            showToast('Your verification session expired. Sign in again to continue.', 'error');
+          } else {
+            const message = response.status === 429
+              ? 'Too many incorrect authenticator codes. Please wait before trying again.'
+              : 'Verification failed. Check the code and try again.';
+            authenticatorStatus.textContent = message;
+            authenticatorCode.setAttribute('aria-invalid', 'true');
+            showToast(message, 'error');
+          }
+        } catch (_) {
+          authenticatorStatus.textContent = 'Verification is temporarily unavailable. Please try again.';
+          showToast('Verification is temporarily unavailable. Please try again.', 'error');
+        } finally {
+          if (!redirectScheduled) setSubmitLoading(false);
+        }
+        return;
+      }
       loginValidationAttempted = true;
       const emptyRequiredFields = requiredLoginFields.filter(field => !field.value.trim());
       requiredLoginFields.forEach(field => {
@@ -1022,7 +1167,8 @@
         showToast('Fields cannot be empty.', 'error');
         return;
       }
-      submitButton.disabled = true;
+      submitLabels = ['Sign in', 'Login'];
+      setSubmitLoading(true, 'Signing in…');
       let redirectScheduled = false;
 
       try {
@@ -1031,19 +1177,27 @@
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify({
-            username: document.getElementById('account').value.trim(),
+            username: accountInput.value.trim(),
             password: passwordInput.value
           })
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
-          announceSessionChange();
-          if (COMMUNITY_RETURN_REQUESTED || CONNECT_RETURN_REQUESTED) {
-            redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(postLoginUrl), 450);
+          if (result.authenticatorRequired === true) {
+            if (typeof result.challengeToken === 'string' && result.challengeToken) {
+              showAuthenticatorStep(result.challengeToken);
+            } else {
+              showToast('Login service temporarily unavailable. Please try again.', 'error');
+            }
           } else {
-            redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
+            announceSessionChange();
+            if (COMMUNITY_RETURN_REQUESTED || CONNECT_RETURN_REQUESTED) {
+              redirectScheduled = true;
+              window.setTimeout(() => window.location.replace(postLoginUrl), 450);
+            } else {
+              redirectScheduled = true;
+              window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
+            }
           }
         } else {
           showToast(response.status === 401
@@ -1054,7 +1208,7 @@
         showToast(_.message || '登录服务暂时无法连接，请稍后重试。', 'error');
       } finally {
         if (!redirectScheduled) {
-          submitButton.disabled = false;
+          setSubmitLoading(false);
         }
       }
     });

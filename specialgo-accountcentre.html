@@ -631,6 +631,10 @@
     .two-step-method-label { min-width: 0; font-size: .88rem; line-height: 1.3; }
     .two-step-method-unavailable { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .78rem; line-height: 1.25; }
     .two-step-method-unavailable-icon { display: block; flex: 0 0 14px; width: 14px; height: 14px; background-color: #FFEA00; -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/dash-circle.svg") center / contain no-repeat; mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/dash-circle.svg") center / contain no-repeat; }
+    .two-step-method-unavailable.is-enabled { color: #218457; }
+    .two-step-method-unavailable.is-enabled .two-step-method-unavailable-icon { background-color: #218457; -webkit-mask-image: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/check-circle.svg"); mask-image: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/check-circle.svg"); }
+    html.dark-mode .two-step-method-unavailable.is-enabled { color: #75dca5; }
+    html.dark-mode .two-step-method-unavailable.is-enabled .two-step-method-unavailable-icon { background-color: #75dca5; }
     .two-step-method-chevron { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; opacity: .68; }
     html:not(.dark-mode) .two-step-method-icon, html:not(.dark-mode) .two-step-method-chevron { filter: brightness(0) saturate(100%); }
     html.dark-mode .two-step-method-icon, html.dark-mode .two-step-method-chevron { filter: brightness(0) invert(1); }
@@ -669,6 +673,40 @@
     .passkey-platform-meta { color: var(--muted); font-size: .78rem; }
     .security-placeholder-content { width: 100%; max-width: 680px; }
     .security-placeholder-description { max-width: 62ch; margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+    .authenticator-content { display: grid; align-content: start; gap: 16px; }
+    .authenticator-state-card { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .authenticator-state-card h2 { margin: 0; font-size: 1rem; }
+    .authenticator-state-card > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .authenticator-state-card > .save-button { justify-self: start; }
+    .authenticator-status, .authenticator-error { margin: 0; font-size: .84rem; line-height: 1.45; }
+    .authenticator-status { color: var(--muted); }
+    .authenticator-error { color: #b42318; }
+    html.dark-mode .authenticator-error { color: #ff9384; }
+    .authenticator-enabled-heading { display: flex; align-items: center; gap: 12px; }
+    .authenticator-enabled-heading h2 { margin: 0; }
+    .authenticator-enabled-indicator { display: grid; flex: 0 0 28px; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #218457; color: #fff; font-size: .9rem; font-weight: 800; }
+    .authenticator-enabled-date { margin: 3px 0 0; color: var(--muted); font-size: .76rem; }
+    .authenticator-form { display: grid; gap: 12px; margin-top: 4px; }
+    .authenticator-field { display: grid; gap: 7px; color: var(--text); font-size: .84rem; font-weight: 650; }
+    .authenticator-field input, .authenticator-secret-row input { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .95rem; font-weight: 450; }
+    .authenticator-field input:focus-visible, .authenticator-secret-row input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+    .authenticator-field input[aria-invalid="true"] { border-color: #b42318; }
+    .authenticator-hint { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    .authenticator-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
+    .authenticator-actions .save-button, .authenticator-actions .signout-button, .authenticator-actions .secondary-button { min-height: 42px; }
+    .authenticator-setup-grid { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); align-items: center; gap: 18px; }
+    .authenticator-qr-frame { display: grid; width: 100%; aspect-ratio: 1; place-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .authenticator-qr-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .authenticator-secret-area { display: grid; gap: 8px; min-width: 0; }
+    .authenticator-secret-row { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+    .authenticator-secret-row input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+    .authenticator-secret-row .secondary-button { flex: 0 0 auto; min-height: 44px; padding-inline: 13px; }
+    .authenticator-danger-button { background: #b42318; }
+    .authenticator-danger-button:hover { background: #8f1d14; }
+    .authenticator-danger-button:disabled { background: #9ca3af; }
+    .authenticator-retry { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .84rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
+    .authenticator-retry:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    @media (max-width: 560px) { .authenticator-state-card { padding: 16px; } .authenticator-setup-grid { grid-template-columns: minmax(0, 1fr); } .authenticator-qr-frame { width: min(100%, 220px); justify-self: center; } .authenticator-actions { align-items: stretch; } .authenticator-actions > button { flex: 1 1 auto; } .authenticator-secret-row { flex-direction: column; } }
     .email-main-description { color: var(--text); font-size: 1rem; font-weight: 700; }
     .email-security-note { margin-top: 16px; }
     .email-add-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
@@ -970,13 +1008,13 @@
     <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden>
       <div class="two-step-content" id="twoStepVerificationContent" hidden>
         <div class="two-step-description">
-          <p class="two-step-description-title">Your account is protected by two-step verification</p>
-          <p>An extra layer of security helps prevent your account from being compromised.</p>
+          <p class="two-step-description-title" id="twoStepDescriptionTitle">Set up two-step verification</p>
+          <p id="twoStepDescriptionBody">Use an authenticator app as an extra layer of security when signing in.</p>
         </div>
         <section class="two-step-methods-card" aria-label="Two-step verification methods">
           <ul class="two-step-method-list">
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/passkey"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Passkey</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
-            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/authenticator"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Authenticator</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
+            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/authenticator"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Authenticator</span><span class="two-step-method-unavailable" id="twoStepAuthenticatorOptionStatus" role="status" aria-live="polite"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span><span id="twoStepAuthenticatorStatusText">Not set up</span></span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/email"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Email address</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/phone-number"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Phone number</span><span class="two-step-method-unavailable" id="phoneNumberOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/login-request"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Devices used to verify sign-in</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
@@ -984,7 +1022,7 @@
           </ul>
         </section>
         <div class="two-step-actions">
-          <button class="save-button" id="twoStepVerificationButton" type="button" aria-pressed="false">Enable</button>
+          <button class="save-button" id="twoStepVerificationButton" type="button">Set up authenticator</button>
         </div>
       </div>
       <div class="password-content" id="passwordContent" hidden>
@@ -1098,8 +1136,50 @@
         <p class="email-list-error" id="emailActionStatus" role="status" aria-live="polite" hidden></p>
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
       </div>
-      <div class="security-placeholder-content" id="authenticatorContent" hidden>
-        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
+      <div class="security-placeholder-content authenticator-content" id="authenticatorContent" hidden>
+        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in. Compatible with Google Authenticator, 1Password and other standard TOTP apps (6-digit codes, 30-second intervals, RFC 6238).</p>
+        <p class="authenticator-status" id="authenticatorStatus" role="status" aria-live="polite" hidden></p>
+        <p class="authenticator-error" id="authenticatorError" role="alert" aria-live="assertive" hidden></p>
+        <section class="authenticator-state-card" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
+          <h2 id="authenticatorSetupTitle">Set up an authenticator app</h2>
+          <p>Scan a locally displayed QR code with your app, or enter the setup key manually. Keep the key private.</p>
+          <p class="authenticator-hint">Recovery codes are not available yet. If you lose access to your authenticator app, you may be unable to sign in. Make sure you can keep using the app before enabling this method.</p>
+          <button class="save-button" id="authenticatorStartSetup" type="button">Set up authenticator</button>
+          <button class="authenticator-retry" id="authenticatorRetry" type="button" hidden>Try again</button>
+        </section>
+        <section class="authenticator-state-card authenticator-enabled-card" id="authenticatorEnabledState" aria-labelledby="authenticatorEnabledTitle" hidden>
+          <div class="authenticator-enabled-heading">
+            <span class="authenticator-enabled-indicator" aria-hidden="true">✓</span>
+            <div><h2 id="authenticatorEnabledTitle">Authenticator enabled</h2><p id="authenticatorEnabledAt" class="authenticator-enabled-date"></p></div>
+          </div>
+          <p>You'll be asked for a 6-digit authenticator code when you sign in. Recovery codes are not available yet, so keep access to your authenticator app.</p>
+          <form class="authenticator-form" id="authenticatorDisableForm" novalidate>
+            <label class="authenticator-field" for="authenticatorDisableCode">Authenticator code
+              <input id="authenticatorDisableCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-describedby="authenticatorDisableHint" required>
+            </label>
+            <p class="authenticator-hint" id="authenticatorDisableHint">To disable this method, enter a current code. Recent password verification is also required.</p>
+            <div class="authenticator-actions"><button class="signout-button authenticator-danger-button" id="authenticatorDisableButton" type="submit">Disable authenticator</button></div>
+          </form>
+        </section>
+        <section class="authenticator-state-card authenticator-setup-card" id="authenticatorSetupSection" aria-labelledby="authenticatorSetupStepTitle" hidden>
+          <h2 id="authenticatorSetupStepTitle">Connect your authenticator app</h2>
+          <p>Scan this QR code using Google Authenticator, 1Password or another RFC 6238-compatible TOTP app. Codes contain 6 digits and refresh every 30 seconds.</p>
+          <p class="authenticator-hint">Recovery codes are not available yet. Do not enable this method unless you can keep access to this authenticator app.</p>
+          <div class="authenticator-setup-grid">
+            <div class="authenticator-qr-frame"><img id="authenticatorQr" alt="Authenticator setup QR code" hidden></div>
+            <div class="authenticator-secret-area">
+              <label class="authenticator-field" for="authenticatorSecret">Or enter this setup key manually</label>
+              <div class="authenticator-secret-row"><input id="authenticatorSecret" type="text" readonly autocomplete="off" spellcheck="false" aria-label="Authenticator setup key"><button class="secondary-button" id="authenticatorCopySecret" type="button">Copy key</button></div>
+              <p class="authenticator-hint" id="authenticatorSetupExpiry"></p>
+            </div>
+          </div>
+          <form class="authenticator-form" id="authenticatorEnableForm" novalidate>
+            <label class="authenticator-field" for="authenticatorEnableCode">Enter the 6-digit code from your app
+              <input id="authenticatorEnableCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+            </label>
+            <div class="authenticator-actions"><button class="secondary-button" id="authenticatorCancelSetup" type="button">Cancel setup</button><button class="save-button" id="authenticatorEnableButton" type="submit">Verify and enable</button></div>
+          </form>
+        </section>
       </div>
       <div class="security-placeholder-content" id="loginRequestContent" hidden>
         <p class="security-placeholder-description">Review login requests and the trusted devices that can approve them.</p>
@@ -1482,8 +1562,31 @@
       const emailPreferenceDeliveryField = document.getElementById('emailPreferenceDeliveryField');
       const emailPreferenceDeliverySelect = document.getElementById('emailPreferenceDeliverySelect');
       const authenticatorContent = document.getElementById('authenticatorContent');
+      const authenticatorStatus = document.getElementById('authenticatorStatus');
+      const authenticatorError = document.getElementById('authenticatorError');
+      const authenticatorDisabledState = document.getElementById('authenticatorDisabledState');
+      const authenticatorEnabledState = document.getElementById('authenticatorEnabledState');
+      const authenticatorEnabledAt = document.getElementById('authenticatorEnabledAt');
+      const authenticatorSetupSection = document.getElementById('authenticatorSetupSection');
+      const authenticatorStartSetup = document.getElementById('authenticatorStartSetup');
+      const authenticatorRetry = document.getElementById('authenticatorRetry');
+      const authenticatorQr = document.getElementById('authenticatorQr');
+      const authenticatorSecret = document.getElementById('authenticatorSecret');
+      const authenticatorSetupExpiry = document.getElementById('authenticatorSetupExpiry');
+      const authenticatorEnableForm = document.getElementById('authenticatorEnableForm');
+      const authenticatorEnableCode = document.getElementById('authenticatorEnableCode');
+      const authenticatorEnableButton = document.getElementById('authenticatorEnableButton');
+      const authenticatorDisableForm = document.getElementById('authenticatorDisableForm');
+      const authenticatorDisableCode = document.getElementById('authenticatorDisableCode');
+      const authenticatorDisableButton = document.getElementById('authenticatorDisableButton');
+      const authenticatorCopySecret = document.getElementById('authenticatorCopySecret');
+      const authenticatorCancelSetup = document.getElementById('authenticatorCancelSetup');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
+      let authenticatorSetupSecret = '';
+      let authenticatorRequestGeneration = 0;
+      let authenticatorPageActive = false;
+      let authenticatorBusy = false;
       let emailModalReturnFocus = null;
       let emailModalBackgroundState = [];
       let emailModalBodyStyles = null;
@@ -2659,10 +2762,12 @@
       const passkeyDeleteDialog = document.getElementById('passkeyDeleteDialog');
       const passkeyDeleteCopy = document.getElementById('passkeyDeleteCopy');
       const passkeyDeleteError = document.getElementById('passkeyDeleteError');
-      const cancelPasskeyDelete = document.getElementById('cancelPasskeyDelete');
-      const confirmPasskeyDelete = document.getElementById('confirmPasskeyDelete');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
-      let twoStepVerificationPreviewEnabled = false;
+      const twoStepDescriptionTitle = document.getElementById('twoStepDescriptionTitle');
+      const twoStepDescriptionBody = document.getElementById('twoStepDescriptionBody');
+      const twoStepAuthenticatorOptionStatus = document.getElementById('twoStepAuthenticatorOptionStatus');
+      const twoStepAuthenticatorStatusText = document.getElementById('twoStepAuthenticatorStatusText');
+      let twoStepAuthenticatorRequestGeneration = 0;
       const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
       const welcomeCard = document.getElementById('welcomeCard');
@@ -3836,6 +3941,258 @@
         }
       });
 
+      let authenticatorIsEnabled = null;
+
+      function authenticatorRouteIsCurrent(token) {
+        return authenticatorPageActive && token === authenticatorRequestGeneration && currentSecurityRoute() === '/security/authenticator';
+      }
+
+      function setAuthenticatorBusy(busy, message = '') {
+        authenticatorBusy = busy;
+        [authenticatorStartSetup, authenticatorRetry, authenticatorEnableButton, authenticatorCancelSetup, authenticatorCopySecret, authenticatorDisableButton].forEach(button => {
+          if (button) button.disabled = busy;
+        });
+        authenticatorStatus.textContent = message;
+        authenticatorStatus.hidden = !message;
+      }
+
+      function clearAuthenticatorSetupView() {
+        authenticatorSetupSecret = '';
+        authenticatorSecret.value = '';
+        authenticatorQr.removeAttribute('src');
+        authenticatorQr.hidden = true;
+        authenticatorSetupExpiry.textContent = '';
+        authenticatorEnableCode.value = '';
+        authenticatorEnableCode.removeAttribute('aria-invalid');
+        authenticatorSetupSection.hidden = true;
+      }
+
+      function clearAuthenticatorSensitiveState() {
+        authenticatorRequestGeneration += 1;
+        authenticatorPageActive = false;
+        authenticatorIsEnabled = null;
+        authenticatorBusy = false;
+        clearAuthenticatorSetupView();
+        authenticatorDisableCode.value = '';
+        authenticatorStatus.textContent = '';
+        authenticatorStatus.hidden = true;
+        authenticatorError.textContent = '';
+        authenticatorError.hidden = true;
+      }
+
+      function showAuthenticatorState(enabled, enabledAt = null) {
+        authenticatorIsEnabled = enabled;
+        authenticatorEnabledState.hidden = !enabled;
+        authenticatorDisabledState.hidden = enabled;
+        authenticatorSetupSection.hidden = true;
+        authenticatorRetry.hidden = true;
+        if (enabled && typeof enabledAt === 'string' && enabledAt) {
+          const date = new Date(enabledAt);
+          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${date.toLocaleString()}`;
+        } else {
+          authenticatorEnabledAt.textContent = '';
+        }
+      }
+
+      function reportAuthenticatorError(message, retry = false) {
+        clearAuthenticatorSetupView();
+        authenticatorEnableCode.value = '';
+        authenticatorEnableCode.removeAttribute('aria-invalid');
+        authenticatorDisableCode.value = '';
+        authenticatorDisableCode.removeAttribute('aria-invalid');
+        authenticatorError.textContent = message;
+        authenticatorError.hidden = false;
+        authenticatorStatus.textContent = '';
+        authenticatorStatus.hidden = true;
+        if (authenticatorIsEnabled === true) {
+          authenticatorEnabledState.hidden = false;
+          authenticatorDisabledState.hidden = true;
+        } else {
+          authenticatorEnabledState.hidden = true;
+          authenticatorDisabledState.hidden = false;
+        }
+        authenticatorRetry.hidden = !retry;
+      }
+
+      async function requestAuthenticator(path, method, body, token) {
+        const options = { method, credentials: 'include', cache: 'no-store' };
+        if (method === 'POST') {
+          options.headers = { 'Content-Type': 'application/json' };
+          options.body = JSON.stringify(body);
+        }
+        const response = await fetch(`${API_BASE}${path}`, options);
+        const result = await response.json().catch(() => ({}));
+        if (!authenticatorRouteIsCurrent(token)) return null;
+        if (response.status === 401) {
+          clearSession();
+          clearAuthenticatorSensitiveState();
+          window.location.replace(getLoginUrl());
+          return null;
+        }
+        if (response.status === 403 && result.verificationRequired === true) {
+          clearAuthenticatorSensitiveState();
+          window.location.replace(getSecurityVerifyUrl('/security/authenticator'));
+          return null;
+        }
+        if (!response.ok || result.success !== true) {
+          const error = new Error(typeof result.message === 'string' ? result.message : 'Authenticator request failed.');
+          error.status = response.status;
+          throw error;
+        }
+        return result;
+      }
+
+      async function loadAuthenticatorStatus() {
+        const token = ++authenticatorRequestGeneration;
+        authenticatorError.hidden = true;
+        authenticatorError.textContent = '';
+        authenticatorDisabledState.hidden = true;
+        authenticatorEnabledState.hidden = true;
+        authenticatorRetry.hidden = true;
+        setAuthenticatorBusy(true, 'Loading authenticator status…');
+        try {
+          const result = await requestAuthenticator('/api/account/authenticator', 'GET', null, token);
+          if (!result || !authenticatorRouteIsCurrent(token)) return;
+          if (typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Invalid authenticator status.');
+          showAuthenticatorState(result.enabled, result.enabledAt);
+          authenticatorError.hidden = true;
+          authenticatorError.textContent = '';
+          setAuthenticatorBusy(false, '');
+        } catch (_) {
+          if (!authenticatorRouteIsCurrent(token)) return;
+          authenticatorIsEnabled = null;
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError('Unable to load authenticator status. Please try again.', true);
+        }
+      }
+
+      async function beginAuthenticatorSetup() {
+        if (authenticatorBusy || !authenticatorPageActive) return;
+        clearAuthenticatorSetupView();
+        authenticatorError.hidden = true;
+        authenticatorError.textContent = '';
+        const token = ++authenticatorRequestGeneration;
+        setAuthenticatorBusy(true, 'Preparing your secure setup key…');
+        try {
+          const result = await requestAuthenticator('/api/account/authenticator/setup', 'POST', {}, token);
+          if (!result || !authenticatorRouteIsCurrent(token)) return;
+          if (typeof result.secret !== 'string' || !result.secret || typeof result.qrDataUrl !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(result.qrDataUrl)) throw new Error('Invalid authenticator setup data.');
+          authenticatorSetupSecret = result.secret;
+          authenticatorSecret.value = result.secret;
+          authenticatorQr.src = result.qrDataUrl;
+          authenticatorQr.hidden = false;
+          if (typeof result.expiresAt === 'string' && result.expiresAt) {
+            const expiry = new Date(result.expiresAt);
+            authenticatorSetupExpiry.textContent = Number.isNaN(expiry.getTime()) ? 'This setup key expires soon.' : `Setup key expires ${expiry.toLocaleString()}.`;
+          }
+          authenticatorDisabledState.hidden = true;
+          authenticatorEnabledState.hidden = true;
+          authenticatorSetupSection.hidden = false;
+          setAuthenticatorBusy(false, 'Scan the QR code or enter the setup key in your authenticator app.');
+        } catch (error) {
+          if (!authenticatorRouteIsCurrent(token)) return;
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError(error.message || 'Unable to start authenticator setup. Please try again.');
+        }
+      }
+
+      authenticatorStartSetup.addEventListener('click', () => { void beginAuthenticatorSetup(); });
+      authenticatorRetry.addEventListener('click', () => { void loadAuthenticatorStatus(); });
+      authenticatorCancelSetup.addEventListener('click', async () => {
+        if (authenticatorBusy) return;
+        const token = ++authenticatorRequestGeneration;
+        setAuthenticatorBusy(true, 'Cancelling setup…');
+        try {
+          const result = await requestAuthenticator('/api/account/authenticator/cancel-setup', 'POST', {}, token);
+          if (!result || !authenticatorRouteIsCurrent(token)) return;
+          if (typeof result.cancelled !== 'boolean') throw new Error('Invalid cancellation response.');
+          clearAuthenticatorSetupView();
+          authenticatorError.hidden = true;
+          authenticatorError.textContent = '';
+          showAuthenticatorState(false);
+          setAuthenticatorBusy(false, result.cancelled
+            ? 'Setup cancelled. The previous setup key is no longer valid.'
+            : 'Setup is already cancelled.');
+        } catch (error) {
+          if (!authenticatorRouteIsCurrent(token)) return;
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError(error.message || 'Unable to cancel authenticator setup. Please try again.');
+        }
+      });
+      authenticatorCopySecret.addEventListener('click', async () => {
+        if (authenticatorBusy || !authenticatorSetupSecret) return;
+        setAuthenticatorBusy(true, 'Copying setup key…');
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Clipboard unavailable.');
+          await navigator.clipboard.writeText(authenticatorSetupSecret);
+          if (!authenticatorPageActive || !authenticatorSetupSecret) return;
+          setAuthenticatorBusy(false, 'Setup key copied. Store it securely and never share it.');
+        } catch (_) {
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError('Unable to copy the setup key. Setup has been cleared for your protection. Start again to request a new key.');
+        }
+      });
+
+      authenticatorEnableForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (authenticatorBusy) return;
+        const code = authenticatorEnableCode.value.trim();
+        if (!/^[0-9]{6}$/.test(code)) {
+          authenticatorEnableCode.setAttribute('aria-invalid', 'true');
+          reportAuthenticatorError('Enter the 6-digit code shown in your authenticator app.');
+          return;
+        }
+        authenticatorEnableCode.removeAttribute('aria-invalid');
+        const token = ++authenticatorRequestGeneration;
+        setAuthenticatorBusy(true, 'Verifying your code…');
+        try {
+          const result = await requestAuthenticator('/api/account/authenticator/enable', 'POST', { code }, token);
+          if (!result || !authenticatorRouteIsCurrent(token)) return;
+          if (result.enabled !== true || typeof result.enabledAt !== 'string') throw new Error('Invalid authenticator response.');
+          clearAuthenticatorSetupView();
+          authenticatorDisableCode.value = '';
+          showAuthenticatorState(true, result.enabledAt);
+          authenticatorError.hidden = true;
+          authenticatorError.textContent = '';
+          setAuthenticatorBusy(false, 'Authenticator enabled.');
+        } catch (error) {
+          if (!authenticatorRouteIsCurrent(token)) return;
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError(error.message || 'Unable to verify this code. Check that it is current, then start setup again.');
+        }
+      });
+
+      authenticatorDisableForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (authenticatorBusy) return;
+        const code = authenticatorDisableCode.value.trim();
+        if (!/^[0-9]{6}$/.test(code)) {
+          authenticatorDisableCode.setAttribute('aria-invalid', 'true');
+          reportAuthenticatorError('Enter the current 6-digit code from your authenticator app.');
+          return;
+        }
+        authenticatorDisableCode.removeAttribute('aria-invalid');
+        const token = ++authenticatorRequestGeneration;
+        setAuthenticatorBusy(true, 'Verifying your code…');
+        try {
+          const result = await requestAuthenticator('/api/account/authenticator/disable', 'POST', { code }, token);
+          if (!result || !authenticatorRouteIsCurrent(token)) return;
+          if (result.enabled !== false) throw new Error('Invalid authenticator response.');
+          clearAuthenticatorSetupView();
+          authenticatorDisableCode.value = '';
+          showAuthenticatorState(false);
+          authenticatorError.hidden = true;
+          authenticatorError.textContent = '';
+          setAuthenticatorBusy(false, 'Authenticator disabled.');
+        } catch (error) {
+          if (!authenticatorRouteIsCurrent(token)) return;
+          setAuthenticatorBusy(false, '');
+          reportAuthenticatorError(error.message || 'Unable to disable the authenticator. Check your code and try again.');
+        }
+      });
+
+      window.addEventListener('pagehide', clearAuthenticatorSensitiveState);
+
       function restoreSecurityScroll(state = window.history.state) {
         let savedState = state;
         if (!savedState || ![
@@ -3863,8 +4220,51 @@
         });
       }
 
+      async function loadTwoStepAuthenticatorStatus() {
+        const token = ++twoStepAuthenticatorRequestGeneration;
+        twoStepVerificationButton.disabled = true;
+        twoStepVerificationButton.textContent = 'Checking…';
+        twoStepAuthenticatorStatusText.textContent = 'Checking status…';
+        twoStepAuthenticatorOptionStatus.classList.remove('is-enabled');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/authenticator`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (response.status === 403 && result.verificationRequired === true) {
+            window.location.replace(getSecurityVerifyUrl('/security/2fa'));
+            return;
+          }
+          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean') throw new Error('Status unavailable');
+          twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
+          twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
+          twoStepDescriptionTitle.textContent = result.enabled
+            ? 'Your account is protected by two-step verification'
+            : 'Set up two-step verification';
+          twoStepDescriptionBody.textContent = result.enabled
+            ? 'You will need a current code from your authenticator app when signing in.'
+            : 'Use an authenticator app as an extra layer of security when signing in.';
+          twoStepVerificationButton.textContent = result.enabled ? 'Manage authenticator' : 'Set up authenticator';
+        } catch (_) {
+          if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
+          twoStepAuthenticatorStatusText.textContent = 'Status unavailable';
+          twoStepDescriptionTitle.textContent = 'Two-step verification';
+          twoStepDescriptionBody.textContent = 'Open authenticator settings to check or update your sign-in protection.';
+          twoStepVerificationButton.textContent = 'Open authenticator settings';
+        } finally {
+          if (token === twoStepAuthenticatorRequestGeneration && currentSecurityRoute() === '/security/2fa') {
+            twoStepVerificationButton.disabled = false;
+          }
+        }
+      }
+
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (route !== '/security/authenticator' && authenticatorPageActive) clearAuthenticatorSensitiveState();
         if (route !== '/security/email') {
           if (emailAddModal.classList.contains('open')) closeEmailModal(false, true);
           if (emailPendingEnableDeleteDialog.open) emailPendingEnableDeleteDialog.close();
@@ -3908,6 +4308,10 @@
           passkeyContent.hidden = true;
           emailContent.hidden = route !== '/security/email';
           authenticatorContent.hidden = route !== '/security/authenticator';
+          if (route === '/security/authenticator' && !authenticatorPageActive) {
+            authenticatorPageActive = true;
+            void loadAuthenticatorStatus();
+          }
           loginRequestContent.hidden = route !== '/security/login-request';
           recoveryCodeContent.hidden = route !== '/security/recovery-code';
           securitySubpageTitle.textContent = title;
@@ -3927,6 +4331,7 @@
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
           if (route === '/security/phone-number') void loadPhoneNumberStatus();
+          if (route === '/security/2fa') void loadTwoStepAuthenticatorStatus();
           if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
           return;
         }
@@ -3935,6 +4340,7 @@
 
       function navigateToTab(tab, moveFocus = false) {
         const route = routeByTabId.get(tab.id) || '/';
+        if (route !== '/security/authenticator' && authenticatorPageActive) clearAuthenticatorSensitiveState();
         saveSecurityScroll();
         if (window.location.pathname !== route) {
           window.history.pushState({ accountSection: tab.id }, '', `${route}${window.location.search}`);
@@ -3961,9 +4367,9 @@
       });
       securitySubpageBack.addEventListener('click', () => window.history.back());
       twoStepVerificationButton.addEventListener('click', () => {
-        twoStepVerificationPreviewEnabled = !twoStepVerificationPreviewEnabled;
-        twoStepVerificationButton.textContent = twoStepVerificationPreviewEnabled ? 'Disable' : 'Enable';
-        twoStepVerificationButton.setAttribute('aria-pressed', String(twoStepVerificationPreviewEnabled));
+        if (twoStepVerificationButton.disabled) return;
+        saveSecurityScroll();
+        window.location.assign(getSecurityVerifyUrl('/security/authenticator'));
       });
 
       function handlePhoneNumberEntryChange() {
