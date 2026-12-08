@@ -2068,8 +2068,7 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
                  WHERE addresses.username = $1 AND LOWER(addresses.email) <> LOWER($2)
                    AND ((preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
                      OR preferences.verification_state = 'enabled'
-                     OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
-                     OR (preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW()))
+                     OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW()))
                  ORDER BY addresses.created_at, addresses.email_id
                  LIMIT 1 FOR UPDATE OF addresses`,
                 [username, email]

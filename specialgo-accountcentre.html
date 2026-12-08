@@ -1491,6 +1491,7 @@
       let emailModalScrollY = 0;
       let emailModalCodeSent = false;
       let emailModalBusy = false;
+      let emailModalGeneration = 0;
       let emailModalMode = 'add';
       let emailModalEmail = '';
       let emailPreferenceAction = '';
@@ -1579,11 +1580,9 @@
         });
         toggle.addEventListener('pointercancel', (event) => {
           if (!dragCandidate || event.pointerId !== pointerId) return;
-          if (dragging) {
-            toggle.setAttribute('aria-checked', String(progress >= 0.5));
-            toggle.classList.remove('is-dragging');
-            toggle.style.removeProperty('--switch-drag-offset');
-          }
+          toggle.setAttribute('aria-checked', String(toggle.dataset.savedChecked === 'true'));
+          toggle.classList.remove('is-dragging');
+          toggle.style.removeProperty('--switch-drag-offset');
           dragCandidate = false;
           dragging = false;
           pointerId = null;
@@ -1617,6 +1616,7 @@
         const detailsId = `emailAddressDetails-${index}`;
         const toggle = document.createElement('button');
         toggle.className = 'email-address-toggle';
+        toggle.dataset.emailFocusKey = 'toggle';
         toggle.type = 'button';
         if (verified) {
           toggle.setAttribute('aria-expanded', 'false');
@@ -1687,6 +1687,7 @@
           label.textContent = setting.label;
           const inputSwitch = document.createElement('button');
           inputSwitch.className = 'email-verification-switch';
+          inputSwitch.dataset.emailFocusKey = `preference-${setting.kind}`;
           inputSwitch.type = 'button';
           inputSwitch.setAttribute('role', 'switch');
           inputSwitch.setAttribute('aria-label', setting.ariaLabel);
@@ -1726,6 +1727,7 @@
         inner.append(dateRow);
         const deleteButton = document.createElement('button');
         deleteButton.className = 'email-address-delete';
+        deleteButton.dataset.emailFocusKey = 'delete';
         deleteButton.type = 'button';
         deleteButton.textContent = 'Delete';
         deleteButton.disabled = currentlyUsable;
@@ -1774,7 +1776,25 @@
         updateEmailAddressList();
       }
 
+      function getEmailCardFocusSnapshot(target) {
+        if (!(target instanceof HTMLElement)) return null;
+        const card = target.closest('.email-address-card');
+        const key = target.dataset.emailFocusKey;
+        if (!card || !key) return null;
+        return { email: card.dataset.email.toLowerCase(), key };
+      }
+
+      function findEmailCardFocusTarget(snapshot) {
+        if (!snapshot) return null;
+        const card = [...emailAddressList.querySelectorAll('.email-address-card')]
+          .find(item => item.dataset.email.toLowerCase() === snapshot.email);
+        const target = card?.querySelector(`[data-email-focus-key="${snapshot.key}"]`);
+        return target && !target.disabled ? target : null;
+      }
+
       function updateEmailAddressList() {
+        const activeFocusSnapshot = getEmailCardFocusSnapshot(document.activeElement);
+        const modalReturnFocusSnapshot = getEmailCardFocusSnapshot(emailModalReturnFocus);
         const verifiedCount = emailAddressRows.filter(row => row.verified).length;
         emailVerifiedCount.textContent = `${verifiedCount} verified email ${verifiedCount === 1 ? 'address' : 'addresses'}`;
         emailVerifiedCount.hidden = !emailAddressListLoaded;
@@ -1813,6 +1833,15 @@
           children.push(card);
         });
         emailAddressList.replaceChildren(...children);
+        const refreshedModalReturnTarget = findEmailCardFocusTarget(modalReturnFocusSnapshot);
+        if (refreshedModalReturnTarget) emailModalReturnFocus = refreshedModalReturnTarget;
+        if (currentSecurityRoute() === '/security/email' && activeFocusSnapshot
+          && !emailAddModal.classList.contains('open') && !emailPendingEnableDeleteDialog.open) {
+          const activeTarget = findEmailCardFocusTarget(activeFocusSnapshot);
+          const focusTarget = activeTarget || emailAddButton;
+          try { focusTarget.focus({ preventScroll: true }); }
+          catch (_) { focusTarget.focus(); }
+        }
         scheduleEmailPreferenceRefresh();
       }
 
@@ -1968,6 +1997,7 @@
 
       async function deleteEmailAddress(email, actionButton, closeModalOnSuccess = false, inlineStatus = null) {
         if (!actionButton || actionButton.disabled) return false;
+        const modalGeneration = emailModalGeneration;
         actionButton.disabled = true;
         emailModalBusy = closeModalOnSuccess;
         if (closeModalOnSuccess) setEmailModalStatus('Deleting this email address…');
@@ -1999,7 +2029,7 @@
               renderEmailAddresses(emailProfileAddress, emailProfileDate, list.emailAddresses, primaryEmailUseForVerification);
             }
           } catch (_) { /* the committed deletion is already reflected in the local list */ }
-          if (closeModalOnSuccess) {
+          if (closeModalOnSuccess && modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
             emailModalBusy = false;
             closeEmailModal();
           }
@@ -2008,12 +2038,15 @@
           if (inlineStatus) {
             inlineStatus.textContent = error.message || 'Unable to delete this email address.';
             inlineStatus.hidden = false;
-          } else if (closeModalOnSuccess) setEmailModalStatus(error.message || 'Unable to delete this email address.', 'error');
-          else setEmailActionMessage(error.message || 'Unable to delete this email address.');
+          } else if (closeModalOnSuccess) {
+            if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+              setEmailModalStatus(error.message || 'Unable to delete this email address.', 'error');
+            }
+          } else setEmailActionMessage(error.message || 'Unable to delete this email address.');
           actionButton.disabled = false;
           return false;
         } finally {
-          if (closeModalOnSuccess) emailModalBusy = false;
+          if (closeModalOnSuccess && modalGeneration === emailModalGeneration) emailModalBusy = false;
         }
       }
 
@@ -2036,6 +2069,7 @@
         const pending = pendingEmailDelete;
         pendingEmailDelete = null;
         unlockAccountCentrePageScroll();
+        if (currentSecurityRoute() !== '/security/email') return;
         const target = pending?.returnFocusTarget?.isConnected ? pending.returnFocusTarget : emailAddButton;
         try { target.focus({ preventScroll: true }); }
         catch (_) { target.focus(); }
@@ -2074,6 +2108,7 @@
             return;
           }
           if (!response.ok || !validEmailAddressList(result)) throw new Error('Unable to load email addresses.');
+          emailAddressListLoaded = true;
           applyPrimaryEmailPreference(result);
           renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses, primaryEmailUseForVerification);
           emailListError.hidden = true;
@@ -2133,6 +2168,7 @@
 
       function openEmailModal(email = '', returnFocus = emailAddButton) {
         if (emailAddModal.classList.contains('open')) return;
+        emailModalGeneration += 1;
         emailModalMode = email ? 'verify' : 'add';
         emailModalReturnFocus = returnFocus;
         emailAddModalTitle.textContent = email ? 'Verify email address' : 'Add an email address';
@@ -2201,8 +2237,9 @@
         emailAddCodeInput.value = '';
       }
 
-      function closeEmailModal(restoreFocus = true) {
-        if (!emailAddModal.classList.contains('open') || emailModalBusy) return;
+      function closeEmailModal(restoreFocus = true, force = false) {
+        if (!emailAddModal.classList.contains('open') || (emailModalBusy && !force)) return;
+        emailModalGeneration += 1;
         window.clearTimeout(emailModalFocusTimer);
         emailModalFocusTimer = 0;
         emailAddCloseButton.classList.remove('is-email-modal-initial-focus');
@@ -2251,6 +2288,7 @@
           emailAddInput.focus({ preventScroll: true });
           return;
         }
+        const modalGeneration = emailModalGeneration;
         emailModalBusy = true;
         emailAddInput.readOnly = true;
         emailAddSubmitButton.disabled = true;
@@ -2274,6 +2312,15 @@
             window.location.replace(getSecurityVerifyUrl('/security/email'));
             return;
           }
+          if (modalGeneration !== emailModalGeneration || !emailAddModal.classList.contains('open')) {
+            if (response.ok && result.success === true && result.emailAddress?.verified === false
+              && typeof result.emailAddress.email === 'string' && result.emailAddress.email.toLowerCase() === candidate) {
+              emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== candidate);
+              emailAddressRows.push({ email: result.emailAddress.email, addedDate: result.emailAddress.addedDate || '', verified: false });
+              updateEmailAddressList();
+            }
+            return;
+          }
           if (!response.ok) throw new Error(result.message || 'Unable to add this email address. Please try again.');
           if (result.success !== true || !result.emailAddress || typeof result.emailAddress.email !== 'string' || result.emailAddress.email.toLowerCase() !== candidate || result.emailAddress.verified !== false) {
             throw new Error('Unable to add this email address. Please try again.');
@@ -2283,8 +2330,11 @@
           updateEmailAddressList();
           added = true;
         } catch (error) {
-          setEmailModalStatus(error.message || 'Unable to add this email address. Please try again.', 'error');
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            setEmailModalStatus(error.message || 'Unable to add this email address. Please try again.', 'error');
+          }
         } finally {
+          if (modalGeneration !== emailModalGeneration) return;
           emailModalBusy = false;
           emailAddInput.readOnly = false;
           emailAddSubmitButton.disabled = false;
@@ -2309,6 +2359,8 @@
           return;
         }
         emailPreferenceDeliveryAddress = preferenceFlow ? deliveryEmail : '';
+        const preferenceAction = emailPreferenceAction;
+        const modalGeneration = emailModalGeneration;
         emailModalBusy = true;
         emailAddSubmitButton.disabled = true;
         emailAddResendButton.disabled = true;
@@ -2333,7 +2385,8 @@
             window.location.replace(getSecurityVerifyUrl('/security/email'));
             return;
           }
-          if (preferenceFlow && response.ok && result.action !== emailPreferenceAction) {
+          if (modalGeneration !== emailModalGeneration || !emailAddModal.classList.contains('open')) return;
+          if (preferenceFlow && response.ok && result.action !== preferenceAction) {
             throw new Error('This email preference changed. Close and reopen the setting to continue.');
           }
           if (!response.ok) {
@@ -2354,8 +2407,11 @@
           startEmailResendCountdown(Number(result.retryAfterSeconds) || 60);
           emailAddCodeInput.focus({ preventScroll: true });
         } catch (error) {
-          setEmailModalStatus(error.message || 'Unable to send your verification code. Please try again.', 'error');
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            setEmailModalStatus(error.message || 'Unable to send your verification code. Please try again.', 'error');
+          }
         } finally {
+          if (modalGeneration !== emailModalGeneration) return;
           emailModalBusy = false;
           if (emailModalCodeSent) emailAddSubmitButton.disabled = false;
           else if (emailAddSubmitButton.disabled && !emailResendTimer) emailAddSubmitButton.disabled = false;
@@ -2370,16 +2426,21 @@
           emailAddCodeInput.focus({ preventScroll: true });
           return;
         }
+        const modalGeneration = emailModalGeneration;
+        const verificationMode = emailModalMode;
+        const verificationEmail = emailModalEmail;
+        const verificationAction = emailPreferenceAction;
+        const verificationDeliveryEmail = emailPreferenceDeliveryAddress;
         emailModalBusy = true;
         emailAddSubmitButton.disabled = true;
         emailAddResendButton.disabled = true;
         setEmailModalStatus('Verifying your email address…');
         let verified = false;
         try {
-          if (emailModalMode === 'preference') {
+          if (verificationMode === 'preference') {
             const response = await fetch(`${API_BASE}/api/account/emails/preferences/verify-code`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: emailModalEmail, deliveryEmail: emailPreferenceDeliveryAddress, code }),
+              body: JSON.stringify({ email: verificationEmail, deliveryEmail: verificationDeliveryEmail, code }),
               credentials: 'include', cache: 'no-store'
             });
             const result = await response.json().catch(() => ({}));
@@ -2390,13 +2451,13 @@
               enable: { state: 'pending_enable', enabled: true },
               disable: { state: 'pending_disable', enabled: false },
               cancel_disable: { state: 'enabled', enabled: true }
-            }[emailPreferenceAction];
+            }[verificationAction];
             if (!expectedPreference || result.verificationState !== expectedPreference.state
               || result.useForAccountVerification !== expectedPreference.enabled) {
               throw new Error('This email preference changed. Close and reopen the setting to continue.');
             }
             verified = true;
-            const updated = emailAddressRows.find(row => row.email.toLowerCase() === emailModalEmail.toLowerCase());
+            const updated = emailAddressRows.find(row => row.email.toLowerCase() === verificationEmail.toLowerCase());
             if (updated) {
               updated.useForAccountVerification = result.useForAccountVerification === true;
               updated.verificationState = result.verificationState;
@@ -2404,7 +2465,7 @@
               updated.verificationEffectiveAt = result.verificationEffectiveAt || null;
               updated.verificationDisableAt = result.verificationDisableAt || null;
             }
-            if (emailModalEmail.toLowerCase() === emailProfileAddress.toLowerCase()) {
+            if (verificationEmail.toLowerCase() === emailProfileAddress.toLowerCase()) {
               primaryEmailUseForVerification = result.useForAccountVerification === true;
               primaryEmailPreference.verificationState = result.verificationState;
               primaryEmailPreference.currentlyUsableForAccountVerification = primaryEmailPreference.verificationState === 'enabled'
@@ -2423,7 +2484,7 @@
           const response = await fetch(`${API_BASE}/api/account/emails/verify-code`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: emailModalEmail, code }),
+            body: JSON.stringify({ email: verificationEmail, code }),
             credentials: 'include',
             cache: 'no-store'
           });
@@ -2438,16 +2499,21 @@
             return;
           }
           if (!response.ok) throw new Error(result.message || 'Unable to verify this email address. Please try again.');
-          if (result.success !== true || !result.emailAddress || typeof result.emailAddress.email !== 'string' || result.emailAddress.email.toLowerCase() !== emailModalEmail || result.emailAddress.verified !== true) throw new Error('Unable to verify this email address. Please try again.');
+          if (result.success !== true || !result.emailAddress || typeof result.emailAddress.email !== 'string' || result.emailAddress.email.toLowerCase() !== verificationEmail || result.emailAddress.verified !== true) throw new Error('Unable to verify this email address. Please try again.');
           emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== result.emailAddress.email.toLowerCase());
           emailAddressRows.push({ email: result.emailAddress.email, addedDate: result.emailAddress.addedDate || '', verified: true });
           updateEmailAddressList();
-          emailModalReturnFocus = [...emailAddressList.querySelectorAll('.email-address-card')]
-            .find(card => card.dataset.email.toLowerCase() === result.emailAddress.email.toLowerCase())?.querySelector('.email-address-toggle') || emailAddButton;
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            emailModalReturnFocus = [...emailAddressList.querySelectorAll('.email-address-card')]
+              .find(card => card.dataset.email.toLowerCase() === result.emailAddress.email.toLowerCase())?.querySelector('.email-address-toggle') || emailAddButton;
+          }
           verified = true;
         } catch (error) {
-          setEmailModalStatus(error.message || 'Unable to verify this email address. Please try again.', 'error');
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            setEmailModalStatus(error.message || 'Unable to verify this email address. Please try again.', 'error');
+          }
         } finally {
+          if (modalGeneration !== emailModalGeneration) return;
           emailModalBusy = false;
           if (emailAddModal.classList.contains('open')) {
             emailAddSubmitButton.disabled = false;
@@ -3756,6 +3822,10 @@
 
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (route !== '/security/email') {
+          if (emailAddModal.classList.contains('open')) closeEmailModal(false, true);
+          if (emailPendingEnableDeleteDialog.open) emailPendingEnableDeleteDialog.close();
+        }
         const renderToken = ++passkeyPageRenderToken;
         syncSecurityScrollRestoration();
         const isInitialRouteRender = initialSecurityRouteRender;

@@ -356,6 +356,17 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         const firstExpired = await api("GET", "/api/account/emails", emailDeleteToken);
         assert.equal(firstExpired.body.emailAddresses.find(row => row.email === first).verificationState, 'inactive');
         assert.equal((await api("DELETE", "/api/account/emails", emailDeleteToken, { email: first })).status, 200);
+        const scheduledForDeactivation = "scheduled-off@example.test";
+        await db.query(
+            "INSERT INTO account_email_addresses (username, email, created_at) VALUES ($1, $2, '2019-01-01T00:00:00Z')",
+            [username, scheduledForDeactivation]
+        );
+        await db.query(
+            `INSERT INTO account_email_preferences
+                (username, email, use_for_account_verification, verification_state, disable_effective_at)
+             VALUES ($1, $2, FALSE, 'pending_disable', NOW() + INTERVAL '30 days')`,
+            [username, scheduledForDeactivation]
+        );
         await db.query("UPDATE account_email_preferences SET disable_effective_at = NOW() - INTERVAL '1 second' WHERE username = $1 AND email = $2", [username, primary]);
         const primaryDelete = await api("DELETE", "/api/account/emails", emailDeleteToken, { email: primary });
         assert.equal(primaryDelete.status, 200);
@@ -365,6 +376,9 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         const promotedList = await api("GET", "/api/account/emails", emailDeleteToken);
         assert.equal(promotedList.body.primaryEmailUseForAccountVerification, true);
         assert.equal(promotedList.body.emailAddresses.some(row => row.email === second), false);
+        const stillScheduled = promotedList.body.emailAddresses.find(row => row.email === scheduledForDeactivation);
+        assert.equal(stillScheduled.verificationState, 'pending_disable');
+        assert.equal(stillScheduled.currentlyUsableForAccountVerification, true);
 
         assert.equal((await api("POST", "/api/account/emails", emailDeleteToken, { email: unverified })).status, 201);
         assert.equal((await api("DELETE", "/api/account/emails", emailDeleteToken, { email: unverified })).status, 200);
