@@ -1639,17 +1639,17 @@
           statusIcon.src = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-x.svg';
           statusIcon.alt = 'Not verified';
           copy.append(statusIcon);
-        } else if (verificationState === 'pending_enable') {
+        } else if (emailAddressListLoaded && verificationState === 'pending_enable') {
           const statusIcon = document.createElement('span');
           statusIcon.className = 'email-address-pending-enable-icon';
           statusIcon.setAttribute('aria-hidden', 'true');
           copy.append(statusIcon);
-        } else if (verificationState === 'pending_disable' && currentlyUsable) {
+        } else if (emailAddressListLoaded && verificationState === 'pending_disable' && currentlyUsable) {
           const statusIcon = document.createElement('span');
           statusIcon.className = 'email-address-pending-disable-icon';
           statusIcon.setAttribute('aria-hidden', 'true');
           copy.append(statusIcon);
-        } else if (useForVerification && verificationState === 'enabled') {
+        } else if (emailAddressListLoaded && useForVerification && verificationState === 'enabled') {
           const statusIcon = document.createElement('span');
           statusIcon.className = 'email-address-verified-icon';
           statusIcon.setAttribute('aria-hidden', 'true');
@@ -1682,40 +1682,47 @@
           { label: 'Use for account verification', ariaLabel: 'Use for account verification', enabled: useForVerification, kind: 'verification' },
           { label: 'Receive security notifications', ariaLabel: 'Receive security notifications', enabled: receiveSecurityNotifications, kind: 'notifications' }
         ];
-        settings.forEach(setting => {
-          const row = document.createElement('div');
-          row.className = 'email-verification-setting';
-          const label = document.createElement('span');
-          label.className = 'email-verification-label';
-          label.textContent = setting.label;
-          const inputSwitch = document.createElement('button');
-          inputSwitch.className = 'email-verification-switch';
-          inputSwitch.dataset.emailFocusKey = `preference-${setting.kind}`;
-          inputSwitch.type = 'button';
-          inputSwitch.setAttribute('role', 'switch');
-          inputSwitch.setAttribute('aria-label', setting.ariaLabel);
-          inputSwitch.setAttribute('aria-checked', String(setting.enabled));
-          inputSwitch.dataset.savedChecked = String(setting.enabled);
-          row.append(label, inputSwitch);
-          inner.append(row);
-          if (setting.kind === 'verification') {
+        if (!emailAddressListLoaded) {
+          const unavailable = document.createElement('p');
+          unavailable.className = 'email-preference-hint';
+          unavailable.textContent = 'Email preferences are unavailable. Retry loading your email addresses to view or change these settings.';
+          inner.append(unavailable);
+        } else {
+          settings.forEach(setting => {
+            const row = document.createElement('div');
+            row.className = 'email-verification-setting';
+            const label = document.createElement('span');
+            label.className = 'email-verification-label';
+            label.textContent = setting.label;
+            const inputSwitch = document.createElement('button');
+            inputSwitch.className = 'email-verification-switch';
+            inputSwitch.dataset.emailFocusKey = `preference-${setting.kind}`;
+            inputSwitch.type = 'button';
+            inputSwitch.setAttribute('role', 'switch');
+            inputSwitch.setAttribute('aria-label', setting.ariaLabel);
+            inputSwitch.setAttribute('aria-checked', String(setting.enabled));
             inputSwitch.dataset.savedChecked = String(setting.enabled);
-            wireEmailSwitch(inputSwitch, enabled => updateEmailVerificationPreference(email, enabled, inputSwitch, deleteButton));
-          } else {
-            wireEmailSwitch(inputSwitch, enabled => updateEmailSecurityNotificationPreference(email, enabled, inputSwitch));
-          }
-          if (setting.kind === 'verification' && (verificationState === 'pending_enable' || verificationState === 'pending_disable')) {
-            const hint = document.createElement('p');
-            hint.className = 'email-preference-hint';
-            const deadline = formatEmailPreferenceDate(verificationState === 'pending_enable' ? verificationEffectiveAt : verificationDisableAt);
-            hint.textContent = deadline
-              ? (verificationState === 'pending_enable'
-                ? `Available for account verification on ${deadline}.`
-                : `Still available for account verification until ${deadline}.`)
-              : 'Status deadline unavailable. Refresh your email preferences.';
-            inner.append(hint);
-          }
-        });
+            row.append(label, inputSwitch);
+            inner.append(row);
+            if (setting.kind === 'verification') {
+              inputSwitch.dataset.savedChecked = String(setting.enabled);
+              wireEmailSwitch(inputSwitch, enabled => updateEmailVerificationPreference(email, enabled, inputSwitch, deleteButton));
+            } else {
+              wireEmailSwitch(inputSwitch, enabled => updateEmailSecurityNotificationPreference(email, enabled, inputSwitch));
+            }
+            if (setting.kind === 'verification' && (verificationState === 'pending_enable' || verificationState === 'pending_disable')) {
+              const hint = document.createElement('p');
+              hint.className = 'email-preference-hint';
+              const deadline = formatEmailPreferenceDate(verificationState === 'pending_enable' ? verificationEffectiveAt : verificationDisableAt);
+              hint.textContent = deadline
+                ? (verificationState === 'pending_enable'
+                  ? `Available for account verification on ${deadline}.`
+                  : `Still available for account verification until ${deadline}.`)
+                : 'Status deadline unavailable. Refresh your email preferences.';
+              inner.append(hint);
+            }
+          });
+        }
 
         const dateRow = document.createElement('div');
         dateRow.className = 'email-address-date-row';

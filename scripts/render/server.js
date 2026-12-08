@@ -2394,6 +2394,10 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
             `account-email-target:${targetHash}`,
             `registration-email:${email}`
         ]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
         const pending = await client.query(
             `SELECT email, code_hash, attempts
              FROM account_email_pending_otps

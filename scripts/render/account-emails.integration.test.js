@@ -149,7 +149,8 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
     const emailDeleteToken = await createUser("emaildelete", 111);
     const preferenceRaceToken = await createUser("emailpreferencerace", 112);
     const emailStateToken = await createUser("emailstateflow", 113);
-    await Promise.all([recent(alice), recent(bob), recent(limitsUser), recent(renameToken), recent(raceToken), recent(renameRaceToken), recent(renameFirstToken), recent(sendToken), recent(sendRenameToken), recent(emailDeleteToken), recent(preferenceRaceToken), recent(emailStateToken)]);
+    const sessionExpiryToken = await createUser("emailverifyexpiry", 114);
+    await Promise.all([recent(alice), recent(bob), recent(limitsUser), recent(renameToken), recent(raceToken), recent(renameRaceToken), recent(renameFirstToken), recent(sendToken), recent(sendRenameToken), recent(emailDeleteToken), recent(preferenceRaceToken), recent(emailStateToken), recent(sessionExpiryToken)]);
 
     const waitForLockWaiters = async expected => {
         for (let i = 0; i < 100; i += 1) {
@@ -178,6 +179,34 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_pending_otps")).rows[0].n, 0);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_send_events")).rows[0].n, 0);
         assert.equal(fakeEmails.length, 0);
+    });
+
+    await t.test("rechecks session expiry after waiting for the email verification lock", async () => {
+        const username = "emailverifyexpiry";
+        const email = "expired-while-waiting@example.test";
+        assert.equal((await api("POST", "/api/account/emails", sessionExpiryToken, { email })).status, 201);
+        await pending(username, sessionExpiryToken, email);
+
+        const holder = await db.connect();
+        let verifyRequest;
+        try {
+            await holder.query("BEGIN");
+            await holder.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`account-email-user:${username}`]);
+            verifyRequest = api("POST", "/api/account/emails/verify-code", sessionExpiryToken, { email, code: "A2B3C" });
+            await waitForLockWaiters(1);
+            await holder.query("UPDATE login_sessions SET expires_at = NOW() - INTERVAL '1 second' WHERE token_hash = $1", [hash(sessionExpiryToken)]);
+            await holder.query("COMMIT");
+        } finally {
+            await holder.query("ROLLBACK").catch(() => {});
+            holder.release();
+        }
+
+        const rejected = await verifyRequest;
+        assert.equal(rejected.status, 409);
+        assert.equal(rejected.body.message, "Your account or session changed. Please try again.");
+        assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_unverified_addresses WHERE username = $1 AND email = $2", [username, email])).rows[0].n, 1);
+        assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_addresses WHERE username = $1 AND email = $2", [username, email])).rows[0].n, 0);
+        assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_email_pending_otps WHERE username = $1", [username])).rows[0].n, 1);
     });
 
     await t.test("only blocks this user's duplicates and includes old verified addresses in GET", async () => {
