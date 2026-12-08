@@ -711,6 +711,19 @@ async function initializeDatabase() {
         ON account_email_addresses (username, created_at DESC)
     `);
 
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_preferences (
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            use_for_account_verification BOOLEAN NOT NULL DEFAULT TRUE,
+            PRIMARY KEY (username, email)
+        )
+    `);
+    await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS account_email_preferences_user_email_ci_idx
+        ON account_email_preferences (username, LOWER(email))
+    `);
+
     // Unverified addresses are deliberately separate from globally unique,
     // trusted account addresses. They must not reserve an address for login.
     await pool.query(`
@@ -1381,31 +1394,247 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
 
 app.get("/api/account/emails", requireSession, async (req, res) => {
     try {
-        const result = await pool.query(
-            `SELECT email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date, verified
-             FROM (
-                 SELECT email_id, email, created_at, TRUE AS verified
-                 FROM account_email_addresses WHERE username = $1
-                 UNION ALL
-                 SELECT id AS email_id, email, created_at, FALSE AS verified
-                 FROM account_email_unverified_addresses WHERE username = $1
-             ) AS addresses
-             ORDER BY created_at, email_id`,
-            [req.loginSession.username]
-        );
+        const username = req.loginSession.username;
+        const [result, primaryPreference] = await Promise.all([
+            pool.query(
+                `SELECT addresses.email_id, addresses.email, to_char(addresses.created_at, 'YYYY.MM.DD') AS added_date,
+                        addresses.verified,
+                        CASE WHEN addresses.verified THEN COALESCE(preferences.use_for_account_verification, TRUE) ELSE FALSE END AS use_for_account_verification
+                 FROM (
+                     SELECT email_id, email, created_at, TRUE AS verified
+                     FROM account_email_addresses WHERE username = $1
+                     UNION ALL
+                     SELECT id AS email_id, email, created_at, FALSE AS verified
+                     FROM account_email_unverified_addresses WHERE username = $1
+                 ) AS addresses
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
+                 ORDER BY addresses.created_at, addresses.email_id`,
+                [username]
+            ),
+            pool.query(
+                `SELECT COALESCE(preferences.use_for_account_verification, TRUE) AS enabled
+                 FROM account_profiles AS profile
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = profile.username AND LOWER(preferences.email) = LOWER(profile.email)
+                 WHERE profile.username = $1`,
+                [username]
+            )
+        ]);
         return res.status(200).json({
             success: true,
+            primaryEmailUseForAccountVerification: primaryPreference.rows[0]?.enabled !== false,
             emailAddresses: result.rows.map(row => ({
                 id: row.email_id,
                 email: row.email,
                 addedDate: row.added_date,
-                verified: row.verified
+                verified: row.verified,
+                useForAccountVerification: row.use_for_account_verification
             }))
         });
     } catch (error) {
         console.error("Account email addresses request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your email addresses right now." });
     }
+});
+
+app.put("/api/account/emails/preferences", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const email = normalizeRegistrationEmail(req.body?.email);
+    const enabled = req.body?.useForAccountVerification;
+    if (!email || typeof enabled !== "boolean") {
+        return res.status(400).json({ success: false, message: "Choose a valid email address and verification setting." });
+    }
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-email-user:${username.toLowerCase()}`, `registration-email:${email}`]);
+        const currentSession = await client.query(
+            `SELECT 1 FROM login_sessions WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()`,
+            [req.loginSession.token_hash, username]
+        );
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const verifiedAddress = await client.query(
+            `SELECT email FROM account_profiles WHERE username = $1 AND LOWER(email) = LOWER($2)
+             UNION ALL
+             SELECT email FROM account_email_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)
+             LIMIT 1`,
+            [username, email]
+        );
+        if (verifiedAddress.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "Only verified email addresses can be used for account verification." });
+        }
+        if (!enabled) {
+            const remaining = await client.query(
+                `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
+                 FROM (
+                     SELECT email FROM account_profiles WHERE username = $1
+                     UNION ALL
+                     SELECT email FROM account_email_addresses WHERE username = $1
+                 ) AS addresses
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
+                 WHERE COALESCE(preferences.use_for_account_verification, TRUE) = TRUE
+                   AND LOWER(addresses.email) <> LOWER($2)`,
+                [username, email]
+            );
+            if (remaining.rows[0].count < 1) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    success: false,
+                    message: "Keep at least one verified email address enabled for account verification.",
+                    lastVerificationEmail: true
+                });
+            }
+        }
+        await client.query(
+            `INSERT INTO account_email_preferences (username, email, use_for_account_verification)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (username, email) DO UPDATE SET use_for_account_verification = EXCLUDED.use_for_account_verification`,
+            [username, email.toLowerCase(), enabled]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, email, useForAccountVerification: enabled });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account email preference update failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to update this email setting right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.delete("/api/account/emails", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    const email = normalizeRegistrationEmail(req.body?.email);
+    if (!email) return res.status(400).json({ success: false, message: "Choose a valid email address to delete." });
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-email-user:${username.toLowerCase()}`, `registration-email:${email}`]);
+        const currentSession = await client.query(
+            `SELECT 1 FROM login_sessions WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()`,
+            [req.loginSession.token_hash, username]
+        );
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+
+        const profile = await client.query(
+            `SELECT email FROM account_profiles WHERE username = $1 FOR UPDATE`,
+            [username]
+        );
+        if (profile.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "This account email address could not be found." });
+        }
+        const primaryEmail = profile.rows[0].email;
+        const isPrimary = primaryEmail.toLowerCase() === email.toLowerCase();
+        const verified = await client.query(
+            `SELECT email_id, email FROM account_email_addresses
+             WHERE username = $1 AND LOWER(email) = LOWER($2) FOR UPDATE`,
+            [username, email]
+        );
+        const unverified = await client.query(
+            `SELECT id, email FROM account_email_unverified_addresses
+             WHERE username = $1 AND LOWER(email) = LOWER($2) FOR UPDATE`,
+            [username, email]
+        );
+        if (!isPrimary && verified.rowCount === 0 && unverified.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "This email address is not on your account." });
+        }
+
+        let isEnabled = false;
+        if (isPrimary || verified.rowCount > 0) {
+            const preference = await client.query(
+                `SELECT use_for_account_verification FROM account_email_preferences
+                 WHERE username = $1 AND LOWER(email) = LOWER($2) LIMIT 1`,
+                [username, email]
+            );
+            isEnabled = preference.rowCount === 0 || preference.rows[0].use_for_account_verification === true;
+        }
+        if (isEnabled) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                success: false,
+                message: "Turn off account verification for this email address before deleting it.",
+                emailEnabledForVerification: true
+            });
+        }
+
+        let newPrimaryEmail = primaryEmail;
+        if (isPrimary) {
+            const replacement = await client.query(
+                `SELECT addresses.email
+                 FROM account_email_addresses AS addresses
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = addresses.username AND LOWER(preferences.email) = LOWER(addresses.email)
+                 WHERE addresses.username = $1 AND LOWER(addresses.email) <> LOWER($2)
+                   AND COALESCE(preferences.use_for_account_verification, TRUE) = TRUE
+                 ORDER BY addresses.created_at, addresses.email_id
+                 LIMIT 1 FOR UPDATE OF addresses`,
+                [username, email]
+            );
+            if (replacement.rowCount !== 1) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    success: false,
+                    message: "Keep at least one verified email address enabled for account verification.",
+                    lastVerificationEmail: true
+                });
+            }
+            newPrimaryEmail = replacement.rows[0].email;
+            await client.query("UPDATE account_profiles SET email = $2 WHERE username = $1", [username, newPrimaryEmail]);
+            await client.query(
+                "DELETE FROM account_email_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)",
+                [username, newPrimaryEmail]
+            );
+        } else if (verified.rowCount > 0) {
+            await client.query("DELETE FROM account_email_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
+        } else {
+            await client.query("DELETE FROM account_email_unverified_addresses WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
+            await client.query("DELETE FROM account_email_pending_otps WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
+        }
+        await client.query("DELETE FROM account_email_preferences WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
+
+        const remainingVerificationEmails = await client.query(
+            `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
+             FROM (
+                 SELECT email FROM account_profiles WHERE username = $1
+                 UNION ALL
+                 SELECT email FROM account_email_addresses WHERE username = $1
+             ) AS addresses
+             LEFT JOIN account_email_preferences AS preferences
+               ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
+             WHERE COALESCE(preferences.use_for_account_verification, TRUE) = TRUE`,
+            [username]
+        );
+        if (remainingVerificationEmails.rows[0].count < 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({
+                success: false,
+                message: "Keep at least one verified email address enabled for account verification.",
+                lastVerificationEmail: true
+            });
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({
+            success: true,
+            deletedEmail: email,
+            primaryEmail: newPrimaryEmail,
+            primaryEmailUseForAccountVerification: true
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account email deletion failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to delete this email address right now." });
+    } finally { if (client) client.release(); }
 });
 
 app.post("/api/account/emails", requireSession, requireRecentSecurityVerification, async (req, res) => {
@@ -1687,6 +1916,12 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
              RETURNING email_id, email, to_char(created_at, 'YYYY.MM.DD') AS added_date`,
             [username, email]
         );
+        await client.query(
+            `INSERT INTO account_email_preferences (username, email, use_for_account_verification)
+             VALUES ($1, $2, TRUE)
+             ON CONFLICT (username, email) DO NOTHING`,
+            [username, added.rows[0].email.toLowerCase()]
+        );
         await client.query("DELETE FROM account_email_pending_otps WHERE username = $1", [username]);
         await client.query("COMMIT");
         return res.status(201).json({
@@ -1695,7 +1930,8 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
                 id: added.rows[0].email_id,
                 email: added.rows[0].email,
                 addedDate: added.rows[0].added_date,
-                verified: true
+                verified: true,
+                useForAccountVerification: true
             }
         });
     } catch (error) {
@@ -2557,6 +2793,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_phone_numbers SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);

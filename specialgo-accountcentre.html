@@ -707,6 +707,10 @@
     .email-verification-switch.is-dragging::after { transform: translateX(var(--switch-drag-offset, 0px)); transition: none; }
     .email-verification-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     .email-verification-switch:disabled { opacity: .5; cursor: not-allowed; }
+    .email-address-delete { align-self: flex-end; min-height: 38px; padding: .45rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; transition: background-color .18s ease, color .18s ease, opacity .18s ease; }
+    .email-address-delete:disabled { background: var(--line); color: var(--muted); opacity: .65; cursor: not-allowed; }
+    .email-delete-text { margin-right: auto; padding: .55rem .25rem; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .88rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .email-delete-text:disabled { color: var(--muted); cursor: wait; }
     .email-verify-button { align-self: flex-end; }
     .email-address-card + .email-address-card { margin-top: 12px; }
     .email-group-divider { margin: 20px 0 0; border: 0; border-top: 1px solid var(--line); }
@@ -1082,6 +1086,7 @@
         <p class="email-recovery-change-note">If you change your email address, SpecialGo will continue sending sign-in verification codes and security information to your previous address for one month after the change.</p>
         <h2 class="email-section-title">Your email address</h2>
         <p class="email-list-error" id="emailListError" role="status" hidden>Unable to load all email addresses. <button class="email-list-retry" id="emailListRetry" type="button">Try again</button></p>
+        <p class="email-list-error" id="emailActionStatus" role="status" aria-live="polite" hidden></p>
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
       </div>
       <div class="security-placeholder-content" id="authenticatorContent" hidden>
@@ -1325,6 +1330,7 @@
         </div>
         <p class="email-modal-status" id="emailAddStatus" role="status" aria-live="polite"></p>
         <div class="email-modal-actions">
+          <button class="email-delete-text" id="emailAddDeleteButton" type="button" hidden>Delete</button>
           <button class="email-modal-primary" id="emailAddSubmitButton" type="submit">Confirm</button>
         </div>
       </form>
@@ -1427,6 +1433,7 @@
       const emailContent = document.getElementById('emailContent');
       const emailAddressList = document.getElementById('emailAddressList');
       const emailListError = document.getElementById('emailListError');
+      const emailActionStatus = document.getElementById('emailActionStatus');
       const emailListRetry = document.getElementById('emailListRetry');
       const emailAddButton = document.getElementById('emailAddButton');
       const emailAddModal = document.getElementById('emailAddModal');
@@ -1441,6 +1448,7 @@
       const emailAddSubmitButton = document.getElementById('emailAddSubmitButton');
       const emailAddResendButton = document.getElementById('emailAddResendButton');
       const emailAddCloseButton = document.getElementById('emailAddModalClose');
+      const emailAddDeleteButton = document.getElementById('emailAddDeleteButton');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
@@ -1457,6 +1465,7 @@
       let emailAddressRows = [];
       let emailProfileAddress = '';
       let emailProfileDate = '';
+      let primaryEmailUseForVerification = true;
       const emailCapsulePresses = new Map();
 
       emailAddDialog.querySelectorAll('.email-input-capsule').forEach(capsule => {
@@ -1484,7 +1493,7 @@
         emailCapsulePresses.clear();
       });
 
-      function wireEmailSwitch(toggle) {
+      function wireEmailSwitch(toggle, onChange = () => {}) {
         let dragCandidate = false;
         let dragging = false;
         let pointerId = null;
@@ -1520,6 +1529,7 @@
             updateDragProgress(event);
             toggle.classList.remove('is-dragging');
             toggle.style.removeProperty('--switch-drag-offset');
+            onChange(progress >= 0.5);
             suppressClick = true;
             window.setTimeout(() => { suppressClick = false; }, 0);
           }
@@ -1546,14 +1556,16 @@
           }
           const enabled = toggle.getAttribute('aria-checked') !== 'true';
           toggle.setAttribute('aria-checked', String(enabled));
+          onChange(enabled);
         });
       }
 
-      function createEmailAddressCard(email, addedDate, verified, index) {
+      function createEmailAddressCard(email, addedDate, verified, index, useForVerification = true, isPrimary = false) {
         const card = document.createElement('div');
         card.className = 'email-address-card';
         card.dataset.email = email;
         card.dataset.verified = String(verified);
+        card.dataset.primary = String(isPrimary);
         const detailsId = `emailAddressDetails-${index}`;
         const toggle = document.createElement('button');
         toggle.className = 'email-address-toggle';
@@ -1601,24 +1613,29 @@
         const inner = document.createElement('div');
         inner.className = 'email-address-details-inner';
         const settings = [
-          ['Use for account verification', 'Use for account verification'],
-          ['Receive security notifications', 'Receive security notifications']
+          { label: 'Use for account verification', ariaLabel: 'Use for account verification', enabled: useForVerification, persistent: true },
+          { label: 'Receive security notifications', ariaLabel: 'Receive security notifications', enabled: true, persistent: false }
         ];
-        settings.forEach(([labelText, ariaLabel]) => {
+        settings.forEach(setting => {
           const row = document.createElement('div');
           row.className = 'email-verification-setting';
           const label = document.createElement('span');
           label.className = 'email-verification-label';
-          label.textContent = labelText;
+          label.textContent = setting.label;
           const inputSwitch = document.createElement('button');
           inputSwitch.className = 'email-verification-switch';
           inputSwitch.type = 'button';
           inputSwitch.setAttribute('role', 'switch');
-          inputSwitch.setAttribute('aria-label', ariaLabel);
-          inputSwitch.setAttribute('aria-checked', String(verified));
+          inputSwitch.setAttribute('aria-label', setting.ariaLabel);
+          inputSwitch.setAttribute('aria-checked', String(setting.enabled));
           row.append(label, inputSwitch);
           inner.append(row);
-          wireEmailSwitch(inputSwitch);
+          if (setting.persistent) {
+            inputSwitch.dataset.savedChecked = String(setting.enabled);
+            wireEmailSwitch(inputSwitch, enabled => updateEmailVerificationPreference(email, enabled, inputSwitch, deleteButton));
+          } else {
+            wireEmailSwitch(inputSwitch);
+          }
         });
 
         const dateRow = document.createElement('div');
@@ -1632,6 +1649,14 @@
         if (/^\d{4}\.\d{2}\.\d{2}$/.test(addedDate)) dateValue.dateTime = addedDate.replace(/\./g, '-');
         dateRow.append(dateLabel, dateValue);
         inner.append(dateRow);
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'email-address-delete';
+        deleteButton.type = 'button';
+        deleteButton.textContent = 'Delete';
+        deleteButton.disabled = useForVerification;
+        deleteButton.setAttribute('aria-label', `Delete ${email}`);
+        deleteButton.addEventListener('click', () => deleteEmailAddress(email, deleteButton));
+        inner.append(deleteButton);
         details.append(inner);
         card.append(toggle, details);
         toggle.addEventListener('click', () => {
@@ -1644,12 +1669,12 @@
         return card;
       }
 
-      function renderEmailAddresses(primaryEmail, primaryDate, additionalAddresses = []) {
+      function renderEmailAddresses(primaryEmail, primaryDate, additionalAddresses = [], primaryEnabled = primaryEmailUseForVerification) {
         const rows = [];
-        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '', verified: true });
+        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '', verified: true, useForAccountVerification: primaryEnabled, isPrimary: true });
         additionalAddresses.forEach((address) => {
           if (address && typeof address.email === 'string' && address.email.trim()) {
-            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '', verified: address.verified === true });
+            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '', verified: address.verified === true, useForAccountVerification: address.useForAccountVerification !== false, isPrimary: false });
           }
         });
         const seen = new Set();
@@ -1683,12 +1708,15 @@
             divider.setAttribute('aria-hidden', 'true');
             children.push(divider);
           }
-          const card = createEmailAddressCard(row.email, row.addedDate, row.verified, index + 1);
+          const card = createEmailAddressCard(row.email, row.addedDate, row.verified, index + 1, row.useForAccountVerification, row.isPrimary);
           const previous = previousCards.get(row.email.toLowerCase());
           if (previous?.expanded) card.querySelector('.email-address-toggle').click();
           if (previous && previous.verified === row.verified) {
             card.querySelectorAll('.email-verification-switch').forEach((input, switchIndex) => {
-              if (previous.switches[switchIndex]) input.setAttribute('aria-checked', previous.switches[switchIndex]);
+              if (previous.switches[switchIndex]) {
+                input.setAttribute('aria-checked', previous.switches[switchIndex]);
+                input.dataset.savedChecked = previous.switches[switchIndex];
+              }
             });
           }
           children.push(card);
@@ -1699,6 +1727,88 @@
       function validEmailAddressList(result) {
         return result?.success === true && Array.isArray(result.emailAddresses)
           && result.emailAddresses.every(address => address && typeof address.email === 'string' && typeof address.verified === 'boolean');
+      }
+
+      function setEmailActionMessage(message = '') {
+        emailActionStatus.textContent = message;
+        emailActionStatus.hidden = !message;
+      }
+
+      async function updateEmailVerificationPreference(email, enabled, toggle, deleteButton) {
+        if (toggle.dataset.saving === 'true') return;
+        const previous = toggle.dataset.savedChecked === 'true';
+        toggle.dataset.saving = 'true';
+        toggle.disabled = true;
+        deleteButton.disabled = true;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails/preferences`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, useForAccountVerification: enabled }), credentials: 'include', cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
+          toggle.dataset.savedChecked = String(enabled);
+          toggle.setAttribute('aria-checked', String(enabled));
+          deleteButton.disabled = enabled;
+          const card = toggle.closest('.email-address-card');
+          if (card?.dataset.primary === 'true') primaryEmailUseForVerification = enabled;
+          setEmailActionMessage('');
+        } catch (error) {
+          toggle.setAttribute('aria-checked', String(previous));
+          deleteButton.disabled = previous;
+          setEmailActionMessage(error.message || 'Unable to update this email setting.');
+        } finally {
+          delete toggle.dataset.saving;
+          toggle.disabled = false;
+          deleteButton.disabled = toggle.dataset.savedChecked === 'true';
+        }
+      }
+
+      async function deleteEmailAddress(email, actionButton, closeModalOnSuccess = false) {
+        if (!actionButton || actionButton.disabled) return;
+        actionButton.disabled = true;
+        emailModalBusy = closeModalOnSuccess;
+        if (closeModalOnSuccess) setEmailModalStatus('Deleting this email address…');
+        else setEmailActionMessage('Deleting email address…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails`, {
+            method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+            credentials: 'include', cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to delete this email address.');
+          if (typeof result.primaryEmail === 'string') {
+            const promoted = emailAddressRows.find(row => row.email.toLowerCase() === result.primaryEmail.toLowerCase());
+            if (result.primaryEmail.toLowerCase() !== emailProfileAddress.toLowerCase() && promoted?.addedDate) emailProfileDate = promoted.addedDate;
+            emailProfileAddress = result.primaryEmail;
+            primaryEmailUseForVerification = result.primaryEmailUseForAccountVerification !== false;
+          }
+          emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== email.toLowerCase() && row.email.toLowerCase() !== emailProfileAddress.toLowerCase());
+          renderEmailAddresses(emailProfileAddress, emailProfileDate, emailAddressRows, primaryEmailUseForVerification);
+          setEmailActionMessage('');
+          try {
+            const refresh = await fetch(`${API_BASE}/api/account/emails`, { credentials: 'include', cache: 'no-store' });
+            const list = await refresh.json().catch(() => ({}));
+            if (refresh.ok && validEmailAddressList(list)) {
+              primaryEmailUseForVerification = list.primaryEmailUseForAccountVerification !== false;
+              renderEmailAddresses(emailProfileAddress, emailProfileDate, list.emailAddresses, primaryEmailUseForVerification);
+            }
+          } catch (_) { /* the committed deletion is already reflected in the local list */ }
+          if (closeModalOnSuccess) {
+            emailModalBusy = false;
+            closeEmailModal();
+          }
+        } catch (error) {
+          if (closeModalOnSuccess) setEmailModalStatus(error.message || 'Unable to delete this email address.', 'error');
+          else setEmailActionMessage(error.message || 'Unable to delete this email address.');
+          actionButton.disabled = false;
+        } finally {
+          if (closeModalOnSuccess) emailModalBusy = false;
+        }
       }
 
       emailListRetry.addEventListener('click', async () => {
@@ -1712,7 +1822,8 @@
             return;
           }
           if (!response.ok || !validEmailAddressList(result)) throw new Error('Unable to load email addresses.');
-          renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses);
+          primaryEmailUseForVerification = result.primaryEmailUseForAccountVerification !== false;
+          renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses, primaryEmailUseForVerification);
           emailListError.hidden = true;
           emailAddButton.disabled = false;
         } catch (_) {
@@ -1777,6 +1888,7 @@
         emailAddInput.value = email;
         emailAddInput.readOnly = Boolean(email);
         emailAddSubmitButton.textContent = email ? 'Continue' : 'Confirm';
+        emailAddDeleteButton.hidden = !email;
         emailModalScrollY = window.scrollY;
         emailModalBodyStyles = ['position', 'top', 'left', 'right', 'width', 'overflow'].reduce((state, property) => {
           state[property] = document.body.style[property];
@@ -1821,6 +1933,8 @@
         emailAddInput.readOnly = false;
         emailAddCodeSection.hidden = true;
         emailAddResendButton.hidden = true;
+        emailAddDeleteButton.hidden = true;
+        emailAddDeleteButton.disabled = false;
         emailAddResendButton.disabled = false;
         emailAddResendButton.textContent = 'Send another code';
         emailAddSubmitButton.disabled = false;
@@ -1917,6 +2031,7 @@
           }
           emailModalCodeSent = true;
           emailAddInput.readOnly = true;
+          emailAddDeleteButton.hidden = true;
           emailAddCodeSection.hidden = false;
           emailAddResendButton.hidden = false;
           emailAddCodeInput.value = '';
@@ -1985,6 +2100,10 @@
       }
 
       emailAddButton.addEventListener('click', () => openEmailModal());
+      emailAddDeleteButton.addEventListener('click', () => {
+        const email = emailAddInput.value.trim().toLowerCase();
+        if (email) deleteEmailAddress(email, emailAddDeleteButton, true);
+      });
       emailAddButton.addEventListener('blur', () => emailAddButton.classList.remove('is-email-modal-return-focus'));
       emailAddCloseButton.addEventListener('click', () => closeEmailModal());
       emailAddModal.addEventListener('click', event => {
@@ -4861,6 +4980,7 @@
             }
             if (emailResponse.ok && validEmailAddressList(emailResult)) {
               additionalEmailAddresses = emailResult.emailAddresses;
+              primaryEmailUseForVerification = emailResult.primaryEmailUseForAccountVerification !== false;
               emailListLoaded = true;
             } else {
               console.warn('[account-centre] Could not load additional email addresses.');
