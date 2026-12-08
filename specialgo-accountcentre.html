@@ -1558,8 +1558,13 @@
         const toggle = document.createElement('button');
         toggle.className = 'email-address-toggle';
         toggle.type = 'button';
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-controls', detailsId);
+        if (verified) {
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.setAttribute('aria-controls', detailsId);
+        } else {
+          toggle.setAttribute('aria-haspopup', 'dialog');
+          toggle.setAttribute('aria-label', `Verify ${email}`);
+        }
         const copy = document.createElement('span');
         copy.className = 'email-address-copy';
         const value = document.createElement('span');
@@ -1575,10 +1580,18 @@
         copy.append(value);
         const chevron = document.createElement('img');
         chevron.className = 'email-address-chevron';
-        chevron.src = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg';
+        chevron.src = verified
+          ? 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg'
+          : 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg';
         chevron.alt = '';
         chevron.setAttribute('aria-hidden', 'true');
         toggle.append(copy, chevron);
+
+        if (!verified) {
+          card.append(toggle);
+          toggle.addEventListener('click', () => openEmailModal(email, toggle));
+          return card;
+        }
 
         const details = document.createElement('div');
         details.className = 'email-address-details';
@@ -1603,10 +1616,9 @@
           inputSwitch.setAttribute('role', 'switch');
           inputSwitch.setAttribute('aria-label', ariaLabel);
           inputSwitch.setAttribute('aria-checked', String(verified));
-          inputSwitch.disabled = !verified;
           row.append(label, inputSwitch);
           inner.append(row);
-          if (verified) wireEmailSwitch(inputSwitch);
+          wireEmailSwitch(inputSwitch);
         });
 
         const dateRow = document.createElement('div');
@@ -1620,16 +1632,6 @@
         if (/^\d{4}\.\d{2}\.\d{2}$/.test(addedDate)) dateValue.dateTime = addedDate.replace(/\./g, '-');
         dateRow.append(dateLabel, dateValue);
         inner.append(dateRow);
-        if (!verified) {
-          const verifyButton = document.createElement('button');
-          verifyButton.className = 'secondary-button email-verify-button';
-          verifyButton.type = 'button';
-          verifyButton.textContent = 'Verify';
-          verifyButton.setAttribute('aria-label', `Verify ${email}`);
-          verifyButton.addEventListener('click', () => openEmailModal(email, verifyButton));
-          inner.append(verifyButton);
-        }
-
         details.append(inner);
         card.append(toggle, details);
         toggle.addEventListener('click', () => {
