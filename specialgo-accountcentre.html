@@ -1569,9 +1569,12 @@
             updateDragProgress(event);
             toggle.classList.remove('is-dragging');
             toggle.style.removeProperty('--switch-drag-offset');
-            onChange(progress >= 0.5);
+            const nextValue = progress >= 0.5;
+            const savedValue = toggle.dataset.savedChecked === 'true';
+            toggle.setAttribute('aria-checked', String(nextValue));
             suppressClick = true;
             window.setTimeout(() => { suppressClick = false; }, 0);
+            if (nextValue !== savedValue) onChange(nextValue);
           }
           if (typeof toggle.hasPointerCapture === 'function' && toggle.hasPointerCapture(pointerId)) toggle.releasePointerCapture(pointerId);
           dragCandidate = false;
@@ -1942,6 +1945,7 @@
         toggle.dataset.saving = 'true';
         toggle.disabled = true;
         deleteButton.disabled = true;
+        let persisted = false;
         try {
           const response = await fetch(`${API_BASE}/api/account/emails/preferences`, {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -1951,20 +1955,42 @@
           if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
           if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
-          toggle.dataset.savedChecked = String(false);
-          toggle.setAttribute('aria-checked', 'false');
+          persisted = true;
+          const savedValue = result.useForAccountVerification === true;
+          const savedState = result.verificationState || (savedValue ? 'enabled' : 'inactive');
+          const currentlyUsable = result.currentlyUsableForAccountVerification === true || savedState === 'enabled' || savedState === 'pending_disable';
+          toggle.dataset.savedChecked = String(savedValue);
+          toggle.setAttribute('aria-checked', String(savedValue));
           const card = toggle.closest('.email-address-card');
-          if (card?.dataset.primary === 'true') primaryEmailUseForVerification = false;
+          const row = emailAddressRows.find(item => item.email.toLowerCase() === email.toLowerCase());
+          if (row) {
+            row.useForAccountVerification = savedValue;
+            row.verificationState = savedState;
+            row.currentlyUsableForAccountVerification = currentlyUsable;
+            row.verificationEffectiveAt = result.verificationEffectiveAt || null;
+            row.verificationDisableAt = result.verificationDisableAt || null;
+          }
+          if (card?.dataset.primary === 'true') {
+            primaryEmailUseForVerification = savedValue;
+            primaryEmailPreference.verificationState = savedState;
+            primaryEmailPreference.currentlyUsableForAccountVerification = currentlyUsable;
+            primaryEmailPreference.verificationEffectiveAt = result.verificationEffectiveAt || null;
+            primaryEmailPreference.verificationDisableAt = result.verificationDisableAt || null;
+          }
+          deleteButton.disabled = currentlyUsable;
           await refreshEmailPreferences();
           setEmailActionMessage('');
         } catch (error) {
-          toggle.setAttribute('aria-checked', String(previous));
-          deleteButton.disabled = previous;
-          setEmailActionMessage(error.message || 'Unable to update this email setting.');
+          toggle.setAttribute('aria-checked', String(persisted ? toggle.dataset.savedChecked === 'true' : previous));
+          setEmailActionMessage(persisted
+            ? 'The preference was updated, but the latest status could not be refreshed.'
+            : (error.message || 'Unable to update this email setting.'));
         } finally {
           delete toggle.dataset.saving;
           toggle.disabled = false;
-          deleteButton.disabled = toggle.dataset.savedChecked === 'true';
+          const currentRow = emailAddressRows.find(item => item.email.toLowerCase() === email.toLowerCase());
+          deleteButton.disabled = toggle.dataset.savedChecked === 'true'
+            || currentRow?.currentlyUsableForAccountVerification === true;
         }
       }
 
@@ -1973,6 +1999,7 @@
         const previous = toggle.dataset.savedChecked === 'true';
         toggle.dataset.saving = 'true';
         toggle.disabled = true;
+        let persisted = false;
         try {
           const response = await fetch(`${API_BASE}/api/account/emails/preferences`, {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -1982,13 +2009,22 @@
           if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
           if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
-          toggle.dataset.savedChecked = String(enabled);
-          toggle.setAttribute('aria-checked', String(enabled));
+          persisted = true;
+          const savedValue = result.receiveSecurityNotifications === true;
+          toggle.dataset.savedChecked = String(savedValue);
+          toggle.setAttribute('aria-checked', String(savedValue));
+          const row = emailAddressRows.find(item => item.email.toLowerCase() === email.toLowerCase());
+          if (row) row.receiveSecurityNotifications = savedValue;
+          if (email.toLowerCase() === emailProfileAddress.toLowerCase()) {
+            primaryEmailPreference.receiveSecurityNotifications = savedValue;
+          }
           await refreshEmailPreferences();
           setEmailActionMessage('');
         } catch (error) {
-          toggle.setAttribute('aria-checked', String(previous));
-          setEmailActionMessage(error.message || 'Unable to update this email setting.');
+          toggle.setAttribute('aria-checked', String(persisted ? enabled : previous));
+          setEmailActionMessage(persisted
+            ? 'The preference was updated, but the latest status could not be refreshed.'
+            : (error.message || 'Unable to update this email setting.'));
         } finally {
           delete toggle.dataset.saving;
           toggle.disabled = false;

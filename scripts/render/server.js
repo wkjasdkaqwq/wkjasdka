@@ -1484,10 +1484,13 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
 });
 
 app.get("/api/account/emails", requireSession, async (req, res) => {
+    let client;
     try {
         const username = req.loginSession.username;
+        client = await pool.connect();
+        await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
         const [result, primaryPreference] = await Promise.all([
-            pool.query(
+            client.query(
                 `SELECT addresses.email_id, addresses.email, to_char(addresses.created_at, 'YYYY.MM.DD') AS added_date,
                         addresses.verified, preferences.verification_state, preferences.enable_effective_at,
                         preferences.disable_effective_at, preferences.receive_security_notifications,
@@ -1526,7 +1529,7 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
                  ORDER BY addresses.created_at, addresses.email_id`,
                 [username]
             ),
-            pool.query(
+            client.query(
                 `SELECT profile.email,
                         CASE
                           WHEN preferences.username IS NULL THEN TRUE
@@ -1550,6 +1553,7 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
                 [username]
             )
         ]);
+        await client.query("COMMIT");
         const primary = primaryPreference.rows[0];
         return res.status(200).json({
             success: true,
@@ -1574,9 +1578,10 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
             }))
         });
     } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Account email addresses request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your email addresses right now." });
-    }
+    } finally { if (client) client.release(); }
 });
 
 app.put("/api/account/emails/preferences", requireSession, requireRecentSecurityVerification, async (req, res) => {
