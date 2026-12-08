@@ -803,7 +803,7 @@ async function initializeDatabase() {
             username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
             email TEXT NOT NULL,
             delivery_email TEXT NOT NULL,
-            action TEXT NOT NULL CHECK (action IN ('enable', 'cancel_disable')),
+            action TEXT NOT NULL CHECK (action IN ('enable', 'disable', 'cancel_disable')),
             session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
             code_hash TEXT NOT NULL,
             attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
@@ -811,6 +811,8 @@ async function initializeDatabase() {
             expires_at TIMESTAMPTZ NOT NULL
         )
     `);
+    await pool.query(`ALTER TABLE account_email_preference_pending_otps DROP CONSTRAINT IF EXISTS account_email_preference_pending_otps_action_check`);
+    await pool.query(`ALTER TABLE account_email_preference_pending_otps ADD CONSTRAINT account_email_preference_pending_otps_action_check CHECK (action IN ('enable', 'disable', 'cancel_disable'))`);
     await pool.query(`CREATE INDEX IF NOT EXISTS account_email_preference_pending_otps_expires_idx ON account_email_preference_pending_otps (expires_at)`);
 
     // Unverified addresses are deliberately separate from globally unique,
@@ -1678,6 +1680,11 @@ app.put("/api/account/emails/preferences", requireSession, requireRecentSecurity
                     lastVerificationEmail: true
                 });
             }
+            if (storedState === 'enabled' || enabledMatured) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({ success: false, verificationCodeRequired: true, action: 'disable',
+                    message: "Verify a code sent to an email currently enabled for account verification before turning this off." });
+            }
         }
         const nextState = stateIsEffective ? 'pending_disable' : 'inactive';
         await client.query(
@@ -1756,15 +1763,35 @@ app.post("/api/account/emails/preferences/send-code", requireSession, requireRec
         const state = row.verification_state || 'enabled';
         const enableMatured = state === 'pending_enable' && row.enable_effective_at <= new Date();
         const disableStillPending = state === 'pending_disable' && row.disable_effective_at > new Date();
-        if (state === 'enabled' || enableMatured) {
-            await client.query("ROLLBACK");
-            return res.status(409).json({ success: false, message: "This email address is already enabled for account verification." });
-        }
         if (state === 'pending_enable' && !enableMatured) {
             await client.query("ROLLBACK");
             return res.status(409).json({ success: false, message: "This email address is already waiting to become active." });
         }
-        const action = disableStillPending ? 'cancel_disable' : 'enable';
+        const action = disableStillPending ? 'cancel_disable'
+            : (state === 'enabled' || enableMatured ? 'disable' : 'enable');
+        if (action === 'disable') {
+            const remaining = await client.query(
+                `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
+                 FROM (
+                     SELECT email FROM account_profiles WHERE username = $1
+                     UNION ALL
+                     SELECT email FROM account_email_addresses WHERE username = $1
+                 ) AS addresses
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
+                 WHERE LOWER(addresses.email) <> LOWER($2)
+                   AND ((preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
+                    OR preferences.verification_state = 'enabled'
+                    OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                    )`, [username, email]
+            );
+            if (remaining.rows[0].count < 1) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({ success: false,
+                    message: "Keep at least one verified email address enabled for account verification.",
+                    lastVerificationEmail: true });
+            }
+        }
         const delivery = await client.query(
             `SELECT 1 FROM (
                SELECT profile.email, preference.verification_state, preference.enable_effective_at, preference.disable_effective_at,
@@ -1887,7 +1914,9 @@ app.post("/api/account/emails/preferences/verify-code", requireSession, requireR
         }
         const row = target.rows[0];
         const state = row.verification_state || 'enabled';
+        const enableMatured = state === 'pending_enable' && row.enable_effective_at <= new Date();
         if ((action === 'enable' && (state === 'enabled' || state === 'pending_enable' || (state === 'pending_disable' && row.disable_effective_at > new Date())))
+            || (action === 'disable' && state !== 'enabled' && !enableMatured)
             || (action === 'cancel_disable' && (state !== 'pending_disable' || row.disable_effective_at <= new Date()))) {
             await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [username]);
             await client.query("COMMIT");
@@ -1901,20 +1930,51 @@ app.post("/api/account/emails/preferences/verify-code", requireSession, requireR
                    enable_effective_at = NOW() + INTERVAL '30 days', disable_effective_at = NULL, updated_at = NOW()`,
                 [username, email]
             );
-        } else {
+        } else if (action === 'cancel_disable') {
             await client.query(
                 `UPDATE account_email_preferences SET use_for_account_verification = TRUE, verification_state = 'enabled',
                    enable_effective_at = NULL, disable_effective_at = NULL, updated_at = NOW()
                  WHERE username = $1 AND LOWER(email) = LOWER($2)`, [username, email]
             );
+        } else {
+            const remaining = await client.query(
+                `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
+                 FROM (
+                     SELECT email FROM account_profiles WHERE username = $1
+                     UNION ALL
+                     SELECT email FROM account_email_addresses WHERE username = $1
+                 ) AS addresses
+                 LEFT JOIN account_email_preferences AS preferences
+                   ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
+                 WHERE LOWER(addresses.email) <> LOWER($2)
+                   AND ((preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
+                    OR preferences.verification_state = 'enabled'
+                    OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                    )`, [username, email]
+            );
+            if (remaining.rows[0].count < 1) {
+                await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [username]);
+                await client.query("COMMIT");
+                return res.status(409).json({ success: false,
+                    message: "Keep at least one verified email address enabled for account verification.",
+                    lastVerificationEmail: true });
+            }
+            await client.query(
+                `UPDATE account_email_preferences SET use_for_account_verification = FALSE, verification_state = 'pending_disable',
+                   enable_effective_at = NULL, disable_effective_at = NOW() + INTERVAL '30 days', updated_at = NOW()
+                 WHERE username = $1 AND LOWER(email) = LOWER($2)`, [username, email]
+            );
         }
         await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [username]);
         await client.query("COMMIT");
-        const resultState = action === 'enable' ? 'pending_enable' : 'enabled';
+        const resultState = action === 'enable' ? 'pending_enable' : (action === 'disable' ? 'pending_disable' : 'enabled');
+        const verificationDisableAt = action === 'disable' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
         return res.status(200).json({
             success: true, email, verificationState: resultState,
-            useForAccountVerification: true,
-            verificationEffectiveAt: action === 'enable' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+            useForAccountVerification: action !== 'disable',
+            verificationEffectiveAt: action === 'enable' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null,
+            verificationDisableAt,
+            currentlyUsableForAccountVerification: action !== 'enable'
         });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});

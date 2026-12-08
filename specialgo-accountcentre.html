@@ -1898,6 +1898,12 @@
           openEmailPreferenceModal(email, row?.verificationState === 'pending_disable' ? 'cancel_disable' : 'enable', toggle);
           return;
         }
+        const currentRow = emailAddressRows.find(item => item.email.toLowerCase() === email.toLowerCase());
+        if (previous && currentRow?.verificationState === 'enabled') {
+          toggle.setAttribute('aria-checked', 'true');
+          openEmailPreferenceModal(email, 'disable', toggle);
+          return;
+        }
         toggle.dataset.saving = 'true';
         toggle.disabled = true;
         deleteButton.disabled = true;
@@ -2156,10 +2162,14 @@
         openEmailModal(email, returnFocus);
         emailModalMode = 'preference';
         emailPreferenceAction = action;
-        emailAddModalTitle.textContent = action === 'cancel_disable' ? 'Restore account verification' : 'Enable account verification';
+        emailAddModalTitle.textContent = action === 'cancel_disable'
+          ? 'Restore account verification'
+          : (action === 'disable' ? 'Turn off account verification' : 'Enable account verification');
         emailAddModalHelper.textContent = action === 'cancel_disable'
           ? 'Verify a code sent to an email currently enabled for account verification. This email will be restored immediately.'
-          : 'Verify a code sent to an email currently enabled for account verification. This email will become available after 30 days.';
+          : (action === 'disable'
+            ? 'Verify a code sent to an email currently enabled for account verification. This email will remain available for 30 days before it becomes an ordinary email address.'
+            : 'Verify a code sent to an email currently enabled for account verification. This email will become available after 30 days.');
         emailPreferenceDeliverySelect.replaceChildren();
         const candidates = emailAddressRows.filter(row => row.verified && row.currentlyUsableForAccountVerification);
         const sorted = candidates.slice().sort((a, b) => {
@@ -2368,8 +2378,13 @@
             if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
             if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
             if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
-            const expectedState = emailPreferenceAction === 'cancel_disable' ? 'enabled' : 'pending_enable';
-            if (result.verificationState !== expectedState || result.useForAccountVerification !== true) {
+            const expectedPreference = {
+              enable: { state: 'pending_enable', enabled: true },
+              disable: { state: 'pending_disable', enabled: false },
+              cancel_disable: { state: 'enabled', enabled: true }
+            }[emailPreferenceAction];
+            if (!expectedPreference || result.verificationState !== expectedPreference.state
+              || result.useForAccountVerification !== expectedPreference.enabled) {
               throw new Error('This email preference changed. Close and reopen the setting to continue.');
             }
             verified = true;
@@ -2377,16 +2392,17 @@
             if (updated) {
               updated.useForAccountVerification = result.useForAccountVerification === true;
               updated.verificationState = result.verificationState;
-              updated.currentlyUsableForAccountVerification = updated.verificationState === 'enabled';
+              updated.currentlyUsableForAccountVerification = updated.verificationState === 'enabled' || updated.verificationState === 'pending_disable';
               updated.verificationEffectiveAt = result.verificationEffectiveAt || null;
-              updated.verificationDisableAt = null;
+              updated.verificationDisableAt = result.verificationDisableAt || null;
             }
             if (emailModalEmail.toLowerCase() === emailProfileAddress.toLowerCase()) {
               primaryEmailUseForVerification = result.useForAccountVerification === true;
               primaryEmailPreference.verificationState = result.verificationState;
-              primaryEmailPreference.currentlyUsableForAccountVerification = primaryEmailPreference.verificationState === 'enabled';
+              primaryEmailPreference.currentlyUsableForAccountVerification = primaryEmailPreference.verificationState === 'enabled'
+                || primaryEmailPreference.verificationState === 'pending_disable';
               primaryEmailPreference.verificationEffectiveAt = result.verificationEffectiveAt || null;
-              primaryEmailPreference.verificationDisableAt = null;
+              primaryEmailPreference.verificationDisableAt = result.verificationDisableAt || null;
             }
             updateEmailAddressList();
             try {

@@ -88,6 +88,20 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         const response = await fetch(`${url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
         return { status: response.status, body: await response.json() };
     }
+    async function waitForFakeEmail(fromIndex) {
+        for (let i = 0; i < 80 && fakeEmails.length <= fromIndex; i += 1) await sleep(10);
+        assert.ok(fakeEmails.length > fromIndex, "expected an offline fake email");
+        return fakeEmails[fromIndex];
+    }
+    async function requestPreferenceCode(username, token, email, deliveryEmail) {
+        const index = fakeEmails.length;
+        await db.query("DELETE FROM account_email_send_events");
+        const sent = await api("POST", "/api/account/emails/preferences/send-code", token, { email, deliveryEmail });
+        assert.equal(sent.status, 200, JSON.stringify(sent.body));
+        const message = await waitForFakeEmail(index);
+        assert.deepEqual(message.to, [deliveryEmail]);
+        return message.code;
+    }
     async function createUser(username, uid) {
         const salt = `test-salt-${username}`;
         const passwordHash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -306,8 +320,22 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
                         VALUES ($1, $2, TRUE, 'enabled'), ($1, $3, TRUE, 'enabled')`, [username, first, second]);
         const withAlternates = await api("GET", "/api/account/emails", emailDeleteToken);
         assert.equal(withAlternates.body.emailAddresses.find(row => row.email === first).useForAccountVerification, true);
-        assert.equal((await api("PUT", "/api/account/emails/preferences", emailDeleteToken, { email: primary, useForAccountVerification: false })).status, 200);
-        assert.equal((await api("PUT", "/api/account/emails/preferences", emailDeleteToken, { email: first, useForAccountVerification: false })).status, 200);
+        const primaryOffDirect = await api("PUT", "/api/account/emails/preferences", emailDeleteToken, { email: primary, useForAccountVerification: false });
+        assert.equal(primaryOffDirect.status, 409);
+        assert.equal(primaryOffDirect.body.verificationCodeRequired, true);
+        const primaryOffCode = await requestPreferenceCode(username, emailDeleteToken, primary, first);
+        const primaryOff = await api("POST", "/api/account/emails/preferences/verify-code", emailDeleteToken,
+            { email: primary, deliveryEmail: first, code: primaryOffCode });
+        assert.equal(primaryOff.status, 200);
+        assert.equal(primaryOff.body.verificationState, 'pending_disable');
+        const firstOffDirect = await api("PUT", "/api/account/emails/preferences", emailDeleteToken, { email: first, useForAccountVerification: false });
+        assert.equal(firstOffDirect.status, 409);
+        assert.equal(firstOffDirect.body.verificationCodeRequired, true);
+        const firstOffCode = await requestPreferenceCode(username, emailDeleteToken, first, second);
+        const firstOff = await api("POST", "/api/account/emails/preferences/verify-code", emailDeleteToken,
+            { email: first, deliveryEmail: second, code: firstOffCode });
+        assert.equal(firstOff.status, 200);
+        assert.equal(firstOff.body.verificationState, 'pending_disable');
         const persisted = await api("GET", "/api/account/emails", emailDeleteToken);
         assert.equal(persisted.body.primaryEmailUseForAccountVerification, false);
         assert.equal(persisted.body.emailAddresses.find(row => row.email === first).useForAccountVerification, false);
@@ -352,11 +380,6 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         const added = await api('POST', '/api/account/emails', token, { email });
         assert.equal(added.status, 201);
 
-        const waitForFakeEmail = async fromIndex => {
-            for (let i = 0; i < 80 && fakeEmails.length <= fromIndex; i += 1) await sleep(10);
-            assert.ok(fakeEmails.length > fromIndex, 'expected an offline fake email');
-            return fakeEmails[fromIndex];
-        };
         const addCodeIndex = fakeEmails.length;
         assert.equal((await api('POST', '/api/account/emails/send-code', token, { email })).status, 200);
         const addCode = await waitForFakeEmail(addCodeIndex);
@@ -376,15 +399,7 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         assert.equal(directEnable.body.verificationCodeRequired, true);
         assert.equal((await api('POST', '/api/account/emails/preferences/send-code', token, { email, deliveryEmail: email })).status, 409);
 
-        const sendPreferenceCode = async () => {
-            const index = fakeEmails.length;
-            await db.query("UPDATE account_email_send_events SET created_at = NOW() - INTERVAL '61 seconds' WHERE username = $1", [username]);
-            const sent = await api('POST', '/api/account/emails/preferences/send-code', token, { email, deliveryEmail: primary });
-            assert.equal(sent.status, 200, JSON.stringify(sent.body));
-            const message = await waitForFakeEmail(index);
-            assert.deepEqual(message.to, [primary]);
-            return message.code;
-        };
+        const sendPreferenceCode = (target = email, delivery = primary) => requestPreferenceCode(username, token, target, delivery);
         const firstActivationCode = await sendPreferenceCode();
         const activated = await api('POST', '/api/account/emails/preferences/verify-code', token,
             { email, deliveryEmail: primary, code: firstActivationCode });
@@ -420,9 +435,19 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         assert.equal(effective.body.emailAddresses.find(row => row.email === email).currentlyUsableForAccountVerification, true);
         assert.equal((await api('DELETE', '/api/account/emails', token, { email })).status, 409);
 
-        const disabled = await api('PUT', '/api/account/emails/preferences', token, { email, useForAccountVerification: false });
+        const directDisable = await api('PUT', '/api/account/emails/preferences', token, { email, useForAccountVerification: false });
+        assert.equal(directDisable.status, 409);
+        assert.equal(directDisable.body.verificationCodeRequired, true);
+        assert.equal((await api('GET', '/api/account/emails', token)).body.emailAddresses.find(row => row.email === email).verificationState, 'enabled');
+        const disableCode = await sendPreferenceCode();
+        const disabled = await api('POST', '/api/account/emails/preferences/verify-code', token,
+            { email, deliveryEmail: primary, code: disableCode });
         assert.equal(disabled.status, 200);
         assert.equal(disabled.body.verificationState, 'pending_disable');
+        assert.equal(disabled.body.useForAccountVerification, false);
+        assert.equal(disabled.body.currentlyUsableForAccountVerification, true);
+        assert.ok(new Date(disabled.body.verificationDisableAt).getTime() > Date.now() + 29 * 24 * 60 * 60 * 1000);
+        assert.ok(new Date(disabled.body.verificationDisableAt).getTime() < Date.now() + 31 * 24 * 60 * 60 * 1000);
         const duringGrace = await api('GET', '/api/account/emails', token);
         assert.equal(duringGrace.body.emailAddresses.find(row => row.email === email).currentlyUsableForAccountVerification, true);
         const forbiddenDelete = await api('DELETE', '/api/account/emails', token, { email });
@@ -439,8 +464,14 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         assert.equal(restored.status, 200);
         assert.equal(restored.body.verificationState, 'enabled');
         assert.equal((await api('GET', '/api/account/emails', token)).body.emailAddresses.find(row => row.email === email).currentlyUsableForAccountVerification, true);
-        const disabledAgain = await api('PUT', '/api/account/emails/preferences', token, { email, useForAccountVerification: false });
+        const secondDirectDisable = await api('PUT', '/api/account/emails/preferences', token, { email, useForAccountVerification: false });
+        assert.equal(secondDirectDisable.status, 409);
+        assert.equal(secondDirectDisable.body.verificationCodeRequired, true);
+        const disableAgainCode = await sendPreferenceCode();
+        const disabledAgain = await api('POST', '/api/account/emails/preferences/verify-code', token,
+            { email, deliveryEmail: primary, code: disableAgainCode });
         assert.equal(disabledAgain.status, 200);
+        assert.equal(disabledAgain.body.verificationState, 'pending_disable');
         await db.query("UPDATE account_email_preferences SET disable_effective_at = NOW() - INTERVAL '1 second' WHERE username = $1 AND email = $2", [username, email]);
         const expired = await api('GET', '/api/account/emails', token);
         assert.equal(expired.body.emailAddresses.find(row => row.email === email).verificationState, 'inactive');
@@ -448,16 +479,27 @@ test("account email API with isolated PostgreSQL", { skip: !pgPort, timeout: 900
         assert.equal((await api('DELETE', '/api/account/emails', token, { email })).status, 200);
     });
 
-    await t.test("concurrent preference updates cannot disable the final verified address", async () => {
+    await t.test("concurrent direct disable requests require OTP and cannot disable the final verified address", async () => {
         const username = "emailpreferencerace";
         const primary = "emailpreferencerace@primary.test";
         const extra = "race-preference@example.test";
         await db.query("INSERT INTO account_email_addresses (username, email) VALUES ($1, $2)", [username, extra]);
+        await db.query("INSERT INTO account_email_preferences (username, email, use_for_account_verification, verification_state) VALUES ($1, $2, TRUE, 'enabled')", [username, extra]);
         const outcomes = await Promise.all([
             api("PUT", "/api/account/emails/preferences", preferenceRaceToken, { email: primary, useForAccountVerification: false }),
             api("PUT", "/api/account/emails/preferences", preferenceRaceToken, { email: extra, useForAccountVerification: false })
         ]);
-        assert.deepEqual(outcomes.map(result => result.status).sort(), [200, 409]);
+        assert.deepEqual(outcomes.map(result => result.status).sort(), [409, 409]);
+        assert.ok(outcomes.every(result => result.body.verificationCodeRequired === true));
+        const code = await requestPreferenceCode(username, preferenceRaceToken, primary, extra);
+        const disabled = await api("POST", "/api/account/emails/preferences/verify-code", preferenceRaceToken,
+            { email: primary, deliveryEmail: extra, code });
+        assert.equal(disabled.status, 200);
+        assert.equal(disabled.body.verificationState, 'pending_disable');
+        const blockedLastDisable = await api("PUT", "/api/account/emails/preferences", preferenceRaceToken,
+            { email: extra, useForAccountVerification: false });
+        assert.equal(blockedLastDisable.status, 409);
+        assert.equal(blockedLastDisable.body.lastVerificationEmail, true);
         const list = await api("GET", "/api/account/emails", preferenceRaceToken);
         const enabled = [list.body.primaryEmailUseForAccountVerification, ...list.body.emailAddresses.map(row => row.useForAccountVerification)].filter(Boolean);
         assert.equal(enabled.length, 1);
