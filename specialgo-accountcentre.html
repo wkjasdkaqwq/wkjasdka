@@ -692,13 +692,16 @@
     html.dark-mode .email-address-chevron { filter: brightness(0) invert(1); }
     .email-address-card.is-expanded .email-address-chevron { transform: rotate(180deg); }
     .email-address-details { max-height: 0; margin-top: 0; overflow: hidden; opacity: 0; border-top: 1px solid transparent; transform: translateY(-6px); transition: max-height .34s cubic-bezier(.22, 1, .36, 1), margin-top .28s ease, opacity .2s ease, border-color .2s ease, transform .28s ease; }
-    .email-address-card.is-expanded .email-address-details { max-height: 320px; margin-top: 10px; opacity: 1; border-top-color: var(--line); transform: translateY(0); }
+    .email-address-card.is-expanded .email-address-details { max-height: 420px; margin-top: 10px; opacity: 1; border-top-color: var(--line); transform: translateY(0); }
     .email-address-details-inner { display: flex; flex-direction: column; gap: 10px; padding: 0 18px 0 10px; transform: translateY(-4px); transition: padding .28s ease, transform .28s ease; }
     .email-address-card.is-expanded .email-address-details-inner { padding: 10px 18px 10px 10px; transform: translateY(0); }
     .email-verification-setting, .email-address-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .email-verification-label, .email-address-date-label { color: var(--text); font-size: .84rem; line-height: 1.4; }
     .email-address-date-label { color: var(--muted); }
     .email-address-date-value { flex: 0 0 auto; color: var(--text); font-size: .84rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+    .email-preference-hint { margin: -4px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.4; }
+    .email-preference-delivery { width: 100%; min-height: 46px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; font: inherit; font-size: .92rem; }
+    html.dark-mode .email-preference-delivery { border-color: #9A623D; background: #30251E; color: #F2B27F; }
     .email-verification-switch { position: relative; display: block; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     .email-verification-switch::before { position: absolute; top: 10px; left: 0; width: 44px; height: 24px; border: 1px solid var(--line); border-radius: 999px; background: var(--line); content: ''; transition: background-color .18s ease, border-color .18s ease; }
     .email-verification-switch::after { position: absolute; top: 13px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
@@ -1321,6 +1324,10 @@
           </div>
           <p class="email-modal-helper" id="emailAddModalHelper">This email address will be added as unverified.</p>
         </div>
+        <div class="email-modal-field" id="emailPreferenceDeliveryField" hidden>
+          <label class="email-modal-label" for="emailPreferenceDeliverySelect">Send verification code to</label>
+          <select class="email-preference-delivery" id="emailPreferenceDeliverySelect" name="deliveryEmail"></select>
+        </div>
         <div class="email-modal-field email-modal-code-section" id="emailAddCodeSection" hidden>
           <label class="email-modal-label" for="emailAddCodeInput">Verification code</label>
           <div class="email-input-capsule">
@@ -1449,6 +1456,8 @@
       const emailAddResendButton = document.getElementById('emailAddResendButton');
       const emailAddCloseButton = document.getElementById('emailAddModalClose');
       const emailAddDeleteButton = document.getElementById('emailAddDeleteButton');
+      const emailPreferenceDeliveryField = document.getElementById('emailPreferenceDeliveryField');
+      const emailPreferenceDeliverySelect = document.getElementById('emailPreferenceDeliverySelect');
       const authenticatorContent = document.getElementById('authenticatorContent');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
@@ -1461,11 +1470,16 @@
       let emailModalBusy = false;
       let emailModalMode = 'add';
       let emailModalEmail = '';
+      let emailPreferenceAction = '';
+      let emailPreferenceDeliveryAddress = '';
       let emailResendTimer = 0;
       let emailAddressRows = [];
+      let emailPreferenceTransitionTimer = 0;
+      let emailPreferenceRefreshRetries = 0;
       let emailProfileAddress = '';
       let emailProfileDate = '';
       let primaryEmailUseForVerification = true;
+      let primaryEmailPreference = { verificationState: 'enabled', currentlyUsableForAccountVerification: true, receiveSecurityNotifications: true, verificationEffectiveAt: null, verificationDisableAt: null };
       const emailCapsulePresses = new Map();
 
       emailAddDialog.querySelectorAll('.email-input-capsule').forEach(capsule => {
@@ -1560,7 +1574,16 @@
         });
       }
 
-      function createEmailAddressCard(email, addedDate, verified, index, useForVerification = true, isPrimary = false) {
+      function formatEmailPreferenceDate(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+      }
+
+      function createEmailAddressCard(email, addedDate, verified, index, useForVerification = false, isPrimary = false,
+        verificationState = 'inactive', currentlyUsable = false, verificationEffectiveAt = null,
+        verificationDisableAt = null, receiveSecurityNotifications = false) {
         const card = document.createElement('div');
         card.className = 'email-address-card';
         card.dataset.email = email;
@@ -1613,8 +1636,8 @@
         const inner = document.createElement('div');
         inner.className = 'email-address-details-inner';
         const settings = [
-          { label: 'Use for account verification', ariaLabel: 'Use for account verification', enabled: useForVerification, persistent: true },
-          { label: 'Receive security notifications', ariaLabel: 'Receive security notifications', enabled: true, persistent: false }
+          { label: 'Use for account verification', ariaLabel: 'Use for account verification', enabled: useForVerification, kind: 'verification' },
+          { label: 'Receive security notifications', ariaLabel: 'Receive security notifications', enabled: receiveSecurityNotifications, kind: 'notifications' }
         ];
         settings.forEach(setting => {
           const row = document.createElement('div');
@@ -1628,13 +1651,25 @@
           inputSwitch.setAttribute('role', 'switch');
           inputSwitch.setAttribute('aria-label', setting.ariaLabel);
           inputSwitch.setAttribute('aria-checked', String(setting.enabled));
+          inputSwitch.dataset.savedChecked = String(setting.enabled);
           row.append(label, inputSwitch);
           inner.append(row);
-          if (setting.persistent) {
+          if (setting.kind === 'verification') {
             inputSwitch.dataset.savedChecked = String(setting.enabled);
             wireEmailSwitch(inputSwitch, enabled => updateEmailVerificationPreference(email, enabled, inputSwitch, deleteButton));
           } else {
-            wireEmailSwitch(inputSwitch);
+            wireEmailSwitch(inputSwitch, enabled => updateEmailSecurityNotificationPreference(email, enabled, inputSwitch));
+          }
+          if (setting.kind === 'verification' && (verificationState === 'pending_enable' || verificationState === 'pending_disable')) {
+            const hint = document.createElement('p');
+            hint.className = 'email-preference-hint';
+            const deadline = formatEmailPreferenceDate(verificationState === 'pending_enable' ? verificationEffectiveAt : verificationDisableAt);
+            hint.textContent = deadline
+              ? (verificationState === 'pending_enable'
+                ? `Available for account verification on ${deadline}.`
+                : `Still available for account verification until ${deadline}.`)
+              : 'Status deadline unavailable. Refresh your email preferences.';
+            inner.append(hint);
           }
         });
 
@@ -1653,7 +1688,7 @@
         deleteButton.className = 'email-address-delete';
         deleteButton.type = 'button';
         deleteButton.textContent = 'Delete';
-        deleteButton.disabled = useForVerification;
+        deleteButton.disabled = currentlyUsable;
         deleteButton.setAttribute('aria-label', `Delete ${email}`);
         deleteButton.addEventListener('click', () => deleteEmailAddress(email, deleteButton));
         inner.append(deleteButton);
@@ -1671,10 +1706,19 @@
 
       function renderEmailAddresses(primaryEmail, primaryDate, additionalAddresses = [], primaryEnabled = primaryEmailUseForVerification) {
         const rows = [];
-        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '', verified: true, useForAccountVerification: primaryEnabled, isPrimary: true });
+        if (primaryEmail) rows.push({ email: primaryEmail, addedDate: primaryDate || '', verified: true,
+          useForAccountVerification: primaryEmailPreference.verificationState === 'pending_disable' ? false : primaryEnabled,
+          verificationState: primaryEmailPreference.verificationState, currentlyUsableForAccountVerification: primaryEmailPreference.currentlyUsableForAccountVerification,
+          verificationEffectiveAt: primaryEmailPreference.verificationEffectiveAt, verificationDisableAt: primaryEmailPreference.verificationDisableAt,
+          receiveSecurityNotifications: primaryEmailPreference.receiveSecurityNotifications, isPrimary: true });
         additionalAddresses.forEach((address) => {
           if (address && typeof address.email === 'string' && address.email.trim()) {
-            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '', verified: address.verified === true, useForAccountVerification: address.useForAccountVerification !== false, isPrimary: false });
+            rows.push({ email: address.email.trim(), addedDate: typeof address.addedDate === 'string' ? address.addedDate : '',
+              verified: address.verified === true, useForAccountVerification: address.useForAccountVerification === true,
+              verificationState: address.verificationState || (address.verified ? 'inactive' : 'unverified'),
+              currentlyUsableForAccountVerification: address.currentlyUsableForAccountVerification === true,
+              verificationEffectiveAt: address.verificationEffectiveAt || null, verificationDisableAt: address.verificationDisableAt || null,
+              receiveSecurityNotifications: address.receiveSecurityNotifications === true, isPrimary: false });
           }
         });
         const seen = new Set();
@@ -1692,8 +1736,7 @@
           card.dataset.email.toLowerCase(),
           {
             verified: card.dataset.verified === 'true',
-            expanded: card.classList.contains('is-expanded'),
-            switches: [...card.querySelectorAll('.email-verification-switch')].map(input => input.getAttribute('aria-checked'))
+            expanded: card.classList.contains('is-expanded')
           }
         ]));
         const rows = [...emailAddressRows].sort((a, b) => {
@@ -1708,20 +1751,57 @@
             divider.setAttribute('aria-hidden', 'true');
             children.push(divider);
           }
-          const card = createEmailAddressCard(row.email, row.addedDate, row.verified, index + 1, row.useForAccountVerification, row.isPrimary);
+          const card = createEmailAddressCard(row.email, row.addedDate, row.verified, index + 1, row.useForAccountVerification,
+            row.isPrimary, row.verificationState, row.currentlyUsableForAccountVerification, row.verificationEffectiveAt,
+            row.verificationDisableAt, row.receiveSecurityNotifications);
           const previous = previousCards.get(row.email.toLowerCase());
           if (previous?.expanded) card.querySelector('.email-address-toggle').click();
-          if (previous && previous.verified === row.verified) {
-            card.querySelectorAll('.email-verification-switch').forEach((input, switchIndex) => {
-              if (previous.switches[switchIndex]) {
-                input.setAttribute('aria-checked', previous.switches[switchIndex]);
-                input.dataset.savedChecked = previous.switches[switchIndex];
-              }
-            });
-          }
           children.push(card);
         });
         emailAddressList.replaceChildren(...children);
+        scheduleEmailPreferenceRefresh();
+      }
+
+      function scheduleEmailPreferenceRefresh(retryDelay = 0) {
+        window.clearTimeout(emailPreferenceTransitionTimer);
+        emailPreferenceTransitionTimer = 0;
+        if (retryDelay > 0) {
+          emailPreferenceTransitionTimer = window.setTimeout(async () => {
+            emailPreferenceTransitionTimer = 0;
+            try {
+              const refreshed = await refreshEmailPreferences();
+              if (!refreshed) return;
+              emailPreferenceRefreshRetries = 0;
+              setEmailActionMessage('');
+            } catch (_) {
+              emailPreferenceRefreshRetries += 1;
+              setEmailActionMessage('Email preference status could not be refreshed. Retrying…');
+              scheduleEmailPreferenceRefresh(Math.min(300_000, 10_000 * (2 ** Math.min(emailPreferenceRefreshRetries - 1, 5))));
+            }
+          }, retryDelay);
+          return;
+        }
+        const deadlines = [
+          primaryEmailPreference.verificationEffectiveAt,
+          primaryEmailPreference.verificationDisableAt,
+          ...emailAddressRows.flatMap(row => [row.verificationEffectiveAt, row.verificationDisableAt])
+        ].map(value => value ? new Date(value).getTime() : 0)
+          .filter(value => Number.isFinite(value) && value > Date.now());
+        if (!deadlines.length) return;
+        const delay = Math.min(Math.min(...deadlines) - Date.now() + 1000, 2_147_000_000);
+        emailPreferenceTransitionTimer = window.setTimeout(async () => {
+          emailPreferenceTransitionTimer = 0;
+          try {
+            const refreshed = await refreshEmailPreferences();
+            if (!refreshed) return;
+            emailPreferenceRefreshRetries = 0;
+            setEmailActionMessage('');
+          } catch (_) {
+            emailPreferenceRefreshRetries = 1;
+            setEmailActionMessage('Email preference status could not be refreshed. Retrying…');
+            scheduleEmailPreferenceRefresh(10_000);
+          }
+        }, Math.max(1000, delay));
       }
 
       function validEmailAddressList(result) {
@@ -1729,14 +1809,46 @@
           && result.emailAddresses.every(address => address && typeof address.email === 'string' && typeof address.verified === 'boolean');
       }
 
+      function applyPrimaryEmailPreference(result) {
+        primaryEmailUseForVerification = result?.primaryEmailUseForAccountVerification !== false;
+        const verificationState = result?.primaryEmailVerificationState || (primaryEmailUseForVerification ? 'enabled' : 'inactive');
+        primaryEmailPreference = {
+          verificationState,
+          currentlyUsableForAccountVerification: result?.primaryEmailCurrentlyUsableForAccountVerification === undefined
+            ? verificationState === 'enabled' || verificationState === 'pending_disable'
+            : result.primaryEmailCurrentlyUsableForAccountVerification === true,
+          receiveSecurityNotifications: result?.primaryEmailReceivesSecurityNotifications !== false,
+          verificationEffectiveAt: result?.primaryEmailVerificationEffectiveAt || null,
+          verificationDisableAt: result?.primaryEmailVerificationDisableAt || null
+        };
+        if (typeof result?.primaryEmail === 'string' && result.primaryEmail) emailProfileAddress = result.primaryEmail;
+      }
+
       function setEmailActionMessage(message = '') {
         emailActionStatus.textContent = message;
         emailActionStatus.hidden = !message;
       }
 
+      async function refreshEmailPreferences() {
+        const response = await fetch(`${API_BASE}/api/account/emails`, { credentials: 'include', cache: 'no-store' });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return false; }
+        if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return false; }
+        if (!response.ok || !validEmailAddressList(result)) throw new Error('Unable to refresh email preferences.');
+        applyPrimaryEmailPreference(result);
+        renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses, primaryEmailUseForVerification);
+        return true;
+      }
+
       async function updateEmailVerificationPreference(email, enabled, toggle, deleteButton) {
         if (toggle.dataset.saving === 'true') return;
         const previous = toggle.dataset.savedChecked === 'true';
+        if (enabled) {
+          toggle.setAttribute('aria-checked', String(previous));
+          const row = emailAddressRows.find(item => item.email.toLowerCase() === email.toLowerCase());
+          openEmailPreferenceModal(email, row?.verificationState === 'pending_disable' ? 'cancel_disable' : 'enable', toggle);
+          return;
+        }
         toggle.dataset.saving = 'true';
         toggle.disabled = true;
         deleteButton.disabled = true;
@@ -1749,11 +1861,11 @@
           if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
           if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
-          toggle.dataset.savedChecked = String(enabled);
-          toggle.setAttribute('aria-checked', String(enabled));
-          deleteButton.disabled = enabled;
+          toggle.dataset.savedChecked = String(false);
+          toggle.setAttribute('aria-checked', 'false');
           const card = toggle.closest('.email-address-card');
-          if (card?.dataset.primary === 'true') primaryEmailUseForVerification = enabled;
+          if (card?.dataset.primary === 'true') primaryEmailUseForVerification = false;
+          await refreshEmailPreferences();
           setEmailActionMessage('');
         } catch (error) {
           toggle.setAttribute('aria-checked', String(previous));
@@ -1763,6 +1875,33 @@
           delete toggle.dataset.saving;
           toggle.disabled = false;
           deleteButton.disabled = toggle.dataset.savedChecked === 'true';
+        }
+      }
+
+      async function updateEmailSecurityNotificationPreference(email, enabled, toggle) {
+        if (toggle.dataset.saving === 'true') return;
+        const previous = toggle.dataset.savedChecked === 'true';
+        toggle.dataset.saving = 'true';
+        toggle.disabled = true;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails/preferences`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, receiveSecurityNotifications: enabled }), credentials: 'include', cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
+          toggle.dataset.savedChecked = String(enabled);
+          toggle.setAttribute('aria-checked', String(enabled));
+          await refreshEmailPreferences();
+          setEmailActionMessage('');
+        } catch (error) {
+          toggle.setAttribute('aria-checked', String(previous));
+          setEmailActionMessage(error.message || 'Unable to update this email setting.');
+        } finally {
+          delete toggle.dataset.saving;
+          toggle.disabled = false;
         }
       }
 
@@ -1785,7 +1924,7 @@
             const promoted = emailAddressRows.find(row => row.email.toLowerCase() === result.primaryEmail.toLowerCase());
             if (result.primaryEmail.toLowerCase() !== emailProfileAddress.toLowerCase() && promoted?.addedDate) emailProfileDate = promoted.addedDate;
             emailProfileAddress = result.primaryEmail;
-            primaryEmailUseForVerification = result.primaryEmailUseForAccountVerification !== false;
+            applyPrimaryEmailPreference(result);
           }
           emailAddressRows = emailAddressRows.filter(row => row.email.toLowerCase() !== email.toLowerCase() && row.email.toLowerCase() !== emailProfileAddress.toLowerCase());
           renderEmailAddresses(emailProfileAddress, emailProfileDate, emailAddressRows, primaryEmailUseForVerification);
@@ -1794,7 +1933,7 @@
             const refresh = await fetch(`${API_BASE}/api/account/emails`, { credentials: 'include', cache: 'no-store' });
             const list = await refresh.json().catch(() => ({}));
             if (refresh.ok && validEmailAddressList(list)) {
-              primaryEmailUseForVerification = list.primaryEmailUseForAccountVerification !== false;
+              applyPrimaryEmailPreference(list);
               renderEmailAddresses(emailProfileAddress, emailProfileDate, list.emailAddresses, primaryEmailUseForVerification);
             }
           } catch (_) { /* the committed deletion is already reflected in the local list */ }
@@ -1822,7 +1961,7 @@
             return;
           }
           if (!response.ok || !validEmailAddressList(result)) throw new Error('Unable to load email addresses.');
-          primaryEmailUseForVerification = result.primaryEmailUseForAccountVerification !== false;
+          applyPrimaryEmailPreference(result);
           renderEmailAddresses(emailProfileAddress, emailProfileDate, result.emailAddresses, primaryEmailUseForVerification);
           emailListError.hidden = true;
           emailAddButton.disabled = false;
@@ -1887,6 +2026,7 @@
         emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : 'This email address will be added as unverified.';
         emailAddInput.value = email;
         emailAddInput.readOnly = Boolean(email);
+        emailPreferenceDeliveryField.hidden = true;
         emailAddSubmitButton.textContent = email ? 'Continue' : 'Confirm';
         emailAddDeleteButton.hidden = !email;
         emailModalScrollY = window.scrollY;
@@ -1910,6 +2050,40 @@
         }, 30);
       }
 
+      function openEmailPreferenceModal(email, action, returnFocus) {
+        if (emailAddModal.classList.contains('open')) return;
+        openEmailModal(email, returnFocus);
+        emailModalMode = 'preference';
+        emailPreferenceAction = action;
+        emailAddModalTitle.textContent = action === 'cancel_disable' ? 'Restore account verification' : 'Enable account verification';
+        emailAddModalHelper.textContent = action === 'cancel_disable'
+          ? 'Verify a code sent to an email currently enabled for account verification. This email will be restored immediately.'
+          : 'Verify a code sent to an email currently enabled for account verification. This email will become available after 30 days.';
+        emailPreferenceDeliverySelect.replaceChildren();
+        const candidates = emailAddressRows.filter(row => row.verified && row.currentlyUsableForAccountVerification);
+        const sorted = candidates.slice().sort((a, b) => {
+          const aTarget = a.email.toLowerCase() === email.toLowerCase();
+          const bTarget = b.email.toLowerCase() === email.toLowerCase();
+          return Number(aTarget) - Number(bTarget) || a.email.localeCompare(b.email, 'en');
+        });
+        sorted.forEach(row => {
+          const option = document.createElement('option');
+          option.value = row.email;
+          option.textContent = row.email;
+          emailPreferenceDeliverySelect.append(option);
+        });
+        emailPreferenceDeliveryAddress = emailPreferenceDeliverySelect.value;
+        emailPreferenceDeliverySelect.disabled = false;
+        emailPreferenceDeliveryField.hidden = false;
+        emailAddInput.readOnly = true;
+        emailAddSubmitButton.textContent = 'Continue';
+        emailAddDeleteButton.hidden = true;
+        emailAddCodeSection.hidden = true;
+        emailAddResendButton.hidden = true;
+        emailModalCodeSent = false;
+        emailAddCodeInput.value = '';
+      }
+
       function closeEmailModal(restoreFocus = true) {
         if (!emailAddModal.classList.contains('open') || emailModalBusy) return;
         window.clearTimeout(emailModalFocusTimer);
@@ -1929,8 +2103,12 @@
         emailModalBusy = false;
         emailModalMode = 'add';
         emailModalEmail = '';
+        emailPreferenceAction = '';
+        emailPreferenceDeliveryAddress = '';
         emailAddForm.reset();
         emailAddInput.readOnly = false;
+        emailPreferenceDeliveryField.hidden = true;
+        emailPreferenceDeliverySelect.disabled = false;
         emailAddCodeSection.hidden = true;
         emailAddResendButton.hidden = true;
         emailAddDeleteButton.hidden = true;
@@ -2003,15 +2181,26 @@
           return;
         }
         emailModalEmail = candidate;
+        const preferenceFlow = emailModalMode === 'preference';
+        const deliveryEmail = preferenceFlow
+          ? (isResend ? emailPreferenceDeliveryAddress : emailPreferenceDeliverySelect.value.trim().toLowerCase())
+          : candidate;
+        if (preferenceFlow && !deliveryEmail) {
+          setEmailModalStatus('No email currently enabled for account verification can receive this code.', 'error');
+          return;
+        }
+        emailPreferenceDeliveryAddress = preferenceFlow ? deliveryEmail : '';
         emailModalBusy = true;
         emailAddSubmitButton.disabled = true;
         emailAddResendButton.disabled = true;
         setEmailModalStatus('Sending your verification code…');
         try {
-          const response = await fetch(`${API_BASE}/api/account/emails/send-code`, {
+          const response = await fetch(preferenceFlow
+            ? `${API_BASE}/api/account/emails/preferences/send-code`
+            : `${API_BASE}/api/account/emails/send-code`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: candidate }),
+            body: JSON.stringify(preferenceFlow ? { email: candidate, deliveryEmail } : { email: candidate }),
             credentials: 'include',
             cache: 'no-store'
           });
@@ -2025,18 +2214,24 @@
             window.location.replace(getSecurityVerifyUrl('/security/email'));
             return;
           }
+          if (preferenceFlow && response.ok && result.action !== emailPreferenceAction) {
+            throw new Error('This email preference changed. Close and reopen the setting to continue.');
+          }
           if (!response.ok) {
             if (response.status === 429 && Number.isFinite(Number(result.retryAfterSeconds))) startEmailResendCountdown(Number(result.retryAfterSeconds));
             throw new Error(result.message || 'Unable to send your verification code. Please try again.');
           }
           emailModalCodeSent = true;
           emailAddInput.readOnly = true;
+          emailPreferenceDeliverySelect.disabled = preferenceFlow;
           emailAddDeleteButton.hidden = true;
           emailAddCodeSection.hidden = false;
           emailAddResendButton.hidden = false;
           emailAddCodeInput.value = '';
           emailAddSubmitButton.textContent = 'Verify';
-          setEmailModalStatus('A verification code has been sent. Check your inbox.', 'success');
+          setEmailModalStatus(preferenceFlow
+            ? `A verification code has been sent to ${deliveryEmail}. Check that inbox.`
+            : 'A verification code has been sent. Check your inbox.', 'success');
           startEmailResendCountdown(Number(result.retryAfterSeconds) || 60);
           emailAddCodeInput.focus({ preventScroll: true });
         } catch (error) {
@@ -2062,6 +2257,44 @@
         setEmailModalStatus('Verifying your email address…');
         let verified = false;
         try {
+          if (emailModalMode === 'preference') {
+            const response = await fetch(`${API_BASE}/api/account/emails/preferences/verify-code`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: emailModalEmail, deliveryEmail: emailPreferenceDeliveryAddress, code }),
+              credentials: 'include', cache: 'no-store'
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+            if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/email')); return; }
+            if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to update this email setting.');
+            const expectedState = emailPreferenceAction === 'cancel_disable' ? 'enabled' : 'pending_enable';
+            if (result.verificationState !== expectedState || result.useForAccountVerification !== true) {
+              throw new Error('This email preference changed. Close and reopen the setting to continue.');
+            }
+            verified = true;
+            const updated = emailAddressRows.find(row => row.email.toLowerCase() === emailModalEmail.toLowerCase());
+            if (updated) {
+              updated.useForAccountVerification = result.useForAccountVerification === true;
+              updated.verificationState = result.verificationState;
+              updated.currentlyUsableForAccountVerification = updated.verificationState === 'enabled';
+              updated.verificationEffectiveAt = result.verificationEffectiveAt || null;
+              updated.verificationDisableAt = null;
+            }
+            if (emailModalEmail.toLowerCase() === emailProfileAddress.toLowerCase()) {
+              primaryEmailUseForVerification = result.useForAccountVerification === true;
+              primaryEmailPreference.verificationState = result.verificationState;
+              primaryEmailPreference.currentlyUsableForAccountVerification = primaryEmailPreference.verificationState === 'enabled';
+              primaryEmailPreference.verificationEffectiveAt = result.verificationEffectiveAt || null;
+              primaryEmailPreference.verificationDisableAt = null;
+            }
+            updateEmailAddressList();
+            try {
+              if (await refreshEmailPreferences()) setEmailActionMessage('');
+            } catch (_) {
+              setEmailActionMessage('The preference was updated, but the latest status could not be refreshed.');
+            }
+            return;
+          }
           const response = await fetch(`${API_BASE}/api/account/emails/verify-code`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -4980,7 +5213,7 @@
             }
             if (emailResponse.ok && validEmailAddressList(emailResult)) {
               additionalEmailAddresses = emailResult.emailAddresses;
-              primaryEmailUseForVerification = emailResult.primaryEmailUseForAccountVerification !== false;
+              applyPrimaryEmailPreference(emailResult);
               emailListLoaded = true;
             } else {
               console.warn('[account-centre] Could not load additional email addresses.');

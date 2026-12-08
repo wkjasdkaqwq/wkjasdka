@@ -716,13 +716,102 @@ async function initializeDatabase() {
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
             email TEXT NOT NULL,
             use_for_account_verification BOOLEAN NOT NULL DEFAULT TRUE,
+            verification_state TEXT NOT NULL DEFAULT 'inactive'
+                CHECK (verification_state IN ('inactive', 'pending_enable', 'enabled', 'pending_disable')),
+            enable_effective_at TIMESTAMPTZ,
+            disable_effective_at TIMESTAMPTZ,
+            receive_security_notifications BOOLEAN NOT NULL DEFAULT FALSE,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             PRIMARY KEY (username, email)
         )
+    `);
+    await pool.query(`ALTER TABLE account_email_preferences ADD COLUMN IF NOT EXISTS verification_state TEXT NOT NULL DEFAULT 'inactive'`);
+    await pool.query(`ALTER TABLE account_email_preferences ADD COLUMN IF NOT EXISTS enable_effective_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE account_email_preferences ADD COLUMN IF NOT EXISTS disable_effective_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE account_email_preferences ADD COLUMN IF NOT EXISTS receive_security_notifications BOOLEAN NOT NULL DEFAULT FALSE`);
+    await pool.query(`ALTER TABLE account_email_preferences ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+    await pool.query(`
+        DO $$ BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'account_email_preferences_state_check') THEN
+            ALTER TABLE account_email_preferences ADD CONSTRAINT account_email_preferences_state_check
+              CHECK (verification_state IN ('inactive', 'pending_enable', 'enabled', 'pending_disable'));
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'account_email_preferences_state_dates_check') THEN
+            ALTER TABLE account_email_preferences ADD CONSTRAINT account_email_preferences_state_dates_check CHECK (
+              (verification_state = 'pending_enable' AND enable_effective_at IS NOT NULL AND disable_effective_at IS NULL)
+              OR (verification_state = 'pending_disable' AND disable_effective_at IS NOT NULL AND enable_effective_at IS NULL)
+              OR (verification_state IN ('inactive', 'enabled') AND enable_effective_at IS NULL AND disable_effective_at IS NULL)
+            );
+          END IF;
+        END $$
     `);
     await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS account_email_preferences_user_email_ci_idx
         ON account_email_preferences (username, LOWER(email))
     `);
+    const emailPreferenceMigrationClient = await pool.connect();
+    try {
+        await emailPreferenceMigrationClient.query("BEGIN");
+        const emailPreferenceMigration = await emailPreferenceMigrationClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('account_email_preferences_initial_backfill_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (emailPreferenceMigration.rowCount === 1) {
+            await emailPreferenceMigrationClient.query(`
+                UPDATE account_email_preferences
+                SET verification_state = CASE WHEN use_for_account_verification THEN 'enabled' ELSE 'inactive' END,
+                    enable_effective_at = NULL, disable_effective_at = NULL
+                WHERE verification_state = 'inactive' AND use_for_account_verification = TRUE
+            `);
+            // The previous UI did not persist this preference. Preserve its effective
+            // default (enabled) for existing primary addresses, but keep secondary
+            // addresses opt-in and never overwrite a preference row already present.
+            await emailPreferenceMigrationClient.query(`
+                UPDATE account_email_preferences AS preferences
+                SET receive_security_notifications = TRUE
+                FROM account_profiles AS profiles
+                WHERE preferences.username = profiles.username
+                  AND LOWER(preferences.email) = LOWER(profiles.email)
+            `);
+            await emailPreferenceMigrationClient.query(`
+                INSERT INTO account_email_preferences
+                    (username, email, use_for_account_verification, verification_state, receive_security_notifications)
+                SELECT username, LOWER(email), TRUE, 'enabled', TRUE
+                FROM account_profiles
+                ON CONFLICT DO NOTHING
+            `);
+            // Preserve the old effective behavior for verified secondary addresses.
+            await emailPreferenceMigrationClient.query(`
+                INSERT INTO account_email_preferences (username, email, use_for_account_verification, verification_state)
+                SELECT addresses.username, LOWER(addresses.email), TRUE, 'enabled'
+                FROM account_email_addresses AS addresses
+                ON CONFLICT (username, email) DO NOTHING
+            `);
+        }
+        await emailPreferenceMigrationClient.query("COMMIT");
+    } catch (error) {
+        await emailPreferenceMigrationClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        emailPreferenceMigrationClient.release();
+    }
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_email_preference_pending_otps (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            email TEXT NOT NULL,
+            delivery_email TEXT NOT NULL,
+            action TEXT NOT NULL CHECK (action IN ('enable', 'cancel_disable')),
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL,
+            attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_email_preference_pending_otps_expires_idx ON account_email_preference_pending_otps (expires_at)`);
 
     // Unverified addresses are deliberately separate from globally unique,
     // trusted account addresses. They must not reserve an address for login.
@@ -1398,13 +1487,36 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
         const [result, primaryPreference] = await Promise.all([
             pool.query(
                 `SELECT addresses.email_id, addresses.email, to_char(addresses.created_at, 'YYYY.MM.DD') AS added_date,
-                        addresses.verified,
-                        CASE WHEN addresses.verified THEN COALESCE(preferences.use_for_account_verification, TRUE) ELSE FALSE END AS use_for_account_verification
+                        addresses.verified, preferences.verification_state, preferences.enable_effective_at,
+                        preferences.disable_effective_at, preferences.receive_security_notifications,
+                        CASE
+                          WHEN NOT addresses.verified THEN FALSE
+                          WHEN preferences.username IS NULL THEN addresses.is_primary
+                          WHEN preferences.verification_state = 'enabled' THEN TRUE
+                          WHEN preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW() THEN TRUE
+                          WHEN preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW() THEN TRUE
+                          ELSE FALSE
+                        END AS currently_usable,
+                        CASE
+                          WHEN NOT addresses.verified THEN FALSE
+                          WHEN preferences.username IS NULL THEN addresses.is_primary
+                          WHEN preferences.verification_state IN ('enabled', 'pending_enable') THEN TRUE
+                          ELSE FALSE
+                        END AS use_for_account_verification,
+                        CASE
+                          WHEN NOT addresses.verified THEN 'unverified'
+                          WHEN preferences.username IS NULL AND addresses.is_primary THEN 'enabled'
+                          WHEN preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW() THEN 'enabled'
+                          WHEN preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at <= NOW() THEN 'inactive'
+                          WHEN preferences.verification_state IS NULL THEN 'inactive'
+                          ELSE preferences.verification_state
+                        END AS resolved_state,
+                        addresses.is_primary
                  FROM (
-                     SELECT email_id, email, created_at, TRUE AS verified
+                     SELECT email_id, email, created_at, TRUE AS verified, FALSE AS is_primary
                      FROM account_email_addresses WHERE username = $1
                      UNION ALL
-                     SELECT id AS email_id, email, created_at, FALSE AS verified
+                     SELECT id AS email_id, email, created_at, FALSE AS verified, FALSE AS is_primary
                      FROM account_email_unverified_addresses WHERE username = $1
                  ) AS addresses
                  LEFT JOIN account_email_preferences AS preferences
@@ -1413,7 +1525,22 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
                 [username]
             ),
             pool.query(
-                `SELECT COALESCE(preferences.use_for_account_verification, TRUE) AS enabled
+                `SELECT profile.email,
+                        CASE
+                          WHEN preferences.username IS NULL THEN TRUE
+                          WHEN preferences.verification_state = 'enabled' THEN TRUE
+                          WHEN preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW() THEN TRUE
+                          WHEN preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW() THEN TRUE
+                          ELSE FALSE
+                        END AS currently_usable,
+                        CASE WHEN preferences.verification_state IN ('enabled', 'pending_enable') THEN TRUE
+                             WHEN preferences.username IS NULL THEN TRUE ELSE FALSE END AS use_for_account_verification,
+                        CASE WHEN preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW() THEN 'enabled'
+                             WHEN preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at <= NOW() THEN 'inactive'
+                             WHEN preferences.verification_state IS NULL THEN 'enabled'
+                             ELSE preferences.verification_state END AS resolved_state,
+                        preferences.enable_effective_at, preferences.disable_effective_at,
+                        COALESCE(preferences.receive_security_notifications, TRUE) AS receive_security_notifications
                  FROM account_profiles AS profile
                  LEFT JOIN account_email_preferences AS preferences
                    ON preferences.username = profile.username AND LOWER(preferences.email) = LOWER(profile.email)
@@ -1421,15 +1548,27 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
                 [username]
             )
         ]);
+        const primary = primaryPreference.rows[0];
         return res.status(200).json({
             success: true,
-            primaryEmailUseForAccountVerification: primaryPreference.rows[0]?.enabled !== false,
+            primaryEmail: primary?.email || null,
+            primaryEmailUseForAccountVerification: primary?.use_for_account_verification === true,
+            primaryEmailVerificationState: primary?.resolved_state || 'enabled',
+            primaryEmailCurrentlyUsableForAccountVerification: primary?.currently_usable === true,
+            primaryEmailVerificationEffectiveAt: primary?.enable_effective_at || null,
+            primaryEmailVerificationDisableAt: primary?.disable_effective_at || null,
+            primaryEmailReceivesSecurityNotifications: primary?.receive_security_notifications !== false,
             emailAddresses: result.rows.map(row => ({
                 id: row.email_id,
                 email: row.email,
                 addedDate: row.added_date,
                 verified: row.verified,
-                useForAccountVerification: row.use_for_account_verification
+                useForAccountVerification: row.use_for_account_verification,
+                verificationState: row.resolved_state,
+                currentlyUsableForAccountVerification: row.currently_usable,
+                verificationEffectiveAt: row.enable_effective_at,
+                verificationDisableAt: row.disable_effective_at,
+                receiveSecurityNotifications: row.verified && row.receive_security_notifications === true
             }))
         });
     } catch (error) {
@@ -1441,8 +1580,10 @@ app.get("/api/account/emails", requireSession, async (req, res) => {
 app.put("/api/account/emails/preferences", requireSession, requireRecentSecurityVerification, async (req, res) => {
     const email = normalizeRegistrationEmail(req.body?.email);
     const enabled = req.body?.useForAccountVerification;
-    if (!email || typeof enabled !== "boolean") {
-        return res.status(400).json({ success: false, message: "Choose a valid email address and verification setting." });
+    const securityNotifications = req.body?.receiveSecurityNotifications;
+    if (!email || (typeof enabled !== "boolean" && typeof securityNotifications !== "boolean")
+        || (typeof enabled === 'boolean' && typeof securityNotifications === 'boolean')) {
+        return res.status(400).json({ success: false, message: "Choose an email address and one valid preference." });
     }
     const username = req.loginSession.username;
     let client;
@@ -1469,7 +1610,50 @@ app.put("/api/account/emails/preferences", requireSession, requireRecentSecurity
             await client.query("ROLLBACK");
             return res.status(404).json({ success: false, message: "Only verified email addresses can be used for account verification." });
         }
-        if (!enabled) {
+        if (typeof securityNotifications === 'boolean') {
+            const verified = await client.query(
+                `SELECT 1 FROM account_profiles WHERE username = $1 AND LOWER(email) = LOWER($2)
+                 UNION ALL SELECT 1 FROM account_email_addresses WHERE username = $1 AND LOWER(email) = LOWER($2) LIMIT 1`,
+                [username, email]
+            );
+            if (verified.rowCount !== 1) {
+                await client.query("ROLLBACK");
+                return res.status(404).json({ success: false, message: "Only verified email addresses can receive account security notifications." });
+            }
+            const isPrimary = email.toLowerCase() === (await client.query("SELECT LOWER(email) AS email FROM account_profiles WHERE username = $1", [username])).rows[0]?.email;
+            await client.query(
+                `INSERT INTO account_email_preferences
+                   (username, email, use_for_account_verification, verification_state, receive_security_notifications)
+                 VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (username, email) DO UPDATE
+                   SET receive_security_notifications = EXCLUDED.receive_security_notifications, updated_at = NOW()`,
+                [username, email.toLowerCase(), isPrimary, isPrimary ? 'enabled' : 'inactive', securityNotifications]
+            );
+            await client.query("COMMIT");
+            return res.status(200).json({ success: true, email, receiveSecurityNotifications: securityNotifications });
+        }
+
+        if (enabled) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, verificationCodeRequired: true, message: "Verify a code sent to an email currently enabled for account verification." });
+        }
+
+        const currentPreference = await client.query(
+            `SELECT verification_state, enable_effective_at, disable_effective_at
+             FROM account_email_preferences WHERE username = $1 AND LOWER(email) = LOWER($2) FOR UPDATE`,
+            [username, email]
+        );
+        const storedState = currentPreference.rows[0]?.verification_state || 'enabled';
+        if (storedState === 'pending_disable' && currentPreference.rows[0].disable_effective_at > new Date()) {
+            const disableAt = currentPreference.rows[0].disable_effective_at;
+            await client.query("COMMIT");
+            return res.status(200).json({ success: true, email, useForAccountVerification: false,
+                verificationState: 'pending_disable', verificationDisableAt: disableAt });
+        }
+        const enabledMatured = storedState === 'pending_enable' && currentPreference.rows[0].enable_effective_at <= new Date();
+        const stateIsEffective = storedState === 'enabled' || enabledMatured
+            || (storedState === 'pending_disable' && currentPreference.rows[0].disable_effective_at > new Date());
+        if (stateIsEffective) {
             const remaining = await client.query(
                 `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
                  FROM (
@@ -1479,8 +1663,11 @@ app.put("/api/account/emails/preferences", requireSession, requireRecentSecurity
                  ) AS addresses
                  LEFT JOIN account_email_preferences AS preferences
                    ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
-                 WHERE COALESCE(preferences.use_for_account_verification, TRUE) = TRUE
-                   AND LOWER(addresses.email) <> LOWER($2)`,
+                 WHERE LOWER(addresses.email) <> LOWER($2)
+                   AND ((preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
+                    OR preferences.verification_state = 'enabled'
+                    OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                    )`,
                 [username, email]
             );
             if (remaining.rows[0].count < 1) {
@@ -1492,18 +1679,247 @@ app.put("/api/account/emails/preferences", requireSession, requireRecentSecurity
                 });
             }
         }
+        const nextState = stateIsEffective ? 'pending_disable' : 'inactive';
         await client.query(
-            `INSERT INTO account_email_preferences (username, email, use_for_account_verification)
-             VALUES ($1, $2, $3)
-             ON CONFLICT (username, email) DO UPDATE SET use_for_account_verification = EXCLUDED.use_for_account_verification`,
-            [username, email.toLowerCase(), enabled]
+            `INSERT INTO account_email_preferences
+               (username, email, use_for_account_verification, verification_state, enable_effective_at, disable_effective_at)
+             VALUES ($1, $2, FALSE, $3, NULL, CASE WHEN $3 = 'pending_disable' THEN NOW() + INTERVAL '30 days' ELSE NULL END)
+             ON CONFLICT (username, email) DO UPDATE SET
+               use_for_account_verification = FALSE, verification_state = EXCLUDED.verification_state,
+               enable_effective_at = NULL, disable_effective_at = EXCLUDED.disable_effective_at, updated_at = NOW()`,
+            [username, email.toLowerCase(), nextState]
         );
         await client.query("COMMIT");
-        return res.status(200).json({ success: true, email, useForAccountVerification: enabled });
+        return res.status(200).json({
+            success: true, email, useForAccountVerification: false, verificationState: nextState,
+            verificationDisableAt: nextState === 'pending_disable' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+        });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Account email preference update failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to update this email setting right now." });
+    } finally { if (client) client.release(); }
+});
+
+app.post("/api/account/emails/preferences/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const email = normalizeRegistrationEmail(req.body?.email);
+    const deliveryEmail = normalizeRegistrationEmail(req.body?.deliveryEmail);
+    if (!email || !deliveryEmail) return res.status(400).json({ success: false, message: "Choose a verified address and a delivery address." });
+    const apiKey = (process.env.RESEND_API_KEY || "").trim();
+    const fromEmail = (process.env.RESEND_FROM_EMAIL || "").trim();
+    if (!apiKey || !fromEmail) return res.status(503).json({ success: false, message: "Email verification is not configured yet." });
+
+    const username = req.loginSession.username;
+    let code, codeHash, deliveryHash, ipHash;
+    try {
+        code = generateAlphaNumericCode();
+        deliveryHash = hmacRegistrationValue(`account-email-target:${deliveryEmail}`);
+        ipHash = hmacRegistrationValue(`account-email-ip:${getClientIp(req)}`);
+    } catch (_error) { return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable." }); }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [
+            `account-email-user:${username.toLowerCase()}`,
+            `account-email-target:${deliveryHash}`,
+            `account-email-ip:${ipHash}`,
+            `registration-email:${email}`
+        ]);
+        const currentSession = await client.query(
+            `SELECT 1 FROM login_sessions WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()`,
+            [req.loginSession.token_hash, username]
+        );
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const target = await client.query(
+            `SELECT profile.email, preference.verification_state, preference.enable_effective_at, preference.disable_effective_at
+             FROM account_profiles profile
+             LEFT JOIN account_email_preferences preference ON preference.username = profile.username AND LOWER(preference.email) = LOWER(profile.email)
+             WHERE profile.username = $1 AND LOWER(profile.email) = LOWER($2)
+             UNION ALL
+             SELECT addresses.email, preference.verification_state, preference.enable_effective_at, preference.disable_effective_at
+             FROM account_email_addresses addresses
+             LEFT JOIN account_email_preferences preference ON preference.username = addresses.username AND LOWER(preference.email) = LOWER(addresses.email)
+             WHERE addresses.username = $1 AND LOWER(addresses.email) = LOWER($2)`,
+            [username, email]
+        );
+        if (target.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "Only a verified email address can be enabled for account verification." });
+        }
+        const row = target.rows[0];
+        const state = row.verification_state || 'enabled';
+        const enableMatured = state === 'pending_enable' && row.enable_effective_at <= new Date();
+        const disableStillPending = state === 'pending_disable' && row.disable_effective_at > new Date();
+        if (state === 'enabled' || enableMatured) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This email address is already enabled for account verification." });
+        }
+        if (state === 'pending_enable' && !enableMatured) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This email address is already waiting to become active." });
+        }
+        const action = disableStillPending ? 'cancel_disable' : 'enable';
+        const delivery = await client.query(
+            `SELECT 1 FROM (
+               SELECT profile.email, preference.verification_state, preference.enable_effective_at, preference.disable_effective_at,
+                      (preference.username IS NULL OR preference.verification_state = 'enabled'
+                       OR (preference.verification_state = 'pending_enable' AND preference.enable_effective_at <= NOW())
+                       OR (preference.verification_state = 'pending_disable' AND preference.disable_effective_at > NOW())) AS usable
+               FROM account_profiles profile
+               LEFT JOIN account_email_preferences preference ON preference.username = profile.username AND LOWER(preference.email) = LOWER(profile.email)
+               WHERE profile.username = $1
+               UNION ALL
+               SELECT addresses.email, preference.verification_state, preference.enable_effective_at, preference.disable_effective_at,
+                      (preference.verification_state = 'enabled'
+                       OR (preference.verification_state = 'pending_enable' AND preference.enable_effective_at <= NOW())
+                       OR (preference.verification_state = 'pending_disable' AND preference.disable_effective_at > NOW())) AS usable
+               FROM account_email_addresses addresses
+               LEFT JOIN account_email_preferences preference ON preference.username = addresses.username AND LOWER(preference.email) = LOWER(addresses.email)
+               WHERE addresses.username = $1
+             ) eligible WHERE LOWER(eligible.email) = LOWER($2) AND eligible.usable = TRUE`,
+            [username, deliveryEmail]
+        );
+        if (delivery.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Choose an email address currently enabled for account verification as the delivery address." });
+        }
+
+        codeHash = hmacRegistrationValue(`account-email-preference:${username}:${email}:${deliveryEmail}:${action}:${code}`);
+        const limits = await client.query(
+            `SELECT COUNT(*) FILTER (WHERE username = $1 AND created_at > NOW() - INTERVAL '1 hour') AS account_hour,
+                    MAX(created_at) FILTER (WHERE username = $1) AS account_last,
+                    COUNT(*) FILTER (WHERE email_hash = $2 AND created_at > NOW() - INTERVAL '1 hour') AS email_hour,
+                    MAX(created_at) FILTER (WHERE email_hash = $2) AS email_last,
+                    COUNT(*) FILTER (WHERE ip_hash = $3 AND created_at > NOW() - INTERVAL '1 hour') AS ip_hour
+             FROM account_email_send_events`, [username, deliveryHash, ipHash]
+        );
+        const limit = limits.rows[0];
+        const coolingDown = [limit.account_last, limit.email_last].some(value => value && Date.now() - new Date(value).getTime() < 60_000);
+        if (coolingDown || Number(limit.account_hour) >= 5 || Number(limit.email_hour) >= 5 || Number(limit.ip_hour) >= 20) {
+            await client.query("ROLLBACK");
+            return res.status(429).json({ success: false, message: "Please wait before requesting another verification code.", retryAfterSeconds: 60 });
+        }
+        await client.query("DELETE FROM account_email_send_events WHERE created_at < NOW() - INTERVAL '2 days'");
+        await client.query("INSERT INTO account_email_send_events (username, email_hash, ip_hash) VALUES ($1, $2, $3)", [username, deliveryHash, ipHash]);
+        await client.query(
+            `INSERT INTO account_email_preference_pending_otps
+               (username, email, delivery_email, action, session_token_hash, code_hash, attempts, created_at, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 0, NOW(), NOW() + ($7::double precision * INTERVAL '1 millisecond'))
+             ON CONFLICT (username) DO UPDATE SET email = EXCLUDED.email, delivery_email = EXCLUDED.delivery_email,
+               action = EXCLUDED.action, session_token_hash = EXCLUDED.session_token_hash, code_hash = EXCLUDED.code_hash,
+               attempts = 0, created_at = NOW(), expires_at = EXCLUDED.expires_at`,
+            [username, email, deliveryEmail, action, req.loginSession.token_hash, codeHash, REGISTRATION_CODE_TTL_MS]
+        );
+        await client.query("COMMIT");
+        client.release(); client = null;
+        const { Resend } = await import("resend");
+        const resend = new Resend(apiKey);
+        const result = await resend.emails.send({
+            from: fromEmail, to: [deliveryEmail], subject: "Confirm your SpecialGo email preference",
+            text: `Your SpecialGo email preference verification code is ${code}. It expires in 10 minutes. Do not share this code with anyone.`,
+            html: `<p>Your SpecialGo email preference verification code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>This code expires in 10 minutes. Do not share it with anyone.</p>`
+        });
+        if (result?.error) {
+            await pool.query("UPDATE account_email_preference_pending_otps SET expires_at = NOW() WHERE username = $1 AND code_hash = $2", [username, codeHash]);
+            return res.status(503).json({ success: false, message: "Unable to send the verification email right now." });
+        }
+        return res.status(200).json({ success: true, action, deliveryEmail, expiresInSeconds: REGISTRATION_CODE_TTL_MS / 1000, retryAfterSeconds: 60 });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (codeHash) await pool.query("UPDATE account_email_preference_pending_otps SET expires_at = NOW() WHERE username = $1 AND code_hash = $2", [username, codeHash]).catch(() => {});
+        console.error("Account email preference code request failed:", error.message);
+        return res.status(503).json({ success: false, message: "Email verification is temporarily unavailable." });
+    } finally { if (client) client.release(); }
+});
+
+app.post("/api/account/emails/preferences/verify-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const email = normalizeRegistrationEmail(req.body?.email);
+    const deliveryEmail = normalizeRegistrationEmail(req.body?.deliveryEmail);
+    const code = normalizeAlphaNumericCode(req.body?.code);
+    if (!email || !deliveryEmail || !code) return res.status(400).json({ success: false, message: "Enter the 5-character verification code." });
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-email-user:${username.toLowerCase()}`, `registration-email:${email}`]);
+        const currentSession = await client.query("SELECT 1 FROM login_sessions WHERE token_hash = $1 AND username = $2 AND expires_at > NOW()", [req.loginSession.token_hash, username]);
+        if (currentSession.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const pending = await client.query(
+            `SELECT email, delivery_email, action, code_hash, attempts FROM account_email_preference_pending_otps
+             WHERE username = $1 AND email = $2 AND delivery_email = $3 AND session_token_hash = $4
+               AND expires_at > NOW() AND attempts < $5 FOR UPDATE`,
+            [username, email, deliveryEmail, req.loginSession.token_hash, REGISTRATION_CODE_ATTEMPT_LIMIT]
+        );
+        if (pending.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({ success: false, message: "The verification code is invalid or expired. Request a new code." });
+        }
+        const action = pending.rows[0].action;
+        const expectedHash = hmacRegistrationValue(`account-email-preference:${username}:${email}:${deliveryEmail}:${action}:${code}`);
+        if (!safeHexEqual(pending.rows[0].code_hash, expectedHash)) {
+            await client.query("UPDATE account_email_preference_pending_otps SET attempts = attempts + 1 WHERE username = $1", [username]);
+            await client.query("COMMIT");
+            return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
+        }
+        const target = await client.query(
+            `SELECT preference.verification_state, preference.enable_effective_at, preference.disable_effective_at
+             FROM (
+               SELECT profile.email FROM account_profiles profile WHERE profile.username = $1
+               UNION ALL SELECT addresses.email FROM account_email_addresses addresses WHERE addresses.username = $1
+             ) addresses
+             LEFT JOIN account_email_preferences preference ON preference.username = $1 AND LOWER(preference.email) = LOWER(addresses.email)
+             WHERE LOWER(addresses.email) = LOWER($2) LIMIT 1`, [username, email]
+        );
+        if (target.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "This verified email address could not be found." });
+        }
+        const row = target.rows[0];
+        const state = row.verification_state || 'enabled';
+        if ((action === 'enable' && (state === 'enabled' || state === 'pending_enable' || (state === 'pending_disable' && row.disable_effective_at > new Date())))
+            || (action === 'cancel_disable' && (state !== 'pending_disable' || row.disable_effective_at <= new Date()))) {
+            await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [username]);
+            await client.query("COMMIT");
+            return res.status(409).json({ success: false, message: "This email preference changed. Please try again." });
+        }
+        if (action === 'enable') {
+            await client.query(
+                `INSERT INTO account_email_preferences (username, email, use_for_account_verification, verification_state, enable_effective_at, disable_effective_at)
+                 VALUES ($1, $2, TRUE, 'pending_enable', NOW() + INTERVAL '30 days', NULL)
+                 ON CONFLICT (username, email) DO UPDATE SET use_for_account_verification = TRUE, verification_state = 'pending_enable',
+                   enable_effective_at = NOW() + INTERVAL '30 days', disable_effective_at = NULL, updated_at = NOW()`,
+                [username, email]
+            );
+        } else {
+            await client.query(
+                `UPDATE account_email_preferences SET use_for_account_verification = TRUE, verification_state = 'enabled',
+                   enable_effective_at = NULL, disable_effective_at = NULL, updated_at = NOW()
+                 WHERE username = $1 AND LOWER(email) = LOWER($2)`, [username, email]
+            );
+        }
+        await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [username]);
+        await client.query("COMMIT");
+        const resultState = action === 'enable' ? 'pending_enable' : 'enabled';
+        return res.status(200).json({
+            success: true, email, verificationState: resultState,
+            useForAccountVerification: true,
+            verificationEffectiveAt: action === 'enable' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account email preference verification failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to update this email preference right now." });
     } finally { if (client) client.release(); }
 });
 
@@ -1551,13 +1967,27 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
         }
 
         let isEnabled = false;
+        let isPendingDisable = false;
         if (isPrimary || verified.rowCount > 0) {
             const preference = await client.query(
-                `SELECT use_for_account_verification FROM account_email_preferences
+                `SELECT verification_state, enable_effective_at, disable_effective_at FROM account_email_preferences
                  WHERE username = $1 AND LOWER(email) = LOWER($2) LIMIT 1`,
                 [username, email]
             );
-            isEnabled = preference.rowCount === 0 || preference.rows[0].use_for_account_verification === true;
+            const pref = preference.rows[0];
+            const state = pref?.verification_state || 'enabled';
+            const enabledMatured = state === 'pending_enable' && pref.enable_effective_at <= new Date();
+            isPendingDisable = state === 'pending_disable' && pref.disable_effective_at > new Date();
+            isEnabled = state === 'enabled' || enabledMatured || isPendingDisable;
+            if (isPendingDisable) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({
+                    success: false,
+                    message: "This email cannot be deleted during its 30-day account verification grace period. Verify a code to cancel deactivation, or wait until the period ends.",
+                    emailPendingDeactivation: true,
+                    verificationDisableAt: pref.disable_effective_at
+                });
+            }
         }
         if (isEnabled) {
             await client.query("ROLLBACK");
@@ -1576,7 +2006,10 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
                  LEFT JOIN account_email_preferences AS preferences
                    ON preferences.username = addresses.username AND LOWER(preferences.email) = LOWER(addresses.email)
                  WHERE addresses.username = $1 AND LOWER(addresses.email) <> LOWER($2)
-                   AND COALESCE(preferences.use_for_account_verification, TRUE) = TRUE
+                   AND ((preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
+                     OR preferences.verification_state = 'enabled'
+                     OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                     OR (preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW()))
                  ORDER BY addresses.created_at, addresses.email_id
                  LIMIT 1 FOR UPDATE OF addresses`,
                 [username, email]
@@ -1602,6 +2035,7 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
             await client.query("DELETE FROM account_email_pending_otps WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
         }
         await client.query("DELETE FROM account_email_preferences WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
+        await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1 AND LOWER(email) = LOWER($2)", [username, email]);
 
         const remainingVerificationEmails = await client.query(
             `SELECT COUNT(DISTINCT LOWER(addresses.email))::int AS count
@@ -1612,7 +2046,10 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
              ) AS addresses
              LEFT JOIN account_email_preferences AS preferences
                ON preferences.username = $1 AND LOWER(preferences.email) = LOWER(addresses.email)
-             WHERE COALESCE(preferences.use_for_account_verification, TRUE) = TRUE`,
+             WHERE (preferences.username IS NULL AND LOWER(addresses.email) = LOWER((SELECT email FROM account_profiles WHERE username = $1)))
+                OR preferences.verification_state = 'enabled'
+                OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                OR (preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW())`,
             [username]
         );
         if (remainingVerificationEmails.rows[0].count < 1) {
@@ -1623,12 +2060,35 @@ app.delete("/api/account/emails", requireSession, requireRecentSecurityVerificat
                 lastVerificationEmail: true
             });
         }
+        const newPrimaryPreference = await client.query(
+            `SELECT profile.email,
+                    CASE WHEN preferences.username IS NULL OR preferences.verification_state = 'enabled'
+                           OR (preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW())
+                           OR (preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at > NOW())
+                         THEN TRUE ELSE FALSE END AS currently_usable,
+                    CASE WHEN preferences.username IS NULL THEN 'enabled'
+                         WHEN preferences.verification_state = 'pending_enable' AND preferences.enable_effective_at <= NOW() THEN 'enabled'
+                         WHEN preferences.verification_state = 'pending_disable' AND preferences.disable_effective_at <= NOW() THEN 'inactive'
+                         ELSE preferences.verification_state END AS resolved_state,
+                    preferences.enable_effective_at, preferences.disable_effective_at,
+                    COALESCE(preferences.receive_security_notifications, TRUE) AS receive_security_notifications
+             FROM account_profiles profile
+             LEFT JOIN account_email_preferences preferences
+               ON preferences.username = profile.username AND LOWER(preferences.email) = LOWER(profile.email)
+             WHERE profile.username = $1`, [username]
+        );
+        const primaryPref = newPrimaryPreference.rows[0];
         await client.query("COMMIT");
         return res.status(200).json({
             success: true,
             deletedEmail: email,
             primaryEmail: newPrimaryEmail,
-            primaryEmailUseForAccountVerification: true
+            primaryEmailUseForAccountVerification: primaryPref?.resolved_state === 'enabled' || primaryPref?.resolved_state === 'pending_enable',
+            primaryEmailVerificationState: primaryPref?.resolved_state || 'enabled',
+            primaryEmailCurrentlyUsableForAccountVerification: primaryPref?.currently_usable === true,
+            primaryEmailVerificationEffectiveAt: primaryPref?.enable_effective_at || null,
+            primaryEmailVerificationDisableAt: primaryPref?.disable_effective_at || null,
+            primaryEmailReceivesSecurityNotifications: primaryPref?.receive_security_notifications !== false
         });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
@@ -1917,8 +2377,9 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
             [username, email]
         );
         await client.query(
-            `INSERT INTO account_email_preferences (username, email, use_for_account_verification)
-             VALUES ($1, $2, TRUE)
+            `INSERT INTO account_email_preferences
+               (username, email, use_for_account_verification, verification_state, receive_security_notifications)
+             VALUES ($1, $2, FALSE, 'inactive', FALSE)
              ON CONFLICT (username, email) DO NOTHING`,
             [username, added.rows[0].email.toLowerCase()]
         );
@@ -1931,7 +2392,10 @@ app.post("/api/account/emails/verify-code", requireSession, requireRecentSecurit
                 email: added.rows[0].email,
                 addedDate: added.rows[0].added_date,
                 verified: true,
-                useForAccountVerification: true
+                useForAccountVerification: false,
+                verificationState: 'inactive',
+                currentlyUsableForAccountVerification: false,
+                receiveSecurityNotifications: false
             }
         });
     } catch (error) {
@@ -2794,6 +3258,8 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            // Preference-code hashes include the username, so invalidate them on rename.
+            await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_phone_numbers SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
@@ -3193,6 +3659,13 @@ app.post("/api/register/complete", async (req, res) => {
             `INSERT INTO account_profiles (uid, username, email, first_name, last_name, nickname, birth_date, gender)
              VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8)`,
             [uid, username, email, firstName, lastName, nickname, birthDate, gender]
+        );
+        await client.query(
+            `INSERT INTO account_email_preferences
+                (username, email, use_for_account_verification, verification_state, receive_security_notifications)
+             VALUES ($1, LOWER($2), TRUE, 'enabled', TRUE)
+             ON CONFLICT DO NOTHING`,
+            [username, email]
         );
         const sessionToken = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
