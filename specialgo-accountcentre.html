@@ -1776,7 +1776,7 @@
         emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : 'This email address will be added as unverified.';
         emailAddInput.value = email;
         emailAddInput.readOnly = Boolean(email);
-        emailAddSubmitButton.textContent = email ? 'Send code' : 'Confirm';
+        emailAddSubmitButton.textContent = email ? 'Continue' : 'Confirm';
         emailModalScrollY = window.scrollY;
         emailModalBodyStyles = ['position', 'top', 'left', 'right', 'width', 'overflow'].reduce((state, property) => {
           state[property] = document.body.style[property];
@@ -1920,7 +1920,7 @@
           emailAddCodeSection.hidden = false;
           emailAddResendButton.hidden = false;
           emailAddCodeInput.value = '';
-          emailAddSubmitButton.textContent = 'Verify and save';
+          emailAddSubmitButton.textContent = 'Verify';
           setEmailModalStatus('A verification code has been sent. Check your inbox.', 'success');
           startEmailResendCountdown(Number(result.retryAfterSeconds) || 60);
           emailAddCodeInput.focus({ preventScroll: true });
