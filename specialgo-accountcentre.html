@@ -5185,7 +5185,24 @@
           window.location.assign(getSecurityVerifyUrl(route));
         });
       });
-      securitySubpageBack.addEventListener('click', () => window.history.back());
+      function returnToSecurityFromSubpage() {
+        let savedScroll = {};
+        try {
+          const storedScroll = JSON.parse(sessionStorage.getItem(SECURITY_SCROLL_STORAGE_KEY) || 'null');
+          if (storedScroll && typeof storedScroll === 'object' && !Array.isArray(storedScroll)) savedScroll = storedScroll;
+        } catch (_) {}
+        const currentState = window.history.state && typeof window.history.state === 'object'
+          ? window.history.state
+          : {};
+        const nextState = { accountSection: 'tab-security' };
+        for (const key of ['securityScrollX', 'securityScrollY', 'securityPanelScrollLeft', 'securityPanelScrollTop']) {
+          const value = Number.isFinite(savedScroll[key]) ? savedScroll[key] : currentState[key];
+          if (Number.isFinite(value)) nextState[key] = value;
+        }
+        window.history.replaceState(nextState, '', `/security${window.location.search}`);
+        renderCurrentRoute(true);
+      }
+      securitySubpageBack.addEventListener('click', returnToSecurityFromSubpage);
       twoStepVerificationButton.addEventListener('click', () => {
         if (twoStepVerificationButton.disabled) return;
         saveSecurityScroll();
