@@ -2796,6 +2796,21 @@ app.get("/api/account/authenticator", requireSession, requireRecentSecurityVerif
     }
 });
 
+app.get("/api/account/authenticator/status", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const result = await pool.query(
+            `SELECT enabled_at FROM account_totp WHERE username = $1`,
+            [req.loginSession.username]
+        );
+        const enabledAt = result.rows[0]?.enabled_at || null;
+        return res.status(200).json({ success: true, enabled: Boolean(enabledAt), enabledAt });
+    } catch (error) {
+        console.error("Authenticator overview status request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load authenticator status right now." });
+    }
+});
+
 app.post("/api/account/authenticator/setup", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const username = req.loginSession.username;

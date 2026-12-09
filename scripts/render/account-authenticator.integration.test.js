@@ -144,6 +144,11 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal(noSession.status, 401);
     const notRecent = await api("GET", "/api/account/authenticator", sessionToken);
     assert.equal(notRecent.status, 403);
+    const overviewNoSession = await api("GET", "/api/account/authenticator/status", null);
+    assert.equal(overviewNoSession.status, 401);
+    const overviewInitial = await api("GET", "/api/account/authenticator/status", sessionToken);
+    assert.equal(overviewInitial.status, 200, JSON.stringify(overviewInitial.body));
+    assert.deepEqual(overviewInitial.body, { success: true, enabled: false, enabledAt: null });
 
     await recent();
     const initialStatus = await api("GET", "/api/account/authenticator", sessionToken);
@@ -219,6 +224,10 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal(status.body.enabled, true);
     assert.ok(status.body.enabledAt);
     assert.equal(JSON.stringify(status.body).includes(secret), false, "status API must not disclose the TOTP secret");
+    const overviewEnabled = await api("GET", "/api/account/authenticator/status", sessionToken);
+    assert.equal(overviewEnabled.status, 200, JSON.stringify(overviewEnabled.body));
+    assert.equal(overviewEnabled.body.enabled, true);
+    assert.equal(overviewEnabled.body.enabledAt, status.body.enabledAt);
 
     // Enable consumes its step. Wait only until a later step appears, polling
     // with a bounded shared wait budget rather than sleeping a fixed 30 seconds.
