@@ -4877,7 +4877,8 @@
         if (recoveryCodeBusy) return;
         const token = ++recoveryCodePageRequestGeneration;
         reportRecoveryCodeError('');
-        clearRecoveryCodeSensitiveState();
+        recoveryCodePendingAction = '';
+        recoveryCodeConfirmation.hidden = true;
         setRecoveryCodeBusy(true);
         try {
           const result = await requestRecoveryCodePage('/api/account/recovery-codes/generate', 'POST', {}, token);
