@@ -1137,13 +1137,12 @@
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
       </div>
       <div class="security-placeholder-content authenticator-content" id="authenticatorContent" hidden>
-        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in. Compatible with Google Authenticator, 1Password and other standard TOTP apps (6-digit codes, 30-second intervals, RFC 6238).</p>
+        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
         <p class="authenticator-status" id="authenticatorStatus" role="status" aria-live="polite" hidden></p>
         <p class="authenticator-error" id="authenticatorError" role="alert" aria-live="assertive" hidden></p>
         <section class="authenticator-state-card" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
           <h2 id="authenticatorSetupTitle">Set up an authenticator app</h2>
-          <p>Scan a locally displayed QR code with your app, or enter the setup key manually. Keep the key private.</p>
-          <p class="authenticator-hint">Recovery codes are not available yet. If you lose access to your authenticator app, you may be unable to sign in. Make sure you can keep using the app before enabling this method.</p>
+          <p>Scan a locally displayed QR code with your app, or enter the setup key manually.</p>
           <button class="save-button" id="authenticatorStartSetup" type="button">Set up authenticator</button>
           <button class="authenticator-retry" id="authenticatorRetry" type="button" hidden>Try again</button>
         </section>
@@ -1152,7 +1151,7 @@
             <span class="authenticator-enabled-indicator" aria-hidden="true">✓</span>
             <div><h2 id="authenticatorEnabledTitle">Authenticator enabled</h2><p id="authenticatorEnabledAt" class="authenticator-enabled-date"></p></div>
           </div>
-          <p>You'll be asked for a 6-digit authenticator code when you sign in. Recovery codes are not available yet, so keep access to your authenticator app.</p>
+          <p>You'll be asked for a 6-digit authenticator code when you sign in.</p>
           <form class="authenticator-form" id="authenticatorDisableForm" novalidate>
             <label class="authenticator-field" for="authenticatorDisableCode">Authenticator code
               <input id="authenticatorDisableCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-describedby="authenticatorDisableHint" required>
@@ -1163,8 +1162,7 @@
         </section>
         <section class="authenticator-state-card authenticator-setup-card" id="authenticatorSetupSection" aria-labelledby="authenticatorSetupStepTitle" hidden>
           <h2 id="authenticatorSetupStepTitle">Connect your authenticator app</h2>
-          <p>Scan this QR code using Google Authenticator, 1Password or another RFC 6238-compatible TOTP app. Codes contain 6 digits and refresh every 30 seconds.</p>
-          <p class="authenticator-hint">Recovery codes are not available yet. Do not enable this method unless you can keep access to this authenticator app.</p>
+          <p>Scan this QR code with your authenticator app. Codes contain 6 digits and refresh every 30 seconds.</p>
           <div class="authenticator-setup-grid">
             <div class="authenticator-qr-frame"><img id="authenticatorQr" alt="Authenticator setup QR code" hidden></div>
             <div class="authenticator-secret-area">
@@ -4088,7 +4086,7 @@
           authenticatorDisabledState.hidden = true;
           authenticatorEnabledState.hidden = true;
           authenticatorSetupSection.hidden = false;
-          setAuthenticatorBusy(false, 'Scan the QR code or enter the setup key in your authenticator app.');
+          setAuthenticatorBusy(false, '');
         } catch (error) {
           if (!authenticatorRouteIsCurrent(token)) return;
           setAuthenticatorBusy(false, '');
