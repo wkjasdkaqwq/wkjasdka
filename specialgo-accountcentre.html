@@ -1094,7 +1094,7 @@
           </ul>
         </section>
         <div class="two-step-actions">
-          <button class="save-button" id="twoStepVerificationButton" type="button">Set up authenticator</button>
+          <button class="save-button" id="twoStepVerificationButton" type="button">Enable</button>
         </div>
       </div>
       <div class="password-content" id="passwordContent" hidden>
@@ -5158,7 +5158,6 @@
       async function loadTwoStepAuthenticatorStatus() {
         const token = ++twoStepAuthenticatorRequestGeneration;
         twoStepVerificationButton.disabled = true;
-        twoStepVerificationButton.textContent = 'Checking…';
         twoStepAuthenticatorStatusText.textContent = 'Checking status…';
         twoStepAuthenticatorOptionStatus.classList.remove('is-enabled');
         try {
@@ -5189,13 +5188,12 @@
             : recoveryStatus?.enabled === true
               ? 'Use one of your recovery codes to complete sign-in verification.'
               : 'Use an authenticator app as an extra layer of security when signing in.';
-          twoStepVerificationButton.textContent = result.enabled ? 'Manage authenticator' : 'Set up authenticator';
+          twoStepVerificationButton.textContent = result.enabled ? 'Disable' : 'Enable';
         } catch (_) {
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
           twoStepAuthenticatorStatusText.textContent = 'Status unavailable';
           twoStepDescriptionTitle.textContent = 'Two-step verification';
           twoStepDescriptionBody.textContent = 'Open authenticator settings to check or update your sign-in protection.';
-          twoStepVerificationButton.textContent = 'Open authenticator settings';
         } finally {
           if (token === twoStepAuthenticatorRequestGeneration && currentSecurityRoute() === '/security/2fa') {
             twoStepVerificationButton.disabled = false;
