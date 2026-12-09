@@ -1262,8 +1262,8 @@
           <div class="recovery-code-confirmation" id="recoveryCodeConfirmation" hidden>
             <p id="recoveryCodeConfirmationText"></p>
             <div class="authenticator-actions">
-              <button class="secondary-button" id="recoveryCodeCancelConfirmation" type="button">Cancel</button>
-              <button class="signout-button authenticator-danger-button" id="recoveryCodeConfirmButton" type="button">Confirm</button>
+              <button class="authenticator-cancel-button" id="recoveryCodeCancelConfirmation" type="button">Cancel</button>
+              <button class="signout-button authenticator-danger-button" id="recoveryCodeConfirmButton" type="button">Continue</button>
             </div>
           </div>
         </section>
@@ -4750,7 +4750,7 @@
         recoveryCodeConfirmationText.textContent = action === 'disable'
           ? 'Disabling recovery codes immediately invalidates all unused codes. Continue?'
           : 'Generating a new set will invalidate every existing recovery code. Continue?';
-        recoveryCodeConfirmButton.textContent = action === 'disable' ? 'Disable' : 'Generate new codes';
+        recoveryCodeConfirmButton.textContent = 'Continue';
         recoveryCodeConfirmation.hidden = false;
         recoveryCodeConfirmButton.focus({ preventScroll: true });
       }
