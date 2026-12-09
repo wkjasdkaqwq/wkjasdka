@@ -702,12 +702,12 @@
     .authenticator-state-card h2 { margin: 0; font-size: 1rem; }
     .authenticator-state-card > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-state-card > .save-button { justify-self: start; }
-    .authenticator-disabled-state { display: grid; gap: 12px; margin-top: 16px; }
+    .authenticator-disabled-state, .recovery-code-enabled-state { display: grid; gap: 12px; margin-top: 16px; }
     .authenticator-setup-section { display: grid; gap: 12px; margin-top: 16px; }
-    .authenticator-disabled-state h2, .authenticator-setup-section h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
-    .authenticator-disabled-state h2 { padding-bottom: 3px; }
+    .authenticator-disabled-state h2, .recovery-code-enabled-state h2, .authenticator-setup-section h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+    .authenticator-disabled-state h2, .recovery-code-enabled-state h2 { padding-bottom: 3px; }
     .authenticator-setup-section h2 { padding-bottom: 3px; }
-    .authenticator-disabled-state > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .authenticator-disabled-state > p, .recovery-code-enabled-state > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-disabled-state > .save-button { justify-self: end; margin-top: 8px; }
     .authenticator-setup-section > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-status, .authenticator-error { margin: 0; font-size: .84rem; line-height: 1.45; }
@@ -1247,11 +1247,8 @@
           <p>Generate 10 one-time codes. Each code can be used once to complete sign-in verification.</p>
           <button class="save-button" id="recoveryCodeGenerateButton" type="button">Generate recovery codes</button>
         </section>
-        <section class="authenticator-state-card" id="recoveryCodeEnabledState" aria-labelledby="recoveryCodeEnabledTitle" hidden>
-          <div class="authenticator-enabled-heading">
-            <span class="authenticator-enabled-indicator" aria-hidden="true">✓</span>
-            <div><h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2></div>
-          </div>
+        <section class="recovery-code-enabled-state" id="recoveryCodeEnabledState" aria-labelledby="recoveryCodeEnabledTitle" hidden>
+          <h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2>
           <p>Unused recovery codes can be viewed again here. Each code can be used once.</p>
           <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
             <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Available recovery codes"></ol>
