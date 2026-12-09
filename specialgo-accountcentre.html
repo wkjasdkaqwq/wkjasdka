@@ -464,6 +464,14 @@
     .preferences-checkbox { display: inline-flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
     .preferences-checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
     .preferences-checkbox span { font-size: .8rem; font-weight: 400; line-height: 1.35; }
+    .preferences-posts-description { margin: 12px 0 0 20px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .preferences-activity { display: grid; gap: 8px; margin: 16px 0 0 20px; }
+    .preferences-activity-title { margin: 0; color: var(--text); font-size: .82rem; font-weight: 550; line-height: 1.3; }
+    .preferences-activity-description { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+    .preferences-frequency-field { display: grid; gap: 7px; margin-top: 4px; }
+    .preferences-frequency-field label { color: var(--text); font-size: .82rem; font-weight: 650; }
+    .preferences-frequency-select { width: 100%; max-width: 280px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; outline: 0; background: var(--field); color: var(--text); font: inherit; font-size: .92rem; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease; }
+    .preferences-frequency-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
     .privacy-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .privacy-card-header h2 { margin: 0; font-size: 1rem; }
     .privacy-card-header p { margin: 6px 0 12px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
@@ -1370,9 +1378,23 @@
                 <img class="preferences-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                 <span>Friends information</span>
               </summary>
+              <p class="preferences-posts-description">Newly published posts</p>
               <div class="preferences-checkbox-list">
                 <label class="preferences-checkbox"><input type="checkbox" name="friendsInformation" value="web"><span>Web</span></label>
                 <label class="preferences-checkbox"><input type="checkbox" name="friendsInformation" value="email"><span>Email</span></label>
+              </div>
+              <div class="preferences-activity">
+                <p class="preferences-activity-title">Followers gained</p>
+                <p class="preferences-activity-description">Likes, comments, follows, and new followers will be included in your activity statistics.</p>
+                <div class="preferences-frequency-field">
+                  <label for="friendsInformationFrequency">Frequency</label>
+                  <select class="preferences-frequency-select" id="friendsInformationFrequency" name="friendsInformationFrequency">
+                    <option value="" selected disabled>Select frequency</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="yearly">Yearly</option>
+                  </select>
+                </div>
               </div>
             </details>
           </li>
