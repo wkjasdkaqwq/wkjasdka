@@ -538,10 +538,14 @@
           <button class="register-button" id="registerButton" type="button"><span class="desktop-action-label">Register</span><span class="mobile-action-label">Sign up</span></button>
           <section class="totp-field" id="authenticatorPanel" aria-labelledby="authenticatorHeading" hidden>
             <div class="field">
+              <label for="mfaMethod">Verification method</label>
+              <select id="mfaMethod" aria-label="Verification method" style="width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--field);color:var(--text);font:inherit"></select>
+            </div>
+            <div class="field" id="mfaCodeField">
               <label id="authenticatorHeading" for="authenticatorCode">Authenticator verification code</label>
-              <input class="totp-input" id="authenticatorCode" name="authenticatorCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="6-digit Authenticator code" aria-describedby="authenticatorHint authenticatorStatus" placeholder="000000">
+              <input class="totp-input" id="authenticatorCode" name="authenticatorCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Verification code" aria-describedby="authenticatorHint authenticatorStatus" placeholder="000000">
               <p class="totp-hint" id="authenticatorHint">Enter the 6-digit code from your authenticator app.</p>
-              <button class="totp-mode-toggle" id="authenticatorModeToggle" type="button" hidden>Use a recovery code</button>
+              <button class="totp-mode-toggle" id="sendMfaCode" type="button" hidden>Send code</button>
               <p class="totp-status" id="authenticatorStatus" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
             <button class="totp-back" id="authenticatorBack" type="button">Back to username and password</button>
@@ -609,7 +613,11 @@
     const authenticatorHint = document.getElementById('authenticatorHint');
     const authenticatorStatus = document.getElementById('authenticatorStatus');
     const authenticatorBack = document.getElementById('authenticatorBack');
-    const authenticatorModeToggle = document.getElementById('authenticatorModeToggle');
+    const mfaMethodSelect = document.getElementById('mfaMethod');
+    const mfaCodeField = document.getElementById('mfaCodeField');
+    const sendMfaCodeButton = document.getElementById('sendMfaCode');
+    let availableMfaMethods = [];
+    let loginPasskeyOptions = null;
     const registerButton = document.getElementById('registerButton');
     const quickLogin = document.getElementById('quickLogin');
     const loginHelp = document.getElementById('loginHelp');
@@ -1059,7 +1067,8 @@
     function setSubmitLoading(loading, label) {
       submitButton.disabled = loading;
       authenticatorBack.disabled = loading && authenticatorRequired;
-      authenticatorModeToggle.disabled = loading;
+      mfaMethodSelect.disabled = loading;
+      sendMfaCodeButton.disabled = loading;
       submitButton.setAttribute('aria-busy', String(loading));
       if (loading) setSubmitLabels(label);
       else setSubmitLabels(...submitLabels);
@@ -1067,6 +1076,8 @@
 
     function clearChallenge() {
       challengeToken = null;
+      availableMfaMethods = [];
+      loginPasskeyOptions = null;
     }
 
     function setAuthenticatorCodeMode(mode) {
@@ -1082,30 +1093,129 @@
       authenticatorHint.textContent = useRecoveryCode
         ? 'Enter one of your 12-character recovery codes.'
         : 'Enter the 6-digit code from your authenticator app.';
-      authenticatorModeToggle.textContent = useRecoveryCode ? 'Use an authenticator code' : 'Use a recovery code';
-      authenticatorModeToggle.hidden = !(authenticatorAvailable && recoveryCodeAvailable);
       authenticatorCode.value = '';
       authenticatorCode.removeAttribute('aria-invalid');
       authenticatorStatus.textContent = '';
     }
 
-    function showAuthenticatorStep(token, methods = {}) {
+    function showAuthenticatorStep(token, result = {}) {
       challengeToken = token;
+      loginPasskeyOptions = result.passkeyOptions || null;
       authenticatorRequired = true;
-      authenticatorAvailable = methods.authenticatorAvailable === true;
-      recoveryCodeAvailable = methods.recoveryCodeAvailable === true;
-      setAuthenticatorCodeMode(authenticatorAvailable ? 'authenticator' : 'recovery');
-      authenticatorStatus.textContent = '';
+      availableMfaMethods = Array.isArray(result.availableMethods)
+        ? result.availableMethods.filter(method => ['Authenticator', 'Recovery code', 'Email', 'Phone', 'Passkey'].includes(method))
+        : [];
+      // Retain compatibility with older deployments while preferring the server's allowed-method list.
+      if (result.availableMethods && Array.isArray(result.availableMethods) && result.availableMethods.length && !availableMfaMethods.length) {
+        authenticatorStatus.textContent = 'No supported verification method is available. Please contact support.';
+      }
+      if (!Array.isArray(result.availableMethods) || !result.availableMethods.length) {
+        if (result.authenticatorAvailable !== false) availableMfaMethods.push('Authenticator');
+        if (result.recoveryCodeAvailable === true) availableMfaMethods.push('Recovery code');
+      }
+      mfaMethodSelect.replaceChildren(...availableMfaMethods.map(method => {
+        const option = document.createElement('option'); option.value = method; option.textContent = method; return option;
+      }));
+      authenticatorAvailable = availableMfaMethods.includes('Authenticator');
+      recoveryCodeAvailable = availableMfaMethods.includes('Recovery code');
+      const preferred = availableMfaMethods.includes('Authenticator') ? 'Authenticator' : (availableMfaMethods[0] || '');
+      mfaMethodSelect.value = preferred;
+      updateMfaMethodUI();
       accountField.hidden = true;
       passwordField.hidden = true;
       registerButton.hidden = true;
       quickLogin.hidden = true;
       loginHelp.hidden = true;
       authenticatorPanel.hidden = false;
-      submitLabels = ['Verify code', 'Verify code'];
+      submitLabels = ['Verify', 'Verify'];
       setSubmitLabels(...submitLabels);
-      authenticatorCode.focus();
+      if (preferred !== 'Passkey') authenticatorCode.focus();
     }
+
+    function updateMfaMethodUI() {
+      const method = mfaMethodSelect.value;
+      const codeMode = method === 'Authenticator' || method === 'Recovery code' || method === 'Email' || method === 'Phone';
+      mfaCodeField.hidden = !codeMode;
+      sendMfaCodeButton.hidden = method !== 'Email' && method !== 'Phone';
+      authenticatorCode.value = '';
+      if (method === 'Recovery code') setAuthenticatorCodeMode('recovery');
+      else {
+        authenticatorCodeMode = 'authenticator';
+        authenticatorCode.classList.remove('is-recovery-code');
+        const contactCode = method === 'Email' || method === 'Phone';
+        authenticatorCode.inputMode = contactCode ? 'text' : 'numeric';
+        authenticatorCode.maxLength = contactCode ? 5 : 6;
+        authenticatorCode.pattern = contactCode ? '[A-Za-z0-9]{5}' : '[0-9]{6}';
+        authenticatorCode.placeholder = contactCode ? 'ABCDE' : '000000';
+        authenticatorHeading.textContent = method === 'Email' || method === 'Phone' ? `${method} verification code` : 'Authenticator verification code';
+        authenticatorHint.textContent = method === 'Email' || method === 'Phone' ? `Request a code by ${method.toLowerCase()} and enter it here.` : 'Enter the 6-digit code from your authenticator app.';
+      }
+      authenticatorStatus.textContent = '';
+    }
+    mfaMethodSelect.addEventListener('change', () => {
+      updateMfaMethodUI();
+      if (mfaMethodSelect.value === 'Passkey') void verifyPasskey();
+    });
+
+    function decodeBase64Url(value) {
+      const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+      return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+    }
+    function encodeBase64Url(buffer) {
+      return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+    async function verifyPasskey() {
+      if (!challengeToken || !window.PublicKeyCredential || !navigator.credentials?.get) {
+        authenticatorStatus.textContent = 'Passkey verification is not available in this browser.'; return;
+      }
+      if (!loginPasskeyOptions) {
+        authenticatorStatus.textContent = 'Passkey verification is not available right now. Choose another method or sign in again.'; return;
+      }
+      if (submitButton.disabled) return;
+      setSubmitLoading(true, 'Waiting for passkey…');
+      try {
+        const publicKey = structuredClone(loginPasskeyOptions);
+        if (typeof publicKey.challenge === 'string') publicKey.challenge = decodeBase64Url(publicKey.challenge);
+        if (publicKey.allowCredentials) publicKey.allowCredentials = publicKey.allowCredentials.map(item => ({ ...item, id: typeof item.id === 'string' ? decodeBase64Url(item.id) : item.id }));
+        const credential = await navigator.credentials.get({ publicKey });
+        if (!credential) throw new Error('Passkey verification was cancelled.');
+        const assertion = { id: credential.id, rawId: encodeBase64Url(credential.rawId), type: credential.type,
+          response: { clientDataJSON: encodeBase64Url(credential.response.clientDataJSON), authenticatorData: encodeBase64Url(credential.response.authenticatorData), signature: encodeBase64Url(credential.response.signature), userHandle: credential.response.userHandle ? encodeBase64Url(credential.response.userHandle) : null } };
+        await submitMfaVerification('Passkey', null, assertion);
+      } catch (error) {
+        authenticatorStatus.textContent = error.message || 'Passkey verification failed.';
+      } finally { setSubmitLoading(false); }
+    }
+    async function submitMfaVerification(method, code, assertion) {
+      if (!challengeToken) { returnToCredentials(); showToast('Login session expired. Please sign in again.', 'error'); return; }
+      setSubmitLoading(true, 'Verifying…');
+      let redirectScheduled = false;
+      try {
+        const body = { challengeToken, method };
+        if (code !== null && code !== undefined) body.code = code;
+        if (assertion) body.assertion = assertion;
+        const response = await fetch(`${API_BASE}/api/login/verify-authenticator`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(body) });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok && result.success === true) {
+          clearChallenge(); announceSessionChange(); redirectScheduled = true;
+          window.setTimeout(() => window.location.replace(postLoginUrl), 450);
+        } else if (result.restartLogin === true) { returnToCredentials(); showToast('Your verification session expired. Sign in again to continue.', 'error'); }
+        else { const message = response.status === 429 ? 'Too many incorrect verification attempts. Please wait before trying again.' : (result.message || 'Verification failed. Check the code and try again.'); authenticatorStatus.textContent = message; showToast(message, 'error'); }
+      } catch (_) { authenticatorStatus.textContent = 'Verification is temporarily unavailable. Please try again.'; }
+      finally { if (!redirectScheduled) setSubmitLoading(false); }
+    }
+    sendMfaCodeButton.addEventListener('click', async () => {
+      const method = mfaMethodSelect.value;
+      if (!['Email', 'Phone'].includes(method) || !challengeToken || submitButton.disabled) return;
+      setSubmitLoading(true, 'Sending code…');
+      try {
+        const response = await fetch(`${API_BASE}/api/login/send-mfa-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ challengeToken, method }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success === false) throw new Error(result.message || 'Could not send the verification code.');
+        authenticatorStatus.textContent = `${method} verification code sent.`; authenticatorCode.focus();
+      } catch (error) { authenticatorStatus.textContent = error.message || 'Could not send the verification code.'; }
+      finally { setSubmitLoading(false); }
+    });
 
     function returnToCredentials() {
       clearChallenge();
@@ -1115,7 +1225,9 @@
       authenticatorCode.removeAttribute('aria-invalid');
       authenticatorAvailable = false;
       recoveryCodeAvailable = false;
-      authenticatorModeToggle.hidden = true;
+      mfaMethodSelect.replaceChildren();
+      mfaCodeField.hidden = false;
+      sendMfaCodeButton.hidden = true;
       setAuthenticatorCodeMode('authenticator');
       accountField.hidden = false;
       passwordField.hidden = false;
@@ -1138,17 +1250,15 @@
         const compact = authenticatorCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
         const grouped = compact.match(/.{1,4}/g)?.join('-') || '';
         if (authenticatorCode.value !== grouped) authenticatorCode.value = grouped;
+      } else if (mfaMethodSelect.value === 'Email' || mfaMethodSelect.value === 'Phone') {
+        const alphanumeric = authenticatorCode.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 5);
+        if (authenticatorCode.value !== alphanumeric) authenticatorCode.value = alphanumeric;
       } else {
         const digitsOnly = authenticatorCode.value.replace(/\D/g, '').slice(0, 6);
         if (authenticatorCode.value !== digitsOnly) authenticatorCode.value = digitsOnly;
       }
       authenticatorCode.removeAttribute('aria-invalid');
       authenticatorStatus.textContent = '';
-    });
-    authenticatorModeToggle.addEventListener('click', () => {
-      if (submitButton.disabled || !authenticatorRequired) return;
-      setAuthenticatorCodeMode(authenticatorCodeMode === 'recovery' ? 'authenticator' : 'recovery');
-      authenticatorCode.focus();
     });
     authenticatorBack.addEventListener('click', returnToCredentials);
     window.addEventListener('pagehide', clearChallenge, { once: true });
@@ -1157,56 +1267,15 @@
       event.preventDefault();
       if (submitButton.disabled) return;
       if (authenticatorRequired) {
+        const method = mfaMethodSelect.value;
+        if (!availableMfaMethods.includes(method)) { authenticatorStatus.textContent = 'Choose an available verification method.'; return; }
+        if (method === 'Passkey') { await verifyPasskey(); return; }
         const code = authenticatorCode.value.trim();
-        const codeIsValid = authenticatorCodeMode === 'recovery'
-          ? /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code)
-          : /^\d{6}$/.test(code);
-        if (!codeIsValid) {
-          authenticatorCode.setAttribute('aria-invalid', 'true');
-          authenticatorStatus.textContent = authenticatorCodeMode === 'recovery'
-            ? 'Enter a valid recovery code in XXXX-XXXX-XXXX format.'
-            : 'Enter a valid 6-digit code.';
-          authenticatorCode.focus();
-          showToast(authenticatorCodeMode === 'recovery' ? 'Enter a valid recovery code.' : 'Enter a valid 6-digit Authenticator code.', 'error');
-          return;
-        }
-        if (!challengeToken) {
-          returnToCredentials();
-          showToast('Login session expired. Please sign in again.', 'error');
-          return;
-        }
-        setSubmitLoading(true, 'Verifying…');
-        let redirectScheduled = false;
-        try {
-          const response = await fetch(`${API_BASE}/api/login/verify-authenticator`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ challengeToken, code })
-          });
-          const result = await response.json().catch(() => ({}));
-          if (response.ok && result.success === true) {
-            clearChallenge();
-            announceSessionChange();
-            redirectScheduled = true;
-            window.setTimeout(() => window.location.replace(postLoginUrl), 450);
-          } else if (result.restartLogin === true) {
-            returnToCredentials();
-            showToast('Your verification session expired. Sign in again to continue.', 'error');
-          } else {
-            const message = response.status === 429
-              ? 'Too many incorrect verification codes. Please wait before trying again.'
-              : 'Verification failed. Check the code and try again.';
-            authenticatorStatus.textContent = message;
-            authenticatorCode.setAttribute('aria-invalid', 'true');
-            showToast(message, 'error');
-          }
-        } catch (_) {
-          authenticatorStatus.textContent = 'Verification is temporarily unavailable. Please try again.';
-          showToast('Verification is temporarily unavailable. Please try again.', 'error');
-        } finally {
-          if (!redirectScheduled) setSubmitLoading(false);
-        }
+        const valid = method === 'Recovery code' ? /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/i.test(code)
+          : method === 'Authenticator' ? /^\d{6}$/.test(code)
+            : (method === 'Email' || method === 'Phone') ? /^[A-Za-z0-9]{5}$/.test(code) : false;
+        if (!valid) { authenticatorCode.setAttribute('aria-invalid', 'true'); authenticatorStatus.textContent = method === 'Recovery code' ? 'Enter a valid recovery code in XXXX-XXXX-XXXX format.' : method === 'Authenticator' ? 'Enter the 6-digit authenticator code.' : 'Enter the 5-character alphanumeric verification code.'; authenticatorCode.focus(); return; }
+        await submitMfaVerification(method, code, null);
         return;
       }
       loginValidationAttempted = true;

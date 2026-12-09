@@ -665,6 +665,24 @@ async function initializeDatabase() {
         )
     `);
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_two_step_settings (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            enabled_at TIMESTAMPTZ,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    // Preserve existing login-MFA behavior for accounts already protected by
+    // TOTP or recovery codes. Explicit opt-outs are never overwritten.
+    await pool.query(`
+        INSERT INTO account_two_step_settings (username, enabled_at, updated_at)
+        SELECT users.username, NOW(), NOW()
+        FROM login_users users
+        WHERE EXISTS (SELECT 1 FROM account_totp totp WHERE totp.username = users.username AND totp.enabled_at IS NOT NULL)
+           OR EXISTS (SELECT 1 FROM account_recovery_code_sets codes
+                      WHERE codes.username = users.username AND codes.enabled_at IS NOT NULL AND codes.disabled_at IS NULL)
+        ON CONFLICT (username) DO NOTHING
+    `);
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS account_recovery_codes (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
@@ -689,7 +707,7 @@ async function initializeDatabase() {
         CREATE TABLE IF NOT EXISTS account_recovery_action_otps (
             username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
             session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
-            action TEXT NOT NULL CHECK (action IN ('generate', 'disable')),
+            action TEXT NOT NULL CHECK (action IN ('generate', 'disable', 'two_step_enable', 'two_step_disable')),
             method TEXT NOT NULL CHECK (method IN ('email', 'phone')),
             destination TEXT NOT NULL,
             code_hash TEXT NOT NULL,
@@ -699,6 +717,8 @@ async function initializeDatabase() {
             consumed_at TIMESTAMPTZ
         )
     `);
+    await pool.query(`ALTER TABLE account_recovery_action_otps DROP CONSTRAINT IF EXISTS account_recovery_action_otps_action_check`);
+    await pool.query(`ALTER TABLE account_recovery_action_otps ADD CONSTRAINT account_recovery_action_otps_action_check CHECK (action IN ('generate', 'disable', 'two_step_enable', 'two_step_disable'))`);
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_recovery_action_send_events (
             id BIGSERIAL PRIMARY KEY,
@@ -717,12 +737,22 @@ async function initializeDatabase() {
             token_hash TEXT PRIMARY KEY,
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
             attempts INTEGER NOT NULL DEFAULT 0,
+            selected_method TEXT,
+            selected_destination_hash TEXT,
+            code_hash TEXT,
+            code_expires_at TIMESTAMPTZ,
+            webauthn_challenge TEXT,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             last_attempt_at TIMESTAMPTZ,
             expires_at TIMESTAMPTZ NOT NULL
         )
     `);
     await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS last_attempt_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS selected_method TEXT`);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS selected_destination_hash TEXT`);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS code_hash TEXT`);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS code_expires_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE login_totp_challenges ADD COLUMN IF NOT EXISTS webauthn_challenge TEXT`);
     await pool.query(`
         UPDATE login_totp_challenges SET last_attempt_at = created_at
         WHERE attempts > 0 AND last_attempt_at IS NULL
@@ -735,6 +765,18 @@ async function initializeDatabase() {
         CREATE INDEX IF NOT EXISTS login_totp_challenges_failure_window_idx
         ON login_totp_challenges (username, last_attempt_at)
     `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS login_mfa_send_events (
+            id BIGSERIAL PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            destination_hash TEXT NOT NULL,
+            ip_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS login_mfa_send_account_idx ON login_mfa_send_events (username, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS login_mfa_send_destination_idx ON login_mfa_send_events (destination_hash, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS login_mfa_send_ip_idx ON login_mfa_send_events (ip_hash, created_at DESC)`);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_phone_numbers (
@@ -1715,6 +1757,10 @@ app.delete("/api/account/phone-number", requireSession, requireRecentSecurityVer
             await client.query("ROLLBACK");
             return res.status(409).json({ success: false, message: "Your account changed. Please try again." });
         }
+        if (await isLastAvailableTwoStepFactor(client, req.loginSession.username, "Phone")) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Add another available verification method before removing this phone number." });
+        }
         await client.query("DELETE FROM account_phone_numbers WHERE username = $1", [req.loginSession.username]);
         await client.query("DELETE FROM account_phone_pending_otps WHERE username = $1", [req.loginSession.username]);
         await client.query("DELETE FROM account_phone_send_reservations WHERE username = $1", [req.loginSession.username]);
@@ -2206,6 +2252,10 @@ app.post("/api/account/emails/preferences/verify-code", requireSession, requireR
                 return res.status(409).json({ success: false,
                     message: "Keep at least one verified email address enabled for account verification.",
                     lastVerificationEmail: true });
+            }
+            if (await isLastAvailableTwoStepFactor(client, username, "Email")) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({ success: false, message: "Add another available verification method before disabling account verification for this email." });
             }
             await client.query(
                 `UPDATE account_email_preferences SET use_for_account_verification = FALSE, verification_state = 'pending_disable',
@@ -2983,6 +3033,115 @@ async function getRecoveryCodeVerificationTargets(queryable, username) {
     };
 }
 
+async function getTwoStepAvailableMethods(queryable, username) {
+    const [totp, recovery, passkeys, targets] = await Promise.all([
+        queryable.query("SELECT 1 FROM account_totp WHERE username=$1 AND enabled_at IS NOT NULL LIMIT 1", [username]),
+        queryable.query(`SELECT 1 FROM account_recovery_code_sets codes WHERE codes.username=$1 AND codes.enabled_at IS NOT NULL AND codes.disabled_at IS NULL AND EXISTS (SELECT 1 FROM account_recovery_codes item WHERE item.username=codes.username AND item.used_at IS NULL) LIMIT 1`, [username]),
+        queryable.query("SELECT 1 FROM account_passkeys WHERE username=$1 LIMIT 1", [username]),
+        getRecoveryCodeVerificationTargets(queryable, username)
+    ]);
+    const methods = [];
+    if (totp.rowCount) methods.push("Authenticator");
+    if (recovery.rowCount) methods.push("Recovery code");
+    if (targets.emails.length) methods.push("Email");
+    if (targets.phone) methods.push("Phone");
+    if (passkeys.rowCount) methods.push("Passkey");
+    return { methods, targets };
+}
+
+async function isLastAvailableTwoStepFactor(queryable, username, method) {
+    await acquireRegistrationLocks(queryable, [`two-step-factors:${username.toLowerCase()}`]);
+    const state = await queryable.query("SELECT 1 FROM account_two_step_settings WHERE username=$1 AND enabled_at IS NOT NULL", [username]);
+    if (!state.rowCount) return false;
+    const factors = await getTwoStepAvailableMethods(queryable, username);
+    if (!factors.methods.includes(method)) return false;
+    if (method === "Passkey") {
+        const remaining = await queryable.query("SELECT COUNT(*)::int AS count FROM account_passkeys WHERE username=$1", [username]);
+        return Number(remaining.rows[0].count) <= 1;
+    }
+    if (method === "Email" && factors.targets.emails.length > 1) return false;
+    return factors.methods.length <= 1;
+}
+
+app.get("/api/account/two-step/status", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const [state, factors] = await Promise.all([
+            pool.query("SELECT enabled_at FROM account_two_step_settings WHERE username=$1", [req.loginSession.username]),
+            getTwoStepAvailableMethods(pool, req.loginSession.username)
+        ]);
+        const enabledAt = state.rows[0]?.enabled_at || null;
+        const verificationMethods = [
+            ...(factors.targets.emails.length ? ["Email"] : []),
+            ...(factors.targets.phone ? ["Phone"] : [])
+        ];
+        return res.json({ success: true, enabled: Boolean(enabledAt), enabledAt, availableMethods: factors.methods, verificationMethods });
+    } catch (error) {
+        console.error("Two-step status request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load two-step verification status right now." });
+    }
+});
+
+app.post("/api/account/two-step/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    const action = req.body?.action === "enable" ? "two_step_enable" : req.body?.action === "disable" ? "two_step_disable" : "";
+    const method = String(req.body?.method || "").toLowerCase();
+    if (!action || !["email", "phone"].includes(method)) return res.status(400).json({ success: false, message: "Choose a valid verification method." });
+    const apiKey = method === "email" ? (process.env.RESEND_API_KEY || "").trim() : "";
+    const fromEmail = method === "email" ? (process.env.RESEND_FROM_EMAIL || "").trim() : "";
+    const textbeltKey = method === "phone" ? process.env.TEXTBELT_API_KEY : "";
+    if ((method === "email" && (!apiKey || !fromEmail)) || (method === "phone" && !textbeltKey)) return res.status(503).json({ success: false, message: "This verification method is temporarily unavailable." });
+    let code, destination, codeHash;
+    try {
+        code = generateAlphaNumericCode();
+        const ipHash = hmacRegistrationValue(`recovery-action-ip:${getClientIp(req)}`);
+        const client = await pool.connect();
+        try {
+            await client.query("BEGIN");
+            await acquireRegistrationLocks(client, [`account-email-user:${username.toLowerCase()}`, `phone-account:${username.toLowerCase()}`, `recovery-action:${username.toLowerCase()}`]);
+            if (!await isAccountSessionCurrent(client, req.loginSession)) { await client.query("ROLLBACK"); return res.status(409).json({ success: false, message: "Your account or session changed." }); }
+            const targets = await getRecoveryCodeVerificationTargets(client, username);
+            destination = method === "email" ? targets.emails[0] : targets.phone;
+            if (!destination) { await client.query("ROLLBACK"); return res.status(409).json({ success: false, message: "No currently available email or verified phone matches this method." }); }
+            const targetHash = hmacRegistrationValue(`recovery-action-target:${method}:${destination.toLowerCase()}`);
+            codeHash = hmacRegistrationValue(`recovery-action-otp:${username.toLowerCase()}:${req.loginSession.token_hash}:${action}:${method}:${destination.toLowerCase()}:${code}`);
+            const limits = await client.query(`SELECT COUNT(*) FILTER (WHERE username=$1 AND created_at>NOW()-INTERVAL '1 hour') AS acct, MAX(created_at) FILTER (WHERE username=$1) AS acct_last, COUNT(*) FILTER (WHERE target_hash=$2 AND created_at>NOW()-INTERVAL '1 hour') AS target, MAX(created_at) FILTER (WHERE target_hash=$2) AS target_last, COUNT(*) FILTER (WHERE ip_hash=$3 AND created_at>NOW()-INTERVAL '1 hour') AS ip FROM account_recovery_action_send_events`, [username,targetHash,ipHash]);
+            const limit=limits.rows[0];
+            if ([limit.acct_last,limit.target_last].some(t=>t&&Date.now()-new Date(t).getTime()<60000)||Number(limit.acct)>=5||Number(limit.target)>=5||Number(limit.ip)>=20) { await client.query("ROLLBACK"); return res.status(429).json({ success:false,message:"Please wait before requesting another verification code." }); }
+            await client.query("INSERT INTO account_recovery_action_send_events(username,target_hash,ip_hash) VALUES($1,$2,$3)",[username,targetHash,ipHash]);
+            await client.query(`INSERT INTO account_recovery_action_otps(username,session_token_hash,action,method,destination,code_hash,attempts,created_at,expires_at,consumed_at) VALUES($1,$2,$3,$4,$5,$6,0,NOW(),NOW()+INTERVAL '5 minutes',NULL) ON CONFLICT(username) DO UPDATE SET session_token_hash=EXCLUDED.session_token_hash,action=EXCLUDED.action,method=EXCLUDED.method,destination=EXCLUDED.destination,code_hash=EXCLUDED.code_hash,attempts=0,created_at=NOW(),expires_at=EXCLUDED.expires_at,consumed_at=NULL`,[username,req.loginSession.token_hash,action,method,destination,codeHash]);
+            await client.query("COMMIT");
+        } catch(error) { await client.query("ROLLBACK").catch(()=>{}); throw error; } finally { client.release(); }
+        if(method==="email") { const {Resend}=await import("resend"); const sent=await new Resend(apiKey).emails.send({from:fromEmail,to:[destination],subject:"Your SpecialGo security verification code",text:`Your SpecialGo verification code is ${code}. It expires in 5 minutes. Do not share it.`,html:`<p>Your SpecialGo verification code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>This code expires in 5 minutes. Do not share it.</p>`}); if(sent?.error) throw new Error("Email delivery failed"); }
+        else { const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(),10000); try { const response=await fetch("https://textbelt.com/text",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({phone:destination,message:`SpecialGo verification code: ${code}. Expires in 5 minutes.`,key:textbeltKey}),signal:controller.signal}); const result=await response.json(); if(!response.ok||result?.success!==true) throw new Error("SMS delivery failed"); } finally { clearTimeout(timeout); } }
+        return res.json({success:true,method:method==="email"?"Email":"Phone",expiresInSeconds:300});
+    } catch(error) { if(codeHash) await pool.query("UPDATE account_recovery_action_otps SET expires_at=NOW() WHERE username=$1 AND code_hash=$2",[username,codeHash]).catch(()=>{}); console.error("Two-step code delivery failed:",method,error.name); return res.status(503).json({success:false,message:"Unable to send the verification code right now."}); }
+});
+
+app.post("/api/account/two-step/confirm", requireSession, requireRecentSecurityVerification, async (req,res)=>{
+    res.set("Cache-Control","no-store"); const username=req.loginSession.username;
+    const action=req.body?.action==="enable"?"two_step_enable":req.body?.action==="disable"?"two_step_disable":"";
+    const method=String(req.body?.method||"").toLowerCase(); const code=normalizeAlphaNumericCode(req.body?.code);
+    if(!action||!["email","phone"].includes(method)||!code)return res.status(400).json({success:false,message:"Enter the verification code."});
+    const client=await pool.connect();
+    try {
+        await client.query("BEGIN"); await acquireRegistrationLocks(client,[`account-authenticator:${username.toLowerCase()}`,`recovery-action:${username.toLowerCase()}`,`two-step-factors:${username.toLowerCase()}`]);
+        const pending=await client.query("SELECT * FROM account_recovery_action_otps WHERE username=$1 AND session_token_hash=$2 AND action=$3 AND method=$4 AND expires_at>NOW() AND consumed_at IS NULL AND attempts<5 FOR UPDATE",[username,req.loginSession.token_hash,action,method]);
+        if(!pending.rowCount){await client.query("ROLLBACK");return res.status(400).json({success:false,message:"The verification code is invalid or expired."});}
+        const challenge=pending.rows[0]; const expected=hmacRegistrationValue(`recovery-action-otp:${username.toLowerCase()}:${req.loginSession.token_hash}:${action}:${method}:${challenge.destination.toLowerCase()}:${code}`);
+        if(!safeHexEqual(expected,challenge.code_hash)){await client.query("UPDATE account_recovery_action_otps SET attempts=attempts+1 WHERE username=$1",[username]);await client.query("COMMIT");return res.status(401).json({success:false,message:"The verification code is incorrect."});}
+        const targets=await getRecoveryCodeVerificationTargets(client,username);
+        if(method==="email"&&!targets.emails.some(e=>e.toLowerCase()===challenge.destination.toLowerCase())){await client.query("ROLLBACK");return res.status(409).json({success:false,message:"This email is no longer available for account verification."});}
+        if(method==="phone"&&targets.phone!==challenge.destination){await client.query("ROLLBACK");return res.status(409).json({success:false,message:"This phone is no longer available for account verification."});}
+        if(action==="two_step_enable") { const factors=await getTwoStepAvailableMethods(client,username); if(!factors.methods.length){await client.query("ROLLBACK");return res.status(409).json({success:false,message:"Add at least one available verification method before enabling two-step verification."});} await client.query("INSERT INTO account_two_step_settings(username,enabled_at,updated_at) VALUES($1,NOW(),NOW()) ON CONFLICT(username) DO UPDATE SET enabled_at=NOW(),updated_at=NOW()",[username]); }
+        else { const factors=await getTwoStepAvailableMethods(client,username); if(!factors.methods.length){await client.query("ROLLBACK");return res.status(409).json({success:false,message:"Keep at least one available verification method."});} await client.query("UPDATE account_two_step_settings SET enabled_at=NULL,updated_at=NOW() WHERE username=$1",[username]); }
+        await client.query("UPDATE account_recovery_action_otps SET consumed_at=NOW() WHERE username=$1",[username]);
+        const state=await client.query("SELECT enabled_at FROM account_two_step_settings WHERE username=$1",[username]); await client.query("COMMIT");
+        return res.json({success:true,enabled:Boolean(state.rows[0]?.enabled_at),enabledAt:state.rows[0]?.enabled_at||null});
+    } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error("Two-step setting update failed:",error.name);return res.status(503).json({success:false,message:"Unable to update two-step verification right now."});} finally{client.release();}
+});
+
 app.get("/api/account/recovery-codes/verification-methods", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
@@ -3300,6 +3459,10 @@ app.post("/api/account/recovery-codes/disable", requireSession, requireRecentSec
             await client.query("COMMIT");
             return res.status(verificationFailure.status).json({ success: false, message: verificationFailure.message });
         }
+        if (await isLastAvailableTwoStepFactor(client, username, "Recovery code")) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Add another available verification method before disabling recovery codes." });
+        }
         await client.query(
             `UPDATE account_recovery_code_sets
              SET disabled_at = clock_timestamp(), updated_at = clock_timestamp()
@@ -3560,6 +3723,10 @@ app.post("/api/account/authenticator/disable", requireSession, requireRecentSecu
             }
             return res.status(400).json({ success: false, message: "That code is incorrect, expired, or has already been used." });
         }
+        if (await isLastAvailableTwoStepFactor(client, username, "Authenticator")) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Add another available verification method before disabling your authenticator." });
+        }
         await client.query("DELETE FROM account_totp WHERE username = $1", [username]);
         await client.query("DELETE FROM login_totp_challenges WHERE username = $1", [username]);
         await client.query("COMMIT");
@@ -3639,20 +3806,32 @@ app.delete("/api/account/passkeys/:credentialId", requireSession, requireRecentS
     if (typeof credentialId !== "string" || !/^[A-Za-z0-9_-]{1,2048}$/.test(credentialId)) {
         return res.status(400).json({ success: false, message: "Invalid passkey identifier." });
     }
+    let client;
     try {
-        const result = await pool.query(
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (await isLastAvailableTwoStepFactor(client, req.loginSession.username, "Passkey")) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Add another available verification method before deleting your last passkey." });
+        }
+        const result = await client.query(
             `DELETE FROM account_passkeys
              WHERE username = $1 AND credential_id = $2
              RETURNING credential_id`,
             [req.loginSession.username, credentialId]
         );
         if (result.rowCount !== 1) {
+            await client.query("ROLLBACK");
             return res.status(404).json({ success: false, message: "Passkey not found." });
         }
+        await client.query("COMMIT");
         return res.status(200).json({ success: true });
     } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Passkey deletion request failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to delete this passkey right now." });
+    } finally {
+        if (client) client.release();
     }
 });
 
@@ -4252,6 +4431,8 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_totp SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_two_step_settings SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE login_mfa_send_events SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("DELETE FROM login_totp_challenges WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
@@ -4345,12 +4526,31 @@ app.post("/api/login", async (req, res) => {
                 [accountUsername]
             );
             const recoveryCodes = await client.query(
-                `SELECT 1 FROM account_recovery_code_sets
-                 WHERE username = $1 AND enabled_at IS NOT NULL AND disabled_at IS NULL
+                `SELECT 1 FROM account_recovery_code_sets recovery_set
+                 WHERE recovery_set.username = $1 AND recovery_set.enabled_at IS NOT NULL AND recovery_set.disabled_at IS NULL
+                   AND EXISTS (SELECT 1 FROM account_recovery_codes code WHERE code.username = recovery_set.username AND code.used_at IS NULL)
                  FOR UPDATE`,
                 [accountUsername]
             );
-            if (authenticator.rowCount === 1 || recoveryCodes.rowCount === 1) {
+            const twoStep = await client.query(
+                `SELECT enabled_at FROM account_two_step_settings WHERE username = $1 FOR UPDATE`,
+                [accountUsername]
+            );
+            if (twoStep.rows[0]?.enabled_at) {
+                const [targets, passkeys] = await Promise.all([
+                    getRecoveryCodeVerificationTargets(client, accountUsername),
+                    client.query("SELECT credential_id, transports FROM account_passkeys WHERE username = $1 ORDER BY created_at DESC", [accountUsername])
+                ]);
+                const availableMethods = [];
+                if (authenticator.rowCount === 1) availableMethods.push("Authenticator");
+                if (recoveryCodes.rowCount === 1) availableMethods.push("Recovery code");
+                if (targets.emails.length) availableMethods.push("Email");
+                if (targets.phone) availableMethods.push("Phone");
+                if (passkeys.rowCount) availableMethods.push("Passkey");
+                if (!availableMethods.length) {
+                    await client.query("COMMIT");
+                    return res.status(409).json({ success: false, message: "Two-step verification is enabled but no verification method is currently available. Contact support." });
+                }
                 await client.query(
                     `DELETE FROM login_totp_challenges
                      WHERE (last_attempt_at IS NULL AND expires_at <= clock_timestamp())
@@ -4379,13 +4579,25 @@ app.post("/api/login", async (req, res) => {
                      VALUES ($1, $2, clock_timestamp() + ($3::double precision * INTERVAL '1 millisecond'))`,
                     [hashSessionToken(challengeToken), accountUsername, LOGIN_TOTP_CHALLENGE_TTL_MS]
                 );
+                let passkeyOptions = null;
+                if (passkeys.rowCount) {
+                    passkeyOptions = await generateAuthenticationOptions({
+                        rpID: WEBAUTHN_RP_ID,
+                        timeout: 120_000,
+                        userVerification: "required",
+                        allowCredentials: passkeys.rows.map(passkey => ({ id: passkey.credential_id, transports: passkey.transports }))
+                    });
+                    await client.query("UPDATE login_totp_challenges SET webauthn_challenge=$2 WHERE token_hash=$1", [hashSessionToken(challengeToken), passkeyOptions.challenge]);
+                }
                 await client.query("COMMIT");
                 return res.status(200).json({
                     success: true,
                     authenticatorRequired: true,
                     authenticatorAvailable: authenticator.rowCount === 1,
                     recoveryCodeAvailable: recoveryCodes.rowCount === 1,
+                    availableMethods,
                     challengeToken,
+                    passkeyOptions,
                     expiresInSeconds: LOGIN_TOTP_CHALLENGE_TTL_MS / 1000
                 });
             }
@@ -4418,133 +4630,115 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
+app.post("/api/login/send-mfa-code", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const token = typeof req.body?.challengeToken === "string" && /^[a-f0-9]{64}$/i.test(req.body.challengeToken) ? req.body.challengeToken : "";
+    const method = String(req.body?.method || "").toLowerCase();
+    if (!token || !["email", "phone"].includes(method)) return res.status(400).json({ success: false, message: "Choose a valid challenge and verification method." });
+    let codeHash, destination;
+    try {
+        const code = generateAlphaNumericCode();
+        const ipHash = hmacRegistrationValue(`login-mfa-ip:${getClientIp(req)}`);
+        const client = await pool.connect();
+        try {
+            await client.query("BEGIN");
+            const challenge = await client.query("SELECT username FROM login_totp_challenges WHERE token_hash=$1 AND expires_at>NOW() AND attempts<$2 FOR UPDATE", [hashSessionToken(token), AUTHENTICATOR_ATTEMPT_LIMIT]);
+            if (!challenge.rowCount) { await client.query("ROLLBACK"); return res.status(401).json({ success: false, restartLogin: true, message: "Sign in again to continue." }); }
+            const username = challenge.rows[0].username;
+            const gate = await client.query("SELECT 1 FROM account_two_step_settings WHERE username=$1 AND enabled_at IS NOT NULL", [username]);
+            if (!gate.rowCount) { await client.query("ROLLBACK"); return res.status(401).json({ success: false, restartLogin: true, message: "This login challenge is no longer active." }); }
+            const targets = await getRecoveryCodeVerificationTargets(client, username);
+            destination = method === "email" ? targets.emails[0] : targets.phone;
+            if (!destination) { await client.query("ROLLBACK"); return res.status(409).json({ success: false, message: "This verification method is no longer available." }); }
+            const destHash = hmacRegistrationValue(`login-mfa-target:${method}:${destination.toLowerCase()}`);
+            const limits = await client.query(`SELECT COUNT(*) FILTER(WHERE username=$1 AND created_at>NOW()-INTERVAL '1 hour') AS account, MAX(created_at) FILTER(WHERE username=$1) AS account_last, COUNT(*) FILTER(WHERE destination_hash=$2 AND created_at>NOW()-INTERVAL '1 hour') AS destination, MAX(created_at) FILTER(WHERE destination_hash=$2) AS destination_last, COUNT(*) FILTER(WHERE ip_hash=$3 AND created_at>NOW()-INTERVAL '1 hour') AS ip FROM login_mfa_send_events`, [username,destHash,ipHash]);
+            const row=limits.rows[0];
+            if ([row.account_last,row.destination_last].some(t=>t&&Date.now()-new Date(t).getTime()<60000)||Number(row.account)>=5||Number(row.destination)>=5||Number(row.ip)>=20) { await client.query("ROLLBACK"); return res.status(429).json({success:false,message:"Please wait before requesting another verification code."}); }
+            await client.query("DELETE FROM login_mfa_send_events WHERE created_at<NOW()-INTERVAL '2 days'");
+            codeHash=hmacRegistrationValue(`login-mfa-code:${username.toLowerCase()}:${hashSessionToken(token)}:${method}:${destination.toLowerCase()}:${code}`);
+            await client.query("INSERT INTO login_mfa_send_events(username,destination_hash,ip_hash) VALUES($1,$2,$3)",[username,destHash,ipHash]);
+            await client.query("UPDATE login_totp_challenges SET selected_method=$2, selected_destination_hash=$3, code_hash=$4, code_expires_at=NOW()+INTERVAL '5 minutes' WHERE token_hash=$1",[hashSessionToken(token),method,destHash,codeHash]);
+            await client.query("COMMIT");
+        } catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;} finally{client.release();}
+        if(method==="email") {const apiKey=(process.env.RESEND_API_KEY||"").trim(),from=(process.env.RESEND_FROM_EMAIL||"").trim();if(!apiKey||!from)throw new Error("Email unavailable");const {Resend}=await import("resend");const sent=await new Resend(apiKey).emails.send({from,to:[destination],subject:"Your SpecialGo sign-in verification code",text:`Your SpecialGo sign-in code is ${code}. It expires in 5 minutes. Do not share it.`,html:`<p>Your SpecialGo sign-in code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>This code expires in 5 minutes. Do not share it.</p>`});if(sent?.error)throw new Error("Email delivery failed");}
+        else {const key=process.env.TEXTBELT_API_KEY;if(!key)throw new Error("Phone unavailable");const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);try{const response=await fetch("https://textbelt.com/text",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({phone:destination,message:`SpecialGo sign-in code: ${code}. Expires in 5 minutes.`,key}),signal:controller.signal});const result=await response.json();if(!response.ok||result?.success!==true)throw new Error("SMS delivery failed");}finally{clearTimeout(timeout);}}
+        return res.json({success:true,expiresInSeconds:300});
+    } catch(error) {if(codeHash)await pool.query("UPDATE login_totp_challenges SET code_expires_at=NOW() WHERE token_hash=$1 AND code_hash=$2",[hashSessionToken(token),codeHash]).catch(()=>{});console.error("Login MFA code delivery failed:",method,error.name);return res.status(503).json({success:false,message:"Unable to send the verification code right now."});}
+});
+
+app.post("/api/login/passkey-options", async (req,res)=>{
+    res.set("Cache-Control","no-store");
+    const token=typeof req.body?.challengeToken==="string"&&/^[a-f0-9]{64}$/i.test(req.body.challengeToken)?req.body.challengeToken:"";
+    if(!token)return res.status(400).json({success:false,message:"Invalid login challenge."});
+    try{
+        const challengeHash=hashSessionToken(token);const pending=await pool.query(`SELECT challenge.username FROM login_totp_challenges challenge JOIN account_two_step_settings setting ON setting.username=challenge.username AND setting.enabled_at IS NOT NULL WHERE challenge.token_hash=$1 AND challenge.expires_at>NOW() AND challenge.attempts<$2`,[challengeHash,AUTHENTICATOR_ATTEMPT_LIMIT]);
+        if(!pending.rowCount)return res.status(401).json({success:false,restartLogin:true,message:"Sign in again to continue."});
+        const username=pending.rows[0].username;const passkeys=await pool.query("SELECT credential_id,transports FROM account_passkeys WHERE username=$1",[username]);
+        if(!passkeys.rowCount)return res.status(409).json({success:false,message:"No passkey is available for this account."});
+        const options=await generateAuthenticationOptions({rpID:WEBAUTHN_RP_ID,timeout:120000,userVerification:"required",allowCredentials:passkeys.rows.map(row=>({id:row.credential_id,transports:row.transports}))});
+        const updated=await pool.query("UPDATE login_totp_challenges SET selected_method='passkey',webAuthn_challenge=$2 WHERE token_hash=$1 AND expires_at>NOW()",[challengeHash,options.challenge]);
+        if(!updated.rowCount)return res.status(401).json({success:false,restartLogin:true,message:"Sign in again to continue."});
+        return res.json({success:true,options});
+    }catch(error){console.error("Login passkey options failed:",error.name);return res.status(503).json({success:false,message:"Unable to start passkey verification right now."});}
+});
+
 app.post("/api/login/verify-authenticator", async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const challengeToken = typeof req.body?.challengeToken === "string" && /^[a-f0-9]{64}$/i.test(req.body.challengeToken)
-        ? req.body.challengeToken
-        : "";
-    const authenticatorCode = normalizeAuthenticatorCode(req.body?.code);
-    const recoveryCode = normalizeRecoveryCode(req.body?.code);
-    if (!challengeToken || (!authenticatorCode && !recoveryCode)) {
-        return res.status(400).json({ success: false, message: "Enter a valid verification challenge and code." });
-    }
-
-    const challengeHash = hashSessionToken(challengeToken);
+    const token = typeof req.body?.challengeToken === "string" && /^[a-f0-9]{64}$/i.test(req.body.challengeToken) ? req.body.challengeToken : "";
+    let method = typeof req.body?.method === "string" ? req.body.method : "";
+    const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    const assertion = req.body?.assertion;
+    if (!token) return res.status(400).json({ success: false, message: "Enter a valid verification challenge." });
+    if (!method) method = normalizeAuthenticatorCode(code) ? "Authenticator" : "Recovery code";
+    if (!["Authenticator", "Recovery code", "Email", "Phone", "Passkey"].includes(method)) return res.status(400).json({ success: false, message: "Choose an available verification method." });
+    if (method === "Passkey" && (!assertion || assertion.type !== "public-key" || typeof assertion.id !== "string" || assertion.id !== assertion.rawId || typeof assertion.response?.clientDataJSON !== "string" || typeof assertion.response?.authenticatorData !== "string" || typeof assertion.response?.signature !== "string")) return res.status(400).json({ success: false, message: "The passkey response is incomplete." });
+    if (method !== "Passkey" && !code) return res.status(400).json({ success: false, message: "Enter the verification code." });
+    const challengeHash = hashSessionToken(token);
     let client;
     try {
         await ensureDatabaseInitialized();
         client = await pool.connect();
         await client.query("BEGIN");
-        const owner = await client.query(
-            `SELECT username FROM login_totp_challenges
-             WHERE token_hash = $1 AND expires_at > clock_timestamp()`,
-            [challengeHash]
-        );
-        if (owner.rowCount !== 1) {
-            await client.query("ROLLBACK");
-            return res.status(401).json({
-                success: false,
-                restartLogin: true,
-                message: "The authenticator challenge is invalid or expired. Sign in again to receive a new challenge."
-            });
-        }
-        const username = owner.rows[0].username;
-        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
         const result = await client.query(
-            `SELECT challenge.attempts,
+            `SELECT challenge.username, challenge.attempts, challenge.selected_method, challenge.selected_destination_hash,
+                    challenge.code_hash, challenge.code_expires_at, challenge.webauthn_challenge,
                     authenticator.secret_ciphertext, authenticator.secret_iv, authenticator.secret_tag,
                     authenticator.enabled_at AS authenticator_enabled_at, authenticator.last_used_step,
                     recovery_set.enabled_at AS recovery_enabled_at, recovery_set.disabled_at AS recovery_disabled_at
              FROM login_totp_challenges challenge
-             LEFT JOIN account_totp authenticator ON authenticator.username = challenge.username
-             LEFT JOIN account_recovery_code_sets recovery_set ON recovery_set.username = challenge.username
-             WHERE challenge.token_hash = $1 AND challenge.username = $2
-               AND challenge.expires_at > clock_timestamp()
-               AND challenge.attempts < $3
-               AND (authenticator.enabled_at IS NOT NULL
-                    OR (recovery_set.enabled_at IS NOT NULL AND recovery_set.disabled_at IS NULL))
-             LIMIT 1 FOR UPDATE OF challenge`,
-            [challengeHash, username, AUTHENTICATOR_ATTEMPT_LIMIT]
-        );
-        if (result.rowCount !== 1) {
-            await client.query("ROLLBACK");
-            return res.status(401).json({
-                success: false,
-                restartLogin: true,
-                message: "The authenticator challenge is invalid or expired. Sign in again to receive a new challenge."
-            });
+             JOIN account_two_step_settings setting ON setting.username=challenge.username AND setting.enabled_at IS NOT NULL
+             LEFT JOIN account_totp authenticator ON authenticator.username=challenge.username
+             LEFT JOIN account_recovery_code_sets recovery_set ON recovery_set.username=challenge.username
+             WHERE challenge.token_hash=$1 AND challenge.expires_at>clock_timestamp() AND challenge.attempts<$2
+             FOR UPDATE OF challenge`, [challengeHash, AUTHENTICATOR_ATTEMPT_LIMIT]);
+        if (!result.rowCount) { await client.query("ROLLBACK"); return res.status(401).json({ success: false, restartLogin: true, message: "The login verification challenge expired. Sign in again." }); }
+        const row=result.rows[0], username=row.username;
+        const recent=await client.query(`SELECT COALESCE(SUM(attempts),0)::int AS attempts FROM login_totp_challenges WHERE username=$1 AND last_attempt_at>clock_timestamp()-($2::double precision*INTERVAL '1 millisecond')`,[username,AUTHENTICATOR_FAILURE_WINDOW_MS]);
+        if(Number(recent.rows[0].attempts)>=AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT){await client.query("COMMIT");res.set("Retry-After",String(Math.ceil(AUTHENTICATOR_FAILURE_WINDOW_MS/1000)));return res.status(429).json({success:false,message:"Too many incorrect verification attempts. Please wait."});}
+        let verified=false, matchedStep=null, newCounter=null, credentialId=null;
+        if(method==="Authenticator"&&row.authenticator_enabled_at&&/^\d{6}$/.test(code)){
+            const step=findMatchingTotpStep(decryptAuthenticatorSecret(row),code,Date.now(),1);
+            const last=row.last_used_step===null?null:Number(row.last_used_step);
+            verified=step!==null&&(last===null||step>last); matchedStep=verified?step:null;
+        } else if(method==="Recovery code"&&row.recovery_enabled_at&&!row.recovery_disabled_at){
+            const normalized=normalizeRecoveryCode(code); if(normalized){const hash=hashRecoveryCode(username,normalized);const found=await client.query("SELECT id FROM account_recovery_codes WHERE username=$1 AND code_hash=$2 AND used_at IS NULL LIMIT 1 FOR UPDATE",[username,hash]);if(found.rowCount){const used=await client.query("UPDATE account_recovery_codes SET used_at=clock_timestamp() WHERE id=$1 AND used_at IS NULL RETURNING id",[found.rows[0].id]);verified=used.rowCount===1;}}
+        } else if((method==="Email"||method==="Phone")&&row.selected_method===method.toLowerCase()&&row.code_hash&&row.code_expires_at&&new Date(row.code_expires_at).getTime()>Date.now()){
+            const targets=await getRecoveryCodeVerificationTargets(client,username);
+            const candidates=method==="Email"?targets.emails.map(email=>[method.toLowerCase(),email]):(targets.phone?[[method.toLowerCase(),targets.phone]]:[]);
+            for(const [kind,destination] of candidates){const destinationHash=hmacRegistrationValue(`login-mfa-target:${kind}:${destination.toLowerCase()}`);if(!safeHexEqual(destinationHash,row.selected_destination_hash))continue;const expected=hmacRegistrationValue(`login-mfa-code:${username.toLowerCase()}:${challengeHash}:${kind}:${destination.toLowerCase()}:${code.toUpperCase()}`);verified=safeHexEqual(expected,row.code_hash);if(verified)break;}
+        } else if(method==="Passkey"&&row.selected_method==="passkey"&&row.webauthn_challenge){
+            const stored=await client.query("SELECT credential_id,public_key,counter,transports FROM account_passkeys WHERE username=$1 AND credential_id=$2 LIMIT 1 FOR UPDATE",[username,assertion.id]);
+            if(stored.rowCount){try{const auth=await verifyAuthenticationResponse({response:assertion,expectedChallenge:row.webauthn_challenge,expectedOrigin:WEBAUTHN_ORIGIN,expectedRPID:WEBAUTHN_RP_ID,credential:{id:stored.rows[0].credential_id,publicKey:new Uint8Array(stored.rows[0].public_key),counter:Number(stored.rows[0].counter),transports:stored.rows[0].transports},requireUserVerification:true});if(auth.verified&&auth.authenticationInfo?.userVerified){verified=true;newCounter=auth.authenticationInfo.newCounter;credentialId=stored.rows[0].credential_id;}}catch(error){console.warn("Login passkey response rejected:",error.message);}}
         }
-
-        const recentFailures = await client.query(
-            `SELECT COALESCE(SUM(attempts), 0)::int AS attempts
-             FROM login_totp_challenges
-             WHERE username = $1
-               AND last_attempt_at > clock_timestamp() - ($2::double precision * INTERVAL '1 millisecond')`,
-            [username, AUTHENTICATOR_FAILURE_WINDOW_MS]
-        );
-        if (recentFailures.rows[0].attempts >= AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT) {
-            await client.query("COMMIT");
-            res.set("Retry-After", String(Math.ceil(AUTHENTICATOR_FAILURE_WINDOW_MS / 1000)));
-            return res.status(429).json({
-                success: false,
-                message: "Too many incorrect authenticator codes. Please wait before trying again."
-            });
-        }
-
-        let matchedStep = null;
-        let verified = false;
-        if (authenticatorCode && result.rows[0].authenticator_enabled_at) {
-            const secret = decryptAuthenticatorSecret(result.rows[0]);
-            matchedStep = findMatchingTotpStep(secret, authenticatorCode, Date.now(), 1);
-            const lastUsedStep = result.rows[0].last_used_step === null ? null : Number(result.rows[0].last_used_step);
-            verified = matchedStep !== null && (lastUsedStep === null || matchedStep > lastUsedStep);
-        } else if (recoveryCode && result.rows[0].recovery_enabled_at && !result.rows[0].recovery_disabled_at) {
-            const codeHash = hashRecoveryCode(username, recoveryCode);
-            const matchingCode = await client.query(
-                `SELECT id FROM account_recovery_codes
-                 WHERE username = $1 AND code_hash = $2 AND used_at IS NULL
-                 LIMIT 1 FOR UPDATE`,
-                [username, codeHash]
-            );
-            if (matchingCode.rowCount === 1) {
-                const consumed = await client.query(
-                    `UPDATE account_recovery_codes SET used_at = clock_timestamp()
-                     WHERE id = $1 AND used_at IS NULL RETURNING id`,
-                    [matchingCode.rows[0].id]
-                );
-                verified = consumed.rowCount === 1;
-            }
-        }
-        if (!verified) {
-            await client.query(
-                "UPDATE login_totp_challenges SET attempts = attempts + 1, last_attempt_at = clock_timestamp() WHERE token_hash = $1",
-                [challengeHash]
-            );
-            await client.query("COMMIT");
-            return res.status(401).json({ success: false, message: "The verification code is incorrect, expired, or has already been used." });
-        }
-
-        const sessionToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-        if (matchedStep !== null) {
-            await client.query("UPDATE account_totp SET last_used_step = $2 WHERE username = $1", [username, matchedStep]);
-        }
-        await client.query("DELETE FROM login_totp_challenges WHERE token_hash = $1", [challengeHash]);
-        await client.query(
-            `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)
-             VALUES ($1, $2, $3, $4)`,
-            [hashSessionToken(sessionToken), username, expiresAt, getSessionUserAgent(req)]
-        );
-        await client.query("COMMIT");
-        setSessionCookie(res, sessionToken);
-        return res.status(200).json({ success: true, message: "Login success", expiresAt });
-    } catch (error) {
-        if (client) await client.query("ROLLBACK").catch(() => {});
-        console.error("Authenticator login verification failed:", error.name);
-        return res.status(503).json({ success: false, message: "Unable to verify your authenticator code right now." });
-    } finally {
-        if (client) client.release();
-    }
+        if(!verified){await client.query("UPDATE login_totp_challenges SET attempts=attempts+1,last_attempt_at=clock_timestamp() WHERE token_hash=$1",[challengeHash]);await client.query("COMMIT");return res.status(401).json({success:false,message:"The verification code or passkey is invalid, expired, or already used."});}
+        if(matchedStep!==null)await client.query("UPDATE account_totp SET last_used_step=$2 WHERE username=$1",[username,matchedStep]);
+        if(credentialId)await client.query("UPDATE account_passkeys SET counter=$1 WHERE username=$2 AND credential_id=$3",[newCounter,username,credentialId]);
+        await client.query("DELETE FROM login_totp_challenges WHERE token_hash=$1",[challengeHash]);
+        const sessionToken=crypto.randomBytes(32).toString("hex"),expiresAt=new Date(Date.now()+SESSION_TTL_MS).toISOString();
+        await client.query("DELETE FROM login_sessions WHERE expires_at<=clock_timestamp()");
+        await client.query("INSERT INTO login_sessions(token_hash,username,expires_at,user_agent) VALUES($1,$2,$3,$4)",[hashSessionToken(sessionToken),username,expiresAt,getSessionUserAgent(req)]);
+        await client.query("COMMIT");setSessionCookie(res,sessionToken);return res.json({success:true,message:"Login success",expiresAt});
+    } catch(error){if(client)await client.query("ROLLBACK").catch(()=>{});console.error("Login MFA verification failed:",error.name);return res.status(503).json({success:false,message:"Unable to verify your sign-in method right now."});} finally{if(client)client.release();}
 });
 
 app.post("/api/register/send-code", async (req, res) => {

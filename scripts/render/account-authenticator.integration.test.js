@@ -154,6 +154,10 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     const initialStatus = await api("GET", "/api/account/authenticator", sessionToken);
     assert.equal(initialStatus.status, 200, JSON.stringify(initialStatus.body));
     assert.deepEqual(initialStatus.body, { success: true, enabled: false, enabledAt: null });
+    const twoStepInitial = await api("GET", "/api/account/two-step/status", sessionToken);
+    assert.equal(twoStepInitial.status, 200, JSON.stringify(twoStepInitial.body));
+    assert.equal(twoStepInitial.body.enabled, false);
+    assert.deepEqual(twoStepInitial.body.availableMethods, []);
 
     await recent();
     let setup = await api("POST", "/api/account/authenticator/setup", sessionToken, {});
@@ -215,6 +219,13 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.ok(persisted.rows[0].enabled_at);
     const enableStep = Number(persisted.rows[0].last_used_step);
     assert.ok(Number.isSafeInteger(enableStep));
+    const switchOffLogin = await api("POST", "/api/login", null, { username, password });
+    assert.equal(switchOffLogin.status, 200, JSON.stringify(switchOffLogin.body));
+    assert.notEqual(switchOffLogin.body.authenticatorRequired, true, "an inactive account-wide switch must bypass optional factors");
+    assert.ok(switchOffLogin.headers.get("set-cookie"), "the disabled global switch permits password-only login");
+    const switchOffCookie = switchOffLogin.headers.get("set-cookie").split(";")[0].split("=").slice(1).join("=");
+    await db.query("DELETE FROM login_sessions WHERE token_hash=$1", [hash(switchOffCookie)]);
+    await db.query("INSERT INTO account_two_step_settings (username, enabled_at) VALUES ($1, NOW())", [username]);
 
     await recent();
     const status = await api("GET", "/api/account/authenticator", sessionToken);
@@ -316,6 +327,8 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal(rateLimitedLogin.body.authenticatorRequired, undefined);
     assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM login_sessions WHERE username = $1", [username])).rows[0].n, 2);
 
+    // Disabling the authenticator is permitted once the account-wide switch is off.
+    await db.query("UPDATE account_two_step_settings SET enabled_at=NULL WHERE username=$1", [username]);
     // Disable also rejects the last-used step, so wait for a strictly newer one.
     nextTotp = await waitForStepAfter(loginStep, budgetDeadline);
     await recent();
@@ -386,6 +399,7 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.ok(storedRecoveryCodes.rows.every(row => !generatedRecovery.body.codes.includes(row.code_hash)));
     assert.ok(storedRecoveryCodes.rows.every(row => row.code_ciphertext && row.code_iv && row.code_tag));
     assert.ok(storedRecoveryCodes.rows.every(row => !generatedRecovery.body.codes.includes(row.code_ciphertext)));
+    await db.query("INSERT INTO account_two_step_settings (username, enabled_at) VALUES ($1, NOW())", [recoveryUsername]);
 
     await recent(recoverySession);
     const recoveryCodesFirstRead = await api("GET", "/api/account/recovery-codes", recoverySession);
@@ -439,6 +453,7 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal(recoveryStatus.body.usedCount, 2);
     assert.equal(recoveryStatus.body.availableCount, 8);
 
+    await db.query("UPDATE account_two_step_settings SET enabled_at=NULL WHERE username=$1", [recoveryUsername]);
     await recent(recoverySession);
     const recoveryDisabled = await api("POST", "/api/account/recovery-codes/disable", recoverySession, {});
     assert.equal(recoveryDisabled.status, 200, JSON.stringify(recoveryDisabled.body));
@@ -471,6 +486,7 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     const disableEnabled = await api("POST", "/api/account/authenticator/enable", disableSession,
         { code: generateTotpCode(disableSecret, Date.now()) });
     assert.equal(disableEnabled.status, 200, JSON.stringify(disableEnabled.body));
+    await db.query("INSERT INTO account_two_step_settings (username, enabled_at) VALUES ($1, NOW())", [disableUsername]);
 
     const expiringLogin = await api("POST", "/api/login", null, { username: disableUsername, password });
     assert.equal(expiringLogin.status, 200);

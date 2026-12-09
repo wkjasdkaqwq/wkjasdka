@@ -1096,6 +1096,12 @@
         <div class="two-step-actions">
           <button class="save-button" id="twoStepVerificationButton" type="button">Enable</button>
         </div>
+        <form class="password-form" id="twoStepOtpForm" hidden novalidate>
+          <div class="password-field"><label for="twoStepOtpMethod">Verification method</label><select id="twoStepOtpMethod" class="preferences-frequency-select"><option value="Email">Email</option><option value="Phone">Phone</option></select></div>
+          <div class="password-field"><label for="twoStepOtpCode">Verification code</label><input id="twoStepOtpCode" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="5" pattern="[A-Za-z0-9]{5}" required></div>
+          <p class="profile-status" id="twoStepOtpStatus" role="status" aria-live="polite"></p>
+          <div class="profile-form-actions"><button class="undo-button" id="twoStepOtpSend" type="button">Send code</button><button class="save-button" id="twoStepOtpConfirm" type="submit">Confirm</button><button class="undo-button" id="twoStepOtpCancel" type="button">Cancel</button></div>
+        </form>
       </div>
       <div class="password-content" id="passwordContent" hidden>
         <form class="password-form" id="passwordForm" novalidate>
@@ -3210,6 +3216,15 @@
       const passkeyDeleteCopy = document.getElementById('passkeyDeleteCopy');
       const passkeyDeleteError = document.getElementById('passkeyDeleteError');
       const twoStepVerificationButton = document.getElementById('twoStepVerificationButton');
+      const twoStepOtpForm = document.getElementById('twoStepOtpForm');
+      const twoStepOtpMethod = document.getElementById('twoStepOtpMethod');
+      const twoStepOtpCode = document.getElementById('twoStepOtpCode');
+      const twoStepOtpStatus = document.getElementById('twoStepOtpStatus');
+      const twoStepOtpSend = document.getElementById('twoStepOtpSend');
+      const twoStepOtpConfirm = document.getElementById('twoStepOtpConfirm');
+      const twoStepOtpCancel = document.getElementById('twoStepOtpCancel');
+      let twoStepOtpAction = 'enable';
+      let twoStepOtpMethods = [];
       const twoStepDescriptionTitle = document.getElementById('twoStepDescriptionTitle');
       const twoStepDescriptionBody = document.getElementById('twoStepDescriptionBody');
       const twoStepAuthenticatorOptionStatus = document.getElementById('twoStepAuthenticatorOptionStatus');
@@ -5223,11 +5238,12 @@
 
       async function loadTwoStepAuthenticatorStatus() {
         const token = ++twoStepAuthenticatorRequestGeneration;
+        let allowEnable = false;
         twoStepVerificationButton.disabled = true;
         twoStepAuthenticatorStatusText.textContent = 'Checking status…';
         twoStepAuthenticatorOptionStatus.classList.remove('is-enabled');
         try {
-          const response = await fetch(`${API_BASE}/api/account/authenticator`, { credentials: 'include', cache: 'no-store' });
+          const response = await fetch(`${API_BASE}/api/account/two-step/status`, { credentials: 'include', cache: 'no-store' });
           const result = await response.json().catch(() => ({}));
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
           if (response.status === 401) {
@@ -5239,30 +5255,55 @@
             window.location.replace(getSecurityVerifyUrl('/security/2fa'));
             return;
           }
-          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Status unavailable');
+          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean'
+              || !(result.enabledAt === null || typeof result.enabledAt === 'string') || !Array.isArray(result.availableMethods)) throw new Error('Status unavailable');
           if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
+          const availableMethods = result.availableMethods;
+          twoStepOtpMethods = Array.isArray(result.verificationMethods)
+            ? result.verificationMethods.filter(method => method === 'Email' || method === 'Phone')
+            : [];
+          twoStepOtpMethod.replaceChildren(...twoStepOtpMethods.map(method => {
+            const option = document.createElement('option');
+            option.value = method;
+            option.textContent = method;
+            return option;
+          }));
+          const methodIsAvailable = (...names) => availableMethods.some(method => {
+            const value = typeof method === 'string' ? method : method && (method.method || method.type || method.name);
+            return typeof value === 'string' && names.includes(value.toLowerCase().replace(/[ _-]/g, ''));
+          });
+          const hasAvailableFactor = availableMethods.length > 0;
           const recoveryStatus = await loadRecoveryCodeOptionStatus();
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
-          const protectedByVerification = result.enabled || recoveryStatus?.enabled === true;
+          const protectedByVerification = result.enabled;
           twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
           twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
           twoStepDescriptionTitle.textContent = protectedByVerification
-            ? 'Your account is protected by two-step verification'
-            : 'Set up two-step verification';
-          twoStepDescriptionBody.textContent = result.enabled
-            ? 'Use a current code from your authenticator app, or a recovery code, when signing in.'
-            : recoveryStatus?.enabled === true
-              ? 'Use one of your recovery codes to complete sign-in verification.'
-              : 'Use an authenticator app as an extra layer of security when signing in.';
+            ? 'Your account two-step switch is enabled'
+            : 'Your account two-step switch is disabled';
+          const methodLabels = [
+            ['Passkey', methodIsAvailable('passkey', 'passkeys')],
+            ['Authenticator', methodIsAvailable('authenticator', 'totp')],
+            ['Recovery code', methodIsAvailable('recoverycode', 'recoverycodes')],
+            ['Email', methodIsAvailable('email')],
+            ['Phone', methodIsAvailable('phone', 'sms')]
+          ];
+          twoStepDescriptionBody.textContent = `This is the account two-step switch. Available factors: ${methodLabels.map(([label, available]) => `${label} ${available ? 'available' : 'unavailable'}`).join(', ')}.`;
           twoStepVerificationButton.textContent = result.enabled ? 'Disable' : 'Enable';
+          allowEnable = result.enabled || hasAvailableFactor;
+          twoStepVerificationButton.disabled = !allowEnable;
+          twoStepVerificationButton.title = !result.enabled && !hasAvailableFactor
+            ? 'Add at least one available verification factor before enabling account two-step verification.'
+            : '';
         } catch (_) {
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
           twoStepAuthenticatorStatusText.textContent = 'Status unavailable';
           twoStepDescriptionTitle.textContent = 'Two-step verification';
           twoStepDescriptionBody.textContent = 'Open authenticator settings to check or update your sign-in protection.';
+          twoStepVerificationButton.title = '';
         } finally {
           if (token === twoStepAuthenticatorRequestGeneration && currentSecurityRoute() === '/security/2fa') {
-            twoStepVerificationButton.disabled = false;
+            twoStepVerificationButton.disabled = !allowEnable;
           }
         }
       }
@@ -5406,8 +5447,52 @@
       securitySubpageBack.addEventListener('click', returnToSecurityFromSubpage);
       twoStepVerificationButton.addEventListener('click', () => {
         if (twoStepVerificationButton.disabled) return;
-        saveSecurityScroll();
-        window.location.assign(getSecurityVerifyUrl('/security/authenticator'));
+        if (!twoStepOtpMethods.length) {
+          twoStepOtpStatus.textContent = 'Add a verified email address or phone number before changing this setting.';
+          twoStepOtpForm.hidden = false;
+          twoStepOtpSend.disabled = true;
+          return;
+        }
+        twoStepOtpSend.disabled = false;
+        twoStepOtpAction = twoStepVerificationButton.textContent.trim().toLowerCase() === 'disable' ? 'disable' : 'enable';
+        twoStepOtpCode.value = '';
+        twoStepOtpStatus.textContent = '';
+        twoStepOtpForm.hidden = false;
+        twoStepOtpCode.focus();
+      });
+      twoStepOtpCancel.addEventListener('click', () => { twoStepOtpForm.hidden = true; twoStepOtpStatus.textContent = ''; });
+      twoStepOtpCode.addEventListener('input', () => {
+        twoStepOtpCode.value = twoStepOtpCode.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5);
+      });
+      twoStepOtpSend.addEventListener('click', async () => {
+        twoStepOtpSend.disabled = true;
+        try {
+          const method = twoStepOtpMethod.value;
+          const response = await fetch(`${API_BASE}/api/account/two-step/send-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ action: twoStepOtpAction, method }) });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (!response.ok || result.success === false) throw new Error(result.message || 'Could not send the verification code.');
+          twoStepOtpStatus.textContent = `${method} verification code sent.`;
+        } catch (error) { twoStepOtpStatus.textContent = error.message || 'Could not send the verification code.'; }
+        finally { twoStepOtpSend.disabled = false; }
+      });
+      twoStepOtpForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const code = twoStepOtpCode.value.trim();
+        if (!code) { twoStepOtpStatus.textContent = 'Enter the verification code.'; twoStepOtpCode.focus(); return; }
+        twoStepOtpConfirm.disabled = true;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/two-step/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ action: twoStepOtpAction, method: twoStepOtpMethod.value, code }) });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Verification failed. Check the code and try again.');
+          twoStepOtpStatus.textContent = 'Two-step verification updated.';
+          twoStepOtpForm.hidden = true;
+          await loadTwoStepAuthenticatorStatus();
+          await loadTwoStepPasskeyOptionStatus();
+          await loadTwoStepEmailOptionStatus();
+        } catch (error) { twoStepOtpStatus.textContent = error.message || 'Verification failed. Please try again.'; }
+        finally { twoStepOtpConfirm.disabled = false; }
       });
 
       function handlePhoneNumberEntryChange() {
