@@ -700,6 +700,9 @@
     .authenticator-hint { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
     .authenticator-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
     .authenticator-actions .save-button, .authenticator-actions .signout-button, .authenticator-actions .secondary-button { min-height: 42px; }
+    .authenticator-actions .authenticator-cancel-button { flex: 0 0 auto; min-height: 42px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: .88rem; font-weight: 650; cursor: pointer; }
+    .authenticator-actions .authenticator-cancel-button:hover:not(:disabled) { color: var(--text); }
+    .authenticator-actions .authenticator-cancel-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .authenticator-setup-grid { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); align-items: center; gap: 18px; }
     .authenticator-qr-frame { display: grid; width: 100%; aspect-ratio: 1; place-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
     .authenticator-qr-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -1160,7 +1163,7 @@
         <section class="authenticator-disabled-state" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
           <h2 id="authenticatorSetupTitle">Set up an authenticator app</h2>
           <p>Scan a locally displayed QR code with your app, or enter the setup key manually.</p>
-          <button class="save-button" id="authenticatorStartSetup" type="button">Set up authenticator</button>
+          <button class="save-button" id="authenticatorStartSetup" type="button">Continue</button>
           <button class="authenticator-retry" id="authenticatorRetry" type="button" hidden>Try again</button>
         </section>
         <section class="authenticator-state-card authenticator-enabled-card" id="authenticatorEnabledState" aria-labelledby="authenticatorEnabledTitle" hidden>
@@ -1192,7 +1195,7 @@
             <label class="authenticator-field" for="authenticatorEnableCode">Enter the 6-digit code from your app
               <input id="authenticatorEnableCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
             </label>
-            <div class="authenticator-actions"><button class="secondary-button" id="authenticatorCancelSetup" type="button">Cancel setup</button><button class="save-button" id="authenticatorEnableButton" type="submit">Verify and enable</button></div>
+            <div class="authenticator-actions"><button class="authenticator-cancel-button" id="authenticatorCancelSetup" type="button">Cancel</button><button class="save-button" id="authenticatorEnableButton" type="submit">Verify</button></div>
           </form>
         </section>
       </div>
