@@ -679,9 +679,11 @@
     .authenticator-state-card > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-state-card > .save-button { justify-self: start; }
     .authenticator-disabled-state { display: grid; gap: 12px; }
-    .authenticator-disabled-state h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+    .authenticator-setup-section { display: grid; gap: 12px; }
+    .authenticator-disabled-state h2, .authenticator-setup-section h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
     .authenticator-disabled-state > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-disabled-state > .save-button { justify-self: start; }
+    .authenticator-setup-section > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-status, .authenticator-error { margin: 0; font-size: .84rem; line-height: 1.45; }
     .authenticator-status { color: var(--muted); }
     .authenticator-error { color: #b42318; }
@@ -1164,7 +1166,7 @@
             <div class="authenticator-actions"><button class="signout-button authenticator-danger-button" id="authenticatorDisableButton" type="submit">Disable authenticator</button></div>
           </form>
         </section>
-        <section class="authenticator-state-card authenticator-setup-card" id="authenticatorSetupSection" aria-labelledby="authenticatorSetupStepTitle" hidden>
+        <section class="authenticator-setup-section" id="authenticatorSetupSection" aria-labelledby="authenticatorSetupStepTitle" hidden>
           <h2 id="authenticatorSetupStepTitle">Connect your authenticator app</h2>
           <p>Scan this QR code with your authenticator app. Codes contain 6 digits and refresh every 30 seconds.</p>
           <div class="authenticator-setup-grid">
@@ -4074,7 +4076,7 @@
         authenticatorError.hidden = true;
         authenticatorError.textContent = '';
         const token = ++authenticatorRequestGeneration;
-        setAuthenticatorBusy(true, 'Preparing your secure setup key…');
+        setAuthenticatorBusy(true, '');
         try {
           const result = await requestAuthenticator('/api/account/authenticator/setup', 'POST', {}, token);
           if (!result || !authenticatorRouteIsCurrent(token)) return;
@@ -4103,7 +4105,7 @@
       authenticatorCancelSetup.addEventListener('click', async () => {
         if (authenticatorBusy) return;
         const token = ++authenticatorRequestGeneration;
-        setAuthenticatorBusy(true, 'Cancelling setup…');
+        setAuthenticatorBusy(true, '');
         try {
           const result = await requestAuthenticator('/api/account/authenticator/cancel-setup', 'POST', {}, token);
           if (!result || !authenticatorRouteIsCurrent(token)) return;
@@ -4112,9 +4114,7 @@
           authenticatorError.hidden = true;
           authenticatorError.textContent = '';
           showAuthenticatorState(false);
-          setAuthenticatorBusy(false, result.cancelled
-            ? 'Setup cancelled. The previous setup key is no longer valid.'
-            : 'Setup is already cancelled.');
+          setAuthenticatorBusy(false, '');
         } catch (error) {
           if (!authenticatorRouteIsCurrent(token)) return;
           setAuthenticatorBusy(false, '');
