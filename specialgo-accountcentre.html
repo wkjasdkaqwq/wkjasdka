@@ -704,13 +704,13 @@
     .authenticator-qr-frame { display: grid; width: 100%; aspect-ratio: 1; place-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
     .authenticator-qr-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
     .authenticator-secret-area { display: grid; gap: 8px; min-width: 0; }
-    .authenticator-secret-row { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
-    .authenticator-secret-row input { flex: 1 1 auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
-    .authenticator-copy-control { position: relative; display: flex; flex: 0 0 auto; }
-    .authenticator-copy-button { display: grid; width: 44px; height: 44px; padding: 0; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text); cursor: pointer; transition: border-color .16s ease, background-color .16s ease, transform .12s ease; }
-    .authenticator-copy-button:hover:not(:disabled) { border-color: var(--accent); background: rgba(255, 128, 0, .07); }
+    .authenticator-secret-row { position: relative; min-width: 0; }
+    .authenticator-secret-row input { padding-right: 52px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+    .authenticator-copy-control { position: absolute; top: 50%; right: 7px; display: flex; transform: translateY(-50%); }
+    .authenticator-copy-button { display: grid; width: 34px; height: 34px; padding: 0; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--text); cursor: pointer; transition: background-color .16s ease, transform .12s ease; }
+    .authenticator-copy-button:hover:not(:disabled) { background: rgba(255, 128, 0, .12); }
     .authenticator-copy-button:active:not(:disabled) { transform: scale(.96); }
-    .authenticator-copy-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .authenticator-copy-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .authenticator-copy-button:disabled { opacity: .62; cursor: wait; }
     .authenticator-copy-icon { display: block; width: 18px; height: 18px; object-fit: contain; }
     html:not(.dark-mode) .authenticator-copy-icon { filter: brightness(0) saturate(100%); }
