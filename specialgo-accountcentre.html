@@ -1240,7 +1240,6 @@
       </div>
       <div class="security-placeholder-content authenticator-content" id="recoveryCodeContent" hidden>
         <p class="security-placeholder-description">Recovery codes provide a backup way to access your account if you cannot use your usual verification method.</p>
-        <p class="authenticator-status" id="recoveryCodeStatus" role="status" aria-live="polite">Loading recovery codes…</p>
         <p class="authenticator-error" id="recoveryCodeError" role="alert" aria-live="assertive" hidden></p>
         <button class="authenticator-retry" id="recoveryCodeRetry" type="button" hidden>Try again</button>
         <section class="authenticator-disabled-state" id="recoveryCodeDisabledState" aria-labelledby="recoveryCodeDisabledTitle" hidden>
@@ -1251,11 +1250,11 @@
         <section class="authenticator-state-card" id="recoveryCodeEnabledState" aria-labelledby="recoveryCodeEnabledTitle" hidden>
           <div class="authenticator-enabled-heading">
             <span class="authenticator-enabled-indicator" aria-hidden="true">✓</span>
-            <div><h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2><p class="authenticator-enabled-date" id="recoveryCodeEnabledSummary"></p></div>
+            <div><h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2></div>
           </div>
-          <p>Save your codes somewhere safe. They are shown only when generated and cannot be viewed again.</p>
+          <p>Unused recovery codes can be viewed again here. Each code can be used once.</p>
           <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
-            <ol class="recovery-code-list" id="recoveryCodeList" aria-label="New recovery codes"></ol>
+            <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Available recovery codes"></ol>
             <button class="secondary-button" id="recoveryCodeCopyButton" type="button">Copy codes</button>
           </div>
           <div class="authenticator-actions">
@@ -1976,12 +1975,10 @@
       const authenticatorCancelSetup = document.getElementById('authenticatorCancelSetup');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
-      const recoveryCodeStatus = document.getElementById('recoveryCodeStatus');
       const recoveryCodeError = document.getElementById('recoveryCodeError');
       const recoveryCodeRetry = document.getElementById('recoveryCodeRetry');
       const recoveryCodeDisabledState = document.getElementById('recoveryCodeDisabledState');
       const recoveryCodeEnabledState = document.getElementById('recoveryCodeEnabledState');
-      const recoveryCodeEnabledSummary = document.getElementById('recoveryCodeEnabledSummary');
       const recoveryCodeGenerateButton = document.getElementById('recoveryCodeGenerateButton');
       const recoveryCodeRegenerateButton = document.getElementById('recoveryCodeRegenerateButton');
       const recoveryCodeDisableButton = document.getElementById('recoveryCodeDisableButton');
@@ -4684,7 +4681,6 @@
         const enabled = result.enabled === true;
         recoveryCodeDisabledState.hidden = enabled;
         recoveryCodeEnabledState.hidden = !enabled;
-        recoveryCodeEnabledSummary.textContent = `${result.availableCount} available · ${result.usedCount} used · ${result.totalCount} total`;
         if (Array.isArray(codes)) {
           recoveryCodeValues = [...codes];
           recoveryCodeList.replaceChildren(...codes.map(code => {
@@ -4692,7 +4688,7 @@
             item.textContent = code;
             return item;
           }));
-          recoveryCodeListSection.hidden = false;
+          recoveryCodeListSection.hidden = codes.length === 0;
         } else {
           recoveryCodeList.replaceChildren();
           recoveryCodeListSection.hidden = true;
@@ -4733,7 +4729,6 @@
         clearRecoveryCodeSensitiveState();
         reportRecoveryCodeError('');
         recoveryCodeRetry.hidden = true;
-        recoveryCodeStatus.textContent = 'Loading recovery codes…';
         recoveryCodeDisabledState.hidden = true;
         recoveryCodeEnabledState.hidden = true;
         setRecoveryCodeBusy(true);
@@ -4741,15 +4736,15 @@
           const result = await requestRecoveryCodePage('/api/account/recovery-codes', 'GET', null, token);
           if (!result || !recoveryCodeRouteIsCurrent(token)) return;
           if (typeof result.enabled !== 'boolean' || !Number.isInteger(result.totalCount)
-              || !Number.isInteger(result.usedCount) || !Number.isInteger(result.availableCount)) {
+              || !Number.isInteger(result.usedCount) || !Number.isInteger(result.availableCount)
+              || !Array.isArray(result.codes) || result.codes.some(code => typeof code !== 'string'
+                || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code))) {
             throw new Error('Invalid recovery code status.');
           }
-          renderRecoveryCodeState(result);
-          recoveryCodeStatus.textContent = result.enabled ? 'Recovery codes are active.' : 'Recovery codes are deactivated.';
+          renderRecoveryCodeState(result, result.codes);
           void loadRecoveryCodeOptionStatus();
         } catch (error) {
           if (!recoveryCodeRouteIsCurrent(token)) return;
-          recoveryCodeStatus.textContent = '';
           reportRecoveryCodeError(error.message || 'Unable to load recovery codes. Please try again.');
           recoveryCodeRetry.hidden = false;
         } finally {
@@ -4787,7 +4782,6 @@
         try {
           if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Clipboard unavailable.');
           await navigator.clipboard.writeText(recoveryCodeValues.join('\n'));
-          recoveryCodeStatus.textContent = 'Recovery codes copied.';
         } catch (_) {
           reportRecoveryCodeError('Unable to copy the codes. Select and copy them manually.');
         } finally {
@@ -4799,7 +4793,6 @@
         if (recoveryCodeBusy) return;
         const token = ++recoveryCodePageRequestGeneration;
         reportRecoveryCodeError('');
-        recoveryCodeStatus.textContent = 'Generating recovery codes…';
         clearRecoveryCodeSensitiveState();
         setRecoveryCodeBusy(true);
         try {
@@ -4811,11 +4804,9 @@
           }
           renderRecoveryCodeState(result, result.codes);
           recoveryCodeConfirmation.hidden = true;
-          recoveryCodeStatus.textContent = 'Save these codes now. They will not be shown again.';
           void loadRecoveryCodeOptionStatus();
         } catch (error) {
           if (recoveryCodeRouteIsCurrent(token)) {
-            recoveryCodeStatus.textContent = '';
             reportRecoveryCodeError(error.message || 'Unable to generate recovery codes. Please try again.');
           }
         } finally {
@@ -4831,18 +4822,15 @@
         }
         const token = ++recoveryCodePageRequestGeneration;
         reportRecoveryCodeError('');
-        recoveryCodeStatus.textContent = 'Disabling recovery codes…';
         setRecoveryCodeBusy(true);
         try {
           const result = await requestRecoveryCodePage('/api/account/recovery-codes/disable', 'POST', {}, token);
           if (!result || !recoveryCodeRouteIsCurrent(token)) return;
           clearRecoveryCodeSensitiveState();
           renderRecoveryCodeState({ enabled: false, totalCount: 0, usedCount: 0, availableCount: 0 });
-          recoveryCodeStatus.textContent = 'Recovery codes disabled.';
           void loadRecoveryCodeOptionStatus();
         } catch (error) {
           if (recoveryCodeRouteIsCurrent(token)) {
-            recoveryCodeStatus.textContent = '';
             reportRecoveryCodeError(error.message || 'Unable to disable recovery codes. Please try again.');
           }
         } finally {

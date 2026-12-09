@@ -378,12 +378,24 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal(new Set(generatedRecovery.body.codes).size, 10);
     assert.ok(generatedRecovery.body.codes.every(code => /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code)));
     const storedRecoveryCodes = await db.query(
-        "SELECT code_hash, used_at FROM account_recovery_codes WHERE username = $1 ORDER BY created_at",
+        "SELECT code_hash, code_ciphertext, code_iv, code_tag, used_at FROM account_recovery_codes WHERE username = $1 ORDER BY created_at, id",
         [recoveryUsername]
     );
     assert.equal(storedRecoveryCodes.rowCount, 10);
     assert.ok(storedRecoveryCodes.rows.every(row => /^[a-f0-9]{64}$/.test(row.code_hash) && row.used_at === null));
     assert.ok(storedRecoveryCodes.rows.every(row => !generatedRecovery.body.codes.includes(row.code_hash)));
+    assert.ok(storedRecoveryCodes.rows.every(row => row.code_ciphertext && row.code_iv && row.code_tag));
+    assert.ok(storedRecoveryCodes.rows.every(row => !generatedRecovery.body.codes.includes(row.code_ciphertext)));
+
+    await recent(recoverySession);
+    const recoveryCodesFirstRead = await api("GET", "/api/account/recovery-codes", recoverySession);
+    assert.equal(recoveryCodesFirstRead.status, 200, JSON.stringify(recoveryCodesFirstRead.body));
+    assert.equal(recoveryCodesFirstRead.body.codes.length, 10);
+    assert.deepEqual(new Set(recoveryCodesFirstRead.body.codes), new Set(generatedRecovery.body.codes));
+    await recent(recoverySession);
+    const recoveryCodesSecondRead = await api("GET", "/api/account/recovery-codes", recoverySession);
+    assert.deepEqual(recoveryCodesSecondRead.body.codes, recoveryCodesFirstRead.body.codes,
+        "unused recovery codes should be viewable repeatedly in a stable order");
 
     const recoveryLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
     assert.equal(recoveryLogin.status, 200, JSON.stringify(recoveryLogin.body));
@@ -400,6 +412,11 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     let recoveryStatus = await api("GET", "/api/account/recovery-codes/status", recoverySession);
     assert.equal(recoveryStatus.body.usedCount, 1);
     assert.equal(recoveryStatus.body.availableCount, 9);
+    await recent(recoverySession);
+    const recoveryCodesAfterUse = await api("GET", "/api/account/recovery-codes", recoverySession);
+    assert.equal(recoveryCodesAfterUse.body.codes.length, 9);
+    assert.equal(recoveryCodesAfterUse.body.codes.includes(generatedRecovery.body.codes[0]), false,
+        "used recovery codes should no longer be displayed");
 
     const recoveryReplayLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
     const recoveryReplay = await api("POST", "/api/login/verify-authenticator", null, {

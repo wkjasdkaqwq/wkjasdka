@@ -141,6 +141,42 @@ function decryptAuthenticatorSecret(row) {
     ]).toString("utf8");
 }
 
+function getRecoveryCodeEncryptionKey() {
+    return Buffer.from(crypto.hkdfSync(
+        "sha256",
+        Buffer.from(getRegistrationHmacSecret(), "utf8"),
+        Buffer.from("specialgo-account-security", "utf8"),
+        Buffer.from("recovery-code-encryption-v1", "utf8"),
+        32
+    ));
+}
+
+function encryptRecoveryCode(code) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", getRecoveryCodeEncryptionKey(), iv);
+    cipher.setAAD(Buffer.from("account_recovery_codes.code.v1", "utf8"));
+    const ciphertext = Buffer.concat([cipher.update(code, "utf8"), cipher.final()]);
+    return {
+        ciphertext: ciphertext.toString("base64"),
+        iv: iv.toString("base64"),
+        tag: cipher.getAuthTag().toString("base64")
+    };
+}
+
+function decryptRecoveryCode(row) {
+    const decipher = crypto.createDecipheriv(
+        "aes-256-gcm",
+        getRecoveryCodeEncryptionKey(),
+        Buffer.from(row.code_iv, "base64")
+    );
+    decipher.setAAD(Buffer.from("account_recovery_codes.code.v1", "utf8"));
+    decipher.setAuthTag(Buffer.from(row.code_tag, "base64"));
+    return Buffer.concat([
+        decipher.update(Buffer.from(row.code_ciphertext, "base64")),
+        decipher.final()
+    ]).toString("utf8");
+}
+
 function isAuthenticatorManagementLocked(row) {
     const attempts = Number(row?.management_failed_attempts || 0);
     const windowStartedAt = row?.management_failure_window_started_at
@@ -633,11 +669,17 @@ async function initializeDatabase() {
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
             code_hash TEXT NOT NULL,
+            code_ciphertext TEXT,
+            code_iv TEXT,
+            code_tag TEXT,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             used_at TIMESTAMPTZ,
             UNIQUE (username, code_hash)
         )
     `);
+    await pool.query(`ALTER TABLE account_recovery_codes ADD COLUMN IF NOT EXISTS code_ciphertext TEXT`);
+    await pool.query(`ALTER TABLE account_recovery_codes ADD COLUMN IF NOT EXISTS code_iv TEXT`);
+    await pool.query(`ALTER TABLE account_recovery_codes ADD COLUMN IF NOT EXISTS code_tag TEXT`);
     await pool.query(`
         CREATE INDEX IF NOT EXISTS account_recovery_codes_status_idx
         ON account_recovery_codes (username, used_at)
@@ -2889,8 +2931,20 @@ app.get("/api/account/recovery-codes/status", requireSession, async (req, res) =
 app.get("/api/account/recovery-codes", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
-        const status = await getRecoveryCodeStatus(pool, req.loginSession.username);
-        return res.status(200).json({ success: true, ...status });
+        const username = req.loginSession.username;
+        const status = await getRecoveryCodeStatus(pool, username);
+        let codes = [];
+        if (status.enabled) {
+            const result = await pool.query(
+                `SELECT code_ciphertext, code_iv, code_tag
+                 FROM account_recovery_codes
+                 WHERE username = $1 AND used_at IS NULL AND code_ciphertext IS NOT NULL
+                 ORDER BY created_at, id`,
+                [username]
+            );
+            codes = result.rows.map(decryptRecoveryCode);
+        }
+        return res.status(200).json({ success: true, ...status, codes });
     } catch (error) {
         console.error("Recovery code status request failed:", error.name);
         return res.status(503).json({ success: false, message: "Unable to load recovery codes right now." });
@@ -2922,10 +2976,13 @@ app.post("/api/account/recovery-codes/generate", requireSession, requireRecentSe
             [username]
         );
         for (const code of codes) {
+            const encrypted = encryptRecoveryCode(code);
             await client.query(
-                `INSERT INTO account_recovery_codes (username, code_hash)
-                 VALUES ($1, $2)`,
-                [username, hashRecoveryCode(username, normalizeRecoveryCode(code))]
+                `INSERT INTO account_recovery_codes
+                    (username, code_hash, code_ciphertext, code_iv, code_tag)
+                 VALUES ($1, $2, $3, $4, $5)`,
+                [username, hashRecoveryCode(username, normalizeRecoveryCode(code)),
+                    encrypted.ciphertext, encrypted.iv, encrypted.tag]
             );
         }
         await client.query("COMMIT");
