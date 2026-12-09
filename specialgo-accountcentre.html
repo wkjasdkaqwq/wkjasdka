@@ -704,10 +704,23 @@
     .authenticator-state-card > .save-button { justify-self: start; }
     .authenticator-disabled-state, .recovery-code-enabled-state { display: grid; gap: 12px; margin-top: 16px; }
     .authenticator-setup-section { display: grid; gap: 12px; margin-top: 16px; }
-    .authenticator-disabled-state h2, .recovery-code-enabled-state h2, .authenticator-setup-section h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
-    .authenticator-disabled-state h2, .recovery-code-enabled-state h2 { padding-bottom: 3px; }
+    .authenticator-disabled-state h2, .authenticator-setup-section h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+    .authenticator-disabled-state h2 { padding-bottom: 3px; }
     .authenticator-setup-section h2 { padding-bottom: 3px; }
     .authenticator-disabled-state > p, .recovery-code-enabled-state > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .recovery-code-enabled-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .recovery-code-enabled-heading-copy { display: grid; min-width: 0; gap: 3px; }
+    .recovery-code-enabled-heading-copy h2 { margin: 0; color: var(--text); font-size: 1rem; }
+    .recovery-code-created-at { font-size: .9rem; }
+    .recovery-code-enabled-divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+    .recovery-code-action-buttons { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+    .recovery-code-action-button { display: grid; width: 36px; height: 36px; place-items: center; padding: 8px; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+    .recovery-code-action-button:hover:not(:disabled) { background: rgba(128, 128, 128, .12); }
+    .recovery-code-action-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .recovery-code-action-button:disabled { opacity: .55; cursor: wait; }
+    .recovery-code-action-icon { display: block; width: 18px; height: 18px; object-fit: contain; }
+    html:not(.dark-mode) .recovery-code-action-icon { filter: brightness(0) saturate(100%); }
+    html.dark-mode .recovery-code-action-icon { filter: brightness(0) invert(1); }
     .authenticator-disabled-state > .save-button { justify-self: end; margin-top: 8px; }
     .authenticator-setup-section > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-status, .authenticator-error { margin: 0; font-size: .84rem; line-height: 1.45; }
@@ -1249,7 +1262,17 @@
           <button class="save-button" id="recoveryCodeGenerateButton" type="button">Generate recovery codes</button>
         </section>
         <section class="recovery-code-enabled-state" id="recoveryCodeEnabledState" aria-labelledby="recoveryCodeEnabledTitle" hidden>
-          <h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2>
+          <div class="recovery-code-enabled-heading-row">
+            <div class="recovery-code-enabled-heading-copy">
+              <h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2>
+              <p class="security-placeholder-description recovery-code-created-at" id="recoveryCodeCreatedAt"></p>
+            </div>
+            <div class="recovery-code-action-buttons" id="recoveryCodeActionButtons" hidden>
+              <button class="recovery-code-action-button" id="recoveryCodePrintButton" type="button" aria-label="Print recovery codes" title="Print recovery codes"><img class="recovery-code-action-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/printer.svg" alt="" aria-hidden="true"></button>
+              <button class="recovery-code-action-button" id="recoveryCodeDownloadButton" type="button" aria-label="Download recovery codes" title="Download recovery codes"><img class="recovery-code-action-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/download.svg" alt="" aria-hidden="true"></button>
+            </div>
+          </div>
+          <hr class="recovery-code-enabled-divider" aria-hidden="true">
           <p>You can view your recovery codes here. Each code can only be used once. Keep them safe and never share them.</p>
           <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
             <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Available recovery codes"></ol>
@@ -1980,6 +2003,10 @@
       const recoveryCodeGenerateButton = document.getElementById('recoveryCodeGenerateButton');
       const recoveryCodeRegenerateButton = document.getElementById('recoveryCodeRegenerateButton');
       const recoveryCodeDisableButton = document.getElementById('recoveryCodeDisableButton');
+      const recoveryCodeCreatedAt = document.getElementById('recoveryCodeCreatedAt');
+      const recoveryCodeActionButtons = document.getElementById('recoveryCodeActionButtons');
+      const recoveryCodePrintButton = document.getElementById('recoveryCodePrintButton');
+      const recoveryCodeDownloadButton = document.getElementById('recoveryCodeDownloadButton');
       const recoveryCodeListSection = document.getElementById('recoveryCodeListSection');
       const recoveryCodeList = document.getElementById('recoveryCodeList');
       const recoveryCodeConfirmation = document.getElementById('recoveryCodeConfirmation');
@@ -4647,11 +4674,23 @@
 
       window.addEventListener('pagehide', clearAuthenticatorSensitiveState);
 
+      let recoveryCodeValues = [];
+
+      function formatRecoveryCodeCreatedAt(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+      }
+
       function recoveryCodeRouteIsCurrent(token) {
         return token === recoveryCodePageRequestGeneration && currentSecurityRoute() === '/security/recovery-code';
       }
 
       function clearRecoveryCodeSensitiveState() {
+        recoveryCodeValues = [];
+        recoveryCodeCreatedAt.textContent = '';
+        recoveryCodeActionButtons.hidden = true;
         recoveryCodeList.replaceChildren();
         recoveryCodeListSection.hidden = true;
         recoveryCodePendingAction = '';
@@ -4661,7 +4700,8 @@
       function setRecoveryCodeBusy(busy) {
         recoveryCodeBusy = busy;
         [recoveryCodeGenerateButton, recoveryCodeRegenerateButton, recoveryCodeDisableButton,
-          recoveryCodeConfirmButton, recoveryCodeCancelConfirmation, recoveryCodeRetry]
+          recoveryCodePrintButton, recoveryCodeDownloadButton, recoveryCodeConfirmButton,
+          recoveryCodeCancelConfirmation, recoveryCodeRetry]
           .forEach(button => { button.disabled = busy; });
         recoveryCodeContent.setAttribute('aria-busy', String(busy));
       }
@@ -4675,7 +4715,11 @@
         const enabled = result.enabled === true;
         recoveryCodeDisabledState.hidden = enabled;
         recoveryCodeEnabledState.hidden = !enabled;
+        const createdDate = formatRecoveryCodeCreatedAt(result.enabledAt);
+        recoveryCodeCreatedAt.textContent = enabled && createdDate ? `Created: ${createdDate}` : '';
         if (Array.isArray(codes)) {
+          recoveryCodeValues = [...codes];
+          recoveryCodeActionButtons.hidden = !enabled || codes.length === 0;
           recoveryCodeList.replaceChildren(...codes.map(code => {
             const item = document.createElement('li');
             item.textContent = code;
@@ -4683,6 +4727,8 @@
           }));
           recoveryCodeListSection.hidden = codes.length === 0;
         } else {
+          recoveryCodeValues = [];
+          recoveryCodeActionButtons.hidden = true;
           recoveryCodeList.replaceChildren();
           recoveryCodeListSection.hidden = true;
         }
@@ -4768,6 +4814,62 @@
         recoveryCodeConfirmation.hidden = true;
       });
       recoveryCodeConfirmButton.addEventListener('click', () => { void confirmRecoveryCodeAction(); });
+      recoveryCodePrintButton.addEventListener('click', () => {
+        if (recoveryCodeBusy || recoveryCodeValues.length === 0) return;
+        printRecoveryCodes();
+      });
+      recoveryCodeDownloadButton.addEventListener('click', () => {
+        if (recoveryCodeBusy || recoveryCodeValues.length === 0) return;
+        downloadRecoveryCodes();
+      });
+
+      function printRecoveryCodes() {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          reportRecoveryCodeError('Allow pop-ups to print your recovery codes.');
+          return;
+        }
+        printWindow.opener = null;
+        const printDocument = printWindow.document;
+        const title = printDocument.createElement('title');
+        title.textContent = 'SpecialGo recovery codes';
+        const style = printDocument.createElement('style');
+        style.textContent = 'body{font-family:Arial,sans-serif;margin:40px;color:#111}h1{font-size:22px}p{color:#444}.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-left:24px}.codes li{padding:10px;border:1px solid #ccc;border-radius:6px;font:600 14px ui-monospace,monospace;letter-spacing:.04em}';
+        const heading = printDocument.createElement('h1');
+        heading.textContent = 'SpecialGo recovery codes';
+        const createdAt = printDocument.createElement('p');
+        createdAt.textContent = recoveryCodeCreatedAt.textContent;
+        const list = printDocument.createElement('ol');
+        list.className = 'codes';
+        recoveryCodeValues.forEach(code => {
+          const item = printDocument.createElement('li');
+          item.textContent = code;
+          list.append(item);
+        });
+        printDocument.head.replaceChildren(title, style);
+        printDocument.body.replaceChildren(heading, createdAt, list);
+        printWindow.addEventListener('afterprint', () => printWindow.close(), { once: true });
+        printDocument.close();
+        printWindow.setTimeout(() => {
+          printWindow.focus();
+          printWindow.print();
+        }, 250);
+      }
+
+      function downloadRecoveryCodes() {
+        const dateLabel = recoveryCodeCreatedAt.textContent.replace(/^Created:\s*/, '').replaceAll('.', '-');
+        const contents = `SpecialGo recovery codes\n${recoveryCodeCreatedAt.textContent}\n\n${recoveryCodeValues.join('\n')}\n`;
+        const file = new Blob([contents], { type: 'text/plain;charset=utf-8' });
+        const objectUrl = URL.createObjectURL(file);
+        const downloadLink = document.createElement('a');
+        downloadLink.href = objectUrl;
+        downloadLink.download = `specialgo-recovery-codes-${dateLabel || 'codes'}.txt`;
+        downloadLink.hidden = true;
+        document.body.append(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      }
 
       async function generateRecoveryCodes() {
         if (recoveryCodeBusy) return;
