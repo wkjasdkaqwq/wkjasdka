@@ -762,7 +762,9 @@
     .authenticator-copy-tooltip::after { position: absolute; top: 100%; left: 50%; width: 0; height: 0; border: 6px solid transparent; border-top-color: var(--text); content: ''; transform: translateX(-50%); }
     .authenticator-copy-tooltip[hidden] { display: none; }
     .authenticator-danger-button { background: #b42318; }
-    .authenticator-danger-button:hover { background: #8f1d14; }
+    .authenticator-danger-button:hover { background: #8f1d14; box-shadow: 0 7px 18px rgba(180, 35, 24, .28); }
+    .authenticator-danger-button:active:not(:disabled) { box-shadow: 0 3px 10px rgba(180, 35, 24, .32); }
+    .authenticator-danger-button:focus-visible { outline-color: #ef6b63; }
     .authenticator-danger-button:disabled { background: #9ca3af; }
     .authenticator-retry { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .84rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .authenticator-retry:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
