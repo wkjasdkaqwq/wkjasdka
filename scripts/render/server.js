@@ -185,6 +185,24 @@ function normalizeAuthenticatorCode(value) {
     return /^\d{6}$/.test(code) ? code : "";
 }
 
+const RECOVERY_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const RECOVERY_CODE_COUNT = 10;
+
+function normalizeRecoveryCode(value) {
+    if (typeof value !== "string") return "";
+    const compact = value.trim().toUpperCase().replaceAll("-", "");
+    return /^[A-Z0-9]{12}$/.test(compact) ? compact : "";
+}
+
+function generateRecoveryCode() {
+    const compact = Array.from({ length: 12 }, () => RECOVERY_CODE_ALPHABET[crypto.randomInt(RECOVERY_CODE_ALPHABET.length)]).join("");
+    return compact.match(/.{4}/g).join("-");
+}
+
+function hashRecoveryCode(username, code) {
+    return hmacRegistrationValue(`account-recovery-code:${username.toLowerCase()}:${code}`);
+}
+
 function safeHexEqual(left, right) {
     if (typeof left !== "string" || typeof right !== "string"
         || !/^[a-f0-9]{64}$/i.test(left) || !/^[a-f0-9]{64}$/i.test(right)) {
@@ -601,6 +619,29 @@ async function initializeDatabase() {
     `);
     await pool.query(`ALTER TABLE account_totp ADD COLUMN IF NOT EXISTS management_failed_attempts INTEGER NOT NULL DEFAULT 0`);
     await pool.query(`ALTER TABLE account_totp ADD COLUMN IF NOT EXISTS management_failure_window_started_at TIMESTAMPTZ`);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_recovery_code_sets (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            enabled_at TIMESTAMPTZ,
+            disabled_at TIMESTAMPTZ,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_recovery_codes (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            used_at TIMESTAMPTZ,
+            UNIQUE (username, code_hash)
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS account_recovery_codes_status_idx
+        ON account_recovery_codes (username, used_at)
+    `);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS login_totp_challenges (
@@ -2811,6 +2852,130 @@ app.get("/api/account/authenticator/status", requireSession, async (req, res) =>
     }
 });
 
+async function getRecoveryCodeStatus(queryable, username) {
+    const result = await queryable.query(
+        `SELECT recovery_set.enabled_at, recovery_set.disabled_at,
+                COUNT(code.id)::int AS total_count,
+                COUNT(code.id) FILTER (WHERE code.used_at IS NOT NULL)::int AS used_count,
+                COUNT(code.id) FILTER (WHERE code.used_at IS NULL)::int AS available_count
+         FROM account_recovery_code_sets recovery_set
+         LEFT JOIN account_recovery_codes code ON code.username = recovery_set.username
+         WHERE recovery_set.username = $1
+         GROUP BY recovery_set.enabled_at, recovery_set.disabled_at`,
+        [username]
+    );
+    const row = result.rows[0];
+    const enabled = Boolean(row?.enabled_at && !row.disabled_at);
+    return {
+        enabled,
+        enabledAt: enabled ? row.enabled_at : null,
+        totalCount: Number(row?.total_count || 0),
+        usedCount: Number(row?.used_count || 0),
+        availableCount: Number(row?.available_count || 0)
+    };
+}
+
+app.get("/api/account/recovery-codes/status", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const status = await getRecoveryCodeStatus(pool, req.loginSession.username);
+        return res.status(200).json({ success: true, ...status });
+    } catch (error) {
+        console.error("Recovery code overview request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load recovery code status right now." });
+    }
+});
+
+app.get("/api/account/recovery-codes", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const status = await getRecoveryCodeStatus(pool, req.loginSession.username);
+        return res.status(200).json({ success: true, ...status });
+    } catch (error) {
+        console.error("Recovery code status request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load recovery codes right now." });
+    }
+});
+
+app.post("/api/account/recovery-codes/generate", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    const codes = new Set();
+    while (codes.size < RECOVERY_CODE_COUNT) codes.add(generateRecoveryCode());
+    let client;
+    try {
+        getRegistrationHmacSecret();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        await client.query("DELETE FROM account_recovery_codes WHERE username = $1", [username]);
+        const enabled = await client.query(
+            `INSERT INTO account_recovery_code_sets (username, enabled_at, disabled_at, updated_at)
+             VALUES ($1, clock_timestamp(), NULL, clock_timestamp())
+             ON CONFLICT (username) DO UPDATE SET
+                enabled_at = clock_timestamp(), disabled_at = NULL, updated_at = clock_timestamp()
+             RETURNING enabled_at`,
+            [username]
+        );
+        for (const code of codes) {
+            await client.query(
+                `INSERT INTO account_recovery_codes (username, code_hash)
+                 VALUES ($1, $2)`,
+                [username, hashRecoveryCode(username, normalizeRecoveryCode(code))]
+            );
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({
+            success: true,
+            enabled: true,
+            enabledAt: enabled.rows[0].enabled_at,
+            totalCount: RECOVERY_CODE_COUNT,
+            usedCount: 0,
+            availableCount: RECOVERY_CODE_COUNT,
+            codes: [...codes]
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Recovery code generation failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to generate recovery codes right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.post("/api/account/recovery-codes/disable", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        await client.query(
+            `UPDATE account_recovery_code_sets
+             SET disabled_at = clock_timestamp(), updated_at = clock_timestamp()
+             WHERE username = $1 AND enabled_at IS NOT NULL AND disabled_at IS NULL`,
+            [username]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, enabled: false });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Recovery code disable failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to disable recovery codes right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.post("/api/account/authenticator/setup", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const username = req.loginSession.username;
@@ -3838,7 +4003,13 @@ app.post("/api/login", async (req, res) => {
                 `SELECT 1 FROM account_totp WHERE username = $1 AND enabled_at IS NOT NULL FOR UPDATE`,
                 [accountUsername]
             );
-            if (authenticator.rowCount === 1) {
+            const recoveryCodes = await client.query(
+                `SELECT 1 FROM account_recovery_code_sets
+                 WHERE username = $1 AND enabled_at IS NOT NULL AND disabled_at IS NULL
+                 FOR UPDATE`,
+                [accountUsername]
+            );
+            if (authenticator.rowCount === 1 || recoveryCodes.rowCount === 1) {
                 await client.query(
                     `DELETE FROM login_totp_challenges
                      WHERE (last_attempt_at IS NULL AND expires_at <= clock_timestamp())
@@ -3871,6 +4042,8 @@ app.post("/api/login", async (req, res) => {
                 return res.status(200).json({
                     success: true,
                     authenticatorRequired: true,
+                    authenticatorAvailable: authenticator.rowCount === 1,
+                    recoveryCodeAvailable: recoveryCodes.rowCount === 1,
                     challengeToken,
                     expiresInSeconds: LOGIN_TOTP_CHALLENGE_TTL_MS / 1000
                 });
@@ -3909,9 +4082,10 @@ app.post("/api/login/verify-authenticator", async (req, res) => {
     const challengeToken = typeof req.body?.challengeToken === "string" && /^[a-f0-9]{64}$/i.test(req.body.challengeToken)
         ? req.body.challengeToken
         : "";
-    const code = normalizeAuthenticatorCode(req.body?.code);
-    if (!challengeToken || !code) {
-        return res.status(400).json({ success: false, message: "Enter a valid authenticator challenge and 6-digit code." });
+    const authenticatorCode = normalizeAuthenticatorCode(req.body?.code);
+    const recoveryCode = normalizeRecoveryCode(req.body?.code);
+    if (!challengeToken || (!authenticatorCode && !recoveryCode)) {
+        return res.status(400).json({ success: false, message: "Enter a valid verification challenge and code." });
     }
 
     const challengeHash = hashSessionToken(challengeToken);
@@ -3936,14 +4110,19 @@ app.post("/api/login/verify-authenticator", async (req, res) => {
         const username = owner.rows[0].username;
         await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
         const result = await client.query(
-            `SELECT challenge.attempts, authenticator.secret_ciphertext, authenticator.secret_iv,
-                    authenticator.secret_tag, authenticator.last_used_step
+            `SELECT challenge.attempts,
+                    authenticator.secret_ciphertext, authenticator.secret_iv, authenticator.secret_tag,
+                    authenticator.enabled_at AS authenticator_enabled_at, authenticator.last_used_step,
+                    recovery_set.enabled_at AS recovery_enabled_at, recovery_set.disabled_at AS recovery_disabled_at
              FROM login_totp_challenges challenge
-             JOIN account_totp authenticator ON authenticator.username = challenge.username
+             LEFT JOIN account_totp authenticator ON authenticator.username = challenge.username
+             LEFT JOIN account_recovery_code_sets recovery_set ON recovery_set.username = challenge.username
              WHERE challenge.token_hash = $1 AND challenge.username = $2
                AND challenge.expires_at > clock_timestamp()
-               AND challenge.attempts < $3 AND authenticator.enabled_at IS NOT NULL
-             LIMIT 1 FOR UPDATE OF challenge, authenticator`,
+               AND challenge.attempts < $3
+               AND (authenticator.enabled_at IS NOT NULL
+                    OR (recovery_set.enabled_at IS NOT NULL AND recovery_set.disabled_at IS NULL))
+             LIMIT 1 FOR UPDATE OF challenge`,
             [challengeHash, username, AUTHENTICATOR_ATTEMPT_LIMIT]
         );
         if (result.rowCount !== 1) {
@@ -3971,21 +4150,44 @@ app.post("/api/login/verify-authenticator", async (req, res) => {
             });
         }
 
-        const secret = decryptAuthenticatorSecret(result.rows[0]);
-        const matchedStep = findMatchingTotpStep(secret, code, Date.now(), 1);
-        const lastUsedStep = result.rows[0].last_used_step === null ? null : Number(result.rows[0].last_used_step);
-        if (matchedStep === null || (lastUsedStep !== null && matchedStep <= lastUsedStep)) {
+        let matchedStep = null;
+        let verified = false;
+        if (authenticatorCode && result.rows[0].authenticator_enabled_at) {
+            const secret = decryptAuthenticatorSecret(result.rows[0]);
+            matchedStep = findMatchingTotpStep(secret, authenticatorCode, Date.now(), 1);
+            const lastUsedStep = result.rows[0].last_used_step === null ? null : Number(result.rows[0].last_used_step);
+            verified = matchedStep !== null && (lastUsedStep === null || matchedStep > lastUsedStep);
+        } else if (recoveryCode && result.rows[0].recovery_enabled_at && !result.rows[0].recovery_disabled_at) {
+            const codeHash = hashRecoveryCode(username, recoveryCode);
+            const matchingCode = await client.query(
+                `SELECT id FROM account_recovery_codes
+                 WHERE username = $1 AND code_hash = $2 AND used_at IS NULL
+                 LIMIT 1 FOR UPDATE`,
+                [username, codeHash]
+            );
+            if (matchingCode.rowCount === 1) {
+                const consumed = await client.query(
+                    `UPDATE account_recovery_codes SET used_at = clock_timestamp()
+                     WHERE id = $1 AND used_at IS NULL RETURNING id`,
+                    [matchingCode.rows[0].id]
+                );
+                verified = consumed.rowCount === 1;
+            }
+        }
+        if (!verified) {
             await client.query(
                 "UPDATE login_totp_challenges SET attempts = attempts + 1, last_attempt_at = clock_timestamp() WHERE token_hash = $1",
                 [challengeHash]
             );
             await client.query("COMMIT");
-            return res.status(401).json({ success: false, message: "The authenticator code is incorrect or expired." });
+            return res.status(401).json({ success: false, message: "The verification code is incorrect, expired, or has already been used." });
         }
 
         const sessionToken = crypto.randomBytes(32).toString("hex");
         const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
-        await client.query("UPDATE account_totp SET last_used_step = $2 WHERE username = $1", [username, matchedStep]);
+        if (matchedStep !== null) {
+            await client.query("UPDATE account_totp SET last_used_step = $2 WHERE username = $1", [username, matchedStep]);
+        }
         await client.query("DELETE FROM login_totp_challenges WHERE token_hash = $1", [challengeHash]);
         await client.query(
             `INSERT INTO login_sessions (token_hash, username, expires_at, user_agent)

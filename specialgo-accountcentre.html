@@ -753,6 +753,11 @@
     .authenticator-danger-button:disabled { background: #9ca3af; }
     .authenticator-retry { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .84rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .authenticator-retry:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .recovery-code-list-section { display: grid; gap: 10px; }
+    .recovery-code-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .recovery-code-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; font-weight: 650; letter-spacing: .04em; text-align: center; }
+    .recovery-code-confirmation { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .recovery-code-confirmation > p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
     @media (max-width: 560px) { .authenticator-state-card { padding: 16px; } .authenticator-setup-grid { grid-template-columns: minmax(0, 1fr); } .authenticator-qr-frame { width: min(100%, 220px); justify-self: center; } .authenticator-actions { align-items: stretch; } .authenticator-actions > button { flex: 1 1 auto; } }
     .email-main-description { color: var(--text); font-size: 1rem; font-weight: 700; }
     .email-security-note { margin-top: 16px; }
@@ -1069,7 +1074,7 @@
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/email"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Email address</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/phone-number"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Phone number</span><span class="two-step-method-unavailable" id="phoneNumberOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/login-request"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Devices used to verify sign-in</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
-            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/recovery-code"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Recovery code</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
+            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/recovery-code"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Recovery code</span><span class="two-step-method-unavailable" id="twoStepRecoveryCodeOptionStatus" role="status" aria-live="polite"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span><span id="twoStepRecoveryCodeStatusText">Deactivated</span></span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
           </ul>
         </section>
         <div class="two-step-actions">
@@ -1233,8 +1238,38 @@
       <div class="security-placeholder-content" id="loginRequestContent" hidden>
         <p class="security-placeholder-description">Review login requests and the trusted devices that can approve them.</p>
       </div>
-      <div class="security-placeholder-content" id="recoveryCodeContent" hidden>
+      <div class="security-placeholder-content authenticator-content" id="recoveryCodeContent" hidden>
         <p class="security-placeholder-description">Recovery codes provide a backup way to access your account if you cannot use your usual verification method.</p>
+        <p class="authenticator-status" id="recoveryCodeStatus" role="status" aria-live="polite">Loading recovery codes…</p>
+        <p class="authenticator-error" id="recoveryCodeError" role="alert" aria-live="assertive" hidden></p>
+        <button class="authenticator-retry" id="recoveryCodeRetry" type="button" hidden>Try again</button>
+        <section class="authenticator-disabled-state" id="recoveryCodeDisabledState" aria-labelledby="recoveryCodeDisabledTitle" hidden>
+          <h2 id="recoveryCodeDisabledTitle">Recovery codes are deactivated</h2>
+          <p>Generate 10 one-time codes. Each code can be used once to complete sign-in verification.</p>
+          <button class="save-button" id="recoveryCodeGenerateButton" type="button">Generate recovery codes</button>
+        </section>
+        <section class="authenticator-state-card" id="recoveryCodeEnabledState" aria-labelledby="recoveryCodeEnabledTitle" hidden>
+          <div class="authenticator-enabled-heading">
+            <span class="authenticator-enabled-indicator" aria-hidden="true">✓</span>
+            <div><h2 id="recoveryCodeEnabledTitle">Recovery codes enabled</h2><p class="authenticator-enabled-date" id="recoveryCodeEnabledSummary"></p></div>
+          </div>
+          <p>Save your codes somewhere safe. They are shown only when generated and cannot be viewed again.</p>
+          <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
+            <ol class="recovery-code-list" id="recoveryCodeList" aria-label="New recovery codes"></ol>
+            <button class="secondary-button" id="recoveryCodeCopyButton" type="button">Copy codes</button>
+          </div>
+          <div class="authenticator-actions">
+            <button class="secondary-button" id="recoveryCodeRegenerateButton" type="button">Generate new codes</button>
+            <button class="signout-button authenticator-danger-button" id="recoveryCodeDisableButton" type="button">Disable recovery codes</button>
+          </div>
+          <div class="recovery-code-confirmation" id="recoveryCodeConfirmation" hidden>
+            <p id="recoveryCodeConfirmationText"></p>
+            <div class="authenticator-actions">
+              <button class="secondary-button" id="recoveryCodeCancelConfirmation" type="button">Cancel</button>
+              <button class="signout-button authenticator-danger-button" id="recoveryCodeConfirmButton" type="button">Confirm</button>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -1359,7 +1394,7 @@
           <li><a class="account-sign-in-option-button" href="/security/email"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Email address</span><span class="account-sign-in-option-count" id="emailVerifiedCount" aria-live="polite" hidden>0 verified email addresses</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/authenticator"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Authenticator</span><span class="account-sign-in-option-count" id="accountAuthenticatorStatusText" role="status" aria-live="polite">Deactivated</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/login-request"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span>Push login request</span></a></li>
-          <li><a class="account-sign-in-option-button" href="/security/recovery-code"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span>Recovery code</span></a></li>
+          <li><a class="account-sign-in-option-button" href="/security/recovery-code"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Recovery code</span><span class="account-sign-in-option-count" id="recoveryCodeOptionStatus" role="status" aria-live="polite">Deactivated</span></span></a></li>
         </ul>
       </section>
       <div class="account-actions" id="accountActions" hidden>
@@ -1941,6 +1976,26 @@
       const authenticatorCancelSetup = document.getElementById('authenticatorCancelSetup');
       const loginRequestContent = document.getElementById('loginRequestContent');
       const recoveryCodeContent = document.getElementById('recoveryCodeContent');
+      const recoveryCodeStatus = document.getElementById('recoveryCodeStatus');
+      const recoveryCodeError = document.getElementById('recoveryCodeError');
+      const recoveryCodeRetry = document.getElementById('recoveryCodeRetry');
+      const recoveryCodeDisabledState = document.getElementById('recoveryCodeDisabledState');
+      const recoveryCodeEnabledState = document.getElementById('recoveryCodeEnabledState');
+      const recoveryCodeEnabledSummary = document.getElementById('recoveryCodeEnabledSummary');
+      const recoveryCodeGenerateButton = document.getElementById('recoveryCodeGenerateButton');
+      const recoveryCodeRegenerateButton = document.getElementById('recoveryCodeRegenerateButton');
+      const recoveryCodeDisableButton = document.getElementById('recoveryCodeDisableButton');
+      const recoveryCodeListSection = document.getElementById('recoveryCodeListSection');
+      const recoveryCodeList = document.getElementById('recoveryCodeList');
+      const recoveryCodeCopyButton = document.getElementById('recoveryCodeCopyButton');
+      const recoveryCodeConfirmation = document.getElementById('recoveryCodeConfirmation');
+      const recoveryCodeConfirmationText = document.getElementById('recoveryCodeConfirmationText');
+      const recoveryCodeCancelConfirmation = document.getElementById('recoveryCodeCancelConfirmation');
+      const recoveryCodeConfirmButton = document.getElementById('recoveryCodeConfirmButton');
+      let recoveryCodePageRequestGeneration = 0;
+      let recoveryCodeStatusRequestGeneration = 0;
+      let recoveryCodeBusy = false;
+      let recoveryCodePendingAction = '';
       let authenticatorSetupSecret = '';
       let authenticatorCopyResetTimer = 0;
       let authenticatorRequestGeneration = 0;
@@ -3127,6 +3182,9 @@
       const twoStepAuthenticatorOptionStatus = document.getElementById('twoStepAuthenticatorOptionStatus');
       const twoStepAuthenticatorStatusText = document.getElementById('twoStepAuthenticatorStatusText');
       const accountAuthenticatorStatusText = document.getElementById('accountAuthenticatorStatusText');
+      const twoStepRecoveryCodeOptionStatus = document.getElementById('twoStepRecoveryCodeOptionStatus');
+      const twoStepRecoveryCodeStatusText = document.getElementById('twoStepRecoveryCodeStatusText');
+      const recoveryCodeOptionStatus = document.getElementById('recoveryCodeOptionStatus');
       let twoStepAuthenticatorRequestGeneration = 0;
       let accountAuthenticatorStatusRequestGeneration = 0;
       const securityPanel = document.getElementById('panel-security');
@@ -4595,6 +4653,208 @@
 
       window.addEventListener('pagehide', clearAuthenticatorSensitiveState);
 
+      let recoveryCodeValues = [];
+
+      function recoveryCodeRouteIsCurrent(token) {
+        return token === recoveryCodePageRequestGeneration && currentSecurityRoute() === '/security/recovery-code';
+      }
+
+      function clearRecoveryCodeSensitiveState() {
+        recoveryCodeValues = [];
+        recoveryCodeList.replaceChildren();
+        recoveryCodeListSection.hidden = true;
+        recoveryCodePendingAction = '';
+        recoveryCodeConfirmation.hidden = true;
+      }
+
+      function setRecoveryCodeBusy(busy) {
+        recoveryCodeBusy = busy;
+        [recoveryCodeGenerateButton, recoveryCodeRegenerateButton, recoveryCodeDisableButton,
+          recoveryCodeCopyButton, recoveryCodeConfirmButton, recoveryCodeCancelConfirmation, recoveryCodeRetry]
+          .forEach(button => { button.disabled = busy; });
+        recoveryCodeContent.setAttribute('aria-busy', String(busy));
+      }
+
+      function reportRecoveryCodeError(message) {
+        recoveryCodeError.textContent = message;
+        recoveryCodeError.hidden = !message;
+      }
+
+      function renderRecoveryCodeState(result, codes = null) {
+        const enabled = result.enabled === true;
+        recoveryCodeDisabledState.hidden = enabled;
+        recoveryCodeEnabledState.hidden = !enabled;
+        recoveryCodeEnabledSummary.textContent = `${result.availableCount} available · ${result.usedCount} used · ${result.totalCount} total`;
+        if (Array.isArray(codes)) {
+          recoveryCodeValues = [...codes];
+          recoveryCodeList.replaceChildren(...codes.map(code => {
+            const item = document.createElement('li');
+            item.textContent = code;
+            return item;
+          }));
+          recoveryCodeListSection.hidden = false;
+        } else {
+          recoveryCodeList.replaceChildren();
+          recoveryCodeListSection.hidden = true;
+          recoveryCodeValues = [];
+        }
+      }
+
+      async function requestRecoveryCodePage(path, method, body, token) {
+        const options = { method, credentials: 'include', cache: 'no-store' };
+        if (body !== null) {
+          options.headers = { 'Content-Type': 'application/json' };
+          options.body = JSON.stringify(body);
+        }
+        const response = await fetch(`${API_BASE}${path}`, options);
+        const result = await response.json().catch(() => ({}));
+        if (!recoveryCodeRouteIsCurrent(token)) return null;
+        if (response.status === 401) {
+          clearSession();
+          clearRecoveryCodeSensitiveState();
+          window.location.replace(getLoginUrl());
+          return null;
+        }
+        if (response.status === 403 && result.verificationRequired === true) {
+          clearRecoveryCodeSensitiveState();
+          window.location.replace(getSecurityVerifyUrl('/security/recovery-code'));
+          return null;
+        }
+        if (!response.ok || result.success !== true) {
+          const error = new Error(typeof result.message === 'string' ? result.message : 'Recovery code request failed.');
+          error.status = response.status;
+          throw error;
+        }
+        return result;
+      }
+
+      async function loadRecoveryCodePage() {
+        const token = ++recoveryCodePageRequestGeneration;
+        clearRecoveryCodeSensitiveState();
+        reportRecoveryCodeError('');
+        recoveryCodeRetry.hidden = true;
+        recoveryCodeStatus.textContent = 'Loading recovery codes…';
+        recoveryCodeDisabledState.hidden = true;
+        recoveryCodeEnabledState.hidden = true;
+        setRecoveryCodeBusy(true);
+        try {
+          const result = await requestRecoveryCodePage('/api/account/recovery-codes', 'GET', null, token);
+          if (!result || !recoveryCodeRouteIsCurrent(token)) return;
+          if (typeof result.enabled !== 'boolean' || !Number.isInteger(result.totalCount)
+              || !Number.isInteger(result.usedCount) || !Number.isInteger(result.availableCount)) {
+            throw new Error('Invalid recovery code status.');
+          }
+          renderRecoveryCodeState(result);
+          recoveryCodeStatus.textContent = result.enabled ? 'Recovery codes are active.' : 'Recovery codes are deactivated.';
+          void loadRecoveryCodeOptionStatus();
+        } catch (error) {
+          if (!recoveryCodeRouteIsCurrent(token)) return;
+          recoveryCodeStatus.textContent = '';
+          reportRecoveryCodeError(error.message || 'Unable to load recovery codes. Please try again.');
+          recoveryCodeRetry.hidden = false;
+        } finally {
+          if (recoveryCodeRouteIsCurrent(token)) setRecoveryCodeBusy(false);
+        }
+      }
+
+      function askRecoveryCodeConfirmation(action) {
+        if (recoveryCodeBusy) return;
+        recoveryCodePendingAction = action;
+        recoveryCodeConfirmationText.textContent = action === 'disable'
+          ? 'Disabling recovery codes immediately invalidates all unused codes. Continue?'
+          : 'Generating a new set will invalidate every existing recovery code. Continue?';
+        recoveryCodeConfirmButton.textContent = action === 'disable' ? 'Disable' : 'Generate new codes';
+        recoveryCodeConfirmation.hidden = false;
+        recoveryCodeConfirmButton.focus({ preventScroll: true });
+      }
+
+      recoveryCodeGenerateButton.addEventListener('click', () => {
+        if (recoveryCodeBusy) return;
+        void generateRecoveryCodes();
+      });
+      recoveryCodeRetry.addEventListener('click', () => { void loadRecoveryCodePage(); });
+      recoveryCodeRegenerateButton.addEventListener('click', () => askRecoveryCodeConfirmation('generate'));
+      recoveryCodeDisableButton.addEventListener('click', () => askRecoveryCodeConfirmation('disable'));
+      recoveryCodeCancelConfirmation.addEventListener('click', () => {
+        if (recoveryCodeBusy) return;
+        recoveryCodePendingAction = '';
+        recoveryCodeConfirmation.hidden = true;
+      });
+      recoveryCodeConfirmButton.addEventListener('click', () => { void confirmRecoveryCodeAction(); });
+      recoveryCodeCopyButton.addEventListener('click', async () => {
+        if (recoveryCodeBusy || recoveryCodeValues.length !== 10) return;
+        setRecoveryCodeBusy(true);
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Clipboard unavailable.');
+          await navigator.clipboard.writeText(recoveryCodeValues.join('\n'));
+          recoveryCodeStatus.textContent = 'Recovery codes copied.';
+        } catch (_) {
+          reportRecoveryCodeError('Unable to copy the codes. Select and copy them manually.');
+        } finally {
+          setRecoveryCodeBusy(false);
+        }
+      });
+
+      async function generateRecoveryCodes() {
+        if (recoveryCodeBusy) return;
+        const token = ++recoveryCodePageRequestGeneration;
+        reportRecoveryCodeError('');
+        recoveryCodeStatus.textContent = 'Generating recovery codes…';
+        clearRecoveryCodeSensitiveState();
+        setRecoveryCodeBusy(true);
+        try {
+          const result = await requestRecoveryCodePage('/api/account/recovery-codes/generate', 'POST', {}, token);
+          if (!result || !recoveryCodeRouteIsCurrent(token)) return;
+          if (result.enabled !== true || !Array.isArray(result.codes) || result.codes.length !== 10
+              || result.codes.some(code => typeof code !== 'string' || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code))) {
+            throw new Error('The recovery code response was invalid.');
+          }
+          renderRecoveryCodeState(result, result.codes);
+          recoveryCodeConfirmation.hidden = true;
+          recoveryCodeStatus.textContent = 'Save these codes now. They will not be shown again.';
+          void loadRecoveryCodeOptionStatus();
+        } catch (error) {
+          if (recoveryCodeRouteIsCurrent(token)) {
+            recoveryCodeStatus.textContent = '';
+            reportRecoveryCodeError(error.message || 'Unable to generate recovery codes. Please try again.');
+          }
+        } finally {
+          if (recoveryCodeRouteIsCurrent(token)) setRecoveryCodeBusy(false);
+        }
+      }
+
+      async function confirmRecoveryCodeAction() {
+        if (recoveryCodeBusy || !recoveryCodePendingAction) return;
+        if (recoveryCodePendingAction === 'generate') {
+          await generateRecoveryCodes();
+          return;
+        }
+        const token = ++recoveryCodePageRequestGeneration;
+        reportRecoveryCodeError('');
+        recoveryCodeStatus.textContent = 'Disabling recovery codes…';
+        setRecoveryCodeBusy(true);
+        try {
+          const result = await requestRecoveryCodePage('/api/account/recovery-codes/disable', 'POST', {}, token);
+          if (!result || !recoveryCodeRouteIsCurrent(token)) return;
+          clearRecoveryCodeSensitiveState();
+          renderRecoveryCodeState({ enabled: false, totalCount: 0, usedCount: 0, availableCount: 0 });
+          recoveryCodeStatus.textContent = 'Recovery codes disabled.';
+          void loadRecoveryCodeOptionStatus();
+        } catch (error) {
+          if (recoveryCodeRouteIsCurrent(token)) {
+            recoveryCodeStatus.textContent = '';
+            reportRecoveryCodeError(error.message || 'Unable to disable recovery codes. Please try again.');
+          }
+        } finally {
+          if (recoveryCodeRouteIsCurrent(token)) setRecoveryCodeBusy(false);
+        }
+      }
+
+      window.addEventListener('pagehide', clearRecoveryCodeSensitiveState);
+      window.addEventListener('pageshow', event => {
+        if (event.persisted && currentSecurityRoute() === '/security/recovery-code') void loadRecoveryCodePage();
+      });
+
       function restoreSecurityScroll(state = window.history.state) {
         let savedState = state;
         if (!savedState || ![
@@ -4654,6 +4914,43 @@
         }
       }
 
+      function formatRecoveryCodeOptionStatus(result) {
+        if (!result.enabled) return 'Deactivated';
+        if (result.totalCount === 10 && result.usedCount === 0 && result.availableCount === 10) {
+          return '10 recovery codes, all available';
+        }
+        const usedLabel = result.usedCount === 1 ? 'recovery code used' : 'recovery codes used';
+        return `${result.usedCount} ${usedLabel}, ${result.availableCount} available`;
+      }
+
+      async function loadRecoveryCodeOptionStatus() {
+        const token = ++recoveryCodeStatusRequestGeneration;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/recovery-codes/status`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (token !== recoveryCodeStatusRequestGeneration) return null;
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return null;
+          }
+          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean'
+              || !Number.isInteger(result.totalCount) || !Number.isInteger(result.usedCount)
+              || !Number.isInteger(result.availableCount)) throw new Error('Status unavailable');
+          const summary = formatRecoveryCodeOptionStatus(result);
+          recoveryCodeOptionStatus.textContent = summary;
+          twoStepRecoveryCodeStatusText.textContent = summary;
+          twoStepRecoveryCodeOptionStatus.classList.toggle('is-enabled', result.enabled);
+          return result;
+        } catch (_) {
+          if (token !== recoveryCodeStatusRequestGeneration) return null;
+          recoveryCodeOptionStatus.textContent = 'Status unavailable';
+          twoStepRecoveryCodeStatusText.textContent = 'Status unavailable';
+          twoStepRecoveryCodeOptionStatus.classList.remove('is-enabled');
+          return null;
+        }
+      }
+
       async function loadTwoStepAuthenticatorStatus() {
         const token = ++twoStepAuthenticatorRequestGeneration;
         twoStepVerificationButton.disabled = true;
@@ -4675,14 +4972,19 @@
           }
           if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Status unavailable');
           if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
+          const recoveryStatus = await loadRecoveryCodeOptionStatus();
+          if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
+          const protectedByVerification = result.enabled || recoveryStatus?.enabled === true;
           twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
           twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
-          twoStepDescriptionTitle.textContent = result.enabled
+          twoStepDescriptionTitle.textContent = protectedByVerification
             ? 'Your account is protected by two-step verification'
             : 'Set up two-step verification';
           twoStepDescriptionBody.textContent = result.enabled
-            ? 'You will need a current code from your authenticator app when signing in.'
-            : 'Use an authenticator app as an extra layer of security when signing in.';
+            ? 'Use a current code from your authenticator app, or a recovery code, when signing in.'
+            : recoveryStatus?.enabled === true
+              ? 'Use one of your recovery codes to complete sign-in verification.'
+              : 'Use an authenticator app as an extra layer of security when signing in.';
           twoStepVerificationButton.textContent = result.enabled ? 'Manage authenticator' : 'Set up authenticator';
         } catch (_) {
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
@@ -4700,6 +5002,7 @@
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
         if (route !== '/security/authenticator' && authenticatorPageActive) clearAuthenticatorSensitiveState();
+        if (route !== '/security/recovery-code') clearRecoveryCodeSensitiveState();
         if (route !== '/security/email') {
           if (emailAddModal.classList.contains('open')) closeEmailModal(false, true);
           if (emailPendingEnableDeleteDialog.open) emailPendingEnableDeleteDialog.close();
@@ -4717,6 +5020,7 @@
             void loadPasswordStatus();
             void loadPhoneNumberStatus();
             void loadAccountAuthenticatorOptionStatus();
+            void loadRecoveryCodeOptionStatus();
             if (!isInitialRouteRender) void loadSignedInDevices();
           }
           return;
@@ -4774,6 +5078,7 @@
           securitySubpagePanel.hidden = false;
           if (route === '/security/phone-number') void loadPhoneNumberStatus();
           if (route === '/security/2fa') void loadTwoStepAuthenticatorStatus();
+          if (route === '/security/recovery-code') void loadRecoveryCodePage();
           if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
           return;
         }
@@ -4793,6 +5098,7 @@
           void loadPasskeyValidCount();
           void loadPasswordStatus();
           void loadPhoneNumberStatus();
+          void loadRecoveryCodeOptionStatus();
           void loadSignedInDevices();
         }
       }

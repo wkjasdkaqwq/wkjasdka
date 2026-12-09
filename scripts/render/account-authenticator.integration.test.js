@@ -342,6 +342,98 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM login_sessions WHERE token_hash = $1 AND username = $2",
         [hash(ordinaryToken), username])).rows[0].n, 1);
 
+    const recoveryUsername = "recovery-code-test-user";
+    const recoverySalt = `recovery-code-test-salt-${crypto.randomBytes(8).toString("hex")}`;
+    const recoveryPasswordHash = crypto.scryptSync(password, recoverySalt, 64).toString("hex");
+    const recoverySession = crypto.randomBytes(32).toString("hex");
+    await db.query(
+        "INSERT INTO login_users (username, password_salt, password_hash) VALUES ($1, $2, $3)",
+        [recoveryUsername, recoverySalt, recoveryPasswordHash]
+    );
+    await db.query(
+        "INSERT INTO login_sessions (token_hash, username, expires_at) VALUES ($1, $2, NOW() + INTERVAL '1 day')",
+        [hash(recoverySession), recoveryUsername]
+    );
+    const recoveryOverviewInitial = await api("GET", "/api/account/recovery-codes/status", recoverySession);
+    assert.equal(recoveryOverviewInitial.status, 200, JSON.stringify(recoveryOverviewInitial.body));
+    assert.deepEqual(recoveryOverviewInitial.body, {
+        success: true, enabled: false, enabledAt: null, totalCount: 0, usedCount: 0, availableCount: 0
+    });
+    const recoveryPageWithoutRecentVerification = await api("GET", "/api/account/recovery-codes", recoverySession);
+    assert.equal(recoveryPageWithoutRecentVerification.status, 403);
+    const recoveryGenerateWithoutRecentVerification = await api("POST", "/api/account/recovery-codes/generate", recoverySession, {});
+    assert.equal(recoveryGenerateWithoutRecentVerification.status, 403);
+    await recent(recoverySession);
+    const recoveryInitial = await api("GET", "/api/account/recovery-codes", recoverySession);
+    assert.equal(recoveryInitial.status, 200, JSON.stringify(recoveryInitial.body));
+    assert.equal(recoveryInitial.body.enabled, false);
+    await recent(recoverySession);
+    const generatedRecovery = await api("POST", "/api/account/recovery-codes/generate", recoverySession, {});
+    assert.equal(generatedRecovery.status, 200, JSON.stringify(generatedRecovery.body));
+    assert.equal(generatedRecovery.body.enabled, true);
+    assert.equal(generatedRecovery.body.totalCount, 10);
+    assert.equal(generatedRecovery.body.usedCount, 0);
+    assert.equal(generatedRecovery.body.availableCount, 10);
+    assert.equal(generatedRecovery.body.codes.length, 10);
+    assert.equal(new Set(generatedRecovery.body.codes).size, 10);
+    assert.ok(generatedRecovery.body.codes.every(code => /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code)));
+    const storedRecoveryCodes = await db.query(
+        "SELECT code_hash, used_at FROM account_recovery_codes WHERE username = $1 ORDER BY created_at",
+        [recoveryUsername]
+    );
+    assert.equal(storedRecoveryCodes.rowCount, 10);
+    assert.ok(storedRecoveryCodes.rows.every(row => /^[a-f0-9]{64}$/.test(row.code_hash) && row.used_at === null));
+    assert.ok(storedRecoveryCodes.rows.every(row => !generatedRecovery.body.codes.includes(row.code_hash)));
+
+    const recoveryLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
+    assert.equal(recoveryLogin.status, 200, JSON.stringify(recoveryLogin.body));
+    assert.equal(recoveryLogin.body.authenticatorRequired, true);
+    assert.equal(recoveryLogin.body.authenticatorAvailable, false);
+    assert.equal(recoveryLogin.body.recoveryCodeAvailable, true);
+    assert.equal(recoveryLogin.headers.get("set-cookie"), null);
+    const recoveryVerified = await api("POST", "/api/login/verify-authenticator", null, {
+        challengeToken: recoveryLogin.body.challengeToken,
+        code: generatedRecovery.body.codes[0]
+    });
+    assert.equal(recoveryVerified.status, 200, JSON.stringify(recoveryVerified.body));
+    assert.ok(recoveryVerified.headers.get("set-cookie"));
+    let recoveryStatus = await api("GET", "/api/account/recovery-codes/status", recoverySession);
+    assert.equal(recoveryStatus.body.usedCount, 1);
+    assert.equal(recoveryStatus.body.availableCount, 9);
+
+    const recoveryReplayLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
+    const recoveryReplay = await api("POST", "/api/login/verify-authenticator", null, {
+        challengeToken: recoveryReplayLogin.body.challengeToken,
+        code: generatedRecovery.body.codes[0]
+    });
+    assert.equal(recoveryReplay.status, 401, "a consumed recovery code must not be reusable");
+    assert.equal(recoveryReplay.headers.get("set-cookie"), null);
+    recoveryStatus = await api("GET", "/api/account/recovery-codes/status", recoverySession);
+    assert.equal(recoveryStatus.body.usedCount, 1);
+    assert.equal(recoveryStatus.body.availableCount, 9);
+
+    const secondRecoveryLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
+    const secondRecoveryVerified = await api("POST", "/api/login/verify-authenticator", null, {
+        challengeToken: secondRecoveryLogin.body.challengeToken,
+        code: generatedRecovery.body.codes[1]
+    });
+    assert.equal(secondRecoveryVerified.status, 200, JSON.stringify(secondRecoveryVerified.body));
+    recoveryStatus = await api("GET", "/api/account/recovery-codes/status", recoverySession);
+    assert.equal(recoveryStatus.body.usedCount, 2);
+    assert.equal(recoveryStatus.body.availableCount, 8);
+
+    await recent(recoverySession);
+    const recoveryDisabled = await api("POST", "/api/account/recovery-codes/disable", recoverySession, {});
+    assert.equal(recoveryDisabled.status, 200, JSON.stringify(recoveryDisabled.body));
+    assert.deepEqual(recoveryDisabled.body, { success: true, enabled: false });
+    recoveryStatus = await api("GET", "/api/account/recovery-codes/status", recoverySession);
+    assert.equal(recoveryStatus.body.enabled, false);
+
+    const disabledRecoveryLogin = await api("POST", "/api/login", null, { username: recoveryUsername, password });
+    assert.equal(disabledRecoveryLogin.status, 200);
+    assert.notEqual(disabledRecoveryLogin.body.authenticatorRequired, true, "disabled recovery codes must not require a login challenge");
+    assert.ok(disabledRecoveryLogin.headers.get("set-cookie"));
+
     const disableUsername = "authenticator-disable-limit-user";
     const disableSalt = `authenticator-disable-test-salt-${crypto.randomBytes(8).toString("hex")}`;
     const disablePasswordHash = crypto.scryptSync(password, disableSalt, 64).toString("hex");

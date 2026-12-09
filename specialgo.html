@@ -184,6 +184,11 @@
     .totp-field { margin-top: 2px; }
     .totp-input { letter-spacing: .32em; font-variant-numeric: tabular-nums; text-align: center; }
     .totp-hint { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .totp-input.is-recovery-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; letter-spacing: .08em; }
+    .totp-mode-toggle { justify-self: center; min-height: 34px; padding: 2px 8px; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; }
+    .totp-mode-toggle:hover { color: var(--accent); text-decoration: underline; }
+    .totp-mode-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+    .totp-mode-toggle:disabled { opacity: .6; cursor: wait; }
     .totp-status { min-height: 1.2em; margin: 0; color: var(--muted); font-size: .82rem; }
     .totp-back { justify-self: center; min-height: 40px; padding: 4px 8px; border: 0; background: transparent; color: var(--accent-hover); font-size: .88rem; font-weight: 620; cursor: pointer; }
     .totp-back:hover { color: var(--accent); text-decoration: underline; }
@@ -536,6 +541,7 @@
               <label id="authenticatorHeading" for="authenticatorCode">Authenticator verification code</label>
               <input class="totp-input" id="authenticatorCode" name="authenticatorCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="6-digit Authenticator code" aria-describedby="authenticatorHint authenticatorStatus" placeholder="000000">
               <p class="totp-hint" id="authenticatorHint">Enter the 6-digit code from your authenticator app.</p>
+              <button class="totp-mode-toggle" id="authenticatorModeToggle" type="button" hidden>Use a recovery code</button>
               <p class="totp-status" id="authenticatorStatus" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
             <button class="totp-back" id="authenticatorBack" type="button">Back to username and password</button>
@@ -598,9 +604,12 @@
     const accountField = document.getElementById('accountField');
     const passwordField = document.getElementById('passwordField');
     const authenticatorPanel = document.getElementById('authenticatorPanel');
+    const authenticatorHeading = document.getElementById('authenticatorHeading');
     const authenticatorCode = document.getElementById('authenticatorCode');
+    const authenticatorHint = document.getElementById('authenticatorHint');
     const authenticatorStatus = document.getElementById('authenticatorStatus');
     const authenticatorBack = document.getElementById('authenticatorBack');
+    const authenticatorModeToggle = document.getElementById('authenticatorModeToggle');
     const registerButton = document.getElementById('registerButton');
     const quickLogin = document.getElementById('quickLogin');
     const loginHelp = document.getElementById('loginHelp');
@@ -609,6 +618,9 @@
     const requiredLoginFields = [...loginForm.querySelectorAll('input[required]')];
     let loginValidationAttempted = false;
     let authenticatorRequired = false;
+    let authenticatorAvailable = false;
+    let recoveryCodeAvailable = false;
+    let authenticatorCodeMode = 'authenticator';
     let challengeToken = null;
     let submitLabels = ['Sign in', 'Login'];
     requiredLoginFields.forEach(field => {
@@ -1047,6 +1059,7 @@
     function setSubmitLoading(loading, label) {
       submitButton.disabled = loading;
       authenticatorBack.disabled = loading && authenticatorRequired;
+      authenticatorModeToggle.disabled = loading;
       submitButton.setAttribute('aria-busy', String(loading));
       if (loading) setSubmitLabels(label);
       else setSubmitLabels(...submitLabels);
@@ -1056,10 +1069,32 @@
       challengeToken = null;
     }
 
-    function showAuthenticatorStep(token) {
+    function setAuthenticatorCodeMode(mode) {
+      authenticatorCodeMode = mode;
+      const useRecoveryCode = mode === 'recovery';
+      authenticatorCode.classList.toggle('is-recovery-code', useRecoveryCode);
+      authenticatorCode.inputMode = useRecoveryCode ? 'text' : 'numeric';
+      authenticatorCode.maxLength = useRecoveryCode ? 14 : 6;
+      authenticatorCode.pattern = useRecoveryCode ? '[A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){2}' : '[0-9]{6}';
+      authenticatorCode.placeholder = useRecoveryCode ? 'XXXX-XXXX-XXXX' : '000000';
+      authenticatorCode.setAttribute('aria-label', useRecoveryCode ? '12-character recovery code' : '6-digit Authenticator code');
+      authenticatorHeading.textContent = useRecoveryCode ? 'Recovery code' : 'Authenticator verification code';
+      authenticatorHint.textContent = useRecoveryCode
+        ? 'Enter one of your 12-character recovery codes.'
+        : 'Enter the 6-digit code from your authenticator app.';
+      authenticatorModeToggle.textContent = useRecoveryCode ? 'Use an authenticator code' : 'Use a recovery code';
+      authenticatorModeToggle.hidden = !(authenticatorAvailable && recoveryCodeAvailable);
+      authenticatorCode.value = '';
+      authenticatorCode.removeAttribute('aria-invalid');
+      authenticatorStatus.textContent = '';
+    }
+
+    function showAuthenticatorStep(token, methods = {}) {
       challengeToken = token;
       authenticatorRequired = true;
-      authenticatorCode.value = '';
+      authenticatorAvailable = methods.authenticatorAvailable === true;
+      recoveryCodeAvailable = methods.recoveryCodeAvailable === true;
+      setAuthenticatorCodeMode(authenticatorAvailable ? 'authenticator' : 'recovery');
       authenticatorStatus.textContent = '';
       accountField.hidden = true;
       passwordField.hidden = true;
@@ -1078,6 +1113,10 @@
       authenticatorCode.value = '';
       authenticatorStatus.textContent = '';
       authenticatorCode.removeAttribute('aria-invalid');
+      authenticatorAvailable = false;
+      recoveryCodeAvailable = false;
+      authenticatorModeToggle.hidden = true;
+      setAuthenticatorCodeMode('authenticator');
       accountField.hidden = false;
       passwordField.hidden = false;
       registerButton.hidden = false;
@@ -1095,10 +1134,21 @@
     }
 
     authenticatorCode.addEventListener('input', () => {
-      const digitsOnly = authenticatorCode.value.replace(/\D/g, '').slice(0, 6);
-      if (authenticatorCode.value !== digitsOnly) authenticatorCode.value = digitsOnly;
+      if (authenticatorCodeMode === 'recovery') {
+        const compact = authenticatorCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+        const grouped = compact.match(/.{1,4}/g)?.join('-') || '';
+        if (authenticatorCode.value !== grouped) authenticatorCode.value = grouped;
+      } else {
+        const digitsOnly = authenticatorCode.value.replace(/\D/g, '').slice(0, 6);
+        if (authenticatorCode.value !== digitsOnly) authenticatorCode.value = digitsOnly;
+      }
       authenticatorCode.removeAttribute('aria-invalid');
       authenticatorStatus.textContent = '';
+    });
+    authenticatorModeToggle.addEventListener('click', () => {
+      if (submitButton.disabled || !authenticatorRequired) return;
+      setAuthenticatorCodeMode(authenticatorCodeMode === 'recovery' ? 'authenticator' : 'recovery');
+      authenticatorCode.focus();
     });
     authenticatorBack.addEventListener('click', returnToCredentials);
     window.addEventListener('pagehide', clearChallenge, { once: true });
@@ -1108,11 +1158,16 @@
       if (submitButton.disabled) return;
       if (authenticatorRequired) {
         const code = authenticatorCode.value.trim();
-        if (!/^\d{6}$/.test(code)) {
+        const codeIsValid = authenticatorCodeMode === 'recovery'
+          ? /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code)
+          : /^\d{6}$/.test(code);
+        if (!codeIsValid) {
           authenticatorCode.setAttribute('aria-invalid', 'true');
-          authenticatorStatus.textContent = 'Enter a valid 6-digit code.';
+          authenticatorStatus.textContent = authenticatorCodeMode === 'recovery'
+            ? 'Enter a valid recovery code in XXXX-XXXX-XXXX format.'
+            : 'Enter a valid 6-digit code.';
           authenticatorCode.focus();
-          showToast('Enter a valid 6-digit Authenticator code.', 'error');
+          showToast(authenticatorCodeMode === 'recovery' ? 'Enter a valid recovery code.' : 'Enter a valid 6-digit Authenticator code.', 'error');
           return;
         }
         if (!challengeToken) {
@@ -1140,7 +1195,7 @@
             showToast('Your verification session expired. Sign in again to continue.', 'error');
           } else {
             const message = response.status === 429
-              ? 'Too many incorrect authenticator codes. Please wait before trying again.'
+              ? 'Too many incorrect verification codes. Please wait before trying again.'
               : 'Verification failed. Check the code and try again.';
             authenticatorStatus.textContent = message;
             authenticatorCode.setAttribute('aria-invalid', 'true');
@@ -1185,7 +1240,7 @@
         if (response.ok) {
           if (result.authenticatorRequired === true) {
             if (typeof result.challengeToken === 'string' && result.challengeToken) {
-              showAuthenticatorStep(result.challengeToken);
+              showAuthenticatorStep(result.challengeToken, result);
             } else {
               showToast('Login service temporarily unavailable. Please try again.', 'error');
             }
