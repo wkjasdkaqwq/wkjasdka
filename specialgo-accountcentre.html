@@ -1442,7 +1442,53 @@
               </details>
             </div>
           </li>
-          <li class="preferences-topic">Recommend</li>
+          <li class="preferences-topic">
+            <span>Recommend</span>
+            <div class="preferences-topic-disclosures">
+              <details class="preferences-disclosure">
+                <summary class="preferences-disclosure-summary">
+                  <img class="preferences-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
+                  <span>People you may know</span>
+                </summary>
+                <div class="preferences-activity">
+                  <div class="preferences-checkbox-list">
+                    <label class="preferences-checkbox"><input type="checkbox" name="recommendPeopleYouMayKnowChannel" value="web"><span>Web</span></label>
+                    <label class="preferences-checkbox"><input type="checkbox" name="recommendPeopleYouMayKnowChannel" value="email"><span>Email</span></label>
+                  </div>
+                  <div class="preferences-frequency-field">
+                    <label for="recommendPeopleYouMayKnowFrequency">Frequency</label>
+                    <select class="preferences-frequency-select" id="recommendPeopleYouMayKnowFrequency" name="recommendPeopleYouMayKnowFrequency">
+                      <option value="" selected disabled>Select frequency</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="yearly">Yearly</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
+              <details class="preferences-disclosure">
+                <summary class="preferences-disclosure-summary">
+                  <img class="preferences-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
+                  <span>Things you may be interested in</span>
+                </summary>
+                <div class="preferences-activity">
+                  <div class="preferences-checkbox-list">
+                    <label class="preferences-checkbox"><input type="checkbox" name="recommendThingsYouMayBeInterestedInChannel" value="web"><span>Web</span></label>
+                    <label class="preferences-checkbox"><input type="checkbox" name="recommendThingsYouMayBeInterestedInChannel" value="email"><span>Email</span></label>
+                  </div>
+                  <div class="preferences-frequency-field">
+                    <label for="recommendThingsYouMayBeInterestedInFrequency">Frequency</label>
+                    <select class="preferences-frequency-select" id="recommendThingsYouMayBeInterestedInFrequency" name="recommendThingsYouMayBeInterestedInFrequency">
+                      <option value="" selected disabled>Select frequency</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                      <option value="yearly">Yearly</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </li>
           <li class="preferences-topic">
             <span>Security</span>
             <div class="preferences-topic-disclosures">
