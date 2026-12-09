@@ -451,7 +451,19 @@
     .preferences-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .preferences-card h2 { margin: 0; font-size: 1rem; }
     .preferences-topic-list { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
-    .preferences-topic { margin: 0; font-size: .8rem; font-weight: 550; line-height: 1.25; }
+    .preferences-topic { display: grid; gap: 10px; margin: 0; font-size: .8rem; font-weight: 550; line-height: 1.25; }
+    .preferences-disclosure { min-width: 0; }
+    .preferences-disclosure-summary { display: flex; align-items: center; gap: 8px; padding: 2px 0; list-style: none; color: var(--text); font-size: .8rem; font-weight: 600; cursor: pointer; user-select: none; }
+    .preferences-disclosure-summary::-webkit-details-marker { display: none; }
+    .preferences-disclosure-summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+    .preferences-chevron { display: block; flex: 0 0 12px; width: 12px; height: 12px; transition: transform .18s ease; }
+    .preferences-disclosure:not([open]) .preferences-chevron { transform: rotate(-90deg); }
+    html:not(.dark-mode) .preferences-chevron { filter: brightness(0) saturate(100%); }
+    html.dark-mode .preferences-chevron { filter: brightness(0) invert(1); }
+    .preferences-checkbox-list { display: grid; gap: 10px; margin: 12px 0 0 20px; }
+    .preferences-checkbox { display: inline-flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
+    .preferences-checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+    .preferences-checkbox span { font-size: .8rem; font-weight: 400; line-height: 1.35; }
     .privacy-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .privacy-card-header h2 { margin: 0; font-size: 1rem; }
     .privacy-card-header p { margin: 6px 0 12px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
@@ -1351,7 +1363,19 @@
       <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
         <h2 id="communicationPreferencesTitle">Communication Preferences</h2>
         <ul class="preferences-topic-list" aria-label="Communication preference topics">
-          <li class="preferences-topic">Trends</li>
+          <li class="preferences-topic">
+            <span>Trends</span>
+            <details class="preferences-disclosure" open>
+              <summary class="preferences-disclosure-summary">
+                <img class="preferences-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
+                <span>Friends information</span>
+              </summary>
+              <div class="preferences-checkbox-list">
+                <label class="preferences-checkbox"><input type="checkbox" name="friendsInformation" value="web"><span>Web</span></label>
+                <label class="preferences-checkbox"><input type="checkbox" name="friendsInformation" value="email"><span>Email</span></label>
+              </div>
+            </details>
+          </li>
           <li class="preferences-topic">Recommend</li>
           <li class="preferences-topic">Security</li>
           <li class="preferences-topic">Fund</li>
