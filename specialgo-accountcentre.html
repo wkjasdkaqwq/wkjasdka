@@ -1085,9 +1085,9 @@
         </div>
         <section class="two-step-methods-card" aria-label="Two-step verification methods">
           <ul class="two-step-method-list">
-            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/passkey"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Passkey</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
+            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/passkey"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Passkey</span><span class="two-step-method-unavailable" id="twoStepPasskeyOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/authenticator"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Authenticator</span><span class="two-step-method-unavailable" id="twoStepAuthenticatorOptionStatus" role="status" aria-live="polite"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span><span id="twoStepAuthenticatorStatusText">Not set up</span></span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
-            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/email"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Email address</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
+            <li><a class="two-step-method-link account-sign-in-option-button" href="/security/email"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Email address</span><span class="two-step-method-unavailable" id="twoStepEmailOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/phone-number"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Phone number</span><span class="two-step-method-unavailable" id="phoneNumberOptionStatus"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/login-request"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Devices used to verify sign-in</span><span class="two-step-method-unavailable"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span>No options available</span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
             <li><a class="two-step-method-link account-sign-in-option-button" href="/security/recovery-code"><img class="two-step-method-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="two-step-method-copy"><span class="two-step-method-label">Recovery code</span><span class="two-step-method-unavailable" id="twoStepRecoveryCodeOptionStatus" role="status" aria-live="polite"><span class="two-step-method-unavailable-icon" aria-hidden="true"></span><span id="twoStepRecoveryCodeStatusText">Deactivated</span></span></span><img class="two-step-method-chevron" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-right.svg" alt="" aria-hidden="true"></a></li>
@@ -3214,11 +3214,15 @@
       const twoStepDescriptionBody = document.getElementById('twoStepDescriptionBody');
       const twoStepAuthenticatorOptionStatus = document.getElementById('twoStepAuthenticatorOptionStatus');
       const twoStepAuthenticatorStatusText = document.getElementById('twoStepAuthenticatorStatusText');
+      const twoStepPasskeyOptionStatus = document.getElementById('twoStepPasskeyOptionStatus');
+      const twoStepEmailOptionStatus = document.getElementById('twoStepEmailOptionStatus');
       const accountAuthenticatorStatusText = document.getElementById('accountAuthenticatorStatusText');
       const twoStepRecoveryCodeOptionStatus = document.getElementById('twoStepRecoveryCodeOptionStatus');
       const twoStepRecoveryCodeStatusText = document.getElementById('twoStepRecoveryCodeStatusText');
       const recoveryCodeOptionStatus = document.getElementById('recoveryCodeOptionStatus');
       let twoStepAuthenticatorRequestGeneration = 0;
+      let twoStepPasskeyStatusRequestGeneration = 0;
+      let twoStepEmailStatusRequestGeneration = 0;
       let accountAuthenticatorStatusRequestGeneration = 0;
       const securityPanel = document.getElementById('panel-security');
       const authStatus = document.getElementById('authStatus');
@@ -4016,6 +4020,77 @@
         securityScrollSaveTimer = window.setTimeout(saveSecurityScroll, 250);
       }
 
+      function setTwoStepMethodStatus(element, label, enabled = false) {
+        if (!element) return;
+        let icon = element.querySelector('.two-step-method-unavailable-icon');
+        if (!icon) {
+          icon = document.createElement('span');
+          icon.className = 'two-step-method-unavailable-icon';
+          icon.setAttribute('aria-hidden', 'true');
+        }
+        element.classList.add('two-step-method-unavailable');
+        element.classList.toggle('is-enabled', enabled);
+        element.replaceChildren(icon, document.createTextNode(label));
+      }
+
+      async function loadTwoStepPasskeyOptionStatus() {
+        const token = ++twoStepPasskeyStatusRequestGeneration;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/passkeys/count`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (token !== twoStepPasskeyStatusRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true || !Number.isInteger(result.count) || result.count < 0) {
+            throw new Error('Passkey status unavailable');
+          }
+          setTwoStepMethodStatus(twoStepPasskeyOptionStatus,
+            result.count > 0 ? `${result.count} valid` : 'No options available', result.count > 0);
+        } catch (_) {
+          if (token === twoStepPasskeyStatusRequestGeneration && currentSecurityRoute() === '/security/2fa') {
+            setTwoStepMethodStatus(twoStepPasskeyOptionStatus, 'Status unavailable');
+          }
+        }
+      }
+
+      async function loadTwoStepEmailOptionStatus() {
+        const token = ++twoStepEmailStatusRequestGeneration;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/emails`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (token !== twoStepEmailStatusRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true || typeof result.primaryEmailCurrentlyUsableForAccountVerification !== 'boolean'
+              || !Array.isArray(result.emailAddresses)
+              || result.emailAddresses.some(address => !address || typeof address.currentlyUsableForAccountVerification !== 'boolean')) {
+            throw new Error('Email status unavailable');
+          }
+          const usableEmails = new Set();
+          if (result.primaryEmailCurrentlyUsableForAccountVerification && typeof result.primaryEmail === 'string') {
+            usableEmails.add(result.primaryEmail.toLowerCase());
+          }
+          result.emailAddresses.forEach(address => {
+            if (address.currentlyUsableForAccountVerification && typeof address.email === 'string') {
+              usableEmails.add(address.email.toLowerCase());
+            }
+          });
+          const count = usableEmails.size;
+          setTwoStepMethodStatus(twoStepEmailOptionStatus,
+            count > 0 ? `${count} available` : 'No options available', count > 0);
+        } catch (_) {
+          if (token === twoStepEmailStatusRequestGeneration && currentSecurityRoute() === '/security/2fa') {
+            setTwoStepMethodStatus(twoStepEmailOptionStatus, 'Status unavailable');
+          }
+        }
+      }
+
       async function loadPasskeyValidCount() {
         try {
           const response = await fetch(`${API_BASE}/api/account/passkeys/count`, {
@@ -4066,17 +4141,8 @@
         phoneNumberPageStatus.hidden = !message;
       }
 
-      function setPhoneNumberOptionStatus(maskedPhone = '') {
-        if (maskedPhone) {
-          phoneNumberOptionStatus.className = 'account-sign-in-option-count';
-          phoneNumberOptionStatus.textContent = maskedPhone;
-          return;
-        }
-        phoneNumberOptionStatus.className = 'two-step-method-unavailable';
-        const icon = document.createElement('span');
-        icon.className = 'two-step-method-unavailable-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        phoneNumberOptionStatus.replaceChildren(icon, document.createTextNode('No options available'));
+      function setPhoneNumberOptionStatus(maskedPhone = '', fallbackLabel = 'No options available') {
+        setTwoStepMethodStatus(phoneNumberOptionStatus, maskedPhone || fallbackLabel, Boolean(maskedPhone));
       }
 
       function phoneNumberGroupSizes(digits, callingCode) {
@@ -4235,7 +4301,7 @@
           console.warn('Phone number status could not be loaded:', error);
           phoneNumberCurrentSection.hidden = true;
           phoneNumberForm.hidden = true;
-          setPhoneNumberOptionStatus('');
+          setPhoneNumberOptionStatus('', 'Status unavailable');
           setPhoneNumberStatus(error.message || 'Phone settings are temporarily unavailable.', 'error');
           return false;
         }
@@ -5279,7 +5345,12 @@
           securitySubpageHeader.hidden = false;
           securitySubpagePanel.hidden = false;
           if (route === '/security/phone-number') void loadPhoneNumberStatus();
-          if (route === '/security/2fa') void loadTwoStepAuthenticatorStatus();
+          if (route === '/security/2fa') {
+            void loadTwoStepAuthenticatorStatus();
+            void loadTwoStepPasskeyOptionStatus();
+            void loadTwoStepEmailOptionStatus();
+            void loadPhoneNumberStatus();
+          }
           if (route === '/security/recovery-code') void loadRecoveryCodePage();
           if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
           return;
