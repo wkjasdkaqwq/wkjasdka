@@ -1160,7 +1160,7 @@
         <div class="email-address-list" id="emailAddressList" aria-live="polite"></div>
       </div>
       <div class="security-placeholder-content authenticator-content" id="authenticatorContent" hidden>
-        <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
+        <p class="security-placeholder-description" id="authenticatorDescription">Use a time-based code from an authenticator app as an extra step when signing in.</p>
         <p class="authenticator-status" id="authenticatorStatus" role="status" aria-live="polite" hidden></p>
         <p class="authenticator-error" id="authenticatorError" role="alert" aria-live="assertive" hidden></p>
         <section class="authenticator-disabled-state" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
@@ -1583,6 +1583,7 @@
       const emailPreferenceDeliveryField = document.getElementById('emailPreferenceDeliveryField');
       const emailPreferenceDeliverySelect = document.getElementById('emailPreferenceDeliverySelect');
       const authenticatorContent = document.getElementById('authenticatorContent');
+      const authenticatorDescription = document.getElementById('authenticatorDescription');
       const authenticatorStatus = document.getElementById('authenticatorStatus');
       const authenticatorError = document.getElementById('authenticatorError');
       const authenticatorDisabledState = document.getElementById('authenticatorDisabledState');
@@ -4081,6 +4082,7 @@
 
       async function loadAuthenticatorStatus() {
         const token = ++authenticatorRequestGeneration;
+        authenticatorDescription.hidden = true;
         authenticatorError.hidden = true;
         authenticatorError.textContent = '';
         authenticatorDisabledState.hidden = true;
@@ -4092,6 +4094,7 @@
           if (!result || !authenticatorRouteIsCurrent(token)) return;
           if (typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Invalid authenticator status.');
           showAuthenticatorState(result.enabled, result.enabledAt);
+          authenticatorDescription.hidden = false;
           authenticatorError.hidden = true;
           authenticatorError.textContent = '';
           setAuthenticatorBusy(false, '');
@@ -4099,6 +4102,7 @@
           if (!authenticatorRouteIsCurrent(token)) return;
           authenticatorIsEnabled = null;
           setAuthenticatorBusy(false, '');
+          authenticatorDescription.hidden = false;
           reportAuthenticatorError('Unable to load authenticator status. Please try again.', true);
         }
       }
