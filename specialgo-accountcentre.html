@@ -98,6 +98,8 @@
     html.dark-mode .security-subpage-back img { filter: brightness(0) invert(1); }
     .security-subpage-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: left; }
     .security-subpage-panel { grid-column: 2; grid-row: 1; }
+    .authenticator-route-loading { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; align-content: center; justify-items: center; gap: 12px; min-width: 0; color: var(--muted); text-align: center; }
+    .authenticator-route-loading p { margin: 0; font-size: .84rem; line-height: 1.45; }
     .settings-shell.is-security-subpage .security-subpage-header { display: flex; }
     .settings-nav {
       display: flex;
@@ -1024,6 +1026,10 @@
       <button class="setting-tab" id="tab-preferences" type="button" role="tab" aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferences</button>
       <button class="setting-tab" id="tab-privacy" type="button" role="tab" aria-controls="panel-privacy" aria-selected="false" tabindex="-1">Privacy</button>
     </nav>
+    <div class="authenticator-route-loading" id="authenticatorRouteLoading" hidden>
+      <p id="authenticatorRouteLoadingText" role="status" aria-live="polite">Loading authenticator status…</p>
+      <button class="authenticator-retry" id="authenticatorRouteRetry" type="button" hidden>Try again</button>
+    </div>
     <header class="security-subpage-header" id="securitySubpageHeader" hidden>
       <button class="security-subpage-back" id="securitySubpageBack" type="button" aria-label="Back to Security" title="Back to Security"><img src="https://specialgo.net/resource/icon/bootstrap-icons/arrow-left.svg" alt=""></button>
       <h1 class="security-subpage-title" id="securitySubpageTitle" tabindex="-1"></h1>
@@ -1552,6 +1558,9 @@
       const securitySubpageTitle = document.getElementById('securitySubpageTitle');
       const securitySubpageBack = document.getElementById('securitySubpageBack');
       const securitySubpagePanel = document.getElementById('securitySubpagePanel');
+      const authenticatorRouteLoading = document.getElementById('authenticatorRouteLoading');
+      const authenticatorRouteLoadingText = document.getElementById('authenticatorRouteLoadingText');
+      const authenticatorRouteRetry = document.getElementById('authenticatorRouteRetry');
       const twoStepVerificationContent = document.getElementById('twoStepVerificationContent');
       const passwordContent = document.getElementById('passwordContent');
       const phoneNumberContent = document.getElementById('phoneNumberContent');
@@ -3969,14 +3978,33 @@
       });
 
       let authenticatorIsEnabled = null;
+      let authenticatorFocusBackOnReveal = false;
 
       function authenticatorRouteIsCurrent(token) {
         return authenticatorPageActive && token === authenticatorRequestGeneration && currentSecurityRoute() === '/security/authenticator';
       }
 
+      function showAuthenticatorRouteLoading(message = 'Loading authenticator status…', retry = false) {
+        securitySubpageHeader.hidden = true;
+        securitySubpagePanel.hidden = true;
+        authenticatorRouteLoadingText.textContent = message;
+        authenticatorRouteRetry.hidden = !retry;
+        authenticatorRouteLoading.hidden = false;
+      }
+
+      function revealAuthenticatorRoute() {
+        authenticatorRouteLoading.hidden = true;
+        securitySubpageHeader.hidden = false;
+        securitySubpagePanel.hidden = false;
+        if (authenticatorFocusBackOnReveal) {
+          authenticatorFocusBackOnReveal = false;
+          try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); }
+        }
+      }
+
       function setAuthenticatorBusy(busy, message = '') {
         authenticatorBusy = busy;
-        [authenticatorStartSetup, authenticatorRetry, authenticatorEnableButton, authenticatorCancelSetup, authenticatorCopySecret, authenticatorDisableButton].forEach(button => {
+        [authenticatorStartSetup, authenticatorRetry, authenticatorEnableButton, authenticatorCancelSetup, authenticatorCopySecret, authenticatorDisableButton, authenticatorRouteRetry].forEach(button => {
           if (button) button.disabled = busy;
         });
         authenticatorStatus.textContent = message;
@@ -4009,7 +4037,10 @@
         authenticatorRequestGeneration += 1;
         authenticatorPageActive = false;
         authenticatorIsEnabled = null;
+        authenticatorFocusBackOnReveal = false;
         authenticatorBusy = false;
+        authenticatorRouteLoading.hidden = true;
+        authenticatorRouteRetry.hidden = true;
         clearAuthenticatorSetupView();
         authenticatorDisableCode.value = '';
         authenticatorStatus.textContent = '';
@@ -4082,13 +4113,15 @@
 
       async function loadAuthenticatorStatus() {
         const token = ++authenticatorRequestGeneration;
+        authenticatorIsEnabled = null;
+        showAuthenticatorRouteLoading();
         authenticatorDescription.hidden = true;
         authenticatorError.hidden = true;
         authenticatorError.textContent = '';
         authenticatorDisabledState.hidden = true;
         authenticatorEnabledState.hidden = true;
         authenticatorRetry.hidden = true;
-        setAuthenticatorBusy(true, 'Loading authenticator status…');
+        setAuthenticatorBusy(true, '');
         try {
           const result = await requestAuthenticator('/api/account/authenticator', 'GET', null, token);
           if (!result || !authenticatorRouteIsCurrent(token)) return;
@@ -4098,12 +4131,14 @@
           authenticatorError.hidden = true;
           authenticatorError.textContent = '';
           setAuthenticatorBusy(false, '');
+          revealAuthenticatorRoute();
         } catch (_) {
           if (!authenticatorRouteIsCurrent(token)) return;
           authenticatorIsEnabled = null;
           setAuthenticatorBusy(false, '');
           authenticatorDescription.hidden = false;
-          reportAuthenticatorError('Unable to load authenticator status. Please try again.', true);
+          reportAuthenticatorError('Unable to load authenticator status. Please try again.');
+          showAuthenticatorRouteLoading('Unable to load authenticator status. Please try again.', true);
         }
       }
 
@@ -4136,6 +4171,7 @@
 
       authenticatorStartSetup.addEventListener('click', () => { void beginAuthenticatorSetup(); });
       authenticatorRetry.addEventListener('click', () => { void loadAuthenticatorStatus(); });
+      authenticatorRouteRetry.addEventListener('click', () => { void loadAuthenticatorStatus(); });
       authenticatorCancelSetup.addEventListener('click', async () => {
         if (authenticatorBusy) return;
         const token = ++authenticatorRequestGeneration;
@@ -4379,14 +4415,20 @@
           passkeyContent.hidden = true;
           emailContent.hidden = route !== '/security/email';
           authenticatorContent.hidden = route !== '/security/authenticator';
-          if (route === '/security/authenticator' && !authenticatorPageActive) {
-            authenticatorPageActive = true;
-            void loadAuthenticatorStatus();
-          }
           loginRequestContent.hidden = route !== '/security/login-request';
           recoveryCodeContent.hidden = route !== '/security/recovery-code';
           securitySubpageTitle.textContent = title;
           accountSettings.classList.add('is-security-subpage');
+          if (route === '/security/authenticator') {
+            authenticatorFocusBackOnReveal = authenticatorFocusBackOnReveal || moveFocus;
+            if (!authenticatorPageActive) {
+              authenticatorPageActive = true;
+              void loadAuthenticatorStatus();
+            } else if (authenticatorIsEnabled !== null) {
+              revealAuthenticatorRoute();
+            }
+            return;
+          }
           if (route === '/security/passkey') {
             securitySubpageHeader.hidden = true;
             securitySubpagePanel.hidden = true;
