@@ -678,6 +678,10 @@
     .authenticator-state-card h2 { margin: 0; font-size: 1rem; }
     .authenticator-state-card > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
     .authenticator-state-card > .save-button { justify-self: start; }
+    .authenticator-disabled-state { display: grid; gap: 12px; }
+    .authenticator-disabled-state h2 { margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+    .authenticator-disabled-state > p { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+    .authenticator-disabled-state > .save-button { justify-self: start; }
     .authenticator-status, .authenticator-error { margin: 0; font-size: .84rem; line-height: 1.45; }
     .authenticator-status { color: var(--muted); }
     .authenticator-error { color: #b42318; }
@@ -1140,7 +1144,7 @@
         <p class="security-placeholder-description">Use a time-based code from an authenticator app as an extra step when signing in.</p>
         <p class="authenticator-status" id="authenticatorStatus" role="status" aria-live="polite" hidden></p>
         <p class="authenticator-error" id="authenticatorError" role="alert" aria-live="assertive" hidden></p>
-        <section class="authenticator-state-card" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
+        <section class="authenticator-disabled-state" id="authenticatorDisabledState" aria-labelledby="authenticatorSetupTitle" hidden>
           <h2 id="authenticatorSetupTitle">Set up an authenticator app</h2>
           <p>Scan a locally displayed QR code with your app, or enter the setup key manually.</p>
           <button class="save-button" id="authenticatorStartSetup" type="button">Set up authenticator</button>
