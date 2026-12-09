@@ -753,9 +753,10 @@
     .authenticator-danger-button:disabled { background: #9ca3af; }
     .authenticator-retry { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--accent-hover); font: inherit; font-size: .84rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
     .authenticator-retry:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-    .recovery-code-list-section { display: grid; gap: 10px; }
+    .recovery-code-list-section { display: grid; gap: 12px; }
     .recovery-code-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
     .recovery-code-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; font-weight: 650; letter-spacing: .04em; text-align: center; }
+    .recovery-code-list-divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
     .recovery-code-confirmation { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
     .recovery-code-confirmation > p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
     @media (max-width: 560px) { .authenticator-state-card { padding: 16px; } .authenticator-setup-grid { grid-template-columns: minmax(0, 1fr); } .authenticator-qr-frame { width: min(100%, 220px); justify-self: center; } .authenticator-actions { align-items: stretch; } .authenticator-actions > button { flex: 1 1 auto; } }
@@ -1252,7 +1253,7 @@
           <p>You can view your recovery codes here. Each code can only be used once. Keep them safe and never share them.</p>
           <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
             <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Available recovery codes"></ol>
-            <button class="secondary-button" id="recoveryCodeCopyButton" type="button">Copy codes</button>
+            <hr class="recovery-code-list-divider" aria-hidden="true">
           </div>
           <div class="authenticator-actions">
             <button class="secondary-button" id="recoveryCodeRegenerateButton" type="button">Generate new codes</button>
@@ -1981,7 +1982,6 @@
       const recoveryCodeDisableButton = document.getElementById('recoveryCodeDisableButton');
       const recoveryCodeListSection = document.getElementById('recoveryCodeListSection');
       const recoveryCodeList = document.getElementById('recoveryCodeList');
-      const recoveryCodeCopyButton = document.getElementById('recoveryCodeCopyButton');
       const recoveryCodeConfirmation = document.getElementById('recoveryCodeConfirmation');
       const recoveryCodeConfirmationText = document.getElementById('recoveryCodeConfirmationText');
       const recoveryCodeCancelConfirmation = document.getElementById('recoveryCodeCancelConfirmation');
@@ -4647,14 +4647,11 @@
 
       window.addEventListener('pagehide', clearAuthenticatorSensitiveState);
 
-      let recoveryCodeValues = [];
-
       function recoveryCodeRouteIsCurrent(token) {
         return token === recoveryCodePageRequestGeneration && currentSecurityRoute() === '/security/recovery-code';
       }
 
       function clearRecoveryCodeSensitiveState() {
-        recoveryCodeValues = [];
         recoveryCodeList.replaceChildren();
         recoveryCodeListSection.hidden = true;
         recoveryCodePendingAction = '';
@@ -4664,7 +4661,7 @@
       function setRecoveryCodeBusy(busy) {
         recoveryCodeBusy = busy;
         [recoveryCodeGenerateButton, recoveryCodeRegenerateButton, recoveryCodeDisableButton,
-          recoveryCodeCopyButton, recoveryCodeConfirmButton, recoveryCodeCancelConfirmation, recoveryCodeRetry]
+          recoveryCodeConfirmButton, recoveryCodeCancelConfirmation, recoveryCodeRetry]
           .forEach(button => { button.disabled = busy; });
         recoveryCodeContent.setAttribute('aria-busy', String(busy));
       }
@@ -4679,7 +4676,6 @@
         recoveryCodeDisabledState.hidden = enabled;
         recoveryCodeEnabledState.hidden = !enabled;
         if (Array.isArray(codes)) {
-          recoveryCodeValues = [...codes];
           recoveryCodeList.replaceChildren(...codes.map(code => {
             const item = document.createElement('li');
             item.textContent = code;
@@ -4689,7 +4685,6 @@
         } else {
           recoveryCodeList.replaceChildren();
           recoveryCodeListSection.hidden = true;
-          recoveryCodeValues = [];
         }
       }
 
@@ -4773,18 +4768,6 @@
         recoveryCodeConfirmation.hidden = true;
       });
       recoveryCodeConfirmButton.addEventListener('click', () => { void confirmRecoveryCodeAction(); });
-      recoveryCodeCopyButton.addEventListener('click', async () => {
-        if (recoveryCodeBusy || recoveryCodeValues.length !== 10) return;
-        setRecoveryCodeBusy(true);
-        try {
-          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Clipboard unavailable.');
-          await navigator.clipboard.writeText(recoveryCodeValues.join('\n'));
-        } catch (_) {
-          reportRecoveryCodeError('Unable to copy the codes. Select and copy them manually.');
-        } finally {
-          setRecoveryCodeBusy(false);
-        }
-      });
 
       async function generateRecoveryCodes() {
         if (recoveryCodeBusy) return;
