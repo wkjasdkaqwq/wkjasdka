@@ -450,6 +450,8 @@
     }
     .preferences-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .preferences-card h2 { margin: 0; font-size: 1rem; }
+    .preferences-topic-list { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+    .preferences-topic { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; }
     .privacy-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .privacy-card-header h2 { margin: 0; font-size: 1rem; }
     .privacy-card-header p { margin: 6px 0 12px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
@@ -1348,6 +1350,13 @@
     <section class="settings-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" tabindex="0" hidden>
       <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
         <h2 id="communicationPreferencesTitle">Communication Preferences</h2>
+        <ul class="preferences-topic-list" aria-label="Communication preference topics">
+          <li class="preferences-topic">Trends</li>
+          <li class="preferences-topic">Recommend</li>
+          <li class="preferences-topic">Security</li>
+          <li class="preferences-topic">Fund</li>
+          <li class="preferences-topic">Official News</li>
+        </ul>
       </section>
     </section>
 
