@@ -2034,6 +2034,8 @@
       let emailModalGeneration = 0;
       let emailModalMode = 'add';
       let emailModalEmail = '';
+      let recoveryCodeStepUpAction = '';
+      let recoveryCodeVerificationMethods = [];
       let emailPreferenceAction = '';
       let emailPreferenceDeliveryAddress = '';
       let emailResendTimer = 0;
@@ -2758,6 +2760,7 @@
         emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : 'This email address will be added as unverified.';
         emailAddInput.value = email;
         emailAddInput.readOnly = Boolean(email);
+        emailAddInput.closest('.email-modal-field').hidden = false;
         emailPreferenceDeliveryField.hidden = true;
         emailAddSubmitButton.textContent = email ? 'Continue' : 'Confirm';
         emailAddDeleteButton.hidden = !email;
@@ -2840,10 +2843,13 @@
         emailModalBusy = false;
         emailModalMode = 'add';
         emailModalEmail = '';
+        recoveryCodeStepUpAction = '';
+        recoveryCodeVerificationMethods = [];
         emailPreferenceAction = '';
         emailPreferenceDeliveryAddress = '';
         emailAddForm.reset();
         emailAddInput.readOnly = false;
+        emailAddInput.closest('.email-modal-field').hidden = false;
         emailPreferenceDeliveryField.hidden = true;
         emailPreferenceDeliverySelect.disabled = false;
         emailAddCodeSection.hidden = true;
@@ -3123,7 +3129,7 @@
           return;
         }
         if (event.key !== 'Tab') return;
-        const focusable = [...emailAddDialog.querySelectorAll('button:not([disabled]), input:not([disabled])')]
+        const focusable = [...emailAddDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])')]
           .filter(element => !element.closest('[hidden]'));
         if (!focusable.length) return;
         if (event.shiftKey && document.activeElement === focusable[0]) {
@@ -3138,6 +3144,8 @@
         event.preventDefault();
         if (emailModalBusy) return;
         if (emailModalMode === 'add') addUnverifiedEmail();
+        else if (emailModalMode === 'recovery-code-action' && emailModalCodeSent) submitRecoveryCodeActionOtp();
+        else if (emailModalMode === 'recovery-code-action') sendRecoveryCodeActionOtp();
         else if (emailModalCodeSent) verifyAndSaveEmail();
         else sendEmailVerificationCode();
       });
@@ -3145,7 +3153,9 @@
         emailAddCodeInput.value = emailAddCodeInput.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 5);
       });
       emailAddResendButton.addEventListener('click', () => {
-        if (!emailModalBusy && !emailAddResendButton.disabled) sendEmailVerificationCode(true);
+        if (emailModalBusy || emailAddResendButton.disabled) return;
+        if (emailModalMode === 'recovery-code-action') sendRecoveryCodeActionOtp(true);
+        else sendEmailVerificationCode(true);
       });
       const phoneNumberOptionStatus = document.getElementById('phoneNumberOptionStatus');
       const phoneNumberPageStatus = document.getElementById('phoneNumberPageStatus');
@@ -4759,6 +4769,7 @@
         if (!response.ok || result.success !== true) {
           const error = new Error(typeof result.message === 'string' ? result.message : 'Recovery code request failed.');
           error.status = response.status;
+          error.retryAfterSeconds = Number(result.retryAfterSeconds) || 0;
           throw error;
         }
         return result;
@@ -4792,6 +4803,171 @@
         }
       }
 
+      function openRecoveryCodeActionModal(action, returnFocus) {
+        if (!['generate', 'disable'].includes(action) || emailAddModal.classList.contains('open')) return;
+        recoveryCodeStepUpAction = action;
+        recoveryCodeVerificationMethods = [];
+        openEmailModal('', returnFocus);
+        emailModalMode = 'recovery-code-action';
+        emailAddModalTitle.textContent = action === 'disable' ? 'Verify to disable recovery codes' : 'Verify to generate recovery codes';
+        emailAddModalHelper.textContent = action === 'disable'
+          ? 'Choose a verified phone number or an email address enabled for account verification. A code is required to disable recovery codes.'
+          : 'Choose a verified phone number or an email address enabled for account verification. A code is required to create or reset recovery codes.';
+        emailAddInput.closest('.email-modal-field').hidden = true;
+        emailAddInput.readOnly = true;
+        emailPreferenceDeliverySelect.replaceChildren();
+        emailPreferenceDeliverySelect.disabled = true;
+        emailPreferenceDeliveryField.hidden = false;
+        emailAddCodeSection.hidden = true;
+        emailAddResendButton.hidden = true;
+        emailAddDeleteButton.hidden = true;
+        emailAddSubmitButton.textContent = 'Send code';
+        emailAddSubmitButton.disabled = true;
+        emailModalCodeSent = false;
+        emailAddCodeInput.value = '';
+        setEmailModalStatus('Loading verification methods…');
+        const modalGeneration = emailModalGeneration;
+        const routeToken = recoveryCodePageRequestGeneration;
+        void (async () => {
+          try {
+            const result = await requestRecoveryCodePage('/api/account/recovery-codes/verification-methods', 'GET', null, routeToken);
+            if (!result || modalGeneration !== emailModalGeneration || !emailAddModal.classList.contains('open')) return;
+            if (!Array.isArray(result.methods)) throw new Error('Unable to load verification methods. Please try again.');
+            recoveryCodeVerificationMethods = result.methods.filter(method =>
+              method && ((method.method === 'email' && typeof method.email === 'string' && method.email.includes('@'))
+                || method.method === 'phone') && typeof method.label === 'string');
+            emailPreferenceDeliverySelect.replaceChildren();
+            recoveryCodeVerificationMethods.forEach((method, index) => {
+              const option = document.createElement('option');
+              option.value = String(index);
+              option.textContent = method.label;
+              emailPreferenceDeliverySelect.append(option);
+            });
+            if (!recoveryCodeVerificationMethods.length) {
+              setEmailModalStatus('Add a verified phone number or a verified email address enabled for account verification.', 'error');
+              return;
+            }
+            emailPreferenceDeliverySelect.disabled = false;
+            emailAddSubmitButton.disabled = false;
+            setEmailModalStatus('');
+          } catch (error) {
+            if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+              setEmailModalStatus(error.message || 'Unable to load verification methods. Please try again.', 'error');
+            }
+          }
+        })();
+      }
+
+      async function sendRecoveryCodeActionOtp(isResend = false) {
+        if (emailModalBusy || !['generate', 'disable'].includes(recoveryCodeStepUpAction)) return;
+        const methodIndex = Number(emailPreferenceDeliverySelect.value);
+        const selectedMethod = recoveryCodeVerificationMethods[methodIndex];
+        if (!selectedMethod || (isResend && !emailModalCodeSent)) return;
+        const action = recoveryCodeStepUpAction;
+        const method = selectedMethod.method;
+        const body = { action, method };
+        if (method === 'email') body.email = selectedMethod.email;
+        const modalGeneration = emailModalGeneration;
+        const routeToken = recoveryCodePageRequestGeneration;
+        emailModalBusy = true;
+        emailPreferenceDeliverySelect.disabled = true;
+        emailAddSubmitButton.disabled = true;
+        emailAddResendButton.disabled = true;
+        setEmailModalStatus('Sending your verification code…');
+        try {
+          const result = await requestRecoveryCodePage('/api/account/recovery-codes/send-code', 'POST', body, routeToken);
+          if (!result || modalGeneration !== emailModalGeneration || !emailAddModal.classList.contains('open')) return;
+          if (result.action !== action || result.method !== method || typeof result.destination !== 'string') {
+            throw new Error('The verification request could not be confirmed. Please try again.');
+          }
+          emailModalCodeSent = true;
+          emailPreferenceDeliverySelect.disabled = true;
+          emailAddCodeSection.hidden = false;
+          emailAddResendButton.hidden = false;
+          emailAddCodeInput.value = '';
+          emailAddSubmitButton.textContent = 'Continue';
+          setEmailModalStatus(`A verification code has been sent to ${result.destination}.`, 'success');
+          startEmailResendCountdown(Number(result.retryAfterSeconds) || 60);
+          emailAddCodeInput.focus({ preventScroll: true });
+        } catch (error) {
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            if (error.retryAfterSeconds) startEmailResendCountdown(error.retryAfterSeconds);
+            setEmailModalStatus(error.message || 'Unable to send the verification code. Please try again.', 'error');
+          }
+        } finally {
+          if (modalGeneration !== emailModalGeneration) return;
+          emailModalBusy = false;
+          if (emailModalCodeSent) emailAddSubmitButton.disabled = false;
+          else {
+            emailPreferenceDeliverySelect.disabled = recoveryCodeVerificationMethods.length === 0;
+            if (!emailResendTimer) emailAddSubmitButton.disabled = recoveryCodeVerificationMethods.length === 0;
+          }
+          if (emailModalCodeSent && emailAddResendButton.textContent === 'Send another code') emailAddResendButton.disabled = false;
+        }
+      }
+
+      async function submitRecoveryCodeActionOtp() {
+        if (emailModalBusy || !emailModalCodeSent || !['generate', 'disable'].includes(recoveryCodeStepUpAction)) return;
+        const code = emailAddCodeInput.value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{5}$/.test(code)) {
+          setEmailModalStatus('Enter the 5-character verification code.', 'error');
+          emailAddCodeInput.focus({ preventScroll: true });
+          return;
+        }
+        const action = recoveryCodeStepUpAction;
+        const selectedMethod = recoveryCodeVerificationMethods[Number(emailPreferenceDeliverySelect.value)];
+        if (!selectedMethod) {
+          setEmailModalStatus('Choose an available verification method.', 'error');
+          return;
+        }
+        const body = { method: selectedMethod.method, code };
+        if (selectedMethod.method === 'email') body.email = selectedMethod.email;
+        const modalGeneration = emailModalGeneration;
+        const routeToken = ++recoveryCodePageRequestGeneration;
+        emailModalBusy = true;
+        emailAddSubmitButton.disabled = true;
+        emailAddResendButton.disabled = true;
+        setRecoveryCodeBusy(true);
+        setEmailModalStatus('Verifying your code…');
+        try {
+          const path = action === 'disable'
+            ? '/api/account/recovery-codes/disable'
+            : '/api/account/recovery-codes/generate';
+          const result = await requestRecoveryCodePage(path, 'POST', body, routeToken);
+          if (!result || modalGeneration !== emailModalGeneration || !emailAddModal.classList.contains('open')) return;
+          if (action === 'generate') {
+            if (result.enabled !== true || !Array.isArray(result.codes) || result.codes.length !== 10
+                || result.codes.some(codeValue => typeof codeValue !== 'string' || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(codeValue))) {
+              throw new Error('The recovery code response was invalid.');
+            }
+            renderRecoveryCodeState(result, result.codes);
+          } else {
+            if (result.enabled !== false) throw new Error('The recovery code response was invalid.');
+            clearRecoveryCodeSensitiveState();
+            renderRecoveryCodeState({ enabled: false, totalCount: 0, usedCount: 0, availableCount: 0 });
+          }
+          recoveryCodePendingAction = '';
+          recoveryCodeConfirmation.hidden = true;
+          reportRecoveryCodeError('');
+          emailModalReturnFocus = action === 'disable' ? recoveryCodeGenerateButton : recoveryCodeRegenerateButton;
+          setRecoveryCodeBusy(false);
+          closeEmailModal(true, true);
+          void loadRecoveryCodeOptionStatus();
+        } catch (error) {
+          if (modalGeneration === emailModalGeneration && emailAddModal.classList.contains('open')) {
+            setEmailModalStatus(error.message || 'Unable to complete this recovery code action. Please try again.', 'error');
+          }
+        } finally {
+          if (modalGeneration !== emailModalGeneration) return;
+          emailModalBusy = false;
+          setRecoveryCodeBusy(false);
+          if (emailAddModal.classList.contains('open')) {
+            emailAddSubmitButton.disabled = false;
+            if (emailAddResendButton.textContent === 'Send another code') emailAddResendButton.disabled = false;
+          }
+        }
+      }
+
       function askRecoveryCodeConfirmation(action) {
         if (recoveryCodeBusy) return;
         recoveryCodePendingAction = action;
@@ -4805,7 +4981,7 @@
 
       recoveryCodeGenerateButton.addEventListener('click', () => {
         if (recoveryCodeBusy) return;
-        void generateRecoveryCodes();
+        openRecoveryCodeActionModal('generate', recoveryCodeGenerateButton);
       });
       recoveryCodeRetry.addEventListener('click', () => { void loadRecoveryCodePage(); });
       recoveryCodeRegenerateButton.addEventListener('click', () => askRecoveryCodeConfirmation('generate'));
@@ -4873,54 +5049,9 @@
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       }
 
-      async function generateRecoveryCodes() {
-        if (recoveryCodeBusy) return;
-        const token = ++recoveryCodePageRequestGeneration;
-        reportRecoveryCodeError('');
-        recoveryCodePendingAction = '';
-        recoveryCodeConfirmation.hidden = true;
-        setRecoveryCodeBusy(true);
-        try {
-          const result = await requestRecoveryCodePage('/api/account/recovery-codes/generate', 'POST', {}, token);
-          if (!result || !recoveryCodeRouteIsCurrent(token)) return;
-          if (result.enabled !== true || !Array.isArray(result.codes) || result.codes.length !== 10
-              || result.codes.some(code => typeof code !== 'string' || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code))) {
-            throw new Error('The recovery code response was invalid.');
-          }
-          renderRecoveryCodeState(result, result.codes);
-          recoveryCodeConfirmation.hidden = true;
-          void loadRecoveryCodeOptionStatus();
-        } catch (error) {
-          if (recoveryCodeRouteIsCurrent(token)) {
-            reportRecoveryCodeError(error.message || 'Unable to generate recovery codes. Please try again.');
-          }
-        } finally {
-          if (recoveryCodeRouteIsCurrent(token)) setRecoveryCodeBusy(false);
-        }
-      }
-
       async function confirmRecoveryCodeAction() {
         if (recoveryCodeBusy || !recoveryCodePendingAction) return;
-        if (recoveryCodePendingAction === 'generate') {
-          await generateRecoveryCodes();
-          return;
-        }
-        const token = ++recoveryCodePageRequestGeneration;
-        reportRecoveryCodeError('');
-        setRecoveryCodeBusy(true);
-        try {
-          const result = await requestRecoveryCodePage('/api/account/recovery-codes/disable', 'POST', {}, token);
-          if (!result || !recoveryCodeRouteIsCurrent(token)) return;
-          clearRecoveryCodeSensitiveState();
-          renderRecoveryCodeState({ enabled: false, totalCount: 0, usedCount: 0, availableCount: 0 });
-          void loadRecoveryCodeOptionStatus();
-        } catch (error) {
-          if (recoveryCodeRouteIsCurrent(token)) {
-            reportRecoveryCodeError(error.message || 'Unable to disable recovery codes. Please try again.');
-          }
-        } finally {
-          if (recoveryCodeRouteIsCurrent(token)) setRecoveryCodeBusy(false);
-        }
+        openRecoveryCodeActionModal(recoveryCodePendingAction, recoveryCodeConfirmButton);
       }
 
       window.addEventListener('pagehide', clearRecoveryCodeSensitiveState);

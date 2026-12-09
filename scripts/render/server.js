@@ -686,6 +686,33 @@ async function initializeDatabase() {
     `);
 
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_recovery_action_otps (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            session_token_hash TEXT NOT NULL REFERENCES login_sessions(token_hash) ON DELETE CASCADE,
+            action TEXT NOT NULL CHECK (action IN ('generate', 'disable')),
+            method TEXT NOT NULL CHECK (method IN ('email', 'phone')),
+            destination TEXT NOT NULL,
+            code_hash TEXT NOT NULL,
+            attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            expires_at TIMESTAMPTZ NOT NULL,
+            consumed_at TIMESTAMPTZ
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_recovery_action_send_events (
+            id BIGSERIAL PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
+            target_hash TEXT NOT NULL,
+            ip_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_recovery_action_send_account_idx ON account_recovery_action_send_events (username, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_recovery_action_send_target_idx ON account_recovery_action_send_events (target_hash, created_at DESC)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS account_recovery_action_send_ip_idx ON account_recovery_action_send_events (ip_hash, created_at DESC)`);
+
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS login_totp_challenges (
             token_hash TEXT PRIMARY KEY,
             username TEXT NOT NULL REFERENCES login_users(username) ON DELETE CASCADE,
@@ -2917,6 +2944,193 @@ async function getRecoveryCodeStatus(queryable, username) {
     };
 }
 
+async function getRecoveryCodeVerificationTargets(queryable, username) {
+    const [emails, phone] = await Promise.all([
+        queryable.query(
+            `SELECT DISTINCT eligible.email
+             FROM (
+               SELECT profile.email,
+                      (preference.username IS NULL OR preference.verification_state = 'enabled'
+                       OR (preference.verification_state = 'pending_enable' AND preference.enable_effective_at <= NOW())
+                       OR (preference.verification_state = 'pending_disable' AND preference.disable_effective_at > NOW())) AS usable
+               FROM account_profiles profile
+               LEFT JOIN account_email_preferences preference
+                 ON preference.username = profile.username AND LOWER(preference.email) = LOWER(profile.email)
+               WHERE profile.username = $1
+               UNION ALL
+               SELECT address.email,
+                      (preference.verification_state = 'enabled'
+                       OR (preference.verification_state = 'pending_enable' AND preference.enable_effective_at <= NOW())
+                       OR (preference.verification_state = 'pending_disable' AND preference.disable_effective_at > NOW())) AS usable
+               FROM account_email_addresses address
+               LEFT JOIN account_email_preferences preference
+                 ON preference.username = address.username AND LOWER(preference.email) = LOWER(address.email)
+               WHERE address.username = $1
+             ) eligible
+             WHERE eligible.usable = TRUE
+             ORDER BY eligible.email`,
+            [username]
+        ),
+        queryable.query(
+            `SELECT phone_number FROM account_phone_numbers
+             WHERE username = $1 AND verified_at IS NOT NULL LIMIT 1`,
+            [username]
+        )
+    ]);
+    return {
+        emails: emails.rows.map(row => row.email),
+        phone: normalizeE164Phone(phone.rows[0]?.phone_number) || null
+    };
+}
+
+app.get("/api/account/recovery-codes/verification-methods", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const targets = await getRecoveryCodeVerificationTargets(pool, req.loginSession.username);
+        const methods = targets.emails.map(email => ({ method: "email", email, label: `Email · ${email}` }));
+        if (targets.phone) methods.push({ method: "phone", label: `Phone · ${maskPhoneNumber(targets.phone)}` });
+        return res.status(200).json({ success: true, methods });
+    } catch (error) {
+        console.error("Recovery action verification methods failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load verification methods right now." });
+    }
+});
+
+app.post("/api/account/recovery-codes/send-code", requireSession, requireRecentSecurityVerification, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const username = req.loginSession.username;
+    const action = req.body?.action;
+    const method = req.body?.method;
+    const email = method === "email" ? normalizeRegistrationEmail(req.body?.email) : "";
+    if (!new Set(["generate", "disable"]).has(action) || !new Set(["email", "phone"]).has(method)
+        || (method === "email" && !email)) {
+        return res.status(400).json({ success: false, message: "Choose a valid recovery code action and verification method." });
+    }
+    const apiKey = method === "phone" ? process.env.TEXTBELT_API_KEY : "";
+    const resendApiKey = method === "email" ? (process.env.RESEND_API_KEY || "").trim() : "";
+    const fromEmail = method === "email" ? (process.env.RESEND_FROM_EMAIL || "").trim() : "";
+    if ((method === "phone" && !apiKey) || (method === "email" && (!resendApiKey || !fromEmail))) {
+        return res.status(503).json({ success: false, message: method === "phone"
+            ? "Phone verification is temporarily unavailable."
+            : "Email verification is not configured yet." });
+    }
+
+    let code;
+    let codeHash;
+    let destination;
+    let targetHash;
+    let ipHash;
+    try {
+        code = generateAlphaNumericCode();
+        ipHash = hmacRegistrationValue(`recovery-action-ip:${getClientIp(req)}`);
+    } catch (_error) {
+        return res.status(503).json({ success: false, message: "Recovery code verification is temporarily unavailable." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        await acquireRegistrationLocks(client, [
+            `account-authenticator:${username.toLowerCase()}`,
+            `account-email-user:${username.toLowerCase()}`,
+            `phone-account:${username.toLowerCase()}`,
+            `recovery-action:${username.toLowerCase()}`
+        ]);
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const targets = await getRecoveryCodeVerificationTargets(client, username);
+        destination = method === "email"
+            ? (targets.emails.find(candidate => candidate.toLowerCase() === email) || null)
+            : targets.phone;
+        if (!destination) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "This verification method is no longer available for your account." });
+        }
+        targetHash = hmacRegistrationValue(`recovery-action-target:${method}:${destination.toLowerCase()}`);
+        codeHash = hmacRegistrationValue(`recovery-action-otp:${username.toLowerCase()}:${req.loginSession.token_hash}:${action}:${method}:${destination.toLowerCase()}:${code}`);
+        const limits = await client.query(
+            `SELECT COUNT(*) FILTER (WHERE username = $1 AND created_at > NOW() - INTERVAL '1 hour') AS account_hour,
+                    MAX(created_at) FILTER (WHERE username = $1) AS account_last,
+                    COUNT(*) FILTER (WHERE target_hash = $2 AND created_at > NOW() - INTERVAL '1 hour') AS target_hour,
+                    MAX(created_at) FILTER (WHERE target_hash = $2) AS target_last,
+                    COUNT(*) FILTER (WHERE ip_hash = $3 AND created_at > NOW() - INTERVAL '1 hour') AS ip_hour
+             FROM account_recovery_action_send_events`,
+            [username, targetHash, ipHash]
+        );
+        const limit = limits.rows[0];
+        const coolingDown = [limit.account_last, limit.target_last].some(value => value && Date.now() - new Date(value).getTime() < 60_000);
+        if (coolingDown || Number(limit.account_hour) >= 5 || Number(limit.target_hour) >= 5 || Number(limit.ip_hour) >= 20) {
+            await client.query("ROLLBACK");
+            return res.status(429).json({ success: false, message: "Please wait before requesting another verification code.", retryAfterSeconds: 60 });
+        }
+        await client.query("DELETE FROM account_recovery_action_send_events WHERE created_at < NOW() - INTERVAL '2 days'");
+        await client.query(
+            "INSERT INTO account_recovery_action_send_events (username, target_hash, ip_hash) VALUES ($1, $2, $3)",
+            [username, targetHash, ipHash]
+        );
+        await client.query(
+            `INSERT INTO account_recovery_action_otps
+               (username, session_token_hash, action, method, destination, code_hash, attempts, created_at, expires_at, consumed_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 0, NOW(), NOW() + INTERVAL '5 minutes', NULL)
+             ON CONFLICT (username) DO UPDATE SET session_token_hash = EXCLUDED.session_token_hash,
+               action = EXCLUDED.action, method = EXCLUDED.method, destination = EXCLUDED.destination,
+               code_hash = EXCLUDED.code_hash, attempts = 0, created_at = NOW(),
+               expires_at = EXCLUDED.expires_at, consumed_at = NULL`,
+            [username, req.loginSession.token_hash, action, method, destination, codeHash]
+        );
+        await client.query("COMMIT");
+        client.release();
+        client = null;
+
+        if (method === "email") {
+            const { Resend } = await import("resend");
+            const resend = new Resend(resendApiKey);
+            const sent = await resend.emails.send({
+                from: fromEmail,
+                to: [destination],
+                subject: "Your SpecialGo recovery code security code",
+                text: `Your SpecialGo verification code is ${code}. It expires in 5 minutes. Do not share this code with anyone.`,
+                html: `<p>Your SpecialGo verification code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px">${code}</p><p>This code expires in 5 minutes. Do not share it with anyone.</p>`
+            });
+            if (sent?.error) throw new Error("Email provider rejected request");
+        } else {
+            const message = `SpecialGo verification code: ${code}. It expires in 5 minutes. Do not share it.`;
+            const body = new URLSearchParams({ phone: destination, message, key: apiKey });
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const response = await fetch("https://textbelt.com/text", {
+                    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, signal: controller.signal
+                });
+                const result = await response.json();
+                if (!response.ok || result?.success !== true) throw new Error("Text provider rejected request");
+            } finally { clearTimeout(timeout); }
+        }
+        return res.status(200).json({
+            success: true, action, method,
+            destination: method === "email" ? destination : maskPhoneNumber(destination),
+            expiresInSeconds: 300, retryAfterSeconds: 60
+        });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        if (codeHash) {
+            await pool.query(
+                "UPDATE account_recovery_action_otps SET expires_at = NOW() WHERE username = $1 AND code_hash = $2",
+                [username, codeHash]
+            ).catch(() => {});
+        }
+        console.error("Recovery action verification code delivery failed:", method, error.name);
+        return res.status(503).json({ success: false, message: method === "phone"
+            ? "Unable to send the verification code right now."
+            : "Unable to send the verification email right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.get("/api/account/recovery-codes/status", requireSession, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {
@@ -2951,6 +3165,56 @@ app.get("/api/account/recovery-codes", requireSession, requireRecentSecurityVeri
     }
 });
 
+async function consumeRecoveryActionOtp(client, req, expectedAction) {
+    const username = req.loginSession.username;
+    const method = req.body?.method;
+    const code = normalizeAlphaNumericCode(req.body?.code);
+    const email = method === "email" ? normalizeRegistrationEmail(req.body?.email) : "";
+    if (!new Set(["email", "phone"]).has(method) || !code || (method === "email" && !email)) {
+        return { status: 400, message: "Enter the 5-character verification code." };
+    }
+    const pending = await client.query(
+        `SELECT session_token_hash, action, method, destination, code_hash, attempts, expires_at, consumed_at
+         FROM account_recovery_action_otps WHERE username = $1 FOR UPDATE`,
+        [username]
+    );
+    if (pending.rowCount !== 1) return { status: 400, message: "Request a new verification code to continue." };
+    const challenge = pending.rows[0];
+    if (challenge.consumed_at || new Date(challenge.expires_at).getTime() <= Date.now()
+        || Number(challenge.attempts) >= 5 || challenge.session_token_hash !== req.loginSession.token_hash
+        || challenge.action !== expectedAction || challenge.method !== method
+        || (method === "email" && challenge.destination.toLowerCase() !== email)) {
+        return { status: 400, message: "The verification code is invalid or expired. Request a new code." };
+    }
+    const targets = await getRecoveryCodeVerificationTargets(client, username);
+    const targetStillAvailable = method === "email"
+        ? targets.emails.some(candidate => candidate.toLowerCase() === challenge.destination.toLowerCase())
+        : targets.phone === challenge.destination;
+    if (!targetStillAvailable) {
+        return { status: 409, message: "This verification method is no longer available for your account." };
+    }
+    const expectedHash = hmacRegistrationValue(
+        `recovery-action-otp:${username.toLowerCase()}:${req.loginSession.token_hash}:${expectedAction}:${method}:${challenge.destination.toLowerCase()}:${code}`
+    );
+    if (!safeHexEqual(challenge.code_hash, expectedHash)) {
+        const attempts = Number(challenge.attempts) + 1;
+        await client.query(
+            "UPDATE account_recovery_action_otps SET attempts = $2 WHERE username = $1",
+            [username, attempts]
+        );
+        return attempts >= 5
+            ? { status: 429, message: "Too many incorrect codes. Request a new verification code." }
+            : { status: 400, message: "The verification code is incorrect. Please try again." };
+    }
+    const consumed = await client.query(
+        `UPDATE account_recovery_action_otps SET consumed_at = clock_timestamp()
+         WHERE username = $1 AND consumed_at IS NULL AND expires_at > clock_timestamp() AND attempts < 5`,
+        [username]
+    );
+    if (consumed.rowCount !== 1) return { status: 400, message: "The verification code has expired. Request a new code." };
+    return null;
+}
+
 app.post("/api/account/recovery-codes/generate", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const username = req.loginSession.username;
@@ -2961,10 +3225,20 @@ app.post("/api/account/recovery-codes/generate", requireSession, requireRecentSe
         getRegistrationHmacSecret();
         client = await pool.connect();
         await client.query("BEGIN");
-        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        await acquireRegistrationLocks(client, [
+            `account-authenticator:${username.toLowerCase()}`,
+            `account-email-user:${username.toLowerCase()}`,
+            `phone-account:${username.toLowerCase()}`,
+            `recovery-action:${username.toLowerCase()}`
+        ]);
         if (!await isAccountSessionCurrent(client, req.loginSession)) {
             await client.query("ROLLBACK");
             return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const verificationFailure = await consumeRecoveryActionOtp(client, req, "generate");
+        if (verificationFailure) {
+            await client.query("COMMIT");
+            return res.status(verificationFailure.status).json({ success: false, message: verificationFailure.message });
         }
         await client.query("DELETE FROM account_recovery_codes WHERE username = $1", [username]);
         const enabled = await client.query(
@@ -3011,10 +3285,20 @@ app.post("/api/account/recovery-codes/disable", requireSession, requireRecentSec
     try {
         client = await pool.connect();
         await client.query("BEGIN");
-        await acquireRegistrationLocks(client, [`account-authenticator:${username.toLowerCase()}`]);
+        await acquireRegistrationLocks(client, [
+            `account-authenticator:${username.toLowerCase()}`,
+            `account-email-user:${username.toLowerCase()}`,
+            `phone-account:${username.toLowerCase()}`,
+            `recovery-action:${username.toLowerCase()}`
+        ]);
         if (!await isAccountSessionCurrent(client, req.loginSession)) {
             await client.query("ROLLBACK");
             return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const verificationFailure = await consumeRecoveryActionOtp(client, req, "disable");
+        if (verificationFailure) {
+            await client.query("COMMIT");
+            return res.status(verificationFailure.status).json({ success: false, message: verificationFailure.message });
         }
         await client.query(
             `UPDATE account_recovery_code_sets
