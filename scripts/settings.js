@@ -368,7 +368,9 @@
     function syncLanguageDisplay(locale = SiteI18n.locale) {
       const choice = languageChoice(locale);
       if (choice) {
-        languageCurrent.textContent = choice.querySelector('.language-choice-text').textContent;
+        if (!languageCurrent.hasAttribute('data-fixed-label')) {
+          languageCurrent.textContent = choice.querySelector('.language-choice-text').textContent;
+        }
         // Keep the applied language first, with the remaining choices in the
         // original Latin / Cyrillic / Han order, not the order of past selections.
         const choices = [choice, ...languageChoices.filter(item => item !== choice)];

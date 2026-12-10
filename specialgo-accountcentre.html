@@ -1073,7 +1073,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-card-dividers">
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-add-button">
 </head>
 <body>
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
@@ -1444,7 +1444,8 @@
           <h2 id="languageHeading" data-i18n="languageTitle">Language</h2>
           <div class="language-control-row">
             <button class="theme-option language-open" id="languageOpen" type="button" aria-haspopup="dialog" aria-controls="languageModal" aria-expanded="false" aria-labelledby="languageHeading languageCurrent">
-              <span class="language-current" id="languageCurrent">English</span>
+              <img class="language-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">
+              <span class="language-current" id="languageCurrent" data-fixed-label>Add</span>
             </button>
             <div class="language-divider-stack" aria-hidden="true"><span></span><span></span></div>
           </div>
@@ -1775,7 +1776,7 @@
   </div>
   <script src="./scripts/i18n.js?v=20261117-language-directory"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
-  <script src="./scripts/settings.js?v=20261122-option-feedback"></script>
+  <script src="./scripts/settings.js?v=20261210-language-add-button"></script>
   <script>window.SettingsPage.init(document, { spa: true });</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">
