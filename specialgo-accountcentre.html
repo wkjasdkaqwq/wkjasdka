@@ -458,6 +458,8 @@
     }
     .preferences-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .preferences-card h2 { margin: 0; font-size: 1rem; }
+    .general-preference-list { display: grid; margin: 16px 0 0; padding: 0; list-style: none; }
+    .general-preference-item { padding: 12px 0; border-top: 1px solid var(--line); color: var(--text); font-size: .82rem; font-weight: 650; line-height: 1.4; }
     .preferences-topic-list { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
     .preferences-topic { display: grid; gap: 10px; margin: 0; font-size: .8rem; font-weight: 550; line-height: 1.25; }
     .preferences-topic-disclosures { display: grid; gap: 5px; min-width: 0; }
@@ -1436,6 +1438,11 @@
     <section class="settings-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" tabindex="0" hidden>
       <section class="preferences-card" aria-labelledby="generalPreferencesTitle">
         <h2 id="generalPreferencesTitle">General</h2>
+        <ul class="general-preference-list" aria-label="General preferences">
+          <li class="general-preference-item">Language</li>
+          <li class="general-preference-item">Appearance</li>
+          <li class="general-preference-item">Time format</li>
+        </ul>
       </section>
       <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
         <h2 id="communicationPreferencesTitle">Communication Preferences</h2>
