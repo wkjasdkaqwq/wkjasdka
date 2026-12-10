@@ -24,11 +24,15 @@
 
 .language-current { min-width: 0; white-space: nowrap; text-align: center; }
 
-.language-add-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
-
-html:not(.dark-mode) .language-add-icon { filter: brightness(0) saturate(100%); }
-
-html.dark-mode .language-add-icon { filter: brightness(0) invert(1); }
+.language-add-icon {
+  display: block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg") center / contain no-repeat;
+  mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg") center / contain no-repeat;
+}
 
 .general-language-item { align-items: stretch; }
 

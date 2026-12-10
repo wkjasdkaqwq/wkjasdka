@@ -1073,7 +1073,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-add-button">
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-add-current-color">
 </head>
 <body>
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
@@ -1444,7 +1444,7 @@
           <h2 id="languageHeading" data-i18n="languageTitle">Language</h2>
           <div class="language-control-row">
             <button class="theme-option language-open" id="languageOpen" type="button" aria-haspopup="dialog" aria-controls="languageModal" aria-expanded="false" aria-labelledby="languageHeading languageCurrent">
-              <img class="language-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">
+              <span class="language-add-icon" aria-hidden="true"></span>
               <span class="language-current" id="languageCurrent" data-fixed-label>Add</span>
             </button>
             <div class="language-divider-stack" aria-hidden="true"><span></span><span></span></div>
