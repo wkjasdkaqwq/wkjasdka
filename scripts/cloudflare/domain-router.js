@@ -260,9 +260,18 @@ export default {
         "/security/login-request",
         "/security/recovery-code",
       ]);
+      const accountAssetPaths = new Set([
+        "/scripts/i18n.js",
+        "/scripts/loading-animation.js",
+        "/scripts/settings.js",
+        "/styles/language-picker.css",
+      ]);
+      const isAccountAsset = accountAssetPaths.has(incoming.pathname) ||
+        incoming.pathname.startsWith("/resource/language/");
       const upstreamPath = pagePaths[normalizedPath] ||
         (securitySubroutePaths.has(normalizedPath) ? "/specialgo-accountcentre.html" :
-          (normalizedPath === "/specialgo-accountcentre.html" ? normalizedPath : null));
+          (normalizedPath === "/specialgo-accountcentre.html" ? normalizedPath :
+            (isAccountAsset ? incoming.pathname : null)));
 
       if (upstreamPath) {
         const upstream = new URL(incoming.href);
