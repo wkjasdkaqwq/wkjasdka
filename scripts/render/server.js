@@ -80,6 +80,7 @@ const PASSWORD_KEY_LENGTH = 64;
 const SESSION_TTL_MS = 64 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE_NAME = "specialgo_session";
 const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
+const ACCOUNT_LANGUAGE_LOCALES = new Set(["en", "zh-CN", "ru", "de", "fr", "zh-HK", "zh-TW", "zh-MO"]);
 const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000;
 const PASSWORD_VERIFY_MAX_FAILURES = 5;
 const passwordVerifyAttempts = new Map();
@@ -94,6 +95,18 @@ const LOGIN_TOTP_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const AUTHENTICATOR_ATTEMPT_LIMIT = 5;
 const AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT = 5;
 const AUTHENTICATOR_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
+function normalizeAccountLanguageLocale(value) {
+    return typeof value === "string" && ACCOUNT_LANGUAGE_LOCALES.has(value) ? value : null;
+}
+
+function accountLanguagePreferencesResponse(row) {
+    return {
+        success: true,
+        primaryLocale: row.primary_locale,
+        additionalLocales: Array.isArray(row.additional_locales) ? row.additional_locales : []
+    };
+}
 
 function getRegistrationHmacSecret() {
     const secret = process.env.EMAIL_OTP_HMAC_SECRET;
@@ -964,6 +977,16 @@ async function initializeDatabase() {
     } finally {
         migrationClient.release();
     }
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_language_preferences (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            primary_locale TEXT NOT NULL CHECK (primary_locale IN ('en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO')),
+            additional_locales TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CHECK (array_position(additional_locales, primary_locale) IS NULL)
+        )
+    `);
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_profiles (
@@ -4209,6 +4232,172 @@ app.delete("/api/account/sessions/:sessionId", requireSession, async (req, res) 
     }
 });
 
+app.get("/api/account/language-preferences", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             LIMIT 1`,
+            [req.loginSession.username]
+        );
+        if (result.rowCount !== 1) {
+            return res.status(200).json({ success: true, primaryLocale: null, additionalLocales: [] });
+        }
+        return res.status(200).json(accountLanguagePreferencesResponse(result.rows[0]));
+    } catch (error) {
+        console.error("Account language preferences read failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your language preferences right now." });
+    }
+});
+
+app.post("/api/account/language-preferences/initialize", requireSession, async (req, res) => {
+    const primaryLocale = normalizeAccountLanguageLocale(req.body?.primaryLocale);
+    if (!primaryLocale) {
+        return res.status(400).json({ success: false, message: "Choose a supported primary language." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        await client.query(
+            `INSERT INTO account_language_preferences (username, primary_locale)
+             VALUES ($1, $2)
+             ON CONFLICT (username) DO NOTHING`,
+            [req.loginSession.username, primaryLocale]
+        );
+        const result = await client.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json(accountLanguagePreferencesResponse(result.rows[0]));
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account language preferences initialization failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to initialize your language preferences right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.post("/api/account/language-preferences/languages", requireSession, async (req, res) => {
+    const locale = normalizeAccountLanguageLocale(req.body?.locale);
+    const requestedPrimaryLocale = req.body?.primaryLocale === undefined
+        ? "en"
+        : normalizeAccountLanguageLocale(req.body.primaryLocale);
+    if (!locale || !requestedPrimaryLocale) {
+        return res.status(400).json({ success: false, message: "Choose a supported language." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        await client.query(
+            `INSERT INTO account_language_preferences (username, primary_locale)
+             VALUES ($1, $2)
+             ON CONFLICT (username) DO NOTHING`,
+            [req.loginSession.username, requestedPrimaryLocale]
+        );
+        const current = await client.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        const row = current.rows[0];
+        const additionalLocales = Array.isArray(row.additional_locales) ? [...row.additional_locales] : [];
+        const alreadyAdded = row.primary_locale === locale || additionalLocales.includes(locale);
+        if (!alreadyAdded) {
+            additionalLocales.push(locale);
+            const updated = await client.query(
+                `UPDATE account_language_preferences
+                 SET additional_locales = $2, updated_at = NOW()
+                 WHERE username = $1
+                 RETURNING primary_locale, additional_locales`,
+                [req.loginSession.username, additionalLocales]
+            );
+            await client.query("COMMIT");
+            return res.status(200).json({ ...accountLanguagePreferencesResponse(updated.rows[0]), added: true });
+        }
+        await client.query("COMMIT");
+        return res.status(200).json({ ...accountLanguagePreferencesResponse(row), added: false });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account additional language save failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to save this language right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.put("/api/account/language-preferences/primary", requireSession, async (req, res) => {
+    const primaryLocale = normalizeAccountLanguageLocale(req.body?.locale);
+    if (!primaryLocale) {
+        return res.status(400).json({ success: false, message: "Choose a supported primary language." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        await client.query(
+            `INSERT INTO account_language_preferences (username, primary_locale)
+             VALUES ($1, $2)
+             ON CONFLICT (username) DO NOTHING`,
+            [req.loginSession.username, primaryLocale]
+        );
+        const current = await client.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        const row = current.rows[0];
+        let additionalLocales = Array.isArray(row.additional_locales) ? [...row.additional_locales] : [];
+        if (row.primary_locale !== primaryLocale) {
+            if (!additionalLocales.includes(row.primary_locale)) additionalLocales.unshift(row.primary_locale);
+            additionalLocales = additionalLocales.filter(locale => locale !== primaryLocale);
+            const updated = await client.query(
+                `UPDATE account_language_preferences
+                 SET primary_locale = $2, additional_locales = $3, updated_at = NOW()
+                 WHERE username = $1
+                 RETURNING primary_locale, additional_locales`,
+                [req.loginSession.username, primaryLocale, additionalLocales]
+            );
+            await client.query("COMMIT");
+            return res.status(200).json(accountLanguagePreferencesResponse(updated.rows[0]));
+        }
+        await client.query("COMMIT");
+        return res.status(200).json(accountLanguagePreferencesResponse(row));
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account primary language save failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to save your primary language right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.get("/api/account/profile", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
@@ -4453,6 +4642,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("DELETE FROM login_totp_challenges WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_language_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             // Preference-code hashes include the username, so invalidate them on rename.
             await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);

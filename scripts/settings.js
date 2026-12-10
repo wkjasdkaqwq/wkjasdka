@@ -14,7 +14,7 @@
     const languageNoResults = page.querySelector('#languageNoResults');
     const languageChoices = [...languageOptions.querySelectorAll('[role="option"]')];
     const languageOpen = page.querySelector('#languageOpen');
-    const languageCurrent = page.querySelector('#languageCurrent');
+    let languageCurrent = page.querySelector('#languageCurrent');
     const languageSelectedList = page.querySelector('#languageSelectedList');
     const languageModal = page.querySelector('#languageModal');
     const languageDialog = languageModal.querySelector('.language-dialog');
@@ -42,6 +42,9 @@
     let languagePreviewTranslations = null;
     let languageSaving = false;
     let languageSelectedListInitialized = false;
+    let accountLanguagePreferences = null;
+    let accountLanguagePreferencesLoaded = false;
+    let accountLanguageAuthHeaders = {};
     let languageDraft = 'en';
     let activeLanguageChoice = null;
     let languageInputIsPreview = false;
@@ -65,6 +68,7 @@
     let languageWaitUi = null;
     const fadingLanguageWaits = new Set();
     const LANGUAGE_WAIT_DELAY_MS = 2000;
+    const LANGUAGE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/language-preferences';
     const THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
     const darkPreference = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     function resolveThemePreference() {
@@ -398,17 +402,27 @@
       if (!languageDropdown.hidden && !languageComposing) filterLanguageChoices();
     }
 
-    function addLanguageListEntry(locale) {
-      if (!languageSelectedList) return;
-      const choice = languageChoice(locale);
-      if (!choice) return;
-      const localeValue = choice.dataset.value;
-      const existingRows = [...languageSelectedList.querySelectorAll('.language-selected-row')];
-      if (existingRows.some(row => row.dataset.locale === localeValue)) return;
+    function normalizedAccountLanguagePreferences(preferences) {
+      const primaryChoice = languageChoice(preferences && preferences.primaryLocale)
+        || languageChoice(SiteI18n.locale)
+        || languageChoice('en');
+      const primaryLocale = primaryChoice.dataset.value;
+      const additionalLocales = [];
+      (Array.isArray(preferences && preferences.additionalLocales) ? preferences.additionalLocales : []).forEach(locale => {
+        const choice = languageChoice(locale);
+        if (choice && choice.dataset.value !== primaryLocale && !additionalLocales.includes(choice.dataset.value)) {
+          additionalLocales.push(choice.dataset.value);
+        }
+      });
+      return { primaryLocale, additionalLocales };
+    }
 
+    function createLanguageListRow(locale, isPrimary = false) {
+      const choice = languageChoice(locale);
+      if (!choice) return null;
       const row = document.createElement('div');
       row.className = 'language-selected-row';
-      row.dataset.locale = localeValue;
+      row.dataset.locale = choice.dataset.value;
 
       const divider = document.createElement('span');
       divider.className = 'language-divider-line';
@@ -427,13 +441,81 @@
 
       const label = document.createElement('span');
       label.className = 'language-current';
+      if (isPrimary) label.id = 'languageCurrent';
       label.textContent = choice.querySelector('.language-choice-text').textContent;
       content.append(icons, label);
       row.append(divider, content);
+      return row;
+    }
 
-      const bottomDivider = languageSelectedList.querySelector('.language-divider-bottom');
-      if (bottomDivider) languageSelectedList.insertBefore(row, bottomDivider);
-      else languageSelectedList.append(row);
+    function renderAccountLanguagePreferences(preferences) {
+      if (!languageSelectedList) return null;
+      const normalized = normalizedAccountLanguagePreferences(preferences);
+      const rows = [normalized.primaryLocale, ...normalized.additionalLocales]
+        .map((locale, index) => createLanguageListRow(locale, index === 0))
+        .filter(Boolean);
+      const bottomDivider = document.createElement('span');
+      bottomDivider.className = 'language-divider-line language-divider-bottom';
+      bottomDivider.setAttribute('aria-hidden', 'true');
+      languageSelectedList.replaceChildren(...rows, bottomDivider);
+      languageCurrent = rows[0] && rows[0].querySelector('.language-current');
+      accountLanguagePreferences = normalized;
+      languageSelectedListInitialized = true;
+      return normalized;
+    }
+
+    async function requestAccountLanguagePreferences(path, options = {}, fallbackMessage = 'Unable to save your language preferences.') {
+      const response = await fetch(`${LANGUAGE_PREFERENCES_API_URL}${path}`, {
+        credentials: 'include',
+        cache: 'no-store',
+        ...options
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) {
+        const error = new Error(result.message || fallbackMessage);
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    }
+
+    async function loadAccountLanguagePreferences(headers = {}) {
+      if (!languageSelectedList) return null;
+      accountLanguageAuthHeaders = headers && typeof headers === 'object' ? { ...headers } : {};
+      let preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
+      if (!preferences.primaryLocale) {
+        preferences = await requestAccountLanguagePreferences('/initialize', {
+          method: 'POST',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ primaryLocale: SiteI18n.locale })
+        }, 'Unable to initialize your language preferences.');
+      }
+      const normalized = renderAccountLanguagePreferences(preferences);
+      if (normalized && normalized.primaryLocale !== SiteI18n.locale) {
+        try {
+          await SiteI18n.setLocale(normalized.primaryLocale, { strictLocale: true });
+        } catch (error) {
+          console.warn('[settings] Could not apply the account primary language.', error);
+        }
+      }
+      accountLanguagePreferencesLoaded = true;
+      return normalized;
+    }
+
+    async function addLanguageListEntry(locale) {
+      const choice = languageChoice(locale);
+      if (!languageSelectedList || !choice) return false;
+      const preferences = await requestAccountLanguagePreferences('/languages', {
+        method: 'POST',
+        headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locale: choice.dataset.value,
+          primaryLocale: accountLanguagePreferences?.primaryLocale || SiteI18n.locale
+        })
+      }, 'Unable to save this language right now.');
+      renderAccountLanguagePreferences(preferences);
+      accountLanguagePreferencesLoaded = true;
+      return true;
     }
 
     function setActiveLanguageChoice(choice) {
@@ -656,12 +738,11 @@
       setLanguageError(null);
       const loading = beginLanguageLoading('apply', selectedLocale);
       try {
-        const appliedLocale = await SiteI18n.setLocale(selectedLocale, { persistBeforeLoad: true, strictLocale: true });
+        const appliedLocale = languageSelectedList
+          ? await addLanguageListEntry(selectedLocale)
+          : await SiteI18n.setLocale(selectedLocale, { persistBeforeLoad: true, strictLocale: true });
         if (dialogVersion !== languageDialogVersion || !languageModal.classList.contains('open')) return;
-        if (appliedLocale === selectedLocale) {
-          addLanguageListEntry(selectedLocale);
-          closeLanguage();
-        }
+        if (languageSelectedList ? appliedLocale === true : appliedLocale === selectedLocale) closeLanguage();
         else setLanguageError('languageSaveError');
       } catch (error) {
         console.error('[settings] Could not apply the selected language.', error);
@@ -963,7 +1044,22 @@
       window.visualViewport.addEventListener('resize', fitLanguageDropdown);
       window.visualViewport.addEventListener('scroll', fitLanguageDropdown);
     }
-    window.addEventListener('site:languagechange', event => syncLanguageDisplay(event.detail.locale));
+    window.addEventListener('site:languagechange', async event => {
+      const locale = event.detail.locale;
+      syncLanguageDisplay(locale);
+      if (!languageSelectedList || !accountLanguagePreferencesLoaded || !accountLanguagePreferences ||
+          !languageChoice(locale) || locale === accountLanguagePreferences.primaryLocale) return;
+      try {
+        const preferences = await requestAccountLanguagePreferences('/primary', {
+          method: 'PUT',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locale })
+        }, 'Unable to save your primary language right now.');
+        renderAccountLanguagePreferences(preferences);
+      } catch (error) {
+        console.warn('[settings] Could not save the account primary language.', error);
+      }
+    });
     activate();
     themeOptions.addEventListener('change', event => {
       if (event.target.matches('input[name="themePreference"]')) setThemePreference(event.target.value);
@@ -1190,6 +1286,7 @@
 
     return {
       activate,
+      loadLanguagePreferences: loadAccountLanguagePreferences,
       deactivate() {
         suspendLanguageLoading();
         releaseThemeTouchPress();

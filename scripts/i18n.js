@@ -76,6 +76,21 @@
     }
   }
 
+  function saveAccountPrimaryLocale(locale) {
+    const hostname = String(window.location.hostname || '').toLowerCase();
+    if (!['specialgo.net', 'account.specialgo.net'].includes(hostname)) return;
+    try {
+      fetch('https://specialgo.net/api/account/language-preferences/primary', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        cache: 'no-store',
+        keepalive: true,
+        body: JSON.stringify({ locale })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   function readSessionLocale() {
     try {
       const locale = sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -381,6 +396,7 @@
     if (settings.persist !== false) {
       saveLocale(currentLocale);
       saveSessionLocale(currentLocale);
+      saveAccountPrimaryLocale(currentLocale);
     }
     if (optimisticLocaleWrite && (optimisticLocaleWrite === optimisticWrite || optimisticLocaleWrite.locale === currentLocale)) optimisticLocaleWrite = null;
     window.dispatchEvent(new CustomEvent('site:languagechange', { detail: { locale: currentLocale } }));
