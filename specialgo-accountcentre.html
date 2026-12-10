@@ -4184,7 +4184,6 @@
           passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
         } catch (error) {
           console.warn('Password status could not be loaded:', error);
-          passwordLastChanged.textContent = 'Unavailable';
         }
       }
 
@@ -5228,7 +5227,6 @@
 
       async function loadAccountAuthenticatorOptionStatus() {
         const token = ++accountAuthenticatorStatusRequestGeneration;
-        accountAuthenticatorStatusText.textContent = 'Checking status…';
         try {
           const response = await fetch(`${API_BASE}/api/account/authenticator/status`, { credentials: 'include', cache: 'no-store' });
           const result = await response.json().catch(() => ({}));
@@ -5245,7 +5243,6 @@
             : 'Deactivated';
         } catch (_) {
           if (token !== accountAuthenticatorStatusRequestGeneration || currentSecurityRoute() !== '/security') return;
-          accountAuthenticatorStatusText.textContent = 'Status unavailable';
         }
       }
 
@@ -5279,9 +5276,6 @@
           return result;
         } catch (_) {
           if (token !== recoveryCodeStatusRequestGeneration) return null;
-          recoveryCodeOptionStatus.textContent = 'Status unavailable';
-          twoStepRecoveryCodeStatusText.textContent = 'Status unavailable';
-          twoStepRecoveryCodeOptionStatus.classList.remove('is-enabled');
           return null;
         }
       }
