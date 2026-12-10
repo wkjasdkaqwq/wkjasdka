@@ -3067,6 +3067,17 @@ async function isLastAvailableTwoStepFactor(queryable, username, method) {
     return factors.methods.length <= 1;
 }
 
+app.get("/api/account/two-step/summary", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const state = await pool.query("SELECT enabled_at FROM account_two_step_settings WHERE username=$1", [req.loginSession.username]);
+        return res.json({ success: true, enabled: Boolean(state.rows[0]?.enabled_at) });
+    } catch (error) {
+        console.error("Two-step summary request failed:", error.name);
+        return res.status(503).json({ success: false, message: "Unable to load two-step verification status right now." });
+    }
+});
+
 app.get("/api/account/two-step/status", requireSession, requireRecentSecurityVerification, async (req, res) => {
     res.set("Cache-Control", "no-store");
     try {

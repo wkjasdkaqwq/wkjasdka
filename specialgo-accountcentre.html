@@ -1410,7 +1410,7 @@
       <section class="account-centre-card" aria-labelledby="accountSignInOptionsTitle">
         <h2 id="accountSignInOptionsTitle">Account sign-in options</h2>
         <ul class="account-sign-in-option-list" aria-label="Sign-in methods">
-          <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span>Two-step verification</span></a></li>
+          <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Two-step verification</span><span class="account-sign-in-option-count" id="twoStepSignInOptionStatus" role="status" aria-live="polite" hidden></span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/passkey"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Passkey</span><span class="account-sign-in-option-count" id="passkeyValidCount" aria-live="polite">— valid</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/password"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/three-dots.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Password</span><span class="account-sign-in-option-count" id="passwordLastChanged" aria-live="polite">No changes</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/phone-number"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span>Phone number</span></a></li>
@@ -3240,6 +3240,7 @@
       const passkeyCreateButton = document.getElementById('passkeyCreateButton');
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
       const passkeyValidCount = document.getElementById('passkeyValidCount');
+      const twoStepSignInOptionStatus = document.getElementById('twoStepSignInOptionStatus');
       let passkeyActionControlsLocked = false;
       let passkeyVerificationGlowActive = false;
       let passkeyVerificationGlowToken = 0;
@@ -3276,6 +3277,7 @@
       const twoStepRecoveryCodeStatusText = document.getElementById('twoStepRecoveryCodeStatusText');
       const recoveryCodeOptionStatus = document.getElementById('recoveryCodeOptionStatus');
       let twoStepAuthenticatorRequestGeneration = 0;
+      let twoStepSummaryRequestGeneration = 0;
       let twoStepPasskeyStatusRequestGeneration = 0;
       let twoStepEmailStatusRequestGeneration = 0;
       let accountAuthenticatorStatusRequestGeneration = 0;
@@ -4038,7 +4040,7 @@
 
       function isValidAccountSignInOptionSummary(field, value) {
         if (field === 'email') return Boolean(value && typeof value.text === 'string' && value.text.length <= 120 && typeof value.hidden === 'boolean');
-        return ['passkey', 'password', 'authenticator', 'recoveryCode'].includes(field)
+        return ['passkey', 'password', 'authenticator', 'recoveryCode', 'twoStep'].includes(field)
           && typeof value === 'string' && value.length > 0 && value.length <= 120;
       }
 
@@ -4051,6 +4053,10 @@
           emailVerifiedCount.hidden = value.hidden;
         } else if (field === 'authenticator') accountAuthenticatorStatusText.textContent = value;
         else if (field === 'recoveryCode') recoveryCodeOptionStatus.textContent = value;
+        else if (field === 'twoStep') {
+          twoStepSignInOptionStatus.textContent = value;
+          twoStepSignInOptionStatus.hidden = false;
+        }
       }
 
       function persistAccountSignInOptionSummaries() {
@@ -5286,6 +5292,24 @@
         return `${year}.${month}.${day}`;
       }
 
+      async function loadAccountTwoStepOptionStatus() {
+        const token = ++twoStepSummaryRequestGeneration;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/two-step/summary`, { credentials: 'include', cache: 'no-store' });
+          const result = await response.json().catch(() => ({}));
+          if (token !== twoStepSummaryRequestGeneration || currentSecurityRoute() !== '/security') return;
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean') throw new Error('Two-step status unavailable');
+          setAccountSignInOptionSummary('twoStep', result.enabled ? 'Enabled' : 'Disabled');
+        } catch (_) {
+          if (token !== twoStepSummaryRequestGeneration || currentSecurityRoute() !== '/security') return;
+        }
+      }
+
       async function loadAccountAuthenticatorOptionStatus() {
         const token = ++accountAuthenticatorStatusRequestGeneration;
         try {
@@ -5377,6 +5401,7 @@
           await loadRecoveryCodeOptionStatus();
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
           twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
+          setAccountSignInOptionSummary('twoStep', result.enabled ? 'Enabled' : 'Disabled');
           twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
           twoStepDescriptionTitle.textContent = result.enabled
             ? 'Your account is protected by two-step verification'
@@ -5643,6 +5668,7 @@
           if (route === '/security') {
             restoreSecurityScroll();
             void loadPasskeyValidCount();
+            void loadAccountTwoStepOptionStatus();
             void loadPasswordStatus();
             void loadPhoneNumberStatus();
             void loadAccountAuthenticatorOptionStatus();
@@ -5746,6 +5772,7 @@
         activateTab(tab, moveFocus);
         if (route === '/security') {
           void loadPasskeyValidCount();
+          void loadAccountTwoStepOptionStatus();
           void loadPasswordStatus();
           void loadPhoneNumberStatus();
           void loadRecoveryCodeOptionStatus();
