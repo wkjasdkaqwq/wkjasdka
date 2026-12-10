@@ -3463,6 +3463,8 @@
       let initialSecurityRouteRender = true;
       let initialSecurityVerificationPending = false;
       let passkeyPageRenderToken = 0;
+      let resolveAccountEmailDataReady;
+      const accountEmailDataReady = new Promise(resolve => { resolveAccountEmailDataReady = resolve; });
 
       function getSecurityVerifyUrl(route) {
         const verifyUrl = new URL('https://specialgo.net/verify');
@@ -5621,6 +5623,14 @@
           recoveryCodeContent.hidden = route !== '/security/recovery-code';
           securitySubpageTitle.textContent = title;
           accountSettings.classList.add('is-security-subpage');
+          securitySubpageHeader.hidden = true;
+          securitySubpagePanel.hidden = true;
+          const revealLoadedSubpage = () => {
+            if (renderToken !== passkeyPageRenderToken || currentSecurityRoute() !== route) return;
+            securitySubpageHeader.hidden = false;
+            securitySubpagePanel.hidden = false;
+            if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
+          };
           if (route === '/security/authenticator') {
             authenticatorFocusBackOnReveal = authenticatorFocusBackOnReveal || moveFocus;
             if (!authenticatorPageActive) {
@@ -5632,28 +5642,39 @@
             return;
           }
           if (route === '/security/passkey') {
-            securitySubpageHeader.hidden = true;
-            securitySubpagePanel.hidden = true;
             void loadAccountPasskeys().then(loaded => {
               if (loaded === null || renderToken !== passkeyPageRenderToken || currentSecurityRoute() !== route) return;
               passkeyContent.hidden = false;
-              securitySubpageHeader.hidden = false;
-              securitySubpagePanel.hidden = false;
-              if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
+              revealLoadedSubpage();
             });
             return;
           }
-          securitySubpageHeader.hidden = false;
-          securitySubpagePanel.hidden = false;
-          if (route === '/security/phone-number') void loadPhoneNumberStatus();
           if (route === '/security/2fa') {
-            void loadTwoStepAuthenticatorStatus();
-            void loadTwoStepPasskeyOptionStatus();
-            void loadTwoStepEmailOptionStatus();
-            void loadPhoneNumberStatus();
+            void Promise.all([
+              loadTwoStepAuthenticatorStatus(),
+              loadTwoStepPasskeyOptionStatus(),
+              loadTwoStepEmailOptionStatus(),
+              loadPhoneNumberStatus()
+            ]).then(revealLoadedSubpage);
+            return;
           }
-          if (route === '/security/recovery-code') void loadRecoveryCodePage();
-          if (moveFocus) { try { securitySubpageBack.focus({ preventScroll: true }); } catch (_) { securitySubpageBack.focus(); } }
+          if (route === '/security/password') {
+            void loadPasswordStatus().then(revealLoadedSubpage);
+            return;
+          }
+          if (route === '/security/phone-number') {
+            void loadPhoneNumberStatus().then(revealLoadedSubpage);
+            return;
+          }
+          if (route === '/security/email') {
+            void accountEmailDataReady.then(revealLoadedSubpage);
+            return;
+          }
+          if (route === '/security/recovery-code') {
+            void loadRecoveryCodePage().then(revealLoadedSubpage);
+            return;
+          }
+          revealLoadedSubpage();
           return;
         }
         activateTab(tabs[0], moveFocus);
@@ -7246,6 +7267,10 @@
           renderEmailAddresses(accountEmail, createdDate, additionalEmailAddresses);
           emailListError.hidden = emailListLoaded;
           emailAddButton.disabled = !emailListLoaded;
+          if (resolveAccountEmailDataReady) {
+            resolveAccountEmailDataReady();
+            resolveAccountEmailDataReady = null;
+          }
           welcomeCard.hidden = false;
           accountStatusCard.hidden = false;
           profileCard.hidden = false;
@@ -7258,6 +7283,11 @@
           authStatus.hidden = false;
           console.error('[account-centre] Session verification failed.', error);
           if (!initialSecurityVerificationPending) revealAccountCentre();
+        } finally {
+          if (resolveAccountEmailDataReady) {
+            resolveAccountEmailDataReady();
+            resolveAccountEmailDataReady = null;
+          }
         }
       }
 
