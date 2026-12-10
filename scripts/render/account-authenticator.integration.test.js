@@ -243,11 +243,17 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     // Enable consumes its step. Wait only until a later step appears, polling
     // with a bounded shared wait budget rather than sleeping a fixed 30 seconds.
     let nextTotp = await waitForStepAfter(enableStep, budgetDeadline);
+    const testCredentialId = crypto.randomBytes(32).toString("base64url");
+    await db.query(
+        "INSERT INTO account_passkeys (credential_id, username, public_key, transports, device_type, display_name) VALUES ($1, $2, $3, $4, $5, $6)",
+        [testCredentialId, username, crypto.randomBytes(32), ["internal"], "multiDevice", "Integration test passkey"]
+    );
     let login = await api("POST", "/api/login", null, { username, password });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     assert.equal(login.body.success, true);
     assert.equal(login.body.authenticatorRequired, true);
     assert.match(login.body.challengeToken, /^[a-f0-9]{64}$/i);
+    assert.equal(login.body.passkeyOptions.allowCredentials[0].id, testCredentialId);
     assert.equal(login.headers.get("set-cookie"), null, "password-only MFA login must not issue a session cookie");
 
     const challengeHash = hash(login.body.challengeToken);
@@ -256,11 +262,13 @@ test("account authenticator and MFA login", { skip: !pgPort, timeout: 90000 }, a
     )).rows[0].n);
     assert.equal(existingSessionCount, 1, "password-only MFA login must not insert a formal session");
     let challenge = await db.query(
-        "SELECT token_hash, username, attempts FROM login_totp_challenges WHERE token_hash = $1", [challengeHash]
+        "SELECT token_hash, username, attempts, selected_method, webauthn_challenge FROM login_totp_challenges WHERE token_hash = $1", [challengeHash]
     );
     assert.equal(challenge.rowCount, 1);
     assert.equal(challenge.rows[0].username, username);
     assert.equal(challenge.rows[0].attempts, 0);
+    assert.equal(challenge.rows[0].selected_method, "passkey");
+    assert.equal(challenge.rows[0].webauthn_challenge, login.body.passkeyOptions.challenge);
 
     const verifiedLogin = await api("POST", "/api/login/verify-authenticator", null,
         { challengeToken: login.body.challengeToken, code: nextTotp.code });

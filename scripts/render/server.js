@@ -45,6 +45,12 @@ const {
     verifyRegistrationResponse
 } = require("@simplewebauthn/server");
 const {
+    WEBAUTHN_RP_ID,
+    WEBAUTHN_REGISTRATION_ORIGIN,
+    WEBAUTHN_AUTHENTICATION_ORIGINS,
+    UPDATE_LOGIN_PASSKEY_CHALLENGE_SQL
+} = require("./login-passkey");
+const {
     COMMUNITY_ORIGIN,
     COMMUNITY_URL,
     COMMUNITY_SSO_CALLBACK_URL,
@@ -79,8 +85,6 @@ const PASSWORD_VERIFY_MAX_FAILURES = 5;
 const passwordVerifyAttempts = new Map();
 const passwordVerificationTickets = new PasswordVerificationTickets();
 const recentSecurityVerifications = new RecentSecurityVerifications();
-const WEBAUTHN_RP_ID = "specialgo.net";
-const WEBAUTHN_ORIGIN = "https://account.specialgo.net";
 const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_TICKET_TTL_MS = 30 * 60 * 1000;
@@ -3946,7 +3950,7 @@ app.post("/api/account/passkeys/register", requireSession, requireRecentSecurity
         const verification = await verifyRegistrationResponse({
             response,
             expectedChallenge: challenge,
-            expectedOrigin: WEBAUTHN_ORIGIN,
+            expectedOrigin: WEBAUTHN_REGISTRATION_ORIGIN,
             expectedRPID: WEBAUTHN_RP_ID,
             requireUserVerification: true
         });
@@ -4100,7 +4104,7 @@ app.post("/api/account/passkeys/authenticate", requireSession, requireRecentSecu
         verification = await verifyAuthenticationResponse({
             response,
             expectedChallenge: challenge,
-            expectedOrigin: WEBAUTHN_ORIGIN,
+            expectedOrigin: WEBAUTHN_REGISTRATION_ORIGIN,
             expectedRPID: WEBAUTHN_RP_ID,
             credential: {
                 id: passkey.credential_id,
@@ -4587,7 +4591,7 @@ app.post("/api/login", async (req, res) => {
                         userVerification: "required",
                         allowCredentials: passkeys.rows.map(passkey => ({ id: passkey.credential_id, transports: passkey.transports }))
                     });
-                    await client.query("UPDATE login_totp_challenges SET webauthn_challenge=$2 WHERE token_hash=$1", [hashSessionToken(challengeToken), passkeyOptions.challenge]);
+                    await client.query(UPDATE_LOGIN_PASSKEY_CHALLENGE_SQL, [hashSessionToken(challengeToken), passkeyOptions.challenge]);
                 }
                 await client.query("COMMIT");
                 return res.status(200).json({
@@ -4676,7 +4680,7 @@ app.post("/api/login/passkey-options", async (req,res)=>{
         const username=pending.rows[0].username;const passkeys=await pool.query("SELECT credential_id,transports FROM account_passkeys WHERE username=$1",[username]);
         if(!passkeys.rowCount)return res.status(409).json({success:false,message:"No passkey is available for this account."});
         const options=await generateAuthenticationOptions({rpID:WEBAUTHN_RP_ID,timeout:120000,userVerification:"required",allowCredentials:passkeys.rows.map(row=>({id:row.credential_id,transports:row.transports}))});
-        const updated=await pool.query("UPDATE login_totp_challenges SET selected_method='passkey',webAuthn_challenge=$2 WHERE token_hash=$1 AND expires_at>NOW()",[challengeHash,options.challenge]);
+        const updated=await pool.query(UPDATE_LOGIN_PASSKEY_CHALLENGE_SQL,[challengeHash,options.challenge]);
         if(!updated.rowCount)return res.status(401).json({success:false,restartLogin:true,message:"Sign in again to continue."});
         return res.json({success:true,options});
     }catch(error){console.error("Login passkey options failed:",error.name);return res.status(503).json({success:false,message:"Unable to start passkey verification right now."});}
@@ -4728,7 +4732,7 @@ app.post("/api/login/verify-authenticator", async (req, res) => {
             for(const [kind,destination] of candidates){const destinationHash=hmacRegistrationValue(`login-mfa-target:${kind}:${destination.toLowerCase()}`);if(!safeHexEqual(destinationHash,row.selected_destination_hash))continue;const expected=hmacRegistrationValue(`login-mfa-code:${username.toLowerCase()}:${challengeHash}:${kind}:${destination.toLowerCase()}:${code.toUpperCase()}`);verified=safeHexEqual(expected,row.code_hash);if(verified)break;}
         } else if(method==="Passkey"&&row.selected_method==="passkey"&&row.webauthn_challenge){
             const stored=await client.query("SELECT credential_id,public_key,counter,transports FROM account_passkeys WHERE username=$1 AND credential_id=$2 LIMIT 1 FOR UPDATE",[username,assertion.id]);
-            if(stored.rowCount){try{const auth=await verifyAuthenticationResponse({response:assertion,expectedChallenge:row.webauthn_challenge,expectedOrigin:WEBAUTHN_ORIGIN,expectedRPID:WEBAUTHN_RP_ID,credential:{id:stored.rows[0].credential_id,publicKey:new Uint8Array(stored.rows[0].public_key),counter:Number(stored.rows[0].counter),transports:stored.rows[0].transports},requireUserVerification:true});if(auth.verified&&auth.authenticationInfo?.userVerified){verified=true;newCounter=auth.authenticationInfo.newCounter;credentialId=stored.rows[0].credential_id;}}catch(error){console.warn("Login passkey response rejected:",error.message);}}
+            if(stored.rowCount){try{const auth=await verifyAuthenticationResponse({response:assertion,expectedChallenge:row.webauthn_challenge,expectedOrigin:WEBAUTHN_AUTHENTICATION_ORIGINS,expectedRPID:WEBAUTHN_RP_ID,credential:{id:stored.rows[0].credential_id,publicKey:new Uint8Array(stored.rows[0].public_key),counter:Number(stored.rows[0].counter),transports:stored.rows[0].transports},requireUserVerification:true});if(auth.verified&&auth.authenticationInfo?.userVerified){verified=true;newCounter=auth.authenticationInfo.newCounter;credentialId=stored.rows[0].credential_id;}}catch(error){console.warn("Login passkey response rejected:",error.message);}}
         }
         if(!verified){await client.query("UPDATE login_totp_challenges SET attempts=attempts+1,last_attempt_at=clock_timestamp() WHERE token_hash=$1",[challengeHash]);await client.query("COMMIT");return res.status(401).json({success:false,message:"The verification code or passkey is invalid, expired, or already used."});}
         if(matchedStep!==null)await client.query("UPDATE account_totp SET last_used_step=$2 WHERE username=$1",[username,matchedStep]);
