@@ -22,19 +22,37 @@
 
 .language-open { flex: 0 0 auto; min-width: 140px; max-width: 48%; gap: .55rem; }
 
-.language-current {
+.language-current-content {
   position: absolute;
   top: 17px;
   right: 0;
   left: 0;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   color: var(--text);
   font-size: .9rem;
   font-weight: 600;
   line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  transform: translateY(-50%);
 }
+
+.language-current-icons { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; pointer-events: none; }
+
+.language-current-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; }
+
+.language-current-icon--list {
+  -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/list.svg") center / contain no-repeat;
+  mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/list.svg") center / contain no-repeat;
+}
+
+.language-current-icon--trash3 {
+  -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/trash3.svg") center / contain no-repeat;
+  mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/trash3.svg") center / contain no-repeat;
+}
+
+.language-current { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .language-add-icon {
   display: block;

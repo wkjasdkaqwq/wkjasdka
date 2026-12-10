@@ -1073,7 +1073,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-selected-in-divider">
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-selected-icons">
 </head>
 <body>
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
@@ -1449,7 +1449,13 @@
             </button>
             <div class="language-divider-stack">
               <span class="language-divider-line" aria-hidden="true"></span>
-              <span class="language-current" id="languageCurrent">English</span>
+              <span class="language-current-content">
+                <span class="language-current-icons" aria-hidden="true">
+                  <span class="language-current-icon language-current-icon--list"></span>
+                  <span class="language-current-icon language-current-icon--trash3"></span>
+                </span>
+                <span class="language-current" id="languageCurrent">English</span>
+              </span>
               <span class="language-divider-line" aria-hidden="true"></span>
             </div>
           </div>
