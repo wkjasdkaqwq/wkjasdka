@@ -1096,12 +1096,6 @@
         <div class="two-step-actions">
           <button class="save-button" id="twoStepVerificationButton" type="button">Enable</button>
         </div>
-        <form class="password-form" id="twoStepOtpForm" hidden novalidate>
-          <div class="password-field"><label for="twoStepOtpMethod">Verification method</label><select id="twoStepOtpMethod" class="preferences-frequency-select"><option value="Email">Email</option><option value="Phone">Phone</option></select></div>
-          <div class="password-field"><label for="twoStepOtpCode">Verification code</label><input id="twoStepOtpCode" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="5" pattern="[A-Za-z0-9]{5}" required></div>
-          <p class="profile-status" id="twoStepOtpStatus" role="status" aria-live="polite"></p>
-          <div class="profile-form-actions"><button class="undo-button" id="twoStepOtpSend" type="button">Send code</button><button class="save-button" id="twoStepOtpConfirm" type="submit">Confirm</button><button class="undo-button" id="twoStepOtpCancel" type="button">Cancel</button></div>
-        </form>
       </div>
       <div class="password-content" id="passwordContent" hidden>
         <form class="password-form" id="passwordForm" novalidate>
@@ -1844,6 +1838,33 @@
       </form>
     </section>
   </div>
+  <div class="email-modal" id="twoStepOtpModal" aria-hidden="true">
+    <section class="email-dialog" id="twoStepOtpDialog" role="dialog" aria-modal="true" aria-labelledby="twoStepOtpTitle" aria-describedby="twoStepOtpHelper">
+      <header class="email-modal-header">
+        <h2 id="twoStepOtpTitle">Confirm two-step verification</h2>
+        <button class="email-modal-close" id="twoStepOtpClose" type="button" aria-label="Close dialog">&times;</button>
+      </header>
+      <form class="email-modal-form" id="twoStepOtpForm" novalidate>
+        <div class="email-modal-field">
+          <label class="email-modal-label" for="twoStepOtpMethod">Send verification code to</label>
+          <select class="email-preference-delivery" id="twoStepOtpMethod" aria-label="Verification method"></select>
+        </div>
+        <p class="email-modal-helper" id="twoStepOtpHelper">Choose a verified email address or phone number.</p>
+        <div class="email-modal-field email-modal-code-section" id="twoStepOtpCodeSection" hidden>
+          <label class="email-modal-label" for="twoStepOtpCode">Verification code</label>
+          <div class="email-input-capsule">
+            <input id="twoStepOtpCode" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="5" placeholder="Enter the 5-character code" aria-label="5-character verification code">
+          </div>
+          <button class="email-modal-resend" id="twoStepOtpResend" type="button" hidden>Send another code</button>
+        </div>
+        <p class="email-modal-status" id="twoStepOtpStatus" role="status" aria-live="polite"></p>
+        <div class="email-modal-actions">
+          <button class="email-delete-text" id="twoStepOtpCancel" type="button">Cancel</button>
+          <button class="email-modal-primary" id="twoStepOtpConfirm" type="submit">Continue</button>
+        </div>
+      </form>
+    </section>
+  </div>
   <dialog class="signed-in-device-signout-dialog email-pending-enable-delete-dialog" id="emailPendingEnableDeleteDialog" aria-labelledby="emailPendingEnableDeleteTitle" aria-describedby="emailPendingEnableDeleteCopy">
     <div class="signed-in-device-signout-content">
       <h2 id="emailPendingEnableDeleteTitle">Delete this email address?</h2>
@@ -1972,6 +1993,11 @@
       const emailAddResendButton = document.getElementById('emailAddResendButton');
       const emailAddCloseButton = document.getElementById('emailAddModalClose');
       const emailAddDeleteButton = document.getElementById('emailAddDeleteButton');
+      const twoStepOtpModal = document.getElementById('twoStepOtpModal');
+      const twoStepOtpDialog = document.getElementById('twoStepOtpDialog');
+      const twoStepOtpTitle = document.getElementById('twoStepOtpTitle');
+      const twoStepOtpHelper = document.getElementById('twoStepOtpHelper');
+      const twoStepOtpClose = document.getElementById('twoStepOtpClose');
       const emailPendingEnableDeleteDialog = document.getElementById('emailPendingEnableDeleteDialog');
       const emailPendingEnableDeleteCopy = document.getElementById('emailPendingEnableDeleteCopy');
       const emailPendingEnableDeleteError = document.getElementById('emailPendingEnableDeleteError');
@@ -2040,6 +2066,14 @@
       let emailModalGeneration = 0;
       let emailModalMode = 'add';
       let emailModalEmail = '';
+      let twoStepOtpBackgroundState = [];
+      let twoStepOtpBodyStyles = null;
+      let twoStepOtpFocusTimer = 0;
+      let twoStepOtpScrollY = 0;
+      let twoStepOtpBusy = false;
+      let twoStepOtpCodeSent = false;
+      let twoStepOtpResendTimer = 0;
+      let twoStepOtpGeneration = 0;
       let recoveryCodeStepUpAction = '';
       let recoveryCodeVerificationMethods = [];
       let emailPreferenceAction = '';
@@ -3219,8 +3253,9 @@
       const twoStepOtpForm = document.getElementById('twoStepOtpForm');
       const twoStepOtpMethod = document.getElementById('twoStepOtpMethod');
       const twoStepOtpCode = document.getElementById('twoStepOtpCode');
+      const twoStepOtpCodeSection = document.getElementById('twoStepOtpCodeSection');
       const twoStepOtpStatus = document.getElementById('twoStepOtpStatus');
-      const twoStepOtpSend = document.getElementById('twoStepOtpSend');
+      const twoStepOtpResend = document.getElementById('twoStepOtpResend');
       const twoStepOtpConfirm = document.getElementById('twoStepOtpConfirm');
       const twoStepOtpCancel = document.getElementById('twoStepOtpCancel');
       let twoStepOtpAction = 'enable';
@@ -5308,8 +5343,232 @@
         }
       }
 
+      function setTwoStepOtpStatus(message, type = '') {
+        twoStepOtpStatus.textContent = message;
+        twoStepOtpStatus.classList.toggle('is-error', type === 'error');
+        twoStepOtpStatus.classList.toggle('is-success', type === 'success');
+      }
+
+      function isolateTwoStepOtpBackground() {
+        twoStepOtpBackgroundState = [...document.body.children]
+          .filter(element => element !== twoStepOtpModal && element.tagName !== 'SCRIPT')
+          .map(element => ({ element, inert: element.inert, ariaHidden: element.getAttribute('aria-hidden') }));
+        twoStepOtpBackgroundState.forEach(({ element }) => {
+          element.inert = true;
+          element.setAttribute('aria-hidden', 'true');
+        });
+      }
+
+      function restoreTwoStepOtpBackground() {
+        twoStepOtpBackgroundState.forEach(({ element, inert, ariaHidden }) => {
+          element.inert = inert;
+          if (ariaHidden === null) element.removeAttribute('aria-hidden');
+          else element.setAttribute('aria-hidden', ariaHidden);
+        });
+        twoStepOtpBackgroundState = [];
+      }
+
+      function startTwoStepOtpResendCountdown(seconds) {
+        window.clearInterval(twoStepOtpResendTimer);
+        twoStepOtpResendTimer = 0;
+        const endsAt = Date.now() + Math.max(0, seconds) * 1000;
+        const update = () => {
+          const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+          twoStepOtpResend.disabled = left > 0 || twoStepOtpBusy;
+          twoStepOtpResend.textContent = left > 0 ? `Send another code in ${left}s` : 'Send another code';
+          if (!left) {
+            window.clearInterval(twoStepOtpResendTimer);
+            twoStepOtpResendTimer = 0;
+          }
+        };
+        update();
+        if (seconds > 0) twoStepOtpResendTimer = window.setInterval(update, 250);
+      }
+
+      function openTwoStepOtpModal() {
+        if (twoStepOtpModal.classList.contains('open')) return;
+        twoStepOtpGeneration += 1;
+        twoStepOtpAction = twoStepVerificationButton.textContent.trim().toLowerCase() === 'disable' ? 'disable' : 'enable';
+        const enabling = twoStepOtpAction === 'enable';
+        twoStepOtpTitle.textContent = enabling ? 'Enable two-step verification' : 'Disable two-step verification';
+        twoStepOtpHelper.textContent = enabling
+          ? 'Enter a verification code sent to a verified email address or phone number to enable this setting.'
+          : 'Enter a verification code sent to a verified email address or phone number to disable this setting.';
+        twoStepOtpMethod.replaceChildren(...twoStepOtpMethods.map(method => {
+          const option = document.createElement('option');
+          option.value = method;
+          option.textContent = method;
+          return option;
+        }));
+        twoStepOtpMethod.disabled = twoStepOtpMethods.length === 0;
+        twoStepOtpCode.value = '';
+        twoStepOtpCodeSection.hidden = true;
+        twoStepOtpCodeSent = false;
+        twoStepOtpBusy = false;
+        twoStepOtpResend.hidden = true;
+        twoStepOtpResend.disabled = false;
+        twoStepOtpResend.textContent = 'Send another code';
+        twoStepOtpConfirm.textContent = 'Continue';
+        twoStepOtpConfirm.disabled = twoStepOtpMethods.length === 0;
+        setTwoStepOtpStatus(twoStepOtpMethods.length
+          ? ''
+          : 'Add a verified email address or phone number before changing this setting.',
+        twoStepOtpMethods.length ? '' : 'error');
+
+        twoStepOtpScrollY = window.scrollY;
+        twoStepOtpBodyStyles = ['position', 'top', 'left', 'right', 'width', 'overflow'].reduce((state, property) => {
+          state[property] = document.body.style[property];
+          return state;
+        }, {});
+        twoStepOtpModal.classList.add('open');
+        twoStepOtpModal.setAttribute('aria-hidden', 'false');
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${twoStepOtpScrollY}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.width = '100%';
+        document.body.style.overflow = 'hidden';
+        isolateTwoStepOtpBackground();
+        twoStepOtpClose.classList.add('is-email-modal-initial-focus');
+        twoStepOtpFocusTimer = window.setTimeout(() => {
+          twoStepOtpFocusTimer = 0;
+          if (twoStepOtpModal.classList.contains('open')) twoStepOtpClose.focus({ preventScroll: true });
+        }, 30);
+      }
+
+      function closeTwoStepOtpModal(restoreFocus = true, force = false) {
+        if (!twoStepOtpModal.classList.contains('open') || (twoStepOtpBusy && !force)) return;
+        twoStepOtpGeneration += 1;
+        window.clearTimeout(twoStepOtpFocusTimer);
+        twoStepOtpFocusTimer = 0;
+        window.clearInterval(twoStepOtpResendTimer);
+        twoStepOtpResendTimer = 0;
+        twoStepOtpClose.classList.remove('is-email-modal-initial-focus');
+        twoStepOtpModal.classList.remove('open');
+        twoStepOtpModal.setAttribute('aria-hidden', 'true');
+        restoreTwoStepOtpBackground();
+        if (twoStepOtpBodyStyles) {
+          Object.entries(twoStepOtpBodyStyles).forEach(([property, value]) => { document.body.style[property] = value; });
+        }
+        window.scrollTo(0, twoStepOtpScrollY);
+        twoStepOtpBodyStyles = null;
+        twoStepOtpBusy = false;
+        twoStepOtpCodeSent = false;
+        twoStepOtpMethod.disabled = false;
+        twoStepOtpCode.value = '';
+        twoStepOtpCodeSection.hidden = true;
+        twoStepOtpResend.hidden = true;
+        twoStepOtpResend.disabled = false;
+        twoStepOtpResend.textContent = 'Send another code';
+        twoStepOtpConfirm.disabled = false;
+        twoStepOtpConfirm.textContent = 'Continue';
+        setTwoStepOtpStatus('');
+        if (restoreFocus) window.setTimeout(() => {
+          if (!twoStepOtpModal.classList.contains('open') && currentSecurityRoute() === '/security/2fa') {
+            twoStepVerificationButton.focus({ preventScroll: true });
+          }
+        }, 0);
+      }
+
+      async function sendTwoStepOtpCode(isResend = false) {
+        const method = twoStepOtpMethod.value;
+        if (!method || !twoStepOtpMethods.includes(method)) {
+          setTwoStepOtpStatus('Choose a verified email address or phone number.', 'error');
+          return;
+        }
+        const generation = twoStepOtpGeneration;
+        twoStepOtpBusy = true;
+        twoStepOtpConfirm.disabled = true;
+        twoStepOtpResend.disabled = true;
+        setTwoStepOtpStatus('Sending your verification code…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/two-step/send-code`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: twoStepOtpAction, method }),
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/2fa')); return; }
+          if (generation !== twoStepOtpGeneration || !twoStepOtpModal.classList.contains('open')) return;
+          if (!response.ok || result.success !== true) {
+            if (response.status === 429 && Number.isFinite(Number(result.retryAfterSeconds))) {
+              startTwoStepOtpResendCountdown(Number(result.retryAfterSeconds));
+            }
+            throw new Error(result.message || 'Could not send the verification code.');
+          }
+          twoStepOtpCodeSent = true;
+          twoStepOtpMethod.disabled = true;
+          twoStepOtpCodeSection.hidden = false;
+          twoStepOtpResend.hidden = false;
+          twoStepOtpConfirm.textContent = 'Confirm';
+          setTwoStepOtpStatus(result.method === 'Email'
+            ? 'A verification code was sent to your email address.'
+            : 'A verification code was sent to your phone.', 'success');
+          startTwoStepOtpResendCountdown(Number(result.retryAfterSeconds) || 60);
+          twoStepOtpCode.focus({ preventScroll: true });
+        } catch (error) {
+          if (generation === twoStepOtpGeneration && twoStepOtpModal.classList.contains('open')) {
+            setTwoStepOtpStatus(error.message || 'Could not send the verification code.', 'error');
+          }
+        } finally {
+          if (generation === twoStepOtpGeneration) {
+            twoStepOtpBusy = false;
+            if (twoStepOtpModal.classList.contains('open')) {
+              twoStepOtpConfirm.disabled = !twoStepOtpCodeSent && twoStepOtpMethods.length === 0;
+              if (twoStepOtpResend.textContent === 'Send another code') twoStepOtpResend.disabled = false;
+            }
+          }
+        }
+      }
+
+      async function confirmTwoStepOtpCode() {
+        const code = twoStepOtpCode.value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{5}$/.test(code)) {
+          setTwoStepOtpStatus('Enter the 5-character verification code.', 'error');
+          twoStepOtpCode.focus({ preventScroll: true });
+          return;
+        }
+        const generation = twoStepOtpGeneration;
+        twoStepOtpBusy = true;
+        twoStepOtpConfirm.disabled = true;
+        twoStepOtpResend.disabled = true;
+        setTwoStepOtpStatus('Verifying your code…');
+        try {
+          const response = await fetch(`${API_BASE}/api/account/two-step/confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: twoStepOtpAction, method: twoStepOtpMethod.value, code }),
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
+          if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/2fa')); return; }
+          if (generation !== twoStepOtpGeneration || !twoStepOtpModal.classList.contains('open')) return;
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Verification failed. Check the code and try again.');
+          closeTwoStepOtpModal();
+          await loadTwoStepAuthenticatorStatus();
+          await loadTwoStepPasskeyOptionStatus();
+          await loadTwoStepEmailOptionStatus();
+        } catch (error) {
+          if (generation === twoStepOtpGeneration && twoStepOtpModal.classList.contains('open')) {
+            setTwoStepOtpStatus(error.message || 'Verification failed. Please try again.', 'error');
+          }
+        } finally {
+          if (generation === twoStepOtpGeneration && twoStepOtpModal.classList.contains('open')) {
+            twoStepOtpBusy = false;
+            twoStepOtpConfirm.disabled = false;
+            if (twoStepOtpResend.textContent === 'Send another code') twoStepOtpResend.disabled = false;
+          }
+        }
+      }
+
       function renderCurrentRoute(moveFocus = false) {
         const route = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (route !== '/security/2fa' && twoStepOtpModal.classList.contains('open')) closeTwoStepOtpModal(false, true);
         if (route !== '/security/authenticator' && authenticatorPageActive) clearAuthenticatorSensitiveState();
         if (route !== '/security/recovery-code') clearRecoveryCodeSensitiveState();
         if (route !== '/security/email') {
@@ -5447,52 +5706,39 @@
       securitySubpageBack.addEventListener('click', returnToSecurityFromSubpage);
       twoStepVerificationButton.addEventListener('click', () => {
         if (twoStepVerificationButton.disabled) return;
-        if (!twoStepOtpMethods.length) {
-          twoStepOtpStatus.textContent = 'Add a verified email address or phone number before changing this setting.';
-          twoStepOtpForm.hidden = false;
-          twoStepOtpSend.disabled = true;
+        openTwoStepOtpModal();
+      });
+      twoStepOtpClose.addEventListener('click', () => closeTwoStepOtpModal());
+      twoStepOtpCancel.addEventListener('click', () => closeTwoStepOtpModal());
+      twoStepOtpModal.addEventListener('click', event => {
+        if (event.target === twoStepOtpModal) closeTwoStepOtpModal();
+      });
+      twoStepOtpModal.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeTwoStepOtpModal();
           return;
         }
-        twoStepOtpSend.disabled = false;
-        twoStepOtpAction = twoStepVerificationButton.textContent.trim().toLowerCase() === 'disable' ? 'disable' : 'enable';
-        twoStepOtpCode.value = '';
-        twoStepOtpStatus.textContent = '';
-        twoStepOtpForm.hidden = false;
-        twoStepOtpCode.focus();
+        if (event.key !== 'Tab') return;
+        const focusable = [...twoStepOtpDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled])')]
+          .filter(element => !element.closest('[hidden]'));
+        if (!focusable.length) return;
+        if (event.shiftKey && document.activeElement === focusable[0]) {
+          event.preventDefault();
+          focusable[focusable.length - 1].focus();
+        } else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) {
+          event.preventDefault();
+          focusable[0].focus();
+        }
       });
-      twoStepOtpCancel.addEventListener('click', () => { twoStepOtpForm.hidden = true; twoStepOtpStatus.textContent = ''; });
       twoStepOtpCode.addEventListener('input', () => {
         twoStepOtpCode.value = twoStepOtpCode.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5);
       });
-      twoStepOtpSend.addEventListener('click', async () => {
-        twoStepOtpSend.disabled = true;
-        try {
-          const method = twoStepOtpMethod.value;
-          const response = await fetch(`${API_BASE}/api/account/two-step/send-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ action: twoStepOtpAction, method }) });
-          const result = await response.json().catch(() => ({}));
-          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
-          if (!response.ok || result.success === false) throw new Error(result.message || 'Could not send the verification code.');
-          twoStepOtpStatus.textContent = `${method} verification code sent.`;
-        } catch (error) { twoStepOtpStatus.textContent = error.message || 'Could not send the verification code.'; }
-        finally { twoStepOtpSend.disabled = false; }
-      });
+      twoStepOtpResend.addEventListener('click', () => sendTwoStepOtpCode());
       twoStepOtpForm.addEventListener('submit', async event => {
         event.preventDefault();
-        const code = twoStepOtpCode.value.trim();
-        if (!code) { twoStepOtpStatus.textContent = 'Enter the verification code.'; twoStepOtpCode.focus(); return; }
-        twoStepOtpConfirm.disabled = true;
-        try {
-          const response = await fetch(`${API_BASE}/api/account/two-step/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ action: twoStepOtpAction, method: twoStepOtpMethod.value, code }) });
-          const result = await response.json().catch(() => ({}));
-          if (response.status === 401) { clearSession(); window.location.replace(getLoginUrl()); return; }
-          if (!response.ok || result.success !== true) throw new Error(result.message || 'Verification failed. Check the code and try again.');
-          twoStepOtpStatus.textContent = 'Two-step verification updated.';
-          twoStepOtpForm.hidden = true;
-          await loadTwoStepAuthenticatorStatus();
-          await loadTwoStepPasskeyOptionStatus();
-          await loadTwoStepEmailOptionStatus();
-        } catch (error) { twoStepOtpStatus.textContent = error.message || 'Verification failed. Please try again.'; }
-        finally { twoStepOtpConfirm.disabled = false; }
+        if (!twoStepOtpCodeSent) await sendTwoStepOtpCode();
+        else await confirmTwoStepOtpCode();
       });
 
       function handlePhoneNumberEntryChange() {
