@@ -34,7 +34,7 @@
   color: var(--text);
   font-size: .9rem;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.4;
   transform: translateY(-50%);
 }
 
