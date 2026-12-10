@@ -1081,8 +1081,8 @@
     <section class="settings-panel security-subpage-panel" id="securitySubpagePanel" role="tabpanel" aria-labelledby="securitySubpageTitle" tabindex="0" hidden>
       <div class="two-step-content" id="twoStepVerificationContent" hidden>
         <div class="two-step-description">
-          <p class="two-step-description-title" id="twoStepDescriptionTitle">Set up two-step verification</p>
-          <p id="twoStepDescriptionBody">Use an authenticator app as an extra layer of security when signing in.</p>
+          <p class="two-step-description-title" id="twoStepDescriptionTitle">Two-step verification</p>
+          <p id="twoStepDescriptionBody">When a new device signs in to your account, it must complete one of the following additional verification steps.</p>
         </div>
         <section class="two-step-methods-card" aria-label="Two-step verification methods">
           <ul class="two-step-method-list">
@@ -5316,27 +5316,15 @@
             option.textContent = method;
             return option;
           }));
-          const methodIsAvailable = (...names) => availableMethods.some(method => {
-            const value = typeof method === 'string' ? method : method && (method.method || method.type || method.name);
-            return typeof value === 'string' && names.includes(value.toLowerCase().replace(/[ _-]/g, ''));
-          });
           const hasAvailableFactor = availableMethods.length > 0;
-          const recoveryStatus = await loadRecoveryCodeOptionStatus();
+          await loadRecoveryCodeOptionStatus();
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
-          const protectedByVerification = result.enabled;
           twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
           twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
-          twoStepDescriptionTitle.textContent = protectedByVerification
-            ? 'Your account two-step switch is enabled'
-            : 'Your account two-step switch is disabled';
-          const methodLabels = [
-            ['Passkey', methodIsAvailable('passkey', 'passkeys')],
-            ['Authenticator', methodIsAvailable('authenticator', 'totp')],
-            ['Recovery code', methodIsAvailable('recoverycode', 'recoverycodes')],
-            ['Email', methodIsAvailable('email')],
-            ['Phone', methodIsAvailable('phone', 'sms')]
-          ];
-          twoStepDescriptionBody.textContent = `This is the account two-step switch. Available factors: ${methodLabels.map(([label, available]) => `${label} ${available ? 'available' : 'unavailable'}`).join(', ')}.`;
+          twoStepDescriptionTitle.textContent = result.enabled
+            ? 'Your account is protected by two-step verification'
+            : 'Two-step verification is turned off for your account';
+          twoStepDescriptionBody.textContent = 'When a new device signs in to your account, it must complete one of the following additional verification steps.';
           twoStepVerificationButton.textContent = result.enabled ? 'Disable' : 'Enable';
           allowEnable = result.enabled || hasAvailableFactor;
           twoStepVerificationButton.disabled = !allowEnable;
@@ -5347,7 +5335,7 @@
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
           twoStepAuthenticatorStatusText.textContent = 'Status unavailable';
           twoStepDescriptionTitle.textContent = 'Two-step verification';
-          twoStepDescriptionBody.textContent = 'Open authenticator settings to check or update your sign-in protection.';
+          twoStepDescriptionBody.textContent = 'When a new device signs in to your account, it must complete one of the following additional verification steps.';
           twoStepVerificationButton.title = '';
         } finally {
           if (token === twoStepAuthenticatorRequestGeneration && currentSecurityRoute() === '/security/2fa') {
