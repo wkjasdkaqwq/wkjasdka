@@ -275,6 +275,12 @@
     .account-sign-in-option-list > li:first-child:last-child .account-sign-in-option-button { border-radius: 27px; }
     .account-sign-in-option-button:hover { border-color: var(--focus); }
     .account-sign-in-option-icon { flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; }
+    .account-sign-in-option-copy { display: grid; min-width: 0; gap: 3px; }
+    .account-sign-in-option-count { color: var(--muted); font-size: .72rem; font-weight: 500; }
+    .account-sign-in-option-count--state { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 9px; border-radius: 999px; background: #ffea00; color: #352d00; font-size: .7rem; font-weight: 700; line-height: 1.15; }
+    .account-sign-in-option-count--state.is-enabled { background: #218457; color: #fff; }
+    .account-sign-in-option-state-icon { display: block; flex: 0 0 13px; width: 13px; height: 13px; object-fit: contain; }
+    .account-sign-in-option-count--state.is-enabled .account-sign-in-option-state-icon { filter: brightness(0) invert(1); }
     html.dark-mode .account-sign-in-option-icon { filter: brightness(0) invert(1); }
     .signed-in-devices-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
     .signed-in-devices-card h2 { margin: 0; font-size: 1rem; }
@@ -1410,7 +1416,7 @@
       <section class="account-centre-card" aria-labelledby="accountSignInOptionsTitle">
         <h2 id="accountSignInOptionsTitle">Account sign-in options</h2>
         <ul class="account-sign-in-option-list" aria-label="Sign-in methods">
-          <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Two-step verification</span><span class="account-sign-in-option-count" id="twoStepSignInOptionStatus" role="status" aria-live="polite" hidden></span></span></a></li>
+          <li><a class="account-sign-in-option-button" href="/security/2fa"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/shield-lock.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Two-step verification</span><span class="account-sign-in-option-count account-sign-in-option-count--state is-disabled" id="twoStepSignInOptionStatus" role="status" aria-live="polite" hidden><img class="account-sign-in-option-state-icon" id="twoStepSignInOptionIcon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/dash-circle.svg" alt="" aria-hidden="true"><span id="twoStepSignInOptionLabel">Disabled</span></span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/passkey"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/key.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Passkey</span><span class="account-sign-in-option-count" id="passkeyValidCount" aria-live="polite">— valid</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/password"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/three-dots.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Password</span><span class="account-sign-in-option-count" id="passwordLastChanged" aria-live="polite">No changes</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/phone-number"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span>Phone number</span></a></li>
@@ -3241,6 +3247,8 @@
       const passkeyPlatformList = document.getElementById('passkeyPlatformList');
       const passkeyValidCount = document.getElementById('passkeyValidCount');
       const twoStepSignInOptionStatus = document.getElementById('twoStepSignInOptionStatus');
+      const twoStepSignInOptionIcon = document.getElementById('twoStepSignInOptionIcon');
+      const twoStepSignInOptionLabel = document.getElementById('twoStepSignInOptionLabel');
       let passkeyActionControlsLocked = false;
       let passkeyVerificationGlowActive = false;
       let passkeyVerificationGlowToken = 0;
@@ -4040,7 +4048,8 @@
 
       function isValidAccountSignInOptionSummary(field, value) {
         if (field === 'email') return Boolean(value && typeof value.text === 'string' && value.text.length <= 120 && typeof value.hidden === 'boolean');
-        return ['passkey', 'password', 'authenticator', 'recoveryCode', 'twoStep'].includes(field)
+        if (field === 'twoStep') return value === 'Enabled' || value === 'Disabled';
+        return ['passkey', 'password', 'authenticator', 'recoveryCode'].includes(field)
           && typeof value === 'string' && value.length > 0 && value.length <= 120;
       }
 
@@ -4054,7 +4063,11 @@
         } else if (field === 'authenticator') accountAuthenticatorStatusText.textContent = value;
         else if (field === 'recoveryCode') recoveryCodeOptionStatus.textContent = value;
         else if (field === 'twoStep') {
-          twoStepSignInOptionStatus.textContent = value;
+          const enabled = value === 'Enabled';
+          twoStepSignInOptionLabel.textContent = enabled ? 'Enabled' : 'Disabled';
+          twoStepSignInOptionIcon.src = `https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/${enabled ? 'check-circle' : 'dash-circle'}.svg`;
+          twoStepSignInOptionStatus.classList.toggle('is-enabled', enabled);
+          twoStepSignInOptionStatus.classList.toggle('is-disabled', !enabled);
           twoStepSignInOptionStatus.hidden = false;
         }
       }
