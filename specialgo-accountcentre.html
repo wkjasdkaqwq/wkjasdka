@@ -460,6 +460,8 @@
     .preferences-card h2 { margin: 0; font-size: 1rem; }
     .general-preference-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .general-preference-item { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+    .general-language-item { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .general-language-item > h2 { margin: 0; font: inherit; }
     .preferences-topic-list { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
     .preferences-topic { display: grid; gap: 10px; margin: 0; font-size: .8rem; font-weight: 550; line-height: 1.25; }
     .preferences-topic-disclosures { display: grid; gap: 5px; min-width: 0; }
@@ -1071,6 +1073,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-account-language">
 </head>
 <body>
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
@@ -1437,7 +1440,12 @@
 
     <section class="settings-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" tabindex="0" hidden>
       <ul class="general-preference-list" aria-label="Preferences">
-        <li class="general-preference-item">Language</li>
+        <li class="general-preference-item general-language-item">
+          <h2 id="languageHeading" data-i18n="languageTitle">Language</h2>
+          <button class="theme-option language-open" id="languageOpen" type="button" aria-haspopup="dialog" aria-controls="languageModal" aria-expanded="false" aria-labelledby="languageHeading languageCurrent">
+            <span class="language-current" id="languageCurrent">English</span>
+          </button>
+        </li>
         <li class="general-preference-item">Appearance</li>
         <li class="general-preference-item">Time format</li>
       </ul>
@@ -1714,6 +1722,58 @@
       </section>
     </section>
   </main>
+  <div class="language-modal" id="languageModal" aria-hidden="true">
+    <section class="language-dialog" role="dialog" aria-modal="true" aria-labelledby="languageModalTitle">
+      <header class="language-header">
+        <h2 id="languageModalTitle" data-i18n="languageModalTitle">Search languages</h2>
+        <button class="language-close" id="languageClose" type="button" aria-label="Close language dialog" data-i18n-aria-label="languageClose">&times;</button>
+      </header>
+      <form class="language-form" id="languageForm">
+        <span class="language-label" id="languagePickerLabel" data-i18n="languageTitle">Language</span>
+        <div class="language-picker" id="languagePicker">
+          <div class="theme-option language-select-card" id="languageSelectCard">
+            <input class="language-select" id="languageSelect" type="search" role="combobox" value="English" readonly autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="enter" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="languageOptions" aria-labelledby="languagePickerLabel">
+            <svg class="language-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+          </div>
+          <div class="language-dropdown" id="languageDropdown" hidden>
+            <div class="language-divider" aria-hidden="true"></div>
+            <div class="language-options" id="languageOptions" role="listbox" aria-labelledby="languagePickerLabel">
+              <div class="language-choice" id="languageOptionDe" role="option" data-value="de" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="de">Deutsch</span><span class="language-choice-local-name" data-i18n="languageNameGerman">German</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionEn" role="option" data-value="en" aria-selected="true"><span class="language-choice-name"><span class="language-choice-text" lang="en">English</span><span class="language-choice-local-name" data-i18n="languageNameEnglish" hidden>English</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionFr" role="option" data-value="fr" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="fr">Français</span><span class="language-choice-local-name" data-i18n="languageNameFrench">French</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionRu" role="option" data-value="ru" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="ru">Русский</span><span class="language-choice-local-name" data-i18n="languageNameRussian">Russian</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionZhCN" role="option" data-value="zh-CN" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="zh-CN">简体中文</span><span class="language-choice-local-name" data-i18n="languageNameSimplifiedChinese">Simplified Chinese</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionZhHK" role="option" data-value="zh-HK" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="zh-HK">繁體中文 (香港)</span><span class="language-choice-local-name" data-i18n="languageNameTraditionalChineseHK">Traditional Chinese (Hong Kong)</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionZhTW" role="option" data-value="zh-TW" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="zh-TW">繁體中文 (台灣)</span><span class="language-choice-local-name" data-i18n="languageNameTraditionalChineseTW">Traditional Chinese (Taiwan)</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+              <div class="language-choice" id="languageOptionZhMO" role="option" data-value="zh-MO" aria-selected="false"><span class="language-choice-name"><span class="language-choice-text" lang="zh-MO">繁體中文 (澳門)</span><span class="language-choice-local-name" data-i18n="languageNameTraditionalChineseMO">Traditional Chinese (Macau)</span></span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+            </div>
+            <p class="language-no-results" id="languageNoResults" role="status" data-i18n="languageNoResults" hidden>No languages found.</p>
+          </div>
+        </div>
+        <p class="language-error" id="languageError" role="alert" data-i18n="languageSaveError" hidden>Could not apply the language. Please try again.</p>
+        <div class="language-actions">
+          <button class="theme-option language-confirm" id="languageConfirm" type="submit" data-i18n="languageConfirm">Confirm</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <!-- SettingsPage is shared with the standalone settings view; these inert, hidden elements satisfy its unrelated theme and shortcut hooks without adding those controls here. -->
+  <div id="settingsPageCompatibility" hidden aria-hidden="true">
+    <a id="logo" href="/" tabindex="-1"></a>
+    <fieldset id="themeOptions">
+      <label><input type="radio" name="themePreference" value="system"></label>
+      <label><input type="radio" name="themePreference" value="light"></label>
+      <label><input type="radio" name="themePreference" value="dark"></label>
+    </fieldset>
+    <button id="shortcutsOpen" type="button" tabindex="-1"></button>
+    <div class="shortcuts-modal" id="shortcutsModal">
+      <section class="shortcuts-dialog"><button id="shortcutsClose" type="button" tabindex="-1"></button></section>
+    </div>
+  </div>
+  <script src="./scripts/i18n.js?v=20261117-language-directory"></script>
+  <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
+  <script src="./scripts/settings.js?v=20261122-option-feedback"></script>
+  <script>window.SettingsPage.init(document, { spa: true });</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">
       <header class="country-header">
