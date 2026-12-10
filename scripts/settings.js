@@ -15,6 +15,7 @@
     const languageChoices = [...languageOptions.querySelectorAll('[role="option"]')];
     const languageOpen = page.querySelector('#languageOpen');
     const languageCurrent = page.querySelector('#languageCurrent');
+    const languageSelectedList = page.querySelector('#languageSelectedList');
     const languageModal = page.querySelector('#languageModal');
     const languageDialog = languageModal.querySelector('.language-dialog');
     const languageClose = page.querySelector('#languageClose');
@@ -40,6 +41,7 @@
     let languagePreviewRequest = 0;
     let languagePreviewTranslations = null;
     let languageSaving = false;
+    let languageSelectedListInitialized = false;
     let languageDraft = 'en';
     let activeLanguageChoice = null;
     let languageInputIsPreview = false;
@@ -368,7 +370,13 @@
     function syncLanguageDisplay(locale = SiteI18n.locale) {
       const choice = languageChoice(locale);
       if (choice) {
-        if (!languageCurrent.hasAttribute('data-fixed-label')) {
+        if (languageSelectedList && !languageSelectedListInitialized) {
+          const firstRow = languageSelectedList.querySelector('.language-selected-row');
+          const firstLabel = firstRow && firstRow.querySelector('.language-current');
+          if (firstLabel) firstLabel.textContent = choice.querySelector('.language-choice-text').textContent;
+          if (firstRow) firstRow.dataset.locale = choice.dataset.value;
+          languageSelectedListInitialized = true;
+        } else if (!languageSelectedList && languageCurrent && !languageCurrent.hasAttribute('data-fixed-label')) {
           languageCurrent.textContent = choice.querySelector('.language-choice-text').textContent;
         }
         // Keep the applied language first, with the remaining choices in the
@@ -388,6 +396,44 @@
         languagePreviewTranslations = null;
       }
       if (!languageDropdown.hidden && !languageComposing) filterLanguageChoices();
+    }
+
+    function addLanguageListEntry(locale) {
+      if (!languageSelectedList) return;
+      const choice = languageChoice(locale);
+      if (!choice) return;
+      const localeValue = choice.dataset.value;
+      const existingRows = [...languageSelectedList.querySelectorAll('.language-selected-row')];
+      if (existingRows.some(row => row.dataset.locale === localeValue)) return;
+
+      const row = document.createElement('div');
+      row.className = 'language-selected-row';
+      row.dataset.locale = localeValue;
+
+      const divider = document.createElement('span');
+      divider.className = 'language-divider-line';
+      divider.setAttribute('aria-hidden', 'true');
+
+      const content = document.createElement('span');
+      content.className = 'language-current-content';
+      const icons = document.createElement('span');
+      icons.className = 'language-current-icons';
+      icons.setAttribute('aria-hidden', 'true');
+      ['list', 'trash3'].forEach(iconName => {
+        const icon = document.createElement('span');
+        icon.className = `language-current-icon language-current-icon--${iconName}`;
+        icons.append(icon);
+      });
+
+      const label = document.createElement('span');
+      label.className = 'language-current';
+      label.textContent = choice.querySelector('.language-choice-text').textContent;
+      content.append(icons, label);
+      row.append(divider, content);
+
+      const bottomDivider = languageSelectedList.querySelector('.language-divider-bottom');
+      if (bottomDivider) languageSelectedList.insertBefore(row, bottomDivider);
+      else languageSelectedList.append(row);
     }
 
     function setActiveLanguageChoice(choice) {
@@ -612,7 +658,10 @@
       try {
         const appliedLocale = await SiteI18n.setLocale(selectedLocale, { persistBeforeLoad: true, strictLocale: true });
         if (dialogVersion !== languageDialogVersion || !languageModal.classList.contains('open')) return;
-        if (appliedLocale === selectedLocale) closeLanguage();
+        if (appliedLocale === selectedLocale) {
+          addLanguageListEntry(selectedLocale);
+          closeLanguage();
+        }
         else setLanguageError('languageSaveError');
       } catch (error) {
         console.error('[settings] Could not apply the selected language.', error);

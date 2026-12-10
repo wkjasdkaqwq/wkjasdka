@@ -1073,7 +1073,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-label-lineheight">
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261210-language-list-add">
 </head>
 <body>
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
@@ -1447,16 +1447,18 @@
               <span class="language-add-icon" aria-hidden="true"></span>
               <span id="languageAddLabel">Add</span>
             </button>
-            <div class="language-divider-stack">
-              <span class="language-divider-line" aria-hidden="true"></span>
-              <span class="language-current-content">
-                <span class="language-current-icons" aria-hidden="true">
-                  <span class="language-current-icon language-current-icon--list"></span>
-                  <span class="language-current-icon language-current-icon--trash3"></span>
+            <div class="language-divider-stack" id="languageSelectedList">
+              <div class="language-selected-row" data-locale="en">
+                <span class="language-divider-line" aria-hidden="true"></span>
+                <span class="language-current-content">
+                  <span class="language-current-icons" aria-hidden="true">
+                    <span class="language-current-icon language-current-icon--list"></span>
+                    <span class="language-current-icon language-current-icon--trash3"></span>
+                  </span>
+                  <span class="language-current" id="languageCurrent">English</span>
                 </span>
-                <span class="language-current" id="languageCurrent">English</span>
-              </span>
-              <span class="language-divider-line" aria-hidden="true"></span>
+              </div>
+              <span class="language-divider-line language-divider-bottom" aria-hidden="true"></span>
             </div>
           </div>
         </li>
@@ -1786,7 +1788,7 @@
   </div>
   <script src="./scripts/i18n.js?v=20261117-language-directory"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
-  <script src="./scripts/settings.js?v=20261210-language-add-button"></script>
+  <script src="./scripts/settings.js?v=20261210-language-list-add"></script>
   <script>window.SettingsPage.init(document, { spa: true });</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">

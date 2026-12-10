@@ -70,9 +70,15 @@
 
 .language-control-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0; }
 
-.language-divider-stack { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; gap: 32px; min-width: 0; }
+.language-divider-stack { display: block; flex: 1 1 auto; min-width: 0; }
 
-.language-divider-line { display: block; flex: 0 0 1px; width: 100%; height: 1px; background: var(--line); }
+.language-selected-row { position: relative; height: 33px; min-width: 0; }
+
+.language-selected-row > .language-divider-line { position: absolute; top: 0; right: 0; left: 0; }
+
+.language-divider-line { display: block; width: 100%; height: 1px; background: var(--line); }
+
+.language-divider-bottom { margin: 0; }
 
 .language-open:focus-visible, .language-confirm:focus-visible, .language-close:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
 
