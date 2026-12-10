@@ -2389,8 +2389,12 @@
         const activeFocusSnapshot = getEmailCardFocusSnapshot(document.activeElement);
         const modalReturnFocusSnapshot = getEmailCardFocusSnapshot(emailModalReturnFocus);
         const verifiedCount = emailAddressRows.filter(row => row.verified).length;
-        emailVerifiedCount.textContent = `${verifiedCount} verified email ${verifiedCount === 1 ? 'address' : 'addresses'}`;
-        emailVerifiedCount.hidden = !emailAddressListLoaded;
+        if (emailAddressListLoaded) {
+          setAccountSignInOptionSummary('email', {
+            text: `${verifiedCount} verified email ${verifiedCount === 1 ? 'address' : 'addresses'}`,
+            hidden: false
+          });
+        }
         const previousCards = new Map([...emailAddressList.querySelectorAll('.email-address-card')].map(card => [
           card.dataset.email.toLowerCase(),
           {
@@ -4027,6 +4031,63 @@
 
       let securityScrollSaveTimer = null;
       const SECURITY_SCROLL_STORAGE_KEY = 'specialgo-account-security-scroll';
+      const ACCOUNT_SIGN_IN_OPTION_CACHE_KEY = 'specialgo-account-sign-in-options-v1';
+      const accountSignInOptionSummaries = Object.create(null);
+      const accountSignInOptionFreshFields = new Set();
+      let accountSignInOptionCacheUid = '';
+
+      function isValidAccountSignInOptionSummary(field, value) {
+        if (field === 'email') return Boolean(value && typeof value.text === 'string' && value.text.length <= 120 && typeof value.hidden === 'boolean');
+        return ['passkey', 'password', 'authenticator', 'recoveryCode'].includes(field)
+          && typeof value === 'string' && value.length > 0 && value.length <= 120;
+      }
+
+      function applyAccountSignInOptionSummary(field, value) {
+        if (!isValidAccountSignInOptionSummary(field, value)) return;
+        if (field === 'passkey') passkeyValidCount.textContent = value;
+        else if (field === 'password') passwordLastChanged.textContent = value;
+        else if (field === 'email') {
+          emailVerifiedCount.textContent = value.text;
+          emailVerifiedCount.hidden = value.hidden;
+        } else if (field === 'authenticator') accountAuthenticatorStatusText.textContent = value;
+        else if (field === 'recoveryCode') recoveryCodeOptionStatus.textContent = value;
+      }
+
+      function persistAccountSignInOptionSummaries() {
+        if (!accountSignInOptionCacheUid) return;
+        const values = Object.fromEntries(Object.entries(accountSignInOptionSummaries)
+          .filter(([field, value]) => isValidAccountSignInOptionSummary(field, value)));
+        if (!Object.keys(values).length) return;
+        try {
+          sessionStorage.setItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY, JSON.stringify({ uid: accountSignInOptionCacheUid, values }));
+        } catch (_) {}
+      }
+
+      function setAccountSignInOptionSummary(field, value) {
+        if (!isValidAccountSignInOptionSummary(field, value)) return;
+        accountSignInOptionSummaries[field] = value;
+        accountSignInOptionFreshFields.add(field);
+        applyAccountSignInOptionSummary(field, value);
+        persistAccountSignInOptionSummaries();
+      }
+
+      function restoreAccountSignInOptionSummaries(uidValue) {
+        const uid = uidValue === null || uidValue === undefined ? '' : String(uidValue).trim();
+        if (!uid) return;
+        accountSignInOptionCacheUid = uid;
+        let saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY) || 'null'); } catch (_) {}
+        if (saved && saved.uid === uid && saved.values && typeof saved.values === 'object' && !Array.isArray(saved.values)) {
+          Object.entries(saved.values).forEach(([field, value]) => {
+            if (accountSignInOptionFreshFields.has(field) || !isValidAccountSignInOptionSummary(field, value)) return;
+            accountSignInOptionSummaries[field] = value;
+            applyAccountSignInOptionSummary(field, value);
+          });
+        } else if (saved) {
+          try { sessionStorage.removeItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY); } catch (_) {}
+        }
+        persistAccountSignInOptionSummaries();
+      }
 
       function currentSecurityRoute() {
         return window.location.pathname.replace(/\/+$/, '') || '/';
@@ -4159,7 +4220,7 @@
           if (!response.ok || result.success !== true || !Number.isInteger(result.count) || result.count < 0) {
             throw new Error(result.message || 'Unable to load passkey count.');
           }
-          passkeyValidCount.textContent = `${result.count} valid`;
+          setAccountSignInOptionSummary('passkey', `${result.count} valid`);
         } catch (error) {
           console.warn('Passkey count could not be loaded:', error);
         }
@@ -4181,7 +4242,7 @@
             return;
           }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to load password status.');
-          passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
+          setAccountSignInOptionSummary('password', formatPasswordChangedAt(result.lastChanged));
         } catch (error) {
           console.warn('Password status could not be loaded:', error);
         }
@@ -4497,7 +4558,7 @@
             return;
           }
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to change your password.');
-          passwordLastChanged.textContent = formatPasswordChangedAt(result.lastChanged);
+          setAccountSignInOptionSummary('password', formatPasswordChangedAt(result.lastChanged));
           passwordForm.reset();
           logoutOtherDevicesInput.checked = true;
           updatePasswordStrength();
@@ -5238,9 +5299,9 @@
           }
           if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Status unavailable');
           if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
-          accountAuthenticatorStatusText.textContent = result.enabled
+          setAccountSignInOptionSummary('authenticator', result.enabled
             ? `Date added: ${formatAuthenticatorDateAdded(result.enabledAt)}`
-            : 'Deactivated';
+            : 'Deactivated');
         } catch (_) {
           if (token !== accountAuthenticatorStatusRequestGeneration || currentSecurityRoute() !== '/security') return;
         }
@@ -5270,7 +5331,7 @@
               || !Number.isInteger(result.totalCount) || !Number.isInteger(result.usedCount)
               || !Number.isInteger(result.availableCount)) throw new Error('Status unavailable');
           const summary = formatRecoveryCodeOptionStatus(result);
-          recoveryCodeOptionStatus.textContent = summary;
+          setAccountSignInOptionSummary('recoveryCode', summary);
           twoStepRecoveryCodeStatusText.textContent = summary;
           twoStepRecoveryCodeOptionStatus.classList.toggle('is-enabled', result.enabled);
           return result;
@@ -7226,6 +7287,7 @@
           if (!response.ok || typeof result.username !== 'string' || !result.username || typeof result.nickname !== 'string' || typeof result.firstName !== 'string' || !result.firstName.trim() || typeof result.lastName !== 'string' || !result.lastName.trim()) {
             throw new Error(result.message || 'We could not load your account profile. Please try again.');
           }
+          restoreAccountSignInOptionSummaries(result.uid);
           let additionalEmailAddresses = [];
           let emailListLoaded = false;
           try {
