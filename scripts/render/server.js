@@ -3311,17 +3311,19 @@ app.get("/api/account/recovery-codes", requireSession, requireRecentSecurityVeri
         const username = req.loginSession.username;
         const status = await getRecoveryCodeStatus(pool, username);
         let codes = [];
+        let usedCodes = [];
         if (status.enabled) {
             const result = await pool.query(
-                `SELECT code_ciphertext, code_iv, code_tag
+                `SELECT code_ciphertext, code_iv, code_tag, used_at
                  FROM account_recovery_codes
-                 WHERE username = $1 AND used_at IS NULL AND code_ciphertext IS NOT NULL
+                 WHERE username = $1 AND code_ciphertext IS NOT NULL
                  ORDER BY created_at, id`,
                 [username]
             );
             codes = result.rows.map(decryptRecoveryCode);
+            usedCodes = result.rows.map(row => row.used_at !== null);
         }
-        return res.status(200).json({ success: true, ...status, codes });
+        return res.status(200).json({ success: true, ...status, codes, usedCodes });
     } catch (error) {
         console.error("Recovery code status request failed:", error.name);
         return res.status(503).json({ success: false, message: "Unable to load recovery codes right now." });

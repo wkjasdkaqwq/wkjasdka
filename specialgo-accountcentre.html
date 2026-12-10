@@ -771,6 +771,7 @@
     .recovery-code-list-section { display: grid; gap: 12px; }
     .recovery-code-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
     .recovery-code-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; font-weight: 650; letter-spacing: .04em; text-align: center; }
+    .recovery-code-list li.is-used .recovery-code-value { color: var(--muted); text-decoration-line: line-through; text-decoration-thickness: 2px; text-decoration-color: currentColor; }
     .recovery-code-list-divider { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
     .recovery-code-confirmation { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
     .recovery-code-confirmation > p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
@@ -1277,7 +1278,7 @@
           <hr class="recovery-code-enabled-divider" aria-hidden="true">
           <p>You can view your recovery codes here. Each code can only be used once. Keep them safe and never share them.</p>
           <div class="recovery-code-list-section" id="recoveryCodeListSection" hidden>
-            <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Available recovery codes"></ol>
+            <ol class="recovery-code-list" id="recoveryCodeList" aria-label="Recovery codes"></ol>
             <hr class="recovery-code-list-divider" aria-hidden="true">
           </div>
           <div class="authenticator-actions">
@@ -4803,6 +4804,7 @@
       window.addEventListener('pagehide', clearAuthenticatorSensitiveState);
 
       let recoveryCodeValues = [];
+      let recoveryCodeUsedFlags = [];
 
       function formatRecoveryCodeCreatedAt(value) {
         if (!value) return '';
@@ -4817,6 +4819,7 @@
 
       function clearRecoveryCodeSensitiveState() {
         recoveryCodeValues = [];
+        recoveryCodeUsedFlags = [];
         recoveryCodeCreatedAt.textContent = '';
         recoveryCodeActionButtons.hidden = true;
         recoveryCodeList.replaceChildren();
@@ -4839,7 +4842,7 @@
         recoveryCodeError.hidden = !message;
       }
 
-      function renderRecoveryCodeState(result, codes = null) {
+      function renderRecoveryCodeState(result, codes = null, usedCodes = null) {
         const enabled = result.enabled === true;
         recoveryCodeDisabledState.hidden = enabled;
         recoveryCodeEnabledState.hidden = !enabled;
@@ -4847,15 +4850,23 @@
         recoveryCodeCreatedAt.textContent = enabled && createdDate ? `Created: ${createdDate}` : '';
         if (Array.isArray(codes)) {
           recoveryCodeValues = [...codes];
+          recoveryCodeUsedFlags = Array.isArray(usedCodes) ? [...usedCodes] : codes.map(() => false);
           recoveryCodeActionButtons.hidden = !enabled || codes.length === 0;
-          recoveryCodeList.replaceChildren(...codes.map(code => {
+          recoveryCodeList.replaceChildren(...codes.map((code, index) => {
             const item = document.createElement('li');
-            item.textContent = code;
+            const used = recoveryCodeUsedFlags[index] === true;
+            const value = document.createElement('span');
+            value.className = 'recovery-code-value';
+            value.textContent = code;
+            item.classList.toggle('is-used', used);
+            item.setAttribute('aria-label', `${code}, ${used ? 'used and unavailable' : 'available'}`);
+            item.append(value);
             return item;
           }));
           recoveryCodeListSection.hidden = codes.length === 0;
         } else {
           recoveryCodeValues = [];
+          recoveryCodeUsedFlags = [];
           recoveryCodeActionButtons.hidden = true;
           recoveryCodeList.replaceChildren();
           recoveryCodeListSection.hidden = true;
@@ -4905,10 +4916,12 @@
           if (typeof result.enabled !== 'boolean' || !Number.isInteger(result.totalCount)
               || !Number.isInteger(result.usedCount) || !Number.isInteger(result.availableCount)
               || !Array.isArray(result.codes) || result.codes.some(code => typeof code !== 'string'
-                || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code))) {
+                || !/^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(code))
+              || !Array.isArray(result.usedCodes) || result.usedCodes.length !== result.codes.length
+              || result.usedCodes.some(used => typeof used !== 'boolean')) {
             throw new Error('Invalid recovery code status.');
           }
-          renderRecoveryCodeState(result, result.codes);
+          renderRecoveryCodeState(result, result.codes, result.usedCodes);
           void loadRecoveryCodeOptionStatus();
         } catch (error) {
           if (!recoveryCodeRouteIsCurrent(token)) return;
