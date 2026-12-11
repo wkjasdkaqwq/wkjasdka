@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v4/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v5/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -27,10 +27,16 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.match(pageSource, /class="appearance-choice-content"/);
     assert.doesNotMatch(pageSource, /appearance-choice-content::before/);
     assert.doesNotMatch(pageSource, /\.appearance-options::before|\.appearance-options:has\([^}]+\)::before/);
-    assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: background-position 320ms/s);
+    assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: font-weight 220ms ease, transform/s);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
-    assert.match(pageSource, /@keyframes appearance-text-wipe-out \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
-    assert.match(pageSource, /\.appearance-choice-title\.is-deselecting \{ background-image: linear-gradient\(to right, var\(--text\) 0 50%, var\(--accent\) 50% 100%\); animation: appearance-text-wipe-out 320ms/);
+    assert.match(pageSource, /@keyframes appearance-text-fill-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
+    assert.match(pageSource, /@keyframes appearance-text-fill-rtl \{ from \{ background-position: 0 0; \} to \{ background-position: 100% 0; \} \}/);
+    assert.match(pageSource, /@keyframes appearance-text-wipe-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
+    assert.match(pageSource, /@keyframes appearance-text-wipe-rtl \{ from \{ background-position: 0 0; \} to \{ background-position: 100% 0; \} \}/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-selecting-ltr \{[^}]*animation: appearance-text-fill-ltr 320ms/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-selecting-rtl \{[^}]*animation: appearance-text-fill-rtl 320ms/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-deselecting-ltr \{[^}]*animation: appearance-text-wipe-ltr 320ms/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-deselecting-rtl \{[^}]*animation: appearance-text-wipe-rtl 320ms/);
     assert.match(pageSource, /\.appearance-choice-title\.is-resetting \{ transition: none !important; \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-icon \{ transform: translateY\(3px\) scale\(\.97\); \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-title \{ transform: translateY\(3px\) scale\(\.97\); \}/);
@@ -45,9 +51,62 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.match(appearanceAnimation, /translateY\(3px\) scale\(\.97\)', offset: 0[^\n]*\n\s*\{ transform: 'translateY\(-36px\) scale\(1\)', offset: \.55/);
     assert.match(clientSource, /prefers-reduced-motion: reduce/);
     assert.match(clientSource, /animateAppearanceSelection\(input\);/);
-    assert.match(clientSource, /function animateAppearanceDeselection\(input\)/);
-    assert.match(clientSource, /animateAppearanceDeselection\(previousInput\)/);
+    assert.match(clientSource, /function animateAppearanceTransition\(previousInput, input\)/);
+    assert.match(clientSource, /const direction = appearanceInputs\.indexOf\(input\) > appearanceInputs\.indexOf\(previousInput\) \? 'ltr' : 'rtl';/);
+    assert.match(clientSource, /animateAppearanceTransition\(previousInput, input\)/);
+    assert.match(clientSource, /function clearAppearanceTransition\(\)/);
+    assert.match(clientSource, /title\.classList\.add\('is-resetting'\);\s*title\.classList\.remove\(className\)/);
+    assert.doesNotMatch(pageSource, /\.appearance-choice-title \{[^}]*transition: [^;}]*background-position/);
     assert.match(clientSource, /currentAppearanceInput = input;/);
+});
+
+test("appearance color transfer uses the travel direction and cleanup leaves both titles settled", () => {
+    const start = clientSource.indexOf("    function clearAppearanceTransition() {");
+    const end = clientSource.indexOf("\n    function activate()", start);
+    assert.ok(start >= 0 && end > start, "appearance transition helpers should be present");
+    const helpers = clientSource.slice(start, end);
+    let nextTimer = 0;
+    const timers = new Map();
+    const window = {
+        matchMedia() { return { matches: false }; },
+        setTimeout(callback) { const id = ++nextTimer; timers.set(id, callback); return id; },
+        clearTimeout(id) { timers.delete(id); },
+        requestAnimationFrame(callback) { callback(); }
+    };
+    function makeTitle() {
+        const classes = new Set();
+        return {
+            offsetWidth: 100,
+            classes,
+            classList: {
+                add(...names) { names.forEach(name => classes.add(name)); },
+                remove(...names) { names.forEach(name => classes.delete(name)); }
+            }
+        };
+    }
+    const leftTitle = makeTitle();
+    const rightTitle = makeTitle();
+    const makeInput = title => ({ closest() { return { querySelector() { return title; } }; } });
+    const leftInput = makeInput(leftTitle);
+    const rightInput = makeInput(rightTitle);
+    const context = { window, appearanceInputs: [leftInput, rightInput], activeAppearanceTransition: null };
+    vm.runInNewContext(`${helpers}\nthis.runTransition = animateAppearanceTransition; this.clearTransition = clearAppearanceTransition;`, context);
+
+    context.runTransition(leftInput, rightInput);
+    assert.ok(leftTitle.classes.has("is-deselecting-ltr"));
+    assert.ok(rightTitle.classes.has("is-selecting-ltr"));
+    [...timers.values()][0]();
+    assert.equal(leftTitle.classes.has("is-deselecting-ltr"), false);
+    assert.equal(rightTitle.classes.has("is-selecting-ltr"), false);
+    assert.equal(leftTitle.classes.has("is-resetting"), false);
+    assert.equal(rightTitle.classes.has("is-resetting"), false);
+
+    context.runTransition(rightInput, leftInput);
+    assert.ok(rightTitle.classes.has("is-deselecting-rtl"));
+    assert.ok(leftTitle.classes.has("is-selecting-rtl"));
+    context.clearTransition();
+    assert.equal(rightTitle.classes.has("is-deselecting-rtl"), false);
+    assert.equal(leftTitle.classes.has("is-selecting-rtl"), false);
 });
 
 test("language drag zoom animates and middle dividers appear only during long-press reordering", () => {

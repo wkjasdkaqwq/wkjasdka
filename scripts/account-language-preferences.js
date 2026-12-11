@@ -36,7 +36,7 @@
     let accountLanguageMutationPending = false;
     let appearanceMutationPending = false;
     let currentAppearanceInput = null;
-    let activeAppearanceDeselection = null;
+    let activeAppearanceTransition = null;
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -922,32 +922,39 @@
       ], { duration: 560, easing: 'linear' });
     }
 
-    function clearAppearanceDeselection() {
-      const active = activeAppearanceDeselection;
+    function clearAppearanceTransition() {
+      const active = activeAppearanceTransition;
       if (!active) return;
       window.clearTimeout(active.timer);
-      active.title.removeEventListener('animationend', active.finish);
-      active.title.classList.add('is-resetting');
-      active.title.classList.remove('is-deselecting');
-      activeAppearanceDeselection = null;
-      window.requestAnimationFrame(() => active.title.classList.remove('is-resetting'));
+      active.entries.forEach(({ title, className }) => {
+        title.classList.add('is-resetting');
+        title.classList.remove(className);
+      });
+      activeAppearanceTransition = null;
+      window.requestAnimationFrame(() => active.entries.forEach(({ title }) => title.classList.remove('is-resetting')));
     }
 
-    function animateAppearanceDeselection(input) {
-      clearAppearanceDeselection();
-      const title = input?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-      if (!title || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      title.classList.remove('is-deselecting');
-      void title.offsetWidth;
-      const active = { title, timer: null, finish: null };
-      active.finish = event => {
-        if (event && event.target !== title) return;
-        if (activeAppearanceDeselection === active) clearAppearanceDeselection();
-      };
-      title.addEventListener('animationend', active.finish);
-      active.timer = window.setTimeout(active.finish, 420);
-      activeAppearanceDeselection = active;
-      title.classList.add('is-deselecting');
+    function animateAppearanceTransition(previousInput, input) {
+      clearAppearanceTransition();
+      const previousTitle = previousInput?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+      const nextTitle = input?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+      if (!previousTitle || !nextTitle || previousTitle === nextTitle || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const direction = appearanceInputs.indexOf(input) > appearanceInputs.indexOf(previousInput) ? 'ltr' : 'rtl';
+      const entries = [
+        { title: previousTitle, className: `is-deselecting-${direction}` },
+        { title: nextTitle, className: `is-selecting-${direction}` }
+      ];
+      entries.forEach(({ title, className }) => {
+        title.classList.remove(className, 'is-resetting');
+      });
+      void previousTitle.offsetWidth;
+      void nextTitle.offsetWidth;
+      const active = { entries, timer: null };
+      activeAppearanceTransition = active;
+      entries.forEach(({ title, className }) => title.classList.add(className));
+      active.timer = window.setTimeout(() => {
+        if (activeAppearanceTransition === active) clearAppearanceTransition();
+      }, 360);
     }
 
     function activate() {
@@ -955,7 +962,7 @@
       appearanceInputs.forEach(input => input.addEventListener('change', () => {
         if (!input.checked) return;
         const previousInput = currentAppearanceInput;
-        if (previousInput && previousInput !== input) animateAppearanceDeselection(previousInput);
+        if (previousInput && previousInput !== input) animateAppearanceTransition(previousInput, input);
         currentAppearanceInput = input;
         animateAppearanceSelection(input);
         const previous = resolveThemePreference();
