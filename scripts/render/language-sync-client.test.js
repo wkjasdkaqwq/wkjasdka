@@ -52,6 +52,7 @@ function createClient({
   const sessionStorage = createStorage();
   const location = {
         get href() { return currentUrl.href; },
+        get hostname() { return currentUrl.hostname; },
         get pathname() { return currentUrl.pathname; },
         get search() { return currentUrl.search; },
     get hash() { return currentUrl.hash; },
@@ -113,6 +114,7 @@ test("automatically starts one top-level sync without requiring any visible UI",
     assert.deepEqual(client.window.location.assigned, ["/language/sync/start"]);
     assert.equal(client.calls.length, 1);
     assert.ok(client.calls[0].url.endsWith("/preferences"));
+    assert.equal(client.calls[0].options.credentials, "same-origin");
 });
 
 test("a signed-out return marker is removed and prevents another authorization redirect", async () => {
@@ -154,14 +156,28 @@ test("connected pages poll the account language and refresh after a remote prima
     assert.equal(client.sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
 });
 
+test("About subdomain reads account language from the main-site API with credentials", async () => {
+    const client = createClient({
+        url: "https://about.wkjasdka.net/",
+        preferences: { success: true, connected: true, primaryLocale: "fr" },
+        autoConnect: false
+    });
+    const result = await client.ready;
+    assert.equal(result.connected, true);
+    assert.equal(result.primaryLocale, "fr");
+    assert.equal(client.calls[0].url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences");
+    assert.equal(client.calls[0].options.credentials, "include");
+    assert.deepEqual(client.window.location.assigned, []);
+});
+
 test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {
     const aboutClient = createClient({ autoConnect: false });
     await aboutClient.ready;
     assert.deepEqual(aboutClient.window.location.assigned, []);
 
-    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch/);
-    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch" data-auto-connect="false"/);
-    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch" data-auto-connect="false"/);
+    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-about-api-origin/);
+    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-about-api-origin" data-auto-connect="false"/);
+    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-about-api-origin" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);

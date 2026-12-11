@@ -1,7 +1,11 @@
 (function (window, document) {
   'use strict';
 
-  const API_ROOT = '/api/wkjasdka-language-sync';
+  const ABOUT_HOST = 'about.wkjasdka.net';
+  const MAIN_SITE_ORIGIN = 'https://liuyanlin.wkjasdka.net';
+  const isAboutHost = String(window.location.hostname || '').toLowerCase() === ABOUT_HOST;
+  const API_ROOT = `${isAboutHost ? MAIN_SITE_ORIGIN : ''}/api/wkjasdka-language-sync`;
+  const API_CREDENTIALS = isAboutHost ? 'include' : 'same-origin';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
@@ -64,7 +68,7 @@
 
   async function loadAccountLanguage() {
     const response = await fetch(`${API_ROOT}/preferences`, {
-      credentials: 'same-origin',
+      credentials: API_CREDENTIALS,
       cache: 'no-store',
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
         ? AbortSignal.timeout(5000)
