@@ -26,8 +26,9 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
 test("appearance press sinks icon and text together, then the icon jumps directly from pressed state", () => {
     assert.match(pageSource, /class="appearance-choice-content"/);
     assert.doesNotMatch(pageSource, /appearance-choice-content::before/);
-    assert.match(pageSource, /\.appearance-options:has\(input\[value="dark"\]:checked\)::before \{ left: 83\.3333%; opacity: 1; \}/);
-    assert.match(pageSource, /\.appearance-options::before \{[^}]*transition: left 320ms/);
+    assert.doesNotMatch(pageSource, /\.appearance-options::before|\.appearance-options:has\([^}]+\)::before/);
+    assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: background-position 320ms/s);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-icon \{ transform: translateY\(3px\) scale\(\.97\); \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-title \{ transform: translateY\(3px\) scale\(\.97\); \}/);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*transform: translateY\(0\) scale\(1\); transition: [^;]*transform 120ms/);
@@ -603,8 +604,8 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(pageSource, /<fieldset class="appearance-options"/);
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
     assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: \.88rem; font-weight: 500;/s);
-    assert.match(pageSource, /\.appearance-choice-title \{[^}]*color: inherit; font-size: 1rem; font-weight: 500; line-height: normal;/);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ color: var\(--accent\); font-weight: 700; \}/);
+    assert.match(pageSource, /\.appearance-choice-title \{[^}]*color: transparent; background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\);[^}]*font-size: 1rem; font-weight: 500; line-height: normal;/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);
     assert.match(pageSource, /\.appearance-choice-icon \{[^}]*opacity: \.62;/s);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-icon/);
@@ -612,7 +613,7 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(pageSource, /\.appearance-choice-content \{[^}]*grid-template-rows: 24px minmax\(0, 1fr\);/s);
     assert.match(pageSource, /\.appearance-choice:not\(:last-child\)::after \{ position: absolute;[^}]*width: 1px; background: var\(--line\);/s);
     assert.doesNotMatch(pageSource, /\.appearance-choice:not\(:last-child\) \{ border-inline-end:/);
-    assert.match(pageSource, /appearance-options \{ position: relative; display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    assert.match(pageSource, /appearance-options \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
     assert.match(pageSource, /appearance-choice input \{ position: absolute;[^}]*clip-path: inset\(50%\)/s);
     assert.doesNotMatch(clientSource, /wkjasdka-dark-mode|LEGACY_THEME_STORAGE_KEY/);
     assert.match(clientSource, /preferenceSaved === false && savedLocalPreference/);
