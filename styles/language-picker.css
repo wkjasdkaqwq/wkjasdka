@@ -49,7 +49,9 @@
 
 .language-current-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; pointer-events: none; }
 
-.language-selected-row.is-language-dragging { z-index: 2; opacity: .7; transform: scale(1.01); }
+.language-selected-row.is-language-dragging { z-index: 2; }
+
+.language-selected-row.is-language-dragging .language-current-content { opacity: .7; transform-origin: var(--language-drag-origin-x, left) var(--language-drag-origin-y, center); transform: translate(var(--language-drag-x, 0px), calc(-50% + var(--language-drag-y, 0px))) scale(1.3); }
 
 .language-current-icon-button--drag.is-long-press-ready { background: rgba(230,126,34,.2); transform: scale(1.12); cursor: grabbing; }
 

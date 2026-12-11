@@ -1043,7 +1043,15 @@
       if (!state || state.pointerId !== pointerId) return;
       window.clearTimeout(state.holdTimer);
       languageDragState = null;
+      const content = state.active ? state.row.querySelector('.language-current-content') : null;
+      const dragStyle = saveOrder && content ? window.getComputedStyle(content) : null;
+      const dragTransform = dragStyle ? dragStyle.transform : '';
+      const dragOrigin = dragStyle ? dragStyle.transformOrigin : '';
       state.row.classList.remove('is-language-dragging');
+      state.row.style.removeProperty('--language-drag-x');
+      state.row.style.removeProperty('--language-drag-y');
+      state.row.style.removeProperty('--language-drag-origin-x');
+      state.row.style.removeProperty('--language-drag-origin-y');
       state.handle.classList.remove('is-long-press-ready');
       state.handle.removeAttribute('aria-grabbed');
       if (!state.active) {
@@ -1051,6 +1059,12 @@
         return;
       }
       if (saveOrder) {
+        if (content && dragTransform && dragTransform !== 'none') {
+          animateLanguageRowContent(content, [
+            { transform: dragTransform, transformOrigin: dragOrigin },
+            { transform: 'translateY(-50%)', transformOrigin: dragOrigin }
+          ]);
+        }
         guardLanguageDragClick(pointerId, event);
         void saveLanguagePreferenceOrder(state.row.dataset.locale);
       }
@@ -1083,6 +1097,8 @@
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
         active: false,
         cancelledByMovement: false,
         holdTimer: 0
@@ -1094,16 +1110,35 @@
       if (!canReorder) return;
       state.holdTimer = window.setTimeout(() => {
         if (languageDragState !== state) return;
+        const rect = state.row.getBoundingClientRect();
+        state.originX = rect.left;
+        state.originY = rect.top;
+        const content = state.row.querySelector('.language-current-content');
+        if (content) {
+          const contentRect = content.getBoundingClientRect();
+          state.row.style.setProperty('--language-drag-origin-x', `${state.startX - contentRect.left}px`);
+          state.row.style.setProperty('--language-drag-origin-y', `${state.startY - contentRect.top}px`);
+        }
         state.active = true;
         state.row.classList.add('is-language-dragging');
         state.handle.classList.add('is-long-press-ready');
         state.handle.setAttribute('aria-grabbed', 'true');
+        positionLanguageDrag(state, state.lastX, state.lastY);
       }, LANGUAGE_DRAG_HOLD_DELAY_MS);
     });
 
-    function moveLanguageRow(row, reference) {
+    function positionLanguageDrag(state, clientX, clientY) {
+      const rect = state.row.getBoundingClientRect();
+      const x = clientX - state.startX + state.originX - rect.left;
+      const y = clientY - state.startY + state.originY - rect.top;
+      state.row.style.setProperty('--language-drag-x', `${x}px`);
+      state.row.style.setProperty('--language-drag-y', `${y}px`);
+    }
+
+    function moveLanguageRow(row, reference, followingRow = null) {
       if (row.nextElementSibling === reference) return;
       const contents = [...languageSelectedList.querySelectorAll('.language-selected-row')]
+        .filter(item => item !== followingRow)
         .map(item => item.querySelector('.language-current-content'))
         .filter(Boolean);
       // Measure the current visual positions before stopping any ongoing swap,
@@ -1114,24 +1149,31 @@
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
       positions.forEach(([content, before]) => {
         const offset = before - content.getBoundingClientRect().top;
-        if (Math.abs(offset) < 0.5 || typeof content.animate !== 'function') return;
-        try {
-          const animation = content.animate([
-            { transform: `translateY(calc(-50% + ${offset}px))` },
-            { transform: 'translateY(-50%)' }
-          ], { duration: LANGUAGE_REORDER_ANIMATION_MS, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-          if (!animation.finished || typeof animation.finished.then !== 'function') {
-            animation.cancel();
-            return;
-          }
-          languageReorderAnimations.set(content, animation);
-          animation.finished.then(() => {
-            if (languageReorderAnimations.get(content) === animation) languageReorderAnimations.delete(content);
-          }, () => {
-            if (languageReorderAnimations.get(content) === animation) languageReorderAnimations.delete(content);
-          });
-        } catch (_) { /* Reordering still works when animation is unavailable. */ }
+        if (Math.abs(offset) < 0.5) return;
+        animateLanguageRowContent(content, [
+          { transform: `translateY(calc(-50% + ${offset}px))` },
+          { transform: 'translateY(-50%)' }
+        ]);
       });
+    }
+
+    function animateLanguageRowContent(content, keyframes) {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof content.animate !== 'function') return;
+      try {
+        const animation = content.animate(keyframes, {
+          duration: LANGUAGE_REORDER_ANIMATION_MS, easing: 'cubic-bezier(.22, 1, .36, 1)'
+        });
+        if (!animation.finished || typeof animation.finished.then !== 'function') {
+          animation.cancel();
+          return;
+        }
+        languageReorderAnimations.set(content, animation);
+        animation.finished.then(() => {
+          if (languageReorderAnimations.get(content) === animation) languageReorderAnimations.delete(content);
+        }, () => {
+          if (languageReorderAnimations.get(content) === animation) languageReorderAnimations.delete(content);
+        });
+      } catch (_) { /* Reordering still works when animation is unavailable. */ }
     }
 
     async function waitForLanguageReorderAnimations() {
@@ -1161,6 +1203,8 @@
     function moveLanguageDrag(event) {
       const state = languageDragState;
       if (!state || state.pointerId !== event.pointerId) return;
+      state.lastX = event.clientX;
+      state.lastY = event.clientY;
       if (!state.active) {
         if (!state.cancelledByMovement && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > 10) {
           window.clearTimeout(state.holdTimer);
@@ -1173,7 +1217,8 @@
         .filter(row => row !== state.row);
       const target = remainingRows.find(row => event.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
       const bottomDivider = languageSelectedList.querySelector('.language-divider-bottom');
-      moveLanguageRow(state.row, target || bottomDivider);
+      moveLanguageRow(state.row, target || bottomDivider, state.row);
+      positionLanguageDrag(state, event.clientX, event.clientY);
     }
     document.addEventListener('pointermove', moveLanguageDrag, true);
 

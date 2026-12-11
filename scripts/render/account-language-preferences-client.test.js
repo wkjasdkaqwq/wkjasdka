@@ -18,7 +18,8 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-reorder-animation-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-follow-drag-v1/);
+    assert.match(pageSource, /language-picker\.css\?v=20261211-language-follow-drag-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -48,7 +49,7 @@ test("pointer release and abnormal interruption always clear the language drag s
         pointerId: 17,
         active: true,
         holdTimer: 99,
-        row: { dataset: { locale: "fr" }, classList: { remove(value) { removedClasses.push(value); } } },
+        row: { dataset: { locale: "fr" }, querySelector() { return null; }, style: { removeProperty() {} }, classList: { remove(value) { removedClasses.push(value); } } },
         handle: {
             classList: { remove(value) { removedClasses.push(value); } },
             removeAttribute(value) { removedAttributes.push(value); }
@@ -86,8 +87,13 @@ function createLanguageDragHarness(canReorder = true) {
     const row = {
         dataset: { locale: "en" },
         classList: { add() {}, remove() {} },
+        style: {
+            properties: {},
+            setProperty(name, value) { this.properties[name] = value; },
+            removeProperty(name) { delete this.properties[name]; }
+        },
         querySelector() { return null; },
-        getBoundingClientRect() { return { top: 0, height: 20 }; }
+        getBoundingClientRect() { return { top: order.indexOf(row) * 80, left: 180, height: 20 }; }
     };
     const otherRow = {
         dataset: { locale: "fr" },
@@ -158,6 +164,65 @@ test("moving a row does not lose capture or cancel a drag before saving its new 
     assert.deepEqual(drag.saved, [["fr", "en"]]);
 });
 
+test("the selected language follows the pointer both within and outside the list until release", () => {
+    const drag = createLanguageDragHarness();
+    drag.hold();
+    drag.documentListeners.pointermove({ pointerId: 17, clientX: 220, clientY: 15, preventDefault() {} });
+    assert.equal(drag.row.style.properties['--language-drag-x'], '20px');
+    assert.equal(drag.row.style.properties['--language-drag-y'], '5px');
+    drag.documentListeners.pointermove({ pointerId: 17, clientX: -500, clientY: 100, preventDefault() {} });
+    assert.deepEqual(drag.order.slice(0, 2).map(item => item.dataset.locale), ["fr", "en"]);
+    assert.equal(drag.row.style.properties['--language-drag-x'], '-700px');
+    assert.equal(drag.row.style.properties['--language-drag-y'], '10px');
+    drag.context.finish(17, true, { clientX: -500, clientY: 100 });
+    assert.deepEqual(drag.row.style.properties, {});
+    assert.deepEqual(drag.saved, [["fr", "en"]]);
+});
+
+test("small pointer movement before hold preserves the original grab point and is cleaned on cancellation", () => {
+    const drag = createLanguageDragHarness();
+    drag.row.querySelector = () => ({ getBoundingClientRect() { return { left: 190, top: 2 }; } });
+    drag.documentListeners.pointermove({ pointerId: 17, clientX: 203, clientY: 12, preventDefault() {} });
+    drag.hold();
+    assert.equal(drag.row.style.properties['--language-drag-origin-x'], '10px');
+    assert.equal(drag.row.style.properties['--language-drag-origin-y'], '8px');
+    assert.equal(drag.row.style.properties['--language-drag-x'], '3px');
+    assert.equal(drag.row.style.properties['--language-drag-y'], '2px');
+    drag.listListeners.lostpointercapture({ target: drag.list, pointerId: 17 });
+    assert.deepEqual(drag.row.style.properties, {});
+    assert.equal(drag.cancelled(), 1);
+    assert.deepEqual(drag.saved, []);
+});
+
+test("release animates the label back from its current transform using the same grab origin", () => {
+    const start = clientSource.indexOf("    function finishLanguageDrag(pointerId, saveOrder, event = null) {");
+    const end = clientSource.indexOf("\n    function cancelLanguageDrag()", start);
+    const content = {};
+    const frames = [];
+    const state = {
+        pointerId: 17, active: true, holdTimer: 1,
+        row: { dataset: { locale: "fr" }, querySelector() { return content; }, classList: { remove() {} }, style: { removeProperty() {} } },
+        handle: { classList: { remove() {} }, removeAttribute() {} }
+    };
+    const context = {
+        languageDragState: state,
+        window: { clearTimeout() {}, getComputedStyle() { return { transform: "matrix(1.3, 0, 0, 1.3, 20, 30)", transformOrigin: "10px 8px" }; } },
+        animateLanguageRowContent(item, keyframes) { frames.push({ item, keyframes }); },
+        guardLanguageDragClick() {},
+        saveLanguagePreferenceOrder() {},
+        accountLanguagePreferences: null,
+        renderAccountLanguagePreferences() {}
+    };
+    vm.runInNewContext(`${clientSource.slice(start, end)}\nthis.finish = finishLanguageDrag;`, context);
+    context.finish(17, true, { clientX: 220, clientY: 80 });
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0].item, content);
+    assert.equal(frames[0].keyframes[0].transform, "matrix(1.3, 0, 0, 1.3, 20, 30)");
+    assert.equal(frames[0].keyframes[0].transformOrigin, "10px 8px");
+    assert.equal(frames[0].keyframes[1].transform, "translateY(-50%)");
+    assert.equal(frames[0].keyframes[1].transformOrigin, "10px 8px");
+});
+
 test("an actual loss of list capture cancels and restores the saved order", () => {
     const drag = createLanguageDragHarness();
     drag.hold();
@@ -199,6 +264,7 @@ test("language reordering continues when the pointer moves outside the divider/l
         languageDragState: state,
         languageSelectedList,
         moveLanguageRow(row, reference) { languageSelectedList.insertBefore(row, reference); },
+        positionLanguageDrag() {},
         window: { clearTimeout() {} },
         Math
     };
@@ -218,7 +284,7 @@ test("language reordering continues when the pointer moves outside the divider/l
 });
 
 function createLanguageSwapHarness(reducedMotion = false) {
-    const start = clientSource.indexOf("    function moveLanguageRow(row, reference) {");
+    const start = clientSource.indexOf("    function moveLanguageRow(row, reference, followingRow = null) {");
     const end = clientSource.indexOf("\n    async function waitForLanguageReorderAnimations()", start);
     assert.ok(start >= 0 && end > start, "animated reorder helper should be present");
     const declaration = clientSource.slice(start, end);
@@ -278,6 +344,15 @@ test("both language labels animate between their old and new positions without m
     swap.context.move(swap.first, swap.second);
     assert.equal(swap.cancellations(), 2, "reversing stops the previous animations before creating new ones");
     assert.equal(swap.animations.length, 4);
+});
+
+test("the pointer-following label is not overridden by swap animations", () => {
+    const swap = createLanguageSwapHarness();
+    swap.context.move(swap.first, swap.bottomDivider, swap.first);
+    assert.deepEqual(swap.order, [swap.second, swap.first, swap.bottomDivider]);
+    assert.equal(swap.animations.length, 1);
+    assert.equal(swap.animations[0].row, swap.second);
+    assert.match(stylesSource, /\.language-selected-row\.is-language-dragging \.language-current-content\s*\{[^}]*scale\(1\.3\)/s);
 });
 
 test("reduced motion preserves instantaneous language reordering without an animation", () => {
