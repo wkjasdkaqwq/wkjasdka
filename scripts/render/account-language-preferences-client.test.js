@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v6/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v7/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -29,7 +29,7 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.doesNotMatch(pageSource, /\.appearance-options::before|\.appearance-options:has\([^}]+\)::before/);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: font-weight 220ms ease, transform/s);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ font-weight: 700; \}/);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\) \{ background-position: 0 0; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\):not\(\.is-selection-pending\) \{ background-position: 0 0; \}/);
     assert.match(pageSource, /@keyframes appearance-text-fill-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
     assert.match(pageSource, /@keyframes appearance-text-fill-rtl \{ from \{ background-position: 0 0; \} to \{ background-position: 100% 0; \} \}/);
     assert.match(pageSource, /@keyframes appearance-text-wipe-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
@@ -58,6 +58,7 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.match(clientSource, /animateAppearanceTransition\(previousInput, input\)/);
     assert.match(clientSource, /function clearAppearanceTransition\(\)/);
     assert.match(clientSource, /title\.classList\.add\('is-resetting'\);\s*title\.classList\.remove\('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl'\)/);
+    assert.match(clientSource, /active\.pendingTitle\?\.classList\.remove\('is-selection-pending'\)/);
     assert.doesNotMatch(pageSource, /\.appearance-choice-title \{[^}]*transition: [^;}]*background-position/);
     assert.match(clientSource, /currentAppearanceInput = input;/);
 });
@@ -111,16 +112,19 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     context.runTransition(leftInput, rightInput);
     assert.ok(leftTitle.classes.has("is-deselecting-ltr"));
     assert.ok(middleTitle.classes.has("is-selecting-ltr"));
+    assert.ok(rightTitle.classes.has("is-selection-pending"), "the final choice must suppress checked-state highlight before either sweep segment reaches it");
     assert.equal(rightTitle.classes.has("is-selecting-ltr"), false);
     assert.equal(leftTitle.style.getPropertyValue("--appearance-text-duration"), "160ms");
     advanceStep();
     assert.ok(middleTitle.classes.has("is-deselecting-ltr"));
     assert.ok(rightTitle.classes.has("is-selecting-ltr"));
+    assert.ok(rightTitle.classes.has("is-selection-pending"), "the final choice stays pending while its own segment fills");
     assert.equal(middleTitle.classes.has("is-selecting-ltr"), false);
     advanceStep();
     assert.equal(leftTitle.classes.has("is-deselecting-ltr"), false);
     assert.equal(middleTitle.classes.has("is-deselecting-ltr"), false);
     assert.equal(rightTitle.classes.has("is-selecting-ltr"), false);
+    assert.equal(rightTitle.classes.has("is-selection-pending"), false);
     assert.equal(leftTitle.classes.has("is-resetting"), false);
     assert.equal(middleTitle.classes.has("is-resetting"), false);
     assert.equal(rightTitle.classes.has("is-resetting"), false);
@@ -128,18 +132,23 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     context.runTransition(rightInput, leftInput);
     assert.ok(rightTitle.classes.has("is-deselecting-rtl"));
     assert.ok(middleTitle.classes.has("is-selecting-rtl"));
+    assert.ok(leftTitle.classes.has("is-selection-pending"));
     advanceStep();
     assert.ok(middleTitle.classes.has("is-deselecting-rtl"));
     assert.ok(leftTitle.classes.has("is-selecting-rtl"));
+    assert.ok(leftTitle.classes.has("is-selection-pending"));
     advanceStep();
     context.clearTransition();
     assert.equal(rightTitle.classes.has("is-deselecting-rtl"), false);
     assert.equal(middleTitle.classes.has("is-deselecting-rtl"), false);
     assert.equal(leftTitle.classes.has("is-selecting-rtl"), false);
+    assert.equal(leftTitle.classes.has("is-selection-pending"), false);
 
     context.runTransition(leftInput, middleInput);
     assert.equal([...timers.values()][0].delay, 320, "a single-step transfer should keep its original 320ms duration");
+    assert.ok(middleTitle.classes.has("is-selection-pending"));
     context.clearTransition();
+    assert.equal(middleTitle.classes.has("is-selection-pending"), false);
 });
 
 test("language drag zoom animates and middle dividers appear only during long-press reordering", () => {
@@ -704,7 +713,7 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: \.88rem; font-weight: 500;/s);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*color: transparent; background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\);[^}]*font-size: 1rem; font-weight: 500; line-height: normal;/);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ font-weight: 700; \}/);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\) \{ background-position: 0 0; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\):not\(\.is-selection-pending\) \{ background-position: 0 0; \}/);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);
     assert.match(pageSource, /\.appearance-choice-icon \{[^}]*opacity: \.62;/s);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-icon/);

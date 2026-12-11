@@ -931,6 +931,7 @@
         title.classList.remove('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl');
         title.style.removeProperty('--appearance-text-duration');
       });
+      active.pendingTitle?.classList.remove('is-selection-pending');
       activeAppearanceTransition = null;
       window.requestAnimationFrame(() => active.entries.forEach(({ title }) => title.classList.remove('is-resetting')));
     }
@@ -945,8 +946,11 @@
       const path = [];
       for (let index = previousIndex; index !== nextIndex + step; index += step) path.push(appearanceInputs[index]);
       const stepDuration = 320 / (path.length - 1);
-      const active = { entries: new Map(), timers: new Set() };
+      const pendingTitle = path[path.length - 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+      if (!pendingTitle) return;
+      const active = { entries: new Map(), timers: new Set(), pendingTitle };
       activeAppearanceTransition = active;
+      pendingTitle.classList.add('is-selection-pending');
       function animateStep(index) {
         if (activeAppearanceTransition !== active) return;
         const fromTitle = path[index].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
