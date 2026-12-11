@@ -565,6 +565,15 @@ test("clicks elsewhere and keyboard activation are not swallowed by the drag gua
 });
 
 
+test("preference card headings share Communication Preferences typography and offset", () => {
+    assert.match(pageSource, /\.preferences-card h2, \.general-preference-item > h2 \{ margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; \}/);
+    assert.match(pageSource, /<h2 id="languageHeading"[^>]*>Language<\/h2>/);
+    assert.match(pageSource, /<h2 id="appearanceHeading"[^>]*>Appearance<\/h2>/);
+    assert.match(pageSource, /<li class="general-preference-item"><h2 id="regionalFormatsHeading">Regional Formats<\/h2><\/li>/);
+    assert.match(pageSource, /<h2 id="communicationPreferencesTitle">Communication Preferences<\/h2>/);
+    assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
+});
+
 test("appearance exposes exactly dark, light, and system and migrates a saved local choice", () => {
     const choices = [...pageSource.matchAll(/name="appearancePreference"\s+value="(dark|light|system)"/g)].map(match => match[1]);
     assert.deepEqual(choices, ["light", "system", "dark"]);
@@ -573,7 +582,6 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.doesNotMatch(pageSource, /class="appearance-choice-icon" src="resource\//);
     assert.match(pageSource, /<fieldset class="appearance-options"/);
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
-    assert.match(pageSource, /\.preferences-card h2 \{ margin: 0; font-size: 1rem; \}/);
     assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: \.88rem; font-weight: 500;/s);
     assert.match(pageSource, /\.appearance-choice > span \{ color: inherit; font-size: 1rem; font-weight: 700; line-height: normal; \}/);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);

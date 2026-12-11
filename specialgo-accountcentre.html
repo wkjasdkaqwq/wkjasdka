@@ -457,7 +457,7 @@
       line-height: 1.5;
     }
     .preferences-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-    .preferences-card h2 { margin: 0; font-size: 1rem; }
+    .preferences-card h2, .general-preference-item > h2 { margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; }
     .general-preference-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .general-preference-item { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
     .general-appearance-item { display: flex; flex-direction: column; gap: 8px; }
@@ -472,7 +472,6 @@
     html.dark-mode .appearance-choice-icon { filter: brightness(0) invert(1); }
     .appearance-choice:focus-within { outline: 2px solid var(--accent, #1677ff); outline-offset: -2px; border-radius: 8px; }
     .general-language-item { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-    .general-language-item > h2 { margin: 0; font: inherit; }
     .preferences-topic-list { display: grid; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
     .preferences-topic { display: grid; gap: 10px; margin: 0; font-size: .8rem; font-weight: 550; line-height: 1.25; }
     .preferences-topic-disclosures { display: grid; gap: 5px; min-width: 0; }
@@ -1483,7 +1482,7 @@
             <label class="appearance-choice"><input type="radio" name="appearancePreference" value="dark"><img class="appearance-choice-icon" src="https://liuyanlin.wkjasdka.net/resource/icon/bootstrap-icons/moon-fill.svg" alt="" aria-hidden="true"><span data-i18n="themeDark">Dark</span></label>
           </fieldset>
         </li>
-        <li class="general-preference-item">Regional Formats</li>
+        <li class="general-preference-item"><h2 id="regionalFormatsHeading">Regional Formats</h2></li>
       </ul>
       <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
         <h2 id="communicationPreferencesTitle">Communication Preferences</h2>
