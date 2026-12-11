@@ -106,6 +106,32 @@ export default {
         return new Response(null, { status: 302, headers });
       }
 
+      if (incoming.pathname === "/language/sync/start") {
+        if (request.method !== "GET") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { Allow: "GET" },
+          });
+        }
+        const state = randomBase64Url();
+        const verifier = randomBase64Url();
+        const challenge = await createS256Challenge(verifier);
+        const destination = new URL("https://specialgo.net/api/sso/wkjasdka-language/authorize");
+        destination.searchParams.set("client_id", "wkjasdka-language-sync");
+        destination.searchParams.set("redirect_uri", `https://${MAIN_HOST}/`);
+        destination.searchParams.set("state", state);
+        destination.searchParams.set("code_challenge", challenge);
+        destination.searchParams.set("code_challenge_method", "S256");
+        const headers = new Headers({
+          Location: destination.toString(),
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+        });
+        headers.append("Set-Cookie", `wkjasdka_language_sync_state=${state}; Path=/api/wkjasdka-language-sync/exchange; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        headers.append("Set-Cookie", `wkjasdka_language_sync_verifier=${verifier}; Path=/api/wkjasdka-language-sync/exchange; Max-Age=300; Secure; HttpOnly; SameSite=Lax`);
+        return new Response(null, { status: 302, headers });
+      }
+
       if (incoming.pathname === COMMUNITY_CALLBACK_PATH) {
         if (request.method !== "GET") {
           return new Response("Method Not Allowed", {
@@ -126,6 +152,16 @@ export default {
 
       if (incoming.pathname.startsWith("/community-api/")) {
         const upstream = new URL(`https://${API_HOST}/api/community${incoming.pathname.slice("/community-api".length)}`);
+        upstream.search = incoming.search;
+        return fetch(new Request(upstream.toString(), request));
+      }
+
+      if (new Set([
+        "/api/wkjasdka-language-sync/preferences",
+        "/api/wkjasdka-language-sync/exchange",
+        "/api/wkjasdka-language-sync",
+      ]).has(incoming.pathname)) {
+        const upstream = new URL(`https://${API_HOST}${incoming.pathname}`);
         upstream.search = incoming.search;
         return fetch(new Request(upstream.toString(), request));
       }

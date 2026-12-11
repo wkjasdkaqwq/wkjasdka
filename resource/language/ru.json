@@ -182,6 +182,12 @@
     "projectTitle": "Semi-rounded Corner",
     "projectDescription": "Описание проекта появится позже.",
     "projectLink": "Подробнее",
-    "copyrightNotice": "Авторские права (C) W.K.Jasdka. Все права защищены."
+    "copyrightNotice": "Авторские права (C) W.K.Jasdka. Все права защищены.",
+    "accountLanguageSyncButton": "Использовать язык аккаунта",
+    "accountLanguageSyncHelp": "Разрешите этому сайту читать только основной язык вашего аккаунта SpecialGo.",
+    "accountLanguageSyncConnected": "Сайт использует основной язык вашего аккаунта SpecialGo.",
+    "accountLanguageDisconnectButton": "Отключить синхронизацию языка",
+    "accountLanguageSyncDisconnected": "Синхронизация языка аккаунта отключена.",
+    "accountLanguageSyncFailed": "Не удалось изменить синхронизацию языка. Повторите попытку."
   }
 }

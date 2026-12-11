@@ -69,6 +69,7 @@ const {
     safeStringEqual,
     getRequestCookie
 } = require("./community-sso");
+const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./language-sync");
 
 const app = express();
 const pool = new Pool({
@@ -987,6 +988,7 @@ async function initializeDatabase() {
             CHECK (array_position(additional_locales, primary_locale) IS NULL)
         )
     `);
+    await ensureLanguageSyncSchema(pool);
 
     const languagePreferenceResetClient = await pool.connect();
     try {
@@ -1271,6 +1273,8 @@ function ensureDatabaseInitialized() {
     }
     return databaseInitialization;
 }
+
+registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized });
 
 app.get("/", (req, res) => {
     res.json({

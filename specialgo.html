@@ -654,10 +654,12 @@
     const requestedDestination = new URLSearchParams(window.location.search).get('next');
     const COMMUNITY_RETURN_REQUESTED = requestedDestination === 'community.html' || requestedDestination === 'wkjasdka-community';
     const CONNECT_RETURN_REQUESTED = requestedDestination === 'wkjasdka-community-connect';
+    const LANGUAGE_SYNC_RETURN_REQUESTED = requestedDestination === 'wkjasdka-language-sync';
     const communityUrl = 'https://liuyanlin.wkjasdka.net/community.html';
     const connectUrl = `https://connect.specialgo.net/next=${encodeURIComponent(communityUrl)}`;
+    const languageSyncStartUrl = 'https://liuyanlin.wkjasdka.net/language/sync/start';
     const accountCentreUrl = 'https://account.specialgo.net/';
-    const postLoginUrl = CONNECT_RETURN_REQUESTED ? connectUrl : (COMMUNITY_RETURN_REQUESTED ? communityUrl : accountCentreUrl);
+    const postLoginUrl = CONNECT_RETURN_REQUESTED ? connectUrl : (COMMUNITY_RETURN_REQUESTED ? communityUrl : (LANGUAGE_SYNC_RETURN_REQUESTED ? languageSyncStartUrl : accountCentreUrl));
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;

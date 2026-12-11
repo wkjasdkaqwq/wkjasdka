@@ -182,6 +182,12 @@
     "projectTitle": "Semi-rounded Corner",
     "projectDescription": "Eine Projektbeschreibung folgt in Kürze.",
     "projectLink": "Details ansehen",
-    "copyrightNotice": "Copyright (C) W.K.Jasdka. Alle Rechte vorbehalten."
+    "copyrightNotice": "Copyright (C) W.K.Jasdka. Alle Rechte vorbehalten.",
+    "accountLanguageSyncButton": "Kontosprache verwenden",
+    "accountLanguageSyncHelp": "Erlauben Sie dieser Website, nur die bevorzugte Hauptsprache Ihres SpecialGo-Kontos abzurufen.",
+    "accountLanguageSyncConnected": "Diese Website verwendet die Hauptsprache Ihres SpecialGo-Kontos.",
+    "accountLanguageDisconnectButton": "Sprachsynchronisierung trennen",
+    "accountLanguageSyncDisconnected": "Die Sprachsynchronisierung des Kontos wurde getrennt.",
+    "accountLanguageSyncFailed": "Die Sprachsynchronisierung konnte nicht geändert werden. Bitte versuchen Sie es erneut."
   }
 }

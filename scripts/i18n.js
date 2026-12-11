@@ -389,8 +389,9 @@
 
     const storedLocale = readStoredLocale();
     const sessionLocale = readSessionLocale();
-    const initialLocale = storedLocale || sessionLocale || settings.defaultLocale || DEFAULT_LOCALE;
-    return setLocale(initialLocale, { persist: false });
+    const accountLocale = SUPPORTED_LOCALES.includes(settings.initialLocale) ? settings.initialLocale : null;
+    const initialLocale = accountLocale || storedLocale || sessionLocale || settings.defaultLocale || DEFAULT_LOCALE;
+    return setLocale(initialLocale, { persist: Boolean(accountLocale && settings.persistInitialLocale === true) });
   }
 
   window.SiteI18n = Object.freeze({
