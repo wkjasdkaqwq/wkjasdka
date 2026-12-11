@@ -110,3 +110,19 @@ test("without an authorized account locale, existing local preference precedence
     assert.equal(translatedElement.textContent, "Willkommen auf");
     assert.equal(localStorage.getItem("wkjasdka-language-v2"), "de");
 });
+
+test("the homepage can explicitly fall back to English when no SpecialGo account is connected", async () => {
+    const { i18n, translatedElement, localStorage } = await createI18n({
+        storedLocale: "zh-CN",
+        sessionLocale: "fr"
+    });
+    const locale = await i18n.init({
+        namespace: "home",
+        defaultLocale: "en",
+        initialLocale: "en",
+        persistInitialLocale: false
+    });
+    assert.equal(locale, "en");
+    assert.equal(translatedElement.textContent, "Welcome to");
+    assert.equal(localStorage.getItem("wkjasdka-language-v2"), "zh-CN");
+});

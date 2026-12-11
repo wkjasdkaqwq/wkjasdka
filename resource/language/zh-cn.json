@@ -184,7 +184,7 @@
     "projectLink": "查看详情",
     "copyrightNotice": "版权所有 © W.K.Jasdka。保留所有权利。",
     "accountLanguageSyncButton": "重试账户语言同步",
-    "accountLanguageSyncHelp": "本站会自动使用您 SpecialGo 账户的主语言。首次访问时，您可能会跳转至登录页面，登录后将自动返回本站。",
+    "accountLanguageSyncHelp": "本站会短暂检查您的 SpecialGo 登录状态；若未登录，会直接返回本站并显示默认英语，不会打开登录页面。",
     "accountLanguageSyncConnected": "本站正在使用您 SpecialGo 账户的主语言。",
     "accountLanguageDisconnectButton": "断开账户语言同步",
     "accountLanguageSyncDisconnected": "已断开账户语言同步。",

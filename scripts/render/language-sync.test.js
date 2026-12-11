@@ -200,18 +200,30 @@ function exchangeRequest(fields, verifier, origin = ORIGIN) {
     };
 }
 
-test("language sync requires an authenticated SpecialGo session and fixed PKCE client", async () => {
+test("language sync returns signed-out visitors to the main site and validates fixed PKCE client", async () => {
     const harness = createHarness();
     const credentials = makeAuthorization();
     const noSession = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", { query: credentials.query });
     assert.equal(noSession.statusCode, 302);
-    assert.match(noSession.redirectTarget, /^https:\/\/specialgo\.net\/specialgo\.html\?next=wkjasdka-language-sync$/);
+    assert.equal(noSession.redirectTarget, CALLBACK_URL);
+
+    const expiredSession = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", {
+        query: credentials.query,
+        headers: { Cookie: credentials.cookie }
+    });
+    assert.equal(expiredSession.statusCode, 302);
+    assert.equal(expiredSession.redirectTarget, CALLBACK_URL);
 
     const invalid = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", {
         query: { ...credentials.query, redirect_uri: "https://attacker.example/" },
         headers: { Cookie: credentials.cookie }
     });
     assert.equal(invalid.statusCode, 400);
+
+    const invalidSignedOut = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", {
+        query: { ...credentials.query, redirect_uri: "https://attacker.example/" }
+    });
+    assert.equal(invalidSignedOut.statusCode, 400);
 });
 
 test("language sync exchange enforces Origin and PKCE, consumes codes once, and reads the latest primary language", async () => {

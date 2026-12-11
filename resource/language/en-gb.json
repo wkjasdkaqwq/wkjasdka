@@ -184,7 +184,7 @@
     "projectLink": "View details",
     "copyrightNotice": "Copyright (C) W.K.Jasdka. All rights reserved.",
     "accountLanguageSyncButton": "Retry account language sync",
-    "accountLanguageSyncHelp": "This site automatically uses your SpecialGo account’s primary language. On your first visit, you may be redirected to sign in and then returned here.",
+    "accountLanguageSyncHelp": "This site briefly checks your SpecialGo sign-in status. If you’re signed out, it returns here without opening the login page and shows English.",
     "accountLanguageSyncConnected": "This site is using your SpecialGo account’s primary language.",
     "accountLanguageDisconnectButton": "Disconnect account language",
     "accountLanguageSyncDisconnected": "Account language sync has been disconnected.",

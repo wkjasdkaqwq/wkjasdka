@@ -184,7 +184,7 @@
     "projectLink": "Подробнее",
     "copyrightNotice": "Авторские права (C) W.K.Jasdka. Все права защищены.",
     "accountLanguageSyncButton": "Повторить синхронизацию языка аккаунта",
-    "accountLanguageSyncHelp": "Этот сайт автоматически использует основной язык вашего аккаунта SpecialGo. При первом посещении вас могут перенаправить на страницу входа, после чего вы вернётесь сюда.",
+    "accountLanguageSyncHelp": "Сайт кратко проверит ваш статус входа в SpecialGo. Если вы не вошли, он вернётся сюда без открытия страницы входа и покажет английский язык.",
     "accountLanguageSyncConnected": "Сайт использует основной язык вашего аккаунта SpecialGo.",
     "accountLanguageDisconnectButton": "Отключить синхронизацию языка",
     "accountLanguageSyncDisconnected": "Синхронизация языка аккаунта отключена.",

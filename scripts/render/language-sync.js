@@ -17,7 +17,6 @@ const MAIN_ORIGINS = new Set([
     "https://wkjasdka.net",
     "https://liuyanlin.wkjasdka.net"
 ]);
-const LOGIN_URL = "https://specialgo.net/specialgo.html?next=wkjasdka-language-sync";
 
 function hash(value) {
     return crypto.createHash("sha256").update(value, "utf8").digest("hex");
@@ -124,7 +123,7 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
         }
 
         const sourceToken = getRequestCookie(req, LOGIN_COOKIE);
-        if (!isToken(sourceToken)) return res.redirect(302, LOGIN_URL);
+        if (!isToken(sourceToken)) return res.redirect(302, CALLBACK_URL);
 
         try {
             await ensureDatabaseInitialized();
@@ -136,7 +135,7 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
                  LIMIT 1`,
                 [hash(sourceToken)]
             );
-            if (source.rowCount !== 1) return res.redirect(302, LOGIN_URL);
+            if (source.rowCount !== 1) return res.redirect(302, CALLBACK_URL);
 
             await pool.query(
                 "DELETE FROM account_language_sync_codes WHERE expires_at <= clock_timestamp() OR consumed_at IS NOT NULL"
