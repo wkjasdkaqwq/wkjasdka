@@ -1093,7 +1093,7 @@
       }, LANGUAGE_DRAG_HOLD_DELAY_MS);
     });
 
-    languageSelectedList?.addEventListener('pointermove', event => {
+    function moveLanguageDrag(event) {
       const state = languageDragState;
       if (!state || state.pointerId !== event.pointerId) return;
       if (!state.active) {
@@ -1109,7 +1109,8 @@
       const target = remainingRows.find(row => event.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
       const bottomDivider = languageSelectedList.querySelector('.language-divider-bottom');
       languageSelectedList.insertBefore(state.row, target || bottomDivider);
-    });
+    }
+    document.addEventListener('pointermove', moveLanguageDrag, true);
 
     languageSelectedList?.addEventListener('contextmenu', event => {
       if (event.target instanceof Element && event.target.closest('.language-current-icon-button')) event.preventDefault();

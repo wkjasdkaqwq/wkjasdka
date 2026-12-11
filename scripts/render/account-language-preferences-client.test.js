@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup-v3/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -69,6 +69,49 @@ test("pointer release and abnormal interruption always clear the language drag s
     assert.deepEqual(removedClasses, ["is-language-dragging", "is-long-press-ready"]);
     assert.deepEqual(removedAttributes, ["aria-grabbed"]);
     assert.deepEqual(savedLocales, ["fr"]);
+});
+
+test("language reordering continues when the pointer moves outside the divider/list", () => {
+    assert.match(clientSource, /document\.addEventListener\('pointermove', moveLanguageDrag, true\)/);
+    assert.doesNotMatch(clientSource, /languageSelectedList\?\.addEventListener\('pointermove'/);
+
+    const start = clientSource.indexOf("    function moveLanguageDrag(event) {");
+    const end = clientSource.indexOf("\n    document.addEventListener('pointermove', moveLanguageDrag, true);", start);
+    assert.ok(start >= 0 && end > start, "document-level drag movement handler should be available");
+    const declaration = clientSource.slice(start, end).trim();
+    const draggedRow = { getBoundingClientRect() { return { top: -50, height: 20 }; } };
+    const firstRow = { getBoundingClientRect() { return { top: 0, height: 20 }; } };
+    const secondRow = { getBoundingClientRect() { return { top: 80, height: 20 }; } };
+    const bottomDivider = {};
+    const order = [draggedRow, firstRow, secondRow, bottomDivider];
+    const languageSelectedList = {
+        querySelectorAll() { return order.filter(row => row !== bottomDivider); },
+        querySelector() { return bottomDivider; },
+        insertBefore(row, reference) {
+            order.splice(order.indexOf(row), 1);
+            order.splice(order.indexOf(reference), 0, row);
+        }
+    };
+    const state = { pointerId: 17, active: true, row: draggedRow };
+    const context = {
+        languageDragState: state,
+        languageSelectedList,
+        window: { clearTimeout() {} },
+        Math
+    };
+    vm.runInNewContext(`${declaration}\nthis.runMove = moveLanguageDrag;`, context);
+    const event = {
+        pointerId: 17,
+        clientX: -500,
+        clientY: 85,
+        target: {},
+        defaultPrevented: false,
+        preventDefault() { this.defaultPrevented = true; }
+    };
+
+    context.runMove(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.deepEqual(order, [firstRow, draggedRow, secondRow, bottomDivider]);
 });
 
 test("long pressing either language action icon suppresses text selection and native callouts", () => {
