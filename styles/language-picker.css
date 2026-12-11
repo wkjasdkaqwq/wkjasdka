@@ -99,6 +99,10 @@
 
 .language-divider-stack { display: block; flex: 1 1 auto; min-width: 0; }
 
+.language-divider-stack.is-language-reordering { touch-action: none; overscroll-behavior: contain; }
+
+html.is-language-reordering { overflow-x: clip; touch-action: none; overscroll-behavior-x: contain; }
+
 .language-selected-row { position: relative; height: 33px; min-width: 0; }
 
 .language-selected-row > .language-divider-line { position: absolute; top: 0; right: 0; left: 0; background: repeating-linear-gradient(to right, var(--line) 0 4px, transparent 4px 8px); opacity: 0; transition: opacity .2s ease; }
