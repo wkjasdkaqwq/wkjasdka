@@ -567,7 +567,14 @@ test("clicks elsewhere and keyboard activation are not swallowed by the drag gua
 
 test("appearance exposes exactly dark, light, and system and migrates a saved local choice", () => {
     const choices = [...pageSource.matchAll(/name="appearancePreference"\s+value="(dark|light|system)"/g)].map(match => match[1]);
-    assert.deepEqual(choices, ["dark", "light", "system"]);
+    assert.deepEqual(choices, ["light", "system", "dark"]);
+    const icons = [...pageSource.matchAll(/class="appearance-choice-icon" src="resource\/icon\/bootstrap-icons\/([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(icons, ["brightness-high-fill.svg", "circle-half.svg", "moon-fill.svg"]);
+    assert.match(pageSource, /<fieldset class="appearance-options"/);
+    assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
+    assert.match(pageSource, /appearance-choice:not\(:last-child\) \{ border-inline-end: 1px solid var\(--line\); \}/);
+    assert.match(pageSource, /appearance-options \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    assert.match(pageSource, /appearance-choice input \{ position: absolute;[^}]*clip-path: inset\(50%\)/s);
     assert.doesNotMatch(clientSource, /wkjasdka-dark-mode|LEGACY_THEME_STORAGE_KEY/);
     assert.match(clientSource, /preferenceSaved === false && savedLocalPreference/);
     assert.match(clientSource, /await saveAppearancePreference\(savedLocalPreference, savedLocalPreference\)/);

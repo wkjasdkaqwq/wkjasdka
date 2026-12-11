@@ -18,6 +18,7 @@ Client and Server icons are loaded from the Bootstrap Icons 1.13.2 CDN distribut
 - Signed-in browser icons — `browser-chrome.svg`, `browser-edge.svg`, `browser-safari.svg`, and `browser-firefox.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-chrome.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-edge.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-safari.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/browser-firefox.svg>
 - Non-current signed-in device action indicator — `three-dots-vertical.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/three-dots-vertical.svg>
 - Signed-in device menu actions — `box-arrow-left.svg` and `input-cursor-text.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/box-arrow-left.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/input-cursor-text.svg>
+- Account Appearance choices — `brightness-high-fill.svg`, `circle-half.svg`, and `moon-fill.svg` (Bootstrap Icons 1.13.2): <https://github.com/twbs/icons/blob/v1.13.2/icons/brightness-high-fill.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/circle-half.svg>, <https://github.com/twbs/icons/blob/v1.13.2/icons/moon-fill.svg>
 - CDN base: <https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/>
 
 The upstream license is retained as `LICENSE.txt`.
