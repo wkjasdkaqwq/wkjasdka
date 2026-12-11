@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v3/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v4/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -29,6 +29,9 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.doesNotMatch(pageSource, /\.appearance-options::before|\.appearance-options:has\([^}]+\)::before/);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: background-position 320ms/s);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
+    assert.match(pageSource, /@keyframes appearance-text-wipe-out \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-deselecting \{ background-image: linear-gradient\(to right, var\(--text\) 0 50%, var\(--accent\) 50% 100%\); animation: appearance-text-wipe-out 320ms/);
+    assert.match(pageSource, /\.appearance-choice-title\.is-resetting \{ transition: none !important; \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-icon \{ transform: translateY\(3px\) scale\(\.97\); \}/);
     assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-title \{ transform: translateY\(3px\) scale\(\.97\); \}/);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*transform: translateY\(0\) scale\(1\); transition: [^;]*transform 120ms/);
@@ -42,6 +45,9 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.match(appearanceAnimation, /translateY\(3px\) scale\(\.97\)', offset: 0[^\n]*\n\s*\{ transform: 'translateY\(-36px\) scale\(1\)', offset: \.55/);
     assert.match(clientSource, /prefers-reduced-motion: reduce/);
     assert.match(clientSource, /animateAppearanceSelection\(input\);/);
+    assert.match(clientSource, /function animateAppearanceDeselection\(input\)/);
+    assert.match(clientSource, /animateAppearanceDeselection\(previousInput\)/);
+    assert.match(clientSource, /currentAppearanceInput = input;/);
 });
 
 test("language drag zoom animates and middle dividers appear only during long-press reordering", () => {

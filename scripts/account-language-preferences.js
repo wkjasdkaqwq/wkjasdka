@@ -35,6 +35,8 @@
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
     let appearanceMutationPending = false;
+    let currentAppearanceInput = null;
+    let activeAppearanceDeselection = null;
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -86,6 +88,7 @@
       root.classList.toggle('light-mode', !enabled);
       root.style.colorScheme = enabled ? 'dark' : 'light';
       appearanceInputs.forEach(input => { input.checked = input.value === selectedPreference; });
+      currentAppearanceInput = appearanceInputs.find(input => input.checked) || null;
       if (persist) {
         try {
           localStorage.setItem(THEME_STORAGE_KEY, selectedPreference);
@@ -919,10 +922,41 @@
       ], { duration: 560, easing: 'linear' });
     }
 
+    function clearAppearanceDeselection() {
+      const active = activeAppearanceDeselection;
+      if (!active) return;
+      window.clearTimeout(active.timer);
+      active.title.removeEventListener('animationend', active.finish);
+      active.title.classList.add('is-resetting');
+      active.title.classList.remove('is-deselecting');
+      activeAppearanceDeselection = null;
+      window.requestAnimationFrame(() => active.title.classList.remove('is-resetting'));
+    }
+
+    function animateAppearanceDeselection(input) {
+      clearAppearanceDeselection();
+      const title = input?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+      if (!title || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      title.classList.remove('is-deselecting');
+      void title.offsetWidth;
+      const active = { title, timer: null, finish: null };
+      active.finish = event => {
+        if (event && event.target !== title) return;
+        if (activeAppearanceDeselection === active) clearAppearanceDeselection();
+      };
+      title.addEventListener('animationend', active.finish);
+      active.timer = window.setTimeout(active.finish, 420);
+      activeAppearanceDeselection = active;
+      title.classList.add('is-deselecting');
+    }
+
     function activate() {
       setThemePreference(resolveThemePreference(), false);
       appearanceInputs.forEach(input => input.addEventListener('change', () => {
         if (!input.checked) return;
+        const previousInput = currentAppearanceInput;
+        if (previousInput && previousInput !== input) animateAppearanceDeselection(previousInput);
+        currentAppearanceInput = input;
         animateAppearanceSelection(input);
         const previous = resolveThemePreference();
         saveAppearancePreference(input.value, previous);
