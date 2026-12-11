@@ -18,9 +18,19 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-account-pref-v2/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v1/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
+});
+
+test("appearance choices share one pressable content group and animate a 24px selection bounce", () => {
+    assert.match(pageSource, /class="appearance-choice-content"/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-content::before/);
+    assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-content \{ transform: translateY\(3px\) scale\(\.97\); \}/);
+    assert.match(pageSource, /\.appearance-choice:not\(:last-child\)::after/);
+    assert.match(clientSource, /translateY\(-24px\) scale\(1\)/);
+    assert.match(clientSource, /prefers-reduced-motion: reduce/);
+    assert.match(clientSource, /animateAppearanceSelection\(input\);/);
 });
 
 test("language drag zoom animates and middle dividers appear only during long-press reordering", () => {
@@ -583,11 +593,12 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(pageSource, /<fieldset class="appearance-options"/);
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
     assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: \.88rem; font-weight: 500;/s);
-    assert.match(pageSource, /\.appearance-choice > span \{ color: inherit; font-size: 1rem; font-weight: 700; line-height: normal; \}/);
+    assert.match(pageSource, /\.appearance-choice-title \{[^}]*color: inherit; font-size: 1rem; font-weight: 700; line-height: normal;/);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);
     assert.match(pageSource, /\.appearance-choice-icon \{[^}]*opacity: \.62;/s);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) > \.appearance-choice-icon \{ opacity: 1; \}/);
-    assert.match(pageSource, /\.appearance-choice \{[^}]*display: grid; grid-template-columns: minmax\(0, 1fr\); grid-template-rows: 24px minmax\(0, 1fr\); justify-items: center;/s);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-icon \{ opacity: 1; \}/);
+    assert.match(pageSource, /\.appearance-choice \{[^}]*display: grid; grid-template-columns: minmax\(0, 1fr\); grid-template-rows: minmax\(66px, auto\); justify-items: stretch;/s);
+    assert.match(pageSource, /\.appearance-choice-content \{[^}]*grid-template-rows: 24px minmax\(0, 1fr\);/s);
     assert.match(pageSource, /\.appearance-choice:not\(:last-child\)::after \{ position: absolute;[^}]*width: 1px; background: var\(--line\);/s);
     assert.doesNotMatch(pageSource, /\.appearance-choice:not\(:last-child\) \{ border-inline-end:/);
     assert.match(pageSource, /appearance-options \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
