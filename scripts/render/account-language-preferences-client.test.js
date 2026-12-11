@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup-v4/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-reorder-animation-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -86,10 +86,12 @@ function createLanguageDragHarness(canReorder = true) {
     const row = {
         dataset: { locale: "en" },
         classList: { add() {}, remove() {} },
+        querySelector() { return null; },
         getBoundingClientRect() { return { top: 0, height: 20 }; }
     };
     const otherRow = {
         dataset: { locale: "fr" },
+        querySelector() { return null; },
         getBoundingClientRect() { return { top: 80, height: 20 }; }
     };
     const bottomDivider = {};
@@ -123,7 +125,9 @@ function createLanguageDragHarness(canReorder = true) {
         accountLanguageMutationPending: false,
         accountLanguagePreferences: { primaryLocale: "en", additionalLocales: ["fr"] },
         languageSelectedList: list,
+        languageReorderAnimations: new WeakMap(),
         LANGUAGE_DRAG_HOLD_DELAY_MS: 200,
+        LANGUAGE_REORDER_ANIMATION_MS: 180,
         Element: FakeElement,
         Math,
         document: { addEventListener(type, callback) { documentListeners[type] = callback; } },
@@ -194,6 +198,7 @@ test("language reordering continues when the pointer moves outside the divider/l
     const context = {
         languageDragState: state,
         languageSelectedList,
+        moveLanguageRow(row, reference) { languageSelectedList.insertBefore(row, reference); },
         window: { clearTimeout() {} },
         Math
     };
@@ -210,6 +215,127 @@ test("language reordering continues when the pointer moves outside the divider/l
     context.runMove(event);
     assert.equal(event.defaultPrevented, true);
     assert.deepEqual(order, [firstRow, draggedRow, secondRow, bottomDivider]);
+});
+
+function createLanguageSwapHarness(reducedMotion = false) {
+    const start = clientSource.indexOf("    function moveLanguageRow(row, reference) {");
+    const end = clientSource.indexOf("\n    async function waitForLanguageReorderAnimations()", start);
+    assert.ok(start >= 0 && end > start, "animated reorder helper should be present");
+    const declaration = clientSource.slice(start, end);
+    const animations = [];
+    const bottomDivider = {};
+    const first = {};
+    const second = {};
+    const order = [first, second, bottomDivider];
+    let cancellations = 0;
+    let insertions = 0;
+    function createContent(row) {
+        return {
+            getBoundingClientRect() { return { top: order.indexOf(row) * 33 }; },
+            animate(keyframes, options) {
+                animations.push({ row, keyframes, options });
+                return { finished: new Promise(() => {}), cancel() { cancellations++; } };
+            }
+        };
+    }
+    const firstContent = createContent(first);
+    const secondContent = createContent(second);
+    first.querySelector = () => firstContent;
+    second.querySelector = () => secondContent;
+    for (const row of [first, second]) {
+        Object.defineProperty(row, "nextElementSibling", { get() { return order[order.indexOf(row) + 1] || null; } });
+    }
+    const list = {
+        querySelectorAll() { return order.filter(row => row !== bottomDivider); },
+        insertBefore(row, reference) {
+            insertions++;
+            order.splice(order.indexOf(row), 1);
+            order.splice(order.indexOf(reference), 0, row);
+        }
+    };
+    const context = {
+        languageSelectedList: list,
+        languageReorderAnimations: new WeakMap(),
+        LANGUAGE_REORDER_ANIMATION_MS: 180,
+        window: { matchMedia() { return { matches: reducedMotion }; } },
+        Math
+    };
+    vm.runInNewContext(`${declaration}\nthis.move = moveLanguageRow;`, context);
+    return { context, first, second, bottomDivider, order, animations, cancellations: () => cancellations, insertions: () => insertions };
+}
+
+test("both language labels animate between their old and new positions without moving the divider", () => {
+    const swap = createLanguageSwapHarness();
+    swap.context.move(swap.first, swap.bottomDivider);
+    assert.deepEqual(swap.order, [swap.second, swap.first, swap.bottomDivider]);
+    assert.equal(swap.animations.length, 2);
+    assert.equal(swap.animations[0].keyframes[0].transform, "translateY(calc(-50% + -33px))");
+    assert.equal(swap.animations[1].keyframes[0].transform, "translateY(calc(-50% + 33px))");
+    assert.equal(swap.animations[0].keyframes[1].transform, "translateY(-50%)");
+    assert.equal(swap.animations[0].options.duration, 180);
+    swap.context.move(swap.first, swap.bottomDivider);
+    assert.equal(swap.insertions(), 1, "unchanged order must not restart the animation");
+    swap.context.move(swap.first, swap.second);
+    assert.equal(swap.cancellations(), 2, "reversing stops the previous animations before creating new ones");
+    assert.equal(swap.animations.length, 4);
+});
+
+test("reduced motion preserves instantaneous language reordering without an animation", () => {
+    const swap = createLanguageSwapHarness(true);
+    swap.context.move(swap.first, swap.bottomDivider);
+    assert.deepEqual(swap.order, [swap.second, swap.first, swap.bottomDivider]);
+    assert.equal(swap.animations.length, 0);
+});
+
+test("successful order responses wait for active swap animations, with a bounded fallback", async () => {
+    const start = clientSource.indexOf("    async function waitForLanguageReorderAnimations() {");
+    const end = clientSource.indexOf("\n    function moveLanguageDrag(event)", start);
+    assert.ok(start >= 0 && end > start, "animation completion helper should be present");
+    assert.match(clientSource, /await waitForLanguageReorderAnimations\(\);\s*await applyAccountLanguagePreferences\(preferences, focusLocale\)/);
+    let finishAnimation;
+    const content = {};
+    const animations = new WeakMap([[content, { finished: new Promise(resolve => { finishAnimation = resolve; }) }]]);
+    const documentListeners = {};
+    const windowListeners = {};
+    const context = {
+        languageSelectedList: { querySelectorAll() { return [content]; } },
+        languageReorderAnimations: animations,
+        LANGUAGE_REORDER_ANIMATION_MS: 180,
+        document: {
+            hidden: false,
+            addEventListener(type, listener) { documentListeners[type] = listener; },
+            removeEventListener(type) { delete documentListeners[type]; }
+        },
+        window: {
+            setTimeout, clearTimeout,
+            addEventListener(type, listener) { windowListeners[type] = listener; },
+            removeEventListener(type) { delete windowListeners[type]; }
+        },
+        Promise
+    };
+    vm.runInNewContext(`${clientSource.slice(start, end)}\nthis.wait = waitForLanguageReorderAnimations;`, context);
+    let settled = false;
+    const waiting = context.wait().then(() => { settled = true; });
+    await Promise.resolve();
+    assert.equal(settled, false);
+    finishAnimation();
+    await waiting;
+    assert.equal(settled, true);
+    assert.equal(documentListeners.visibilitychange, undefined);
+    assert.equal(windowListeners.pagehide, undefined);
+
+    animations.set(content, { finished: new Promise(() => {}) });
+    const hiddenWait = context.wait();
+    context.document.hidden = true;
+    documentListeners.visibilitychange();
+    await hiddenWait;
+    assert.equal(documentListeners.visibilitychange, undefined);
+    assert.equal(windowListeners.pagehide, undefined);
+
+    context.document.hidden = false;
+    await context.wait();
+    assert.equal(documentListeners.visibilitychange, undefined);
+    assert.equal(windowListeners.pagehide, undefined);
 });
 
 test("long pressing either language action icon suppresses text selection and native callouts", () => {
