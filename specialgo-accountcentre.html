@@ -471,10 +471,24 @@
     @keyframes appearance-text-fill-rtl { from { background-position: 0 0; } to { background-position: 100% 0; } }
     @keyframes appearance-text-wipe-ltr { from { background-position: 100% 0; } to { background-position: 0 0; } }
     @keyframes appearance-text-wipe-rtl { from { background-position: 0 0; } to { background-position: 100% 0; } }
-    .appearance-choice-title.is-selecting-ltr { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); animation: appearance-text-fill-ltr var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
-    .appearance-choice-title.is-selecting-rtl { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); animation: appearance-text-fill-rtl var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
-    .appearance-choice-title.is-deselecting-ltr { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); animation: appearance-text-wipe-ltr var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
-    .appearance-choice-title.is-deselecting-rtl { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); animation: appearance-text-wipe-rtl var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
+    @keyframes appearance-text-pass-ltr {
+      0% { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); background-position: 100% 0; }
+      49.99%, 50% { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); background-position: 0 0; }
+      50.01% { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); background-position: 100% 0; }
+      100% { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); background-position: 0 0; }
+    }
+    @keyframes appearance-text-pass-rtl {
+      0% { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); background-position: 0 0; }
+      49.99%, 50% { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); background-position: 100% 0; }
+      50.01% { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); background-position: 0 0; }
+      100% { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); background-position: 100% 0; }
+    }
+    .appearance-choice-title.is-selecting-ltr { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); animation: appearance-text-fill-ltr var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) var(--appearance-text-delay, 0ms) both; }
+    .appearance-choice-title.is-selecting-rtl { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); animation: appearance-text-fill-rtl var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) var(--appearance-text-delay, 0ms) both; }
+    .appearance-choice-title.is-deselecting-ltr { background-image: linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%); animation: appearance-text-wipe-ltr var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) var(--appearance-text-delay, 0ms) both; }
+    .appearance-choice-title.is-deselecting-rtl { background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); animation: appearance-text-wipe-rtl var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) var(--appearance-text-delay, 0ms) both; }
+    .appearance-choice-title.is-passing-ltr { animation: appearance-text-pass-ltr var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
+    .appearance-choice-title.is-passing-rtl { animation: appearance-text-pass-rtl var(--appearance-text-duration, 320ms) cubic-bezier(.2, .7, .3, 1) both; }
     .appearance-choice-title.is-resetting { transition: none !important; }
     .appearance-choice:active .appearance-choice-icon { transform: translateY(3px) scale(.97); }
     .appearance-choice:active .appearance-choice-title { transform: translateY(3px) scale(.97); }
@@ -1806,7 +1820,7 @@
   </div>
   <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
-  <script src="./scripts/account-language-preferences.js?v=20261211-appearance-selection-motion-v7"></script>
+  <script src="./scripts/account-language-preferences.js?v=20261211-appearance-selection-motion-v8"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">

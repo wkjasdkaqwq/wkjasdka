@@ -928,8 +928,9 @@
       active.timers.forEach(timer => window.clearTimeout(timer));
       active.entries.forEach(({ title }) => {
         title.classList.add('is-resetting');
-        title.classList.remove('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl');
+        title.classList.remove('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl', 'is-passing-ltr', 'is-passing-rtl');
         title.style.removeProperty('--appearance-text-duration');
+        title.style.removeProperty('--appearance-text-delay');
       });
       active.pendingTitle?.classList.remove('is-selection-pending');
       activeAppearanceTransition = null;
@@ -946,49 +947,37 @@
       const path = [];
       for (let index = previousIndex; index !== nextIndex + step; index += step) path.push(appearanceInputs[index]);
       const stepDuration = 320 / (path.length - 1);
+      const totalDuration = 320;
       const pendingTitle = path[path.length - 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
       if (!pendingTitle) return;
       const active = { entries: new Map(), timers: new Set(), pendingTitle };
       activeAppearanceTransition = active;
       pendingTitle.classList.add('is-selection-pending');
-      function animateStep(index) {
-        if (activeAppearanceTransition !== active) return;
-        const fromTitle = path[index].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-        const toTitle = path[index + 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-        if (!fromTitle || !toTitle) {
+      for (let index = 0; index < path.length; index += 1) {
+        const title = path[index].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+        if (!title) {
           clearAppearanceTransition();
           return;
         }
-        const fromEntry = active.entries.get(fromTitle);
-        if (fromEntry) {
-          fromTitle.classList.remove(fromEntry.className);
-          fromEntry.className = `is-deselecting-${direction}`;
-          fromTitle.classList.add(fromEntry.className);
-        } else {
-          const className = `is-deselecting-${direction}`;
-          fromTitle.classList.remove('is-resetting');
-          fromTitle.style.setProperty('--appearance-text-duration', `${stepDuration}ms`);
-          fromTitle.classList.add(className);
-          active.entries.set(fromTitle, { title: fromTitle, className });
-        }
-        const className = `is-selecting-${direction}`;
-        toTitle.classList.remove('is-resetting');
-        toTitle.style.setProperty('--appearance-text-duration', `${stepDuration}ms`);
-        toTitle.classList.add(className);
-        active.entries.set(toTitle, { title: toTitle, className });
-        window.requestAnimationFrame(() => {
-          if (activeAppearanceTransition !== active) return;
-          let timer;
-          timer = window.setTimeout(() => {
-            active.timers.delete(timer);
-            if (activeAppearanceTransition !== active) return;
-            if (index + 1 < path.length - 1) animateStep(index + 1);
-            else clearAppearanceTransition();
-          }, stepDuration);
-          active.timers.add(timer);
-        });
+        const isFirst = index === 0;
+        const isLast = index === path.length - 1;
+        const className = isFirst ? `is-deselecting-${direction}` : isLast ? `is-selecting-${direction}` : `is-passing-${direction}`;
+        const duration = isFirst || isLast ? stepDuration : totalDuration;
+        const delay = isLast ? stepDuration * (path.length - 2) : 0;
+        title.classList.remove('is-resetting');
+        title.style.setProperty('--appearance-text-duration', `${duration}ms`);
+        title.style.setProperty('--appearance-text-delay', `${delay}ms`);
+        title.classList.add(className);
+        active.entries.set(title, { title, className });
       }
-      animateStep(0);
+      window.requestAnimationFrame(() => {
+        if (activeAppearanceTransition !== active) return;
+        const timer = window.setTimeout(() => {
+          active.timers.delete(timer);
+          if (activeAppearanceTransition === active) clearAppearanceTransition();
+        }, totalDuration);
+        active.timers.add(timer);
+      });
     }
 
     function activate() {
