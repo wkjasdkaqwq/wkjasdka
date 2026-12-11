@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup-v3/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup-v4/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -32,7 +32,7 @@ test("both language action buttons are tracked and post-gesture clicks are captu
 
 test("pointer release and abnormal interruption always clear the language drag state", () => {
     assert.match(clientSource, /document\.addEventListener\(type, event => \{\s*languagePointerFocusPending = false;\s*finishLanguageDrag\(event\.pointerId, type === 'pointerup', event\);\s*\}, true\)/);
-    assert.match(clientSource, /handle\.addEventListener\('lostpointercapture', captureEvent => \{\s*finishLanguageDrag\(captureEvent\.pointerId, false, captureEvent\);/);
+    assert.match(clientSource, /languageSelectedList\?\.addEventListener\('lostpointercapture', event => \{\s*if \(!languageDragState \|\| event\.target !== languageDragState\.captureTarget\) return;\s*finishLanguageDrag\(event\.pointerId, false, event\);/);
     assert.match(clientSource, /window\.addEventListener\('blur', cancelLanguageDrag\)/);
     assert.match(clientSource, /function cancelLanguageDrag\(\) \{\s*languagePointerFocusPending = false;\s*if \(languageDragState\) finishLanguageDrag\(languageDragState\.pointerId, false\);/);
     assert.match(clientSource, /if \(document\.hidden\) cancelLanguageDrag\(\)/);
@@ -69,6 +69,104 @@ test("pointer release and abnormal interruption always clear the language drag s
     assert.deepEqual(removedClasses, ["is-language-dragging", "is-long-press-ready"]);
     assert.deepEqual(removedAttributes, ["aria-grabbed"]);
     assert.deepEqual(savedLocales, ["fr"]);
+});
+
+function createLanguageDragHarness(canReorder = true) {
+    const start = clientSource.indexOf("    function finishLanguageDrag(pointerId, saveOrder, event = null) {");
+    const end = clientSource.indexOf("    languageSelectedList?.addEventListener('contextmenu'", start);
+    assert.ok(start >= 0 && end > start, "drag lifecycle handlers should be available");
+    const handlers = clientSource.slice(start, end);
+    const listListeners = {};
+    const documentListeners = {};
+    const saved = [];
+    let cancelled = 0;
+    let hold;
+    let captured;
+    class FakeElement {}
+    const row = {
+        dataset: { locale: "en" },
+        classList: { add() {}, remove() {} },
+        getBoundingClientRect() { return { top: 0, height: 20 }; }
+    };
+    const otherRow = {
+        dataset: { locale: "fr" },
+        getBoundingClientRect() { return { top: 80, height: 20 }; }
+    };
+    const bottomDivider = {};
+    const order = [row, otherRow, bottomDivider];
+    const handle = new FakeElement();
+    handle.closest = selector => selector === ".language-selected-row" ? row : handle;
+    handle.classList = { contains: () => canReorder, add() {}, remove() {} };
+    handle.setAttribute = () => {};
+    handle.removeAttribute = () => {};
+    handle.setPointerCapture = () => { captured = handle; };
+    const list = {
+        addEventListener(type, callback) { listListeners[type] = callback; },
+        contains() { return true; },
+        setPointerCapture() { captured = list; },
+        querySelectorAll() { return order.filter(item => item !== bottomDivider); },
+        querySelector() { return bottomDivider; },
+        insertBefore(item, reference) {
+            order.splice(order.indexOf(item), 1);
+            order.splice(order.indexOf(reference), 0, item);
+            // A browser releases capture if the captured handle is removed as
+            // part of moving its row; capture on the stable list is retained.
+            if (captured === handle) {
+                captured = null;
+                listListeners.lostpointercapture({ target: handle, pointerId: 17 });
+            }
+        }
+    };
+    const context = {
+        languageDragState: null,
+        languagePointerFocusPending: false,
+        accountLanguageMutationPending: false,
+        accountLanguagePreferences: { primaryLocale: "en", additionalLocales: ["fr"] },
+        languageSelectedList: list,
+        LANGUAGE_DRAG_HOLD_DELAY_MS: 200,
+        Element: FakeElement,
+        Math,
+        document: { addEventListener(type, callback) { documentListeners[type] = callback; } },
+        window: { setTimeout(callback) { hold = callback; return 1; }, clearTimeout() {} },
+        guardLanguageDragClick() {},
+        saveLanguagePreferenceOrder() { saved.push(order.filter(item => item !== bottomDivider).map(item => item.dataset.locale)); },
+        renderAccountLanguagePreferences() { cancelled++; }
+    };
+    vm.runInNewContext(`${handlers}\nthis.finish = finishLanguageDrag;`, context);
+    const pointerDown = { target: handle, pointerId: 17, button: 0, isPrimary: true, clientX: 200, clientY: 10 };
+    listListeners.pointerdown(pointerDown);
+    return { context, listListeners, documentListeners, row, handle, list, order, saved, hold: () => hold(), cancelled: () => cancelled, captured: () => captured };
+}
+
+test("moving a row does not lose capture or cancel a drag before saving its new order", () => {
+    const drag = createLanguageDragHarness();
+    assert.equal(drag.captured(), drag.list, "the stable list, not the moved row handle, captures the pointer");
+    drag.hold();
+    // A bubbled loss from a different element must not cancel this capture.
+    drag.listListeners.lostpointercapture({ target: drag.handle, pointerId: 17 });
+    const event = { pointerId: 17, clientX: -500, clientY: 100, preventDefault() {} };
+    drag.documentListeners.pointermove(event);
+    assert.equal(drag.context.languageDragState.active, true);
+    assert.equal(drag.cancelled(), 0);
+    assert.deepEqual(drag.order.slice(0, 2).map(item => item.dataset.locale), ["fr", "en"]);
+    drag.context.finish(17, true, event);
+    assert.equal(drag.context.languageDragState, null);
+    assert.deepEqual(drag.saved, [["fr", "en"]]);
+});
+
+test("an actual loss of list capture cancels and restores the saved order", () => {
+    const drag = createLanguageDragHarness();
+    drag.hold();
+    drag.listListeners.lostpointercapture({ target: drag.list, pointerId: 17 });
+    assert.equal(drag.context.languageDragState, null);
+    assert.equal(drag.cancelled(), 1);
+    assert.deepEqual(drag.saved, []);
+});
+
+test("the remove button retains its own pointer capture for normal click behavior", () => {
+    const remove = createLanguageDragHarness(false);
+    assert.equal(remove.captured(), remove.handle);
+    assert.equal(remove.context.languageDragState.canReorder, false);
 });
 
 test("language reordering continues when the pointer moves outside the divider/list", () => {

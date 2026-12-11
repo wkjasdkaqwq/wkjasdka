@@ -1059,6 +1059,11 @@
       if (languageDragState) finishLanguageDrag(languageDragState.pointerId, false);
     }
 
+    languageSelectedList?.addEventListener('lostpointercapture', event => {
+      if (!languageDragState || event.target !== languageDragState.captureTarget) return;
+      finishLanguageDrag(event.pointerId, false, event);
+    });
+
     languageSelectedList?.addEventListener('pointerdown', event => {
       const handle = event.target instanceof Element
         ? event.target.closest('.language-current-icon-button')
@@ -1071,6 +1076,7 @@
         handle,
         row,
         canReorder,
+        captureTarget: canReorder ? languageSelectedList : handle,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
@@ -1079,10 +1085,9 @@
         holdTimer: 0
       };
       languageDragState = state;
-      handle.addEventListener('lostpointercapture', captureEvent => {
-        finishLanguageDrag(captureEvent.pointerId, false, captureEvent);
-      }, { once: true });
-      try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+      // Reordering moves the row in the DOM. Capturing on its handle would
+      // release capture during that move and wrongly cancel an active drag.
+      try { state.captureTarget.setPointerCapture(event.pointerId); } catch (_) {}
       if (!canReorder) return;
       state.holdTimer = window.setTimeout(() => {
         if (languageDragState !== state) return;
