@@ -1,6 +1,4 @@
-/* Shared language picker styles extracted from settings.html. */
-
-.theme-options { display: flex; flex: 0 0 auto; gap: .55rem; margin: 0; padding: 0; border: 0; background: transparent; }
+/* Language picker and account language preference styles. */
 
 .theme-option { position: relative; display: flex; flex: 0 1 auto; align-items: center; justify-content: center; min-width: 104px; min-height: 48px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .9rem; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
 
@@ -38,9 +36,25 @@
   transform: translateY(-50%);
 }
 
-.language-current-icons { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; pointer-events: none; }
+.language-current-icons { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; pointer-events: auto; }
 
-.language-current-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; }
+.language-current-icon-button { display: grid; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; transition: transform .18s ease, background-color .18s ease, opacity .18s ease; }
+
+.language-current-icon-button:focus-visible { outline: 2px solid #64b5f6; outline-offset: 2px; }
+
+.language-current-icon-button:disabled { cursor: not-allowed; opacity: .45; }
+
+.language-current-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; pointer-events: none; }
+
+.language-selected-row.is-language-dragging { z-index: 2; opacity: .7; transform: scale(1.01); }
+
+.language-current-icon-button--drag.is-long-press-ready { background: rgba(230,126,34,.2); transform: scale(1.12); cursor: grabbing; }
+
+@media (hover: hover) and (pointer: fine) {
+.language-current-icon-button:not(:disabled):hover { background: rgba(128,128,128,.15); }
+
+.language-current-icon-button:not(:disabled):active { transform: scale(.9); }
+}
 
 .language-current-icon--list {
   -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/list.svg") center / contain no-repeat;
@@ -80,9 +94,8 @@
 
 .language-divider-bottom { margin: 0; }
 
-.language-open:focus-visible, .language-confirm:focus-visible, .language-close:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
-
-.shortcuts-close:focus, .language-close:focus { outline: 3px solid #64b5f6; outline-offset: 3px; }
+.language-open:focus-visible, .language-confirm:focus-visible, .language-close:focus-visible,
+.language-close:focus { outline: 3px solid #64b5f6; outline-offset: 3px; }
 
 .language-modal { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 1rem; background: rgba(5,12,20,.68); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
 
@@ -186,32 +199,26 @@ html.dark-mode .language-wait-overlay { background: rgba(255,255,255,.42); }
 
 .language-wait-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
-.shortcuts-open:focus-visible, .shortcuts-close:focus-visible, .shortcut-info-card:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
-
-.shortcuts-close { display: grid; flex: 0 0 42px; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: #edf0f2; color: inherit; font-size: 1.65rem; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1); }
-
 @media (hover: hover) and (pointer: fine) {
-.shortcuts-close:hover, .language-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
+.language-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
 
-.shortcuts-close:active, .language-close:active { transform: scale(1.08); background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); }
+.language-close:active { transform: scale(1.08); background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); }
 }
 
 @media (hover: none), (pointer: coarse) {
-.shortcuts-close:active, .shortcuts-close.is-touch-pressed,
-      .language-close:active, .language-close.is-touch-pressed { transform: translateY(2px) scale(.98); background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
+.language-close:active, .language-close.is-touch-pressed { transform: translateY(2px) scale(.98); background: #FFC38D; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
 }
 
-html.dark-mode .shortcuts-close, html.dark-mode .language-close { background: #1a2a3a; }
+html.dark-mode .language-close { background: #1a2a3a; }
 
 @media (hover: hover) and (pointer: fine) {
-html.dark-mode .shortcuts-close:hover, html.dark-mode .language-close:hover { background: #422B1C; color: #ffe0c3; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
+html.dark-mode .language-close:hover { background: #422B1C; color: #ffe0c3; box-shadow: 0 8px 20px rgba(0,0,0,.28); }
 
-html.dark-mode .shortcuts-close:active, html.dark-mode .language-close:active { background: #2B211B; color: #ffe0c3; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+html.dark-mode .language-close:active { background: #2B211B; color: #ffe0c3; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
 }
 
 @media (hover: none), (pointer: coarse) {
-html.dark-mode .shortcuts-close:active, html.dark-mode .shortcuts-close.is-touch-pressed,
-      html.dark-mode .language-close:active, html.dark-mode .language-close.is-touch-pressed { background: #2B211B; color: #ffe0c3; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+html.dark-mode .language-close:active, html.dark-mode .language-close.is-touch-pressed { background: #2B211B; color: #ffe0c3; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
 }
 
 html.dark-mode .theme-option { border-color: #9A623D; background: #30251E; color: #F2B27F; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
@@ -245,6 +252,10 @@ html.dark-mode .language-choice:not([aria-selected="true"]):hover { background: 
 }
 
 html.dark-mode .language-divider { background: #9A623D; }
+
+html.dark-mode .language-current-icon-button:not(:disabled):hover { background: rgba(255,255,255,.12); }
+
+html.dark-mode .language-current-icon-button--drag.is-long-press-ready { background: rgba(230,126,34,.28); }
 
 html.dark-mode .language-select::placeholder { color: #a8a8a8; }
 
@@ -313,8 +324,7 @@ html.dark-mode .theme-option:active,
         transition-duration: .4s, .4s, 0s, 0s, 0s;
       }
 
-html.dark-mode .shortcuts-close:active,
-      html.dark-mode .language-close:active {
+html.dark-mode .language-close:active {
         background-color: #FFCF97;
         color: #E67E22;
         box-shadow: 0 6px 16px rgba(255,218,185,.6);
@@ -335,9 +345,7 @@ html.dark-mode .theme-option:active,
         transition-duration: .4s, .4s, 0s, 0s, 0s;
       }
 
-html.dark-mode .shortcuts-close:active,
-      html.dark-mode .shortcuts-close.is-touch-pressed,
-      html.dark-mode .language-close:active,
+html.dark-mode .language-close:active,
       html.dark-mode .language-close.is-touch-pressed {
         background-color: #FFCF97;
         color: #E67E22;
@@ -367,8 +375,6 @@ html.dark-mode .language-options .language-choice.is-gray-pressed { background: 
 }
 
 @media (max-width: 600px) {
-.theme-options { width: 100%; gap: .4rem; }
-
 .theme-option { flex: 1 1 0; min-width: 0; min-height: 46px; padding: .55rem .25rem; border-radius: 23px; font-size: .78rem; }
 
 .language-open, .language-confirm { flex: 0 0 auto; min-width: 110px; padding: .55rem .8rem; }

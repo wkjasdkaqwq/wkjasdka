@@ -75,9 +75,14 @@ test("account language preferences with isolated PostgreSQL", { skip: !pgPort, t
         const response = await fetch(`${url}${path}`, {
             method,
             headers,
-            body: body === undefined ? undefined : JSON.stringify(body)
+            body: body === undefined ? undefined : JSON.stringify(body),
+            signal: AbortSignal.timeout(12000)
         });
-        return { status: response.status, body: await response.json() };
+        try {
+            return { status: response.status, body: await response.json() };
+        } catch (error) {
+            throw new Error(`${method} ${path} response could not be read: ${error.message}`, { cause: error });
+        }
     }
 
     async function createUser(username, uid) {
@@ -128,17 +133,17 @@ test("account language preferences with isolated PostgreSQL", { skip: !pgPort, t
         const duplicate = await api("POST", "/api/account/language-preferences/languages", alice, { locale: "de", primaryLocale: "en" });
         assert.equal(duplicate.body.added, false);
         assert.equal(duplicate.body.primaryLocale, "fr");
-        assert.deepEqual(duplicate.body.additionalLocales, ["de", "zh-CN"]);
+        assert.deepEqual(duplicate.body.additionalLocales, ["zh-CN", "de"]);
 
         const persisted = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(persisted.body.primaryLocale, "fr");
-        assert.deepEqual(persisted.body.additionalLocales, ["de", "zh-CN"]);
+        assert.deepEqual(persisted.body.additionalLocales, ["zh-CN", "de"]);
         const stored = await db.query("SELECT primary_locale, additional_locales FROM account_language_preferences WHERE username = 'alice'");
         assert.equal(stored.rows[0].primary_locale, "fr");
-        assert.deepEqual(stored.rows[0].additional_locales, ["de", "zh-CN"]);
+        assert.deepEqual(stored.rows[0].additional_locales, ["zh-CN", "de"]);
     });
 
-    await t.test("preferences are isolated by account and primary changes preserve ordered additions", async () => {
+    await t.test("preferences are isolated by account and primary changes preserve ordered additions", async t => {
         const bobInitialized = await api("POST", "/api/account/language-preferences/initialize", bob, { primaryLocale: "ru" });
         assert.equal(bobInitialized.body.primaryLocale, "ru");
         await api("POST", "/api/account/language-preferences/languages", bob, { locale: "fr", primaryLocale: "ru" });
@@ -148,21 +153,68 @@ test("account language preferences with isolated PostgreSQL", { skip: !pgPort, t
 
         const aliceBefore = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(aliceBefore.body.primaryLocale, "fr");
-        assert.deepEqual(aliceBefore.body.additionalLocales, ["de", "zh-CN"]);
+        assert.deepEqual(aliceBefore.body.additionalLocales, ["zh-CN", "de"]);
         const changed = await api("PUT", "/api/account/language-preferences/primary", alice, { locale: "zh-TW" });
         assert.equal(changed.body.primaryLocale, "zh-TW");
-        assert.deepEqual(changed.body.additionalLocales, ["fr", "de", "zh-CN"]);
+        assert.deepEqual(changed.body.additionalLocales, ["fr", "zh-CN", "de"]);
         const refreshed = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(refreshed.body.primaryLocale, "zh-TW");
-        assert.deepEqual(refreshed.body.additionalLocales, ["fr", "de", "zh-CN"]);
+        assert.deepEqual(refreshed.body.additionalLocales, ["fr", "zh-CN", "de"]);
 
         const renamed = await api("PUT", "/api/account/profile", alice, { username: "alice-renamed" });
         assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
         assert.equal(renamed.body.username, "alice-renamed");
         const afterRename = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(afterRename.body.primaryLocale, "zh-TW");
-        assert.deepEqual(afterRename.body.additionalLocales, ["fr", "de", "zh-CN"]);
+        assert.deepEqual(afterRename.body.additionalLocales, ["fr", "zh-CN", "de"]);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_language_preferences WHERE username = 'alice'")).rows[0].n, 0);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_language_preferences WHERE username = 'alice-renamed'")).rows[0].n, 1);
+        await t.test("duplicates move to the end, order persists, and deletion preserves a primary", async () => {
+            assert.equal((await api("DELETE", "/api/account/language-preferences/languages", null, { locale: "fr" })).status, 401);
+            assert.equal((await api("PUT", "/api/account/language-preferences/order", null, { locales: ["de"] })).status, 401);
+
+            const repeatedAdditional = await api("POST", "/api/account/language-preferences/languages", alice, { locale: "de", primaryLocale: "en" });
+            assert.equal(repeatedAdditional.status, 200);
+            assert.equal(repeatedAdditional.body.added, false);
+            assert.equal(repeatedAdditional.body.primaryLocale, "zh-TW");
+            assert.deepEqual(repeatedAdditional.body.additionalLocales, ["fr", "zh-CN", "de"]);
+
+            const repeatedPrimary = await api("POST", "/api/account/language-preferences/languages", alice, { locale: "zh-TW", primaryLocale: "en" });
+            assert.equal(repeatedPrimary.body.added, false);
+            assert.deepEqual([repeatedPrimary.body.primaryLocale, ...repeatedPrimary.body.additionalLocales], ["fr", "zh-CN", "de", "zh-TW"]);
+
+            const reordered = await api("PUT", "/api/account/language-preferences/order", alice, { locales: ["de", "fr", "zh-TW", "zh-CN"] });
+            assert.equal(reordered.status, 200);
+            assert.equal(reordered.body.primaryLocale, "de");
+            assert.deepEqual(reordered.body.additionalLocales, ["fr", "zh-TW", "zh-CN"]);
+            assert.equal((await api("PUT", "/api/account/language-preferences/order", alice, { locales: ["de", "de"] })).status, 400);
+            assert.equal((await api("PUT", "/api/account/language-preferences/order", alice, { locales: ["de", "fr"] })).status, 409);
+
+            const primaryRemoved = await api("DELETE", "/api/account/language-preferences/languages", alice, { locale: "de" });
+            assert.equal(primaryRemoved.status, 200);
+            assert.equal(primaryRemoved.body.removed, true);
+            assert.equal(primaryRemoved.body.primaryLocale, "fr");
+            assert.deepEqual(primaryRemoved.body.additionalLocales, ["zh-TW", "zh-CN"]);
+
+            const additionalRemoved = await api("DELETE", "/api/account/language-preferences/languages", alice, { locale: "zh-TW" });
+            assert.deepEqual([additionalRemoved.body.primaryLocale, ...additionalRemoved.body.additionalLocales], ["fr", "zh-CN"]);
+            const nextPrimary = await api("DELETE", "/api/account/language-preferences/languages", alice, { locale: "fr" });
+            assert.equal(nextPrimary.body.primaryLocale, "zh-CN");
+            assert.deepEqual(nextPrimary.body.additionalLocales, []);
+
+            const lastLanguageDelete = await api("DELETE", "/api/account/language-preferences/languages", alice, { locale: "zh-CN" });
+            assert.equal(lastLanguageDelete.status, 409);
+            assert.equal(lastLanguageDelete.body.success, false);
+            const refreshed = await api("GET", "/api/account/language-preferences", alice);
+            assert.equal(refreshed.body.primaryLocale, "zh-CN");
+            assert.deepEqual(refreshed.body.additionalLocales, []);
+            const aliceRow = await db.query("SELECT primary_locale, additional_locales FROM account_language_preferences WHERE username = 'alice-renamed'");
+            assert.equal(aliceRow.rows[0].primary_locale, "zh-CN");
+            assert.deepEqual(aliceRow.rows[0].additional_locales, []);
+
+            const bobState = await api("GET", "/api/account/language-preferences", bob);
+            assert.equal(bobState.body.primaryLocale, "ru");
+            assert.deepEqual(bobState.body.additionalLocales, ["fr"]);
+        });
     });
 });

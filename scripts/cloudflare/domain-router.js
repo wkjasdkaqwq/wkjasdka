@@ -263,7 +263,7 @@ export default {
       const accountAssetPaths = new Set([
         "/scripts/i18n.js",
         "/scripts/loading-animation.js",
-        "/scripts/settings.js",
+        "/scripts/account-language-preferences.js",
         "/styles/language-picker.css",
       ]);
       const isAccountAsset = accountAssetPaths.has(incoming.pathname) ||
@@ -343,11 +343,13 @@ export default {
 
       if (
         incoming.pathname === "/accountcentre" ||
-        incoming.pathname === "/specialgo-accountcentre"
+        incoming.pathname === "/specialgo-accountcentre" ||
+        incoming.pathname === "/preferences" ||
+        incoming.pathname === "/preferences/"
       ) {
         const destination = new URL(incoming.href);
         destination.hostname = ACCOUNT_HOST;
-        destination.pathname = "/";
+        destination.pathname = incoming.pathname.startsWith("/preferences") ? "/preferences" : "/";
         destination.port = "";
         return Response.redirect(destination.toString(), 301);
       }

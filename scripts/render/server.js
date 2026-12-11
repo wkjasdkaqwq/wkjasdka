@@ -4320,26 +4320,149 @@ app.post("/api/account/language-preferences/languages", requireSession, async (r
             [req.loginSession.username]
         );
         const row = current.rows[0];
-        const additionalLocales = Array.isArray(row.additional_locales) ? [...row.additional_locales] : [];
-        const alreadyAdded = row.primary_locale === locale || additionalLocales.includes(locale);
-        if (!alreadyAdded) {
-            additionalLocales.push(locale);
+        const currentLocales = [row.primary_locale, ...(Array.isArray(row.additional_locales) ? row.additional_locales : [])]
+            .filter((value, index, values) => values.indexOf(value) === index);
+        const alreadyAdded = currentLocales.includes(locale);
+        const nextLocales = currentLocales.filter(item => item !== locale);
+        nextLocales.push(locale);
+        const primaryLocale = nextLocales[0];
+        const additionalLocales = nextLocales.slice(1);
+        const unchanged = row.primary_locale === primaryLocale
+            && JSON.stringify(row.additional_locales || []) === JSON.stringify(additionalLocales);
+        let updatedRow = row;
+        if (!unchanged) {
             const updated = await client.query(
                 `UPDATE account_language_preferences
-                 SET additional_locales = $2, updated_at = NOW()
+                 SET primary_locale = $2, additional_locales = $3, updated_at = NOW()
                  WHERE username = $1
                  RETURNING primary_locale, additional_locales`,
-                [req.loginSession.username, additionalLocales]
+                [req.loginSession.username, primaryLocale, additionalLocales]
             );
-            await client.query("COMMIT");
-            return res.status(200).json({ ...accountLanguagePreferencesResponse(updated.rows[0]), added: true });
+            updatedRow = updated.rows[0];
         }
         await client.query("COMMIT");
-        return res.status(200).json({ ...accountLanguagePreferencesResponse(row), added: false });
+        return res.status(200).json({
+            ...accountLanguagePreferencesResponse(updatedRow),
+            added: !alreadyAdded,
+            movedToEnd: alreadyAdded && !unchanged
+        });
     } catch (error) {
         if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Account additional language save failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to save this language right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.delete("/api/account/language-preferences/languages", requireSession, async (req, res) => {
+    const locale = normalizeAccountLanguageLocale(req.body?.locale);
+    if (!locale) return res.status(400).json({ success: false, message: "Choose a supported language." });
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const current = await client.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        if (current.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "No saved language preferences were found." });
+        }
+        const row = current.rows[0];
+        const currentLocales = [row.primary_locale, ...(Array.isArray(row.additional_locales) ? row.additional_locales : [])]
+            .filter((value, index, values) => values.indexOf(value) === index);
+        if (!currentLocales.includes(locale)) {
+            await client.query("COMMIT");
+            return res.status(200).json({ ...accountLanguagePreferencesResponse(row), removed: false });
+        }
+        if (currentLocales.length === 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Keep at least one language preference." });
+        }
+        const nextLocales = currentLocales.filter(item => item !== locale);
+        const updated = await client.query(
+            `UPDATE account_language_preferences
+             SET primary_locale = $2, additional_locales = $3, updated_at = NOW()
+             WHERE username = $1
+             RETURNING primary_locale, additional_locales`,
+            [req.loginSession.username, nextLocales[0], nextLocales.slice(1)]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ ...accountLanguagePreferencesResponse(updated.rows[0]), removed: true });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account language preference removal failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to remove this language right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
+app.put("/api/account/language-preferences/order", requireSession, async (req, res) => {
+    const locales = req.body?.locales;
+    if (!Array.isArray(locales) || locales.length < 1 || locales.length > ACCOUNT_LANGUAGE_LOCALES.size
+        || locales.some(locale => !normalizeAccountLanguageLocale(locale))
+        || new Set(locales).size !== locales.length) {
+        return res.status(400).json({ success: false, message: "Provide each saved language exactly once." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const current = await client.query(
+            `SELECT primary_locale, additional_locales
+             FROM account_language_preferences
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        if (current.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ success: false, message: "No saved language preferences were found." });
+        }
+        const row = current.rows[0];
+        const currentLocales = [row.primary_locale, ...(Array.isArray(row.additional_locales) ? row.additional_locales : [])]
+            .filter((value, index, values) => values.indexOf(value) === index);
+        if (locales.length !== currentLocales.length || currentLocales.some(locale => !locales.includes(locale))) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your saved language list changed. Reload and try again." });
+        }
+        const primaryLocale = locales[0];
+        const additionalLocales = locales.slice(1);
+        const unchanged = row.primary_locale === primaryLocale
+            && JSON.stringify(row.additional_locales || []) === JSON.stringify(additionalLocales);
+        if (unchanged) {
+            await client.query("COMMIT");
+            return res.status(200).json(accountLanguagePreferencesResponse(row));
+        }
+        const updated = await client.query(
+            `UPDATE account_language_preferences
+             SET primary_locale = $2, additional_locales = $3, updated_at = NOW()
+             WHERE username = $1
+             RETURNING primary_locale, additional_locales`,
+            [req.loginSession.username, primaryLocale, additionalLocales]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json(accountLanguagePreferencesResponse(updated.rows[0]));
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account language preference order update failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to reorder your languages right now." });
     } finally {
         if (client) client.release();
     }

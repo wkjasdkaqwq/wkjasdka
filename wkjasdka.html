@@ -218,7 +218,7 @@
       </div>
       <li class="sidebar-item"><a href="https://about.wkjasdka.net/" class="sidebar-link" id="about-link"><i class="fas fa-info-circle"></i> <span data-i18n="aboutLink">About</span></a></li>
     </ul>
-    <a class="sidebar-settings" href="settings.html" data-tooltip="Settings" data-i18n-tooltip="settingsLink" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><i class="fas fa-cog" aria-hidden="true"></i></a>
+    <a class="sidebar-settings" href="https://specialgo.net/preferences" data-tooltip="Settings" data-i18n-tooltip="settingsLink" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><i class="fas fa-cog" aria-hidden="true"></i></a>
   </div>
   <div class="overlay" id="overlay"></div>
   <div class="loading-screen" id="loadingScreen"><img data-src="index/logo3.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoLight"><img data-src="index/dark_mode.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoDark"><div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="index/under%20logo.png" alt="from - Wkjasdka -"></div></div>
@@ -371,7 +371,6 @@
     });
 
     document.addEventListener('keydown', event => {
-      if (document.body.classList.contains('spa-settings-active')) return;
       if (event.key === 'Escape' && sidebar.classList.contains('open')) {
         event.preventDefault();
         closeSidebar(true);
@@ -584,7 +583,5 @@
       }, { once: true });
     })();
   </script>
-  <script src="./scripts/settings.js?v=20261122-option-feedback"></script>
-  <script src="./scripts/spa-navigation.js?v=20261117-settings-embedded-loading"></script>
 </body>
 </html>

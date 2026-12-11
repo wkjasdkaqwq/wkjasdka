@@ -1,11 +1,9 @@
-/* Settings logic shared by the standalone page and the homepage SPA view. */
+/* Account-centre language preferences and shared theme synchronization. */
 (function (window, document) {
   'use strict';
 
-  function init(page = document, options = {}) {
+  function init(page = document) {
     const root = document.documentElement;
-    const backLink = page.querySelector('#logo');
-    const themeOptions = page.querySelector('#themeOptions');
     const languageSelect = page.querySelector('#languageSelect');
     const languageSelectCard = page.querySelector('#languageSelectCard');
     const languagePicker = page.querySelector('#languagePicker');
@@ -23,18 +21,6 @@
     const languageConfirm = page.querySelector('#languageConfirm');
     const languageActions = page.querySelector('.language-actions');
     const languageError = page.querySelector('#languageError');
-    const shortcutsModal = page.querySelector('#shortcutsModal');
-    const shortcutsDialog = shortcutsModal.querySelector('.shortcuts-dialog');
-    const shortcutsOpen = page.querySelector('#shortcutsOpen');
-    const shortcutsClose = page.querySelector('#shortcutsClose');
-    let shortcutsReturnFocus = null;
-    let previousBodyOverflow = '';
-    let shiftCycleTimeout = null;
-    let shiftCycleInterval = null;
-    let shiftCycleCard = null;
-    let pinnedShortcutCard = null;
-    let hoveredShortcutCard = null;
-    let focusedShortcutCard = null;
     let languageReturnFocus = null;
     let languagePreviousBodyOverflow = '';
     let languageDialogVersion = 0;
@@ -45,6 +31,8 @@
     let accountLanguagePreferences = null;
     let accountLanguagePreferencesLoaded = false;
     let accountLanguageAuthHeaders = {};
+    let accountLanguageMutationPending = false;
+    let languageDragState = null;
     let languageDraft = 'en';
     let activeLanguageChoice = null;
     let languageInputIsPreview = false;
@@ -61,34 +49,35 @@
       languageOptionPresses.forEach(choice => choice.classList.remove('is-gray-pressed'));
       languageOptionPresses.clear();
     }
-    let backNavigationPending = false;
-    let backFallbackOnly = false;
-    let backFallbackTimer = null;
     let languageLoading = null;
     let languageWaitUi = null;
     const fadingLanguageWaits = new Set();
     const LANGUAGE_WAIT_DELAY_MS = 2000;
     const LANGUAGE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/language-preferences';
-    const THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
+    const THEME_STORAGE_KEY = 'specialgo-theme-preference';
+    const LEGACY_THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
     const darkPreference = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     function resolveThemePreference() {
       let saved;
-      try { saved = localStorage.getItem(THEME_STORAGE_KEY); }
+      try {
+        saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (!saved) {
+          saved = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+          if (saved) localStorage.setItem(THEME_STORAGE_KEY, saved);
+        }
+      }
       catch (_) { return 'system'; }
       if (saved === 'dark' || saved === 'true') return 'dark';
       if (saved === 'light' || saved === 'false') return 'light';
       return 'system';
     }
 
-    function setThemePreference(preference, persist = true) {
+    function setThemePreference(preference, persist = false) {
       const selectedPreference = ['system', 'light', 'dark'].includes(preference) ? preference : 'system';
       const enabled = selectedPreference === 'dark' || (selectedPreference === 'system' && Boolean(darkPreference && darkPreference.matches));
       root.classList.toggle('dark-mode', enabled);
       root.classList.toggle('light-mode', !enabled);
       root.style.colorScheme = enabled ? 'dark' : 'light';
-      themeOptions.querySelectorAll('input[name="themePreference"]').forEach(input => {
-        input.checked = input.value === selectedPreference;
-      });
       if (persist) {
         try { localStorage.setItem(THEME_STORAGE_KEY, selectedPreference); }
         catch (_) { /* Keep the current theme if browser storage is unavailable. */ }
@@ -148,7 +137,7 @@
             return;
           }
         } catch (error) {
-          console.warn('[settings] Could not start the loading animation.', error);
+          console.warn('[account language preferences] Could not start the loading animation.', error);
         }
         if (!overlay.querySelector('.language-wait-static')) {
           const indicator = document.createElement('div');
@@ -286,7 +275,7 @@
       if (handle.operation.pending.size === 1 && !handle.operation.suspended && !languageWaitUi &&
           performance.now() - handle.operation.startedAt >= LANGUAGE_WAIT_DELAY_MS) {
         try { showLanguageWait(handle.operation); }
-        catch (error) { console.warn('[settings] Could not display the language loading indicator.', error); }
+        catch (error) { console.warn('[account language preferences] Could not display the language loading indicator.', error); }
       }
       handle.operation.pending.delete(handle.kind);
       if (!handle.operation.pending.size) stopLanguageLoading();
@@ -359,7 +348,7 @@
       } catch (error) {
         if (request !== languagePreviewRequest || dialogVersion !== languageDialogVersion ||
             !languageModal.classList.contains('open') || languageDraft !== locale) return;
-        console.warn('[settings] Could not load the language preview.', error);
+        console.warn('[account language preferences] Could not load the language preview.', error);
         // Finish the valid request before resetting the preview, so a delayed
         // wait timer cannot be mistaken for a user cancellation.
         endLanguageLoading(loading);
@@ -417,7 +406,7 @@
       return { primaryLocale, additionalLocales };
     }
 
-    function createLanguageListRow(locale, isPrimary = false) {
+    function createLanguageListRow(locale, isPrimary = false, canDelete = true) {
       const choice = languageChoice(locale);
       if (!choice) return null;
       const row = document.createElement('div');
@@ -432,17 +421,37 @@
       content.className = 'language-current-content';
       const icons = document.createElement('span');
       icons.className = 'language-current-icons';
-      icons.setAttribute('aria-hidden', 'true');
-      ['list', 'trash3'].forEach(iconName => {
-        const icon = document.createElement('span');
-        icon.className = `language-current-icon language-current-icon--${iconName}`;
-        icons.append(icon);
-      });
+      const languageLabel = choice.querySelector('.language-choice-text').textContent;
+      const dragHandle = document.createElement('button');
+      dragHandle.className = 'language-current-icon-button language-current-icon-button--drag';
+      dragHandle.type = 'button';
+      dragHandle.disabled = accountLanguageMutationPending;
+      dragHandle.setAttribute('aria-label', `Hold for 0.5 seconds to reorder ${languageLabel}`);
+      dragHandle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+      dragHandle.title = 'Hold for 0.5 seconds to drag; use arrow keys to reorder';
+      const dragIcon = document.createElement('span');
+      dragIcon.className = 'language-current-icon language-current-icon--list';
+      dragIcon.setAttribute('aria-hidden', 'true');
+      dragHandle.append(dragIcon);
+
+      const removeButton = document.createElement('button');
+      removeButton.className = 'language-current-icon-button language-current-icon-button--remove';
+      removeButton.type = 'button';
+      removeButton.disabled = !canDelete || accountLanguageMutationPending;
+      removeButton.setAttribute('aria-label', canDelete
+        ? `Remove ${languageLabel} from language preferences`
+        : `Keep at least one language preference; ${languageLabel} cannot be removed`);
+      removeButton.title = canDelete ? 'Remove language preference' : 'At least one language must remain';
+      const removeIcon = document.createElement('span');
+      removeIcon.className = 'language-current-icon language-current-icon--trash3';
+      removeIcon.setAttribute('aria-hidden', 'true');
+      removeButton.append(removeIcon);
+      icons.append(dragHandle, removeButton);
 
       const label = document.createElement('span');
       label.className = 'language-current';
       if (isPrimary) label.id = 'languageCurrent';
-      label.textContent = choice.querySelector('.language-choice-text').textContent;
+      label.textContent = languageLabel;
       content.append(icons, label);
       row.append(divider, content);
       return row;
@@ -451,8 +460,9 @@
     function renderAccountLanguagePreferences(preferences) {
       if (!languageSelectedList) return null;
       const normalized = normalizedAccountLanguagePreferences(preferences);
-      const rows = [normalized.primaryLocale, ...normalized.additionalLocales]
-        .map((locale, index) => createLanguageListRow(locale, index === 0))
+      const locales = [normalized.primaryLocale, ...normalized.additionalLocales];
+      const rows = locales
+        .map((locale, index) => createLanguageListRow(locale, index === 0, locales.length > 1))
         .filter(Boolean);
       const bottomDivider = document.createElement('span');
       bottomDivider.className = 'language-divider-line language-divider-bottom';
@@ -462,6 +472,17 @@
       accountLanguagePreferences = normalized;
       languageSelectedListInitialized = true;
       return normalized;
+    }
+
+    function updateLanguageActionAvailability() {
+      if (!languageSelectedList) return;
+      const rows = [...languageSelectedList.querySelectorAll('.language-selected-row')];
+      rows.forEach(row => {
+        const dragHandle = row.querySelector('.language-current-icon-button--drag');
+        const removeButton = row.querySelector('.language-current-icon-button--remove');
+        if (dragHandle) dragHandle.disabled = accountLanguageMutationPending;
+        if (removeButton) removeButton.disabled = accountLanguageMutationPending || rows.length < 2;
+      });
     }
 
     async function requestAccountLanguagePreferences(path, options = {}, fallbackMessage = 'Unable to save your language preferences.') {
@@ -490,32 +511,95 @@
           body: JSON.stringify({ primaryLocale: SiteI18n.locale })
         }, 'Unable to initialize your language preferences.');
       }
+      const normalized = await applyAccountLanguagePreferences(preferences);
+      accountLanguagePreferencesLoaded = true;
+      return normalized;
+    }
+
+    async function applyAccountLanguagePreferences(preferences, focusLocale = '') {
       const normalized = renderAccountLanguagePreferences(preferences);
       if (normalized && normalized.primaryLocale !== SiteI18n.locale) {
         try {
           await SiteI18n.setLocale(normalized.primaryLocale, { strictLocale: true });
         } catch (error) {
-          console.warn('[settings] Could not apply the account primary language.', error);
+          console.warn('[account language preferences] Could not apply the account primary language.', error);
         }
       }
-      accountLanguagePreferencesLoaded = true;
+      if (focusLocale && languageSelectedList) {
+        const row = [...languageSelectedList.querySelectorAll('.language-selected-row')]
+          .find(item => item.dataset.locale === focusLocale);
+        row?.querySelector('.language-current-icon-button--drag')?.focus({ preventScroll: true });
+      }
       return normalized;
     }
 
     async function addLanguageListEntry(locale) {
       const choice = languageChoice(locale);
-      if (!languageSelectedList || !choice) return false;
-      const preferences = await requestAccountLanguagePreferences('/languages', {
-        method: 'POST',
-        headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          locale: choice.dataset.value,
-          primaryLocale: accountLanguagePreferences?.primaryLocale || SiteI18n.locale
-        })
-      }, 'Unable to save this language right now.');
-      renderAccountLanguagePreferences(preferences);
-      accountLanguagePreferencesLoaded = true;
-      return true;
+      if (!languageSelectedList || !choice || accountLanguageMutationPending) return false;
+      accountLanguageMutationPending = true;
+      updateLanguageActionAvailability();
+      try {
+        const preferences = await requestAccountLanguagePreferences('/languages', {
+          method: 'POST',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            locale: choice.dataset.value,
+            primaryLocale: accountLanguagePreferences?.primaryLocale || SiteI18n.locale
+          })
+        }, 'Unable to save this language right now.');
+        await applyAccountLanguagePreferences(preferences, choice.dataset.value);
+        accountLanguagePreferencesLoaded = true;
+        return true;
+      } finally {
+        accountLanguageMutationPending = false;
+        updateLanguageActionAvailability();
+      }
+    }
+
+    async function removeLanguagePreference(locale) {
+      if (!languageSelectedList || accountLanguageMutationPending || !accountLanguagePreferences) return false;
+      if (accountLanguagePreferences.additionalLocales.length === 0 && accountLanguagePreferences.primaryLocale === locale) return false;
+      accountLanguageMutationPending = true;
+      updateLanguageActionAvailability();
+      try {
+        const preferences = await requestAccountLanguagePreferences('/languages', {
+          method: 'DELETE',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locale })
+        }, 'Unable to remove this language right now.');
+        await applyAccountLanguagePreferences(preferences);
+        return preferences.removed === true;
+      } catch (error) {
+        console.error('[account language preferences] Could not remove the language preference.', error);
+        return false;
+      } finally {
+        accountLanguageMutationPending = false;
+        updateLanguageActionAvailability();
+      }
+    }
+
+    async function saveLanguagePreferenceOrder(focusLocale = '') {
+      if (!languageSelectedList || accountLanguageMutationPending || !accountLanguagePreferencesLoaded) return false;
+      const locales = [...languageSelectedList.querySelectorAll('.language-selected-row')]
+        .map(row => row.dataset.locale);
+      accountLanguageMutationPending = true;
+      updateLanguageActionAvailability();
+      try {
+        const preferences = await requestAccountLanguagePreferences('/order', {
+          method: 'PUT',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locales })
+        }, 'Unable to reorder your languages right now.');
+        await applyAccountLanguagePreferences(preferences, focusLocale);
+        return true;
+      } catch (error) {
+        if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
+        console.error('[account language preferences] Could not save the language order.', error);
+        return false;
+      } finally {
+        accountLanguageMutationPending = false;
+        updateLanguageActionAvailability();
+      }
     }
 
     function setActiveLanguageChoice(choice) {
@@ -745,7 +829,7 @@
         if (languageSelectedList ? appliedLocale === true : appliedLocale === selectedLocale) closeLanguage();
         else setLanguageError('languageSaveError');
       } catch (error) {
-        console.error('[settings] Could not apply the selected language.', error);
+        console.error('[account language preferences] Could not apply the selected language.', error);
         if (dialogVersion === languageDialogVersion && languageModal.classList.contains('open')) setLanguageError('languageSaveError');
       } finally {
         endLanguageLoading(loading);
@@ -758,138 +842,12 @@
       }
     }
 
-    function openShortcuts() {
-      shortcutsReturnFocus = document.activeElement;
-      previousBodyOverflow = document.body.style.overflow;
-      shortcutsModal.classList.add('open');
-      shortcutsModal.setAttribute('aria-hidden', 'false');
-      document.body.style.overflow = 'hidden';
-      const focusClose = () => {
-        if (!shortcutsModal.classList.contains('open')) return;
-        if (getComputedStyle(shortcutsModal).visibility !== 'visible') {
-          requestAnimationFrame(focusClose);
-          return;
-        }
-        shortcutsClose.focus({ preventScroll: true });
-      };
-      focusClose();
-    }
-
-    function clearShiftCycle() {
-      if (shiftCycleTimeout !== null) window.clearTimeout(shiftCycleTimeout);
-      if (shiftCycleInterval !== null) window.clearInterval(shiftCycleInterval);
-      shiftCycleTimeout = null;
-      shiftCycleInterval = null;
-    }
-
-    function getPrimaryShortcutCard() {
-      if (!shortcutsModal.classList.contains('open')) return null;
-      return pinnedShortcutCard || hoveredShortcutCard || focusedShortcutCard;
-    }
-
-    function syncShiftCycle(card) {
-      const shouldCycle = card && card.dataset.keys.split(' ').includes('Shift');
-      if (!shouldCycle) {
-        clearShiftCycle();
-        shiftCycleCard = null;
-        return;
-      }
-      if (shiftCycleCard === card && (shiftCycleTimeout !== null || shiftCycleInterval !== null)) return;
-
-      clearShiftCycle();
-      shiftCycleCard = card;
-      const leftShift = page.querySelector('.keyboard-key[data-key="Shift"][data-side="left"]');
-      const rightShift = page.querySelector('.keyboard-key[data-key="Shift"][data-side="right"]');
-      shiftCycleTimeout = window.setTimeout(() => {
-        shiftCycleTimeout = null;
-        if (getPrimaryShortcutCard() !== card) {
-          shiftCycleCard = null;
-          return;
-        }
-        let leftIsLit = true;
-        rightShift.classList.remove('is-highlighted');
-        shiftCycleInterval = window.setInterval(() => {
-          if (getPrimaryShortcutCard() !== card) {
-            clearShiftCycle();
-            shiftCycleCard = null;
-            return;
-          }
-          leftIsLit = !leftIsLit;
-          leftShift.classList.toggle('is-highlighted', leftIsLit);
-          rightShift.classList.toggle('is-highlighted', !leftIsLit);
-        }, 1000);
-      }, 3000);
-    }
-
-    function updateShortcutHighlight() {
-      const isOpen = shortcutsModal.classList.contains('open');
-      const transientCard = isOpen ? (hoveredShortcutCard || focusedShortcutCard) : null;
-      const primaryCard = isOpen ? (pinnedShortcutCard || transientCard) : null;
-      const previewCard = pinnedShortcutCard && transientCard && transientCard !== pinnedShortcutCard ? transientCard : null;
-      const primaryKeys = new Set(primaryCard ? primaryCard.dataset.keys.split(' ') : []);
-      const previewKeys = new Set(previewCard ? previewCard.dataset.keys.split(' ') : []);
-
-      shortcutsDialog.classList.toggle('has-selected-shortcut', Boolean(isOpen && pinnedShortcutCard));
-      page.querySelectorAll('.shortcut-info-card').forEach(card => {
-        const isSelected = isOpen && card === pinnedShortcutCard;
-        card.classList.toggle('is-selected', isSelected);
-        card.classList.toggle('is-active', isOpen && card === primaryCard);
-        card.classList.toggle('is-preview', isOpen && card === previewCard);
-        card.setAttribute('aria-pressed', String(isSelected));
-      });
-      page.querySelectorAll('.keyboard-key').forEach(key => {
-        const isPrimaryKey = primaryKeys.has(key.dataset.key);
-        key.classList.toggle('is-highlighted', isPrimaryKey);
-        key.classList.toggle('is-preview-highlighted', !isPrimaryKey && previewKeys.has(key.dataset.key));
-      });
-      syncShiftCycle(primaryCard);
-    }
-
-    function closeShortcuts() {
-      clearShiftCycle();
-      shiftCycleCard = null;
-      pinnedShortcutCard = null;
-      hoveredShortcutCard = null;
-      focusedShortcutCard = null;
-      shortcutsDialog.classList.remove('has-selected-shortcut');
-      page.querySelectorAll('.shortcut-info-card.is-active, .shortcut-info-card.is-selected, .shortcut-info-card.is-preview, .keyboard-key.is-highlighted, .keyboard-key.is-preview-highlighted').forEach(element => {
-        element.classList.remove('is-active', 'is-selected', 'is-preview', 'is-highlighted', 'is-preview-highlighted');
-      });
-      page.querySelectorAll('.shortcut-info-card').forEach(card => card.setAttribute('aria-pressed', 'false'));
-      shortcutsModal.classList.remove('open');
-      shortcutsModal.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = previousBodyOverflow;
-      if (shortcutsReturnFocus && typeof shortcutsReturnFocus.focus === 'function') shortcutsReturnFocus.focus();
-    }
-
-    function resetBackNavigation() {
-      if (backFallbackTimer !== null) window.clearTimeout(backFallbackTimer);
-      backFallbackTimer = null;
-      backNavigationPending = false;
-      backFallbackOnly = false;
-      backLink.removeAttribute('aria-disabled');
-      backLink.removeAttribute('aria-busy');
-    }
-
-    function returnToHomeFallback() {
-      if (!backNavigationPending || !backLink.isConnected) return;
-      if (backFallbackTimer !== null) window.clearTimeout(backFallbackTimer);
-      backFallbackTimer = null;
-      backNavigationPending = false;
-      backFallbackOnly = true;
-      backLink.removeAttribute('aria-disabled');
-      backLink.removeAttribute('aria-busy');
-      try { window.location.replace(backLink.href); }
-      catch (error) { console.error('[settings] Could not open the homepage.', error); }
-    }
-
     function activate() {
-      resetBackNavigation();
       setThemePreference(resolveThemePreference(), false);
       resumeLanguageLoading();
       return SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en' })
         .then(() => syncLanguageDisplay())
-        .catch(error => console.error('[settings] Could not initialize translations.', error));
+        .catch(error => console.error('[account language preferences] Could not initialize translations.', error));
     }
     languageOpen.setAttribute('aria-expanded', 'false');
     languageOpen.addEventListener('click', openLanguage);
@@ -1044,6 +1002,94 @@
       window.visualViewport.addEventListener('resize', fitLanguageDropdown);
       window.visualViewport.addEventListener('scroll', fitLanguageDropdown);
     }
+    function finishLanguageDrag(pointerId, saveOrder) {
+      const state = languageDragState;
+      if (!state || state.pointerId !== pointerId) return;
+      window.clearTimeout(state.holdTimer);
+      languageDragState = null;
+      state.row.classList.remove('is-language-dragging');
+      state.handle.classList.remove('is-long-press-ready');
+      state.handle.removeAttribute('aria-grabbed');
+      if (!state.active) return;
+      if (saveOrder) void saveLanguagePreferenceOrder(state.row.dataset.locale);
+      else if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
+    }
+
+    languageSelectedList?.addEventListener('pointerdown', event => {
+      const handle = event.target instanceof Element
+        ? event.target.closest('.language-current-icon-button--drag')
+        : null;
+      if (!handle || !languageSelectedList.contains(handle) || event.button !== 0 || accountLanguageMutationPending) return;
+      const row = handle.closest('.language-selected-row');
+      if (!row) return;
+      const state = {
+        handle,
+        row,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        holdTimer: 0
+      };
+      languageDragState = state;
+      try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+      state.holdTimer = window.setTimeout(() => {
+        if (languageDragState !== state) return;
+        state.active = true;
+        state.row.classList.add('is-language-dragging');
+        state.handle.classList.add('is-long-press-ready');
+        state.handle.setAttribute('aria-grabbed', 'true');
+      }, 500);
+    });
+
+    languageSelectedList?.addEventListener('pointermove', event => {
+      const state = languageDragState;
+      if (!state || state.pointerId !== event.pointerId) return;
+      if (!state.active) {
+        if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > 10) {
+          window.clearTimeout(state.holdTimer);
+          languageDragState = null;
+        }
+        return;
+      }
+      event.preventDefault();
+      const remainingRows = [...languageSelectedList.querySelectorAll('.language-selected-row')]
+        .filter(row => row !== state.row);
+      const target = remainingRows.find(row => event.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
+      const bottomDivider = languageSelectedList.querySelector('.language-divider-bottom');
+      languageSelectedList.insertBefore(state.row, target || bottomDivider);
+    });
+
+    languageSelectedList?.addEventListener('pointerup', event => finishLanguageDrag(event.pointerId, true));
+    languageSelectedList?.addEventListener('pointercancel', event => finishLanguageDrag(event.pointerId, false));
+    languageSelectedList?.addEventListener('contextmenu', event => {
+      if (event.target instanceof Element && event.target.closest('.language-current-icon-button--drag')) event.preventDefault();
+    });
+    languageSelectedList?.addEventListener('click', event => {
+      const removeButton = event.target instanceof Element
+        ? event.target.closest('.language-current-icon-button--remove')
+        : null;
+      if (!removeButton || !languageSelectedList.contains(removeButton)) return;
+      event.preventDefault();
+      const locale = removeButton.closest('.language-selected-row')?.dataset.locale;
+      if (locale) void removeLanguagePreference(locale);
+    });
+    languageSelectedList?.addEventListener('keydown', event => {
+      const handle = event.target instanceof Element
+        ? event.target.closest('.language-current-icon-button--drag')
+        : null;
+      if (!handle || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      const row = handle.closest('.language-selected-row');
+      const rows = [...languageSelectedList.querySelectorAll('.language-selected-row')];
+      const index = rows.indexOf(row);
+      const offset = event.key === 'ArrowUp' ? -1 : 1;
+      const target = rows[index + offset];
+      if (!row || !target) return;
+      event.preventDefault();
+      languageSelectedList.insertBefore(row, offset < 0 ? target : target.nextElementSibling);
+      void saveLanguagePreferenceOrder(row.dataset.locale);
+    });
+
     window.addEventListener('site:languagechange', async event => {
       const locale = event.detail.locale;
       syncLanguageDisplay(locale);
@@ -1055,63 +1101,16 @@
           headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
           body: JSON.stringify({ locale })
         }, 'Unable to save your primary language right now.');
-        renderAccountLanguagePreferences(preferences);
+        await applyAccountLanguagePreferences(preferences);
       } catch (error) {
-        console.warn('[settings] Could not save the account primary language.', error);
+        console.warn('[account language preferences] Could not save the account primary language.', error);
       }
     });
     activate();
-    themeOptions.addEventListener('change', event => {
-      if (event.target.matches('input[name="themePreference"]')) setThemePreference(event.target.value);
-    });
-    const touchButtonMedia = window.matchMedia
-      ? window.matchMedia('(hover: none), (pointer: coarse)')
-      : { matches: false };
-    let pressedThemeOption = null;
-    let pressedThemePointer = null;
-    function releaseThemeTouchPress() {
-      if (pressedThemeOption) pressedThemeOption.classList.remove('is-touch-pressed');
-      pressedThemeOption = null;
-      pressedThemePointer = null;
-    }
-    function clearThemeTouchHighlights() {
-      page.querySelectorAll('.theme-option.is-touch-highlighted').forEach(option => {
-        option.classList.remove('is-touch-highlighted');
-      });
-    }
-    [themeOptions, languageOpen, languageSelectCard, languageConfirm].forEach(container => {
-      container.addEventListener('pointerdown', event => {
-        if (!touchButtonMedia.matches || event.pointerType === 'mouse') return;
-        const option = event.target.closest('.theme-option');
-        if (!option || !container.contains(option)) return;
-        releaseThemeTouchPress();
-        pressedThemeOption = option;
-        pressedThemePointer = event.pointerId;
-        option.classList.add('is-touch-pressed');
-      });
-      container.addEventListener('click', event => {
-        if (!touchButtonMedia.matches) return;
-        const option = event.target.closest('.theme-option');
-        if (!option || !container.contains(option)) return;
-        clearThemeTouchHighlights();
-        option.classList.add('is-touch-highlighted');
-      });
-    });
-    ['pointerup', 'pointercancel'].forEach(type => {
-      document.addEventListener(type, event => {
-        languagePointerFocusPending = false;
-        if (event.pointerId === pressedThemePointer) releaseThemeTouchPress();
-      });
-    });
-    document.addEventListener('pointerdown', event => {
-      if (!touchButtonMedia.matches || !themeOptions.isConnected) return;
-      const targetOption = event.target instanceof Element ? event.target.closest('.theme-option') : null;
-      page.querySelectorAll('.theme-option.is-touch-highlighted').forEach(option => {
-        if (option !== targetOption) option.classList.remove('is-touch-highlighted');
-      });
-    });
     window.addEventListener('storage', event => {
-      if (event.key === THEME_STORAGE_KEY || event.key === null) setThemePreference(resolveThemePreference(), false);
+      if (event.key === THEME_STORAGE_KEY || event.key === LEGACY_THEME_STORAGE_KEY || event.key === null) {
+        setThemePreference(resolveThemePreference(), false);
+      }
     });
     if (darkPreference) {
       const syncSystemTheme = () => {
@@ -1120,15 +1119,8 @@
       if (darkPreference.addEventListener) darkPreference.addEventListener('change', syncSystemTheme);
       else if (darkPreference.addListener) darkPreference.addListener(syncSystemTheme);
     }
-    shortcutsOpen.addEventListener('click', openShortcuts);
-    shortcutsClose.addEventListener('click', closeShortcuts);
-    shortcutsModal.addEventListener('click', event => {
-      if (event.target.closest('.shortcut-info-card')) return;
-      pinnedShortcutCard = null;
-      hoveredShortcutCard = null;
-      focusedShortcutCard = null;
-      updateShortcutHighlight();
-      if (event.target === shortcutsModal) closeShortcuts();
+    ['pointerup', 'pointercancel'].forEach(type => {
+      document.addEventListener(type, () => { languagePointerFocusPending = false; });
     });
     document.addEventListener('keydown', event => {
       if (languageModal.classList.contains('open')) {
@@ -1154,149 +1146,27 @@
         }
         return;
       }
-      if (event.key === 'Escape' && shortcutsModal.classList.contains('open')) {
-        event.preventDefault();
-        closeShortcuts();
-        return;
-      }
-      if (event.key === 'Tab' && shortcutsModal.classList.contains('open')) {
-        const focusable = [...shortcutsModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    });
-    page.querySelectorAll('.shortcut-info-card').forEach(card => {
-      card.addEventListener('click', () => {
-        pinnedShortcutCard = card;
-        updateShortcutHighlight();
-      });
-      card.addEventListener('pointerenter', () => {
-        hoveredShortcutCard = card;
-        updateShortcutHighlight();
-      });
-      card.addEventListener('pointerleave', () => {
-        if (hoveredShortcutCard === card) hoveredShortcutCard = null;
-        updateShortcutHighlight();
-      });
-      card.addEventListener('focus', () => {
-        focusedShortcutCard = card;
-        updateShortcutHighlight();
-      });
-      card.addEventListener('blur', () => {
-        if (focusedShortcutCard === card) focusedShortcutCard = null;
-        updateShortcutHighlight();
-      });
-    });
-
-    backLink.addEventListener('click', event => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (backFallbackOnly && backLink.isConnected) return;
-      event.preventDefault();
-      if (backNavigationPending || !backLink.isConnected) return;
-      backNavigationPending = true;
-      backLink.setAttribute('aria-disabled', 'true');
-      backLink.setAttribute('aria-busy', 'true');
-      try {
-        if (typeof options.onBack === 'function') options.onBack();
-        else if (window.history.length > 1) {
-          // history.length also counts forward entries; back() can be a no-op.
-          // Fall back to the home URL without ever issuing a second back().
-          backFallbackTimer = window.setTimeout(returnToHomeFallback, 1500);
-          window.history.back();
-        } else window.location.assign(backLink.href);
-      } catch (error) {
-        resetBackNavigation();
-        console.error('[settings] Could not return to the previous page.', error);
-        if (!options.spa) {
-          backFallbackOnly = true;
-          try { window.location.replace(backLink.href); }
-          catch (fallbackError) { console.error('[settings] Could not open the homepage.', fallbackError); }
-        }
-      }
-    });
-    window.addEventListener('popstate', () => {
-      // A popstate in this standalone document is only a same-document move;
-      // it did not leave settings, so finish via the home URL instead.
-      if (!options.spa && backNavigationPending) returnToHomeFallback();
-      else resetBackNavigation();
     });
     window.addEventListener('pagehide', event => {
-      if (backFallbackTimer !== null) window.clearTimeout(backFallbackTimer);
-      backFallbackTimer = null;
       // A BFCache restore preserves the open dialog and its pending preview.
       suspendLanguageLoading(event.persisted);
     });
     window.addEventListener('pageshow', event => {
       if (event.persisted) {
-        resetBackNavigation();
         resumeLanguageLoading();
       }
     });
-
-    if (!options.spa) {
-    const loadingScreen = page.querySelector('#loadingScreen');
-    const lightLoadingLogo = page.querySelector('#loadingLogoLight');
-    const darkLoadingLogo = page.querySelector('#loadingLogoDark');
-    const activeLoadingLogo = root.classList.contains('dark-mode') ? darkLoadingLogo : lightLoadingLogo;
-    const footerLoadingLogo = loadingScreen.querySelector('.loading-footer-image');
-    const waitForLoadingImage = image => new Promise(resolve => {
-      if (!image) {
-        resolve(false);
-        return;
-      }
-      const finish = async () => {
-        if (image.naturalWidth <= 0) {
-          resolve(false);
-          return;
-        }
-        try {
-          if (typeof image.decode === 'function') await image.decode();
-          requestAnimationFrame(() => resolve(image.naturalWidth > 0));
-        } catch (_) {
-          resolve(false);
-        }
-      };
-      if (image.complete) {
-        finish();
-        return;
-      }
-      image.addEventListener('load', finish, { once: true });
-      image.addEventListener('error', () => resolve(false), { once: true });
-    });
-
-    const loadingImagesReady = Promise.all([waitForLoadingImage(activeLoadingLogo), waitForLoadingImage(footerLoadingLogo)])
-      .then(([centerReady, footerReady]) => {
-        if (centerReady && footerReady) loadingScreen.classList.add('loading-ready');
-      });
-
-    const finishLoading = () => loadingImagesReady.then(() => {
-      loadingScreen.style.display = 'none';
-      root.classList.remove('is-loading');
-    });
-    if (document.readyState === 'complete') finishLoading();
-    else window.addEventListener('load', finishLoading, { once: true });
-    }
 
     return {
       activate,
       loadLanguagePreferences: loadAccountLanguagePreferences,
       deactivate() {
         suspendLanguageLoading();
-        releaseThemeTouchPress();
-        clearThemeTouchHighlights();
         clearLanguageOptionPresses();
         closeLanguage(false);
-        if (shortcutsModal.classList.contains('open')) closeShortcuts();
       }
     };
   }
 
-  window.SettingsPage = Object.freeze({ init });
+  window.AccountCentreLanguagePreferences = Object.freeze({ init });
 })(window, document);

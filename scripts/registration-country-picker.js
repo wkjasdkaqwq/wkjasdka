@@ -1,4 +1,4 @@
-/* Country-code picker: mirrors the complete searchable modal interaction used by settings.html. */
+/* Searchable country-code picker used by registration and account forms. */
 (() => {
   'use strict';
 
