@@ -214,15 +214,11 @@
       }
       function resolveLocale() {
         try {
-          for (const value of [localStorage.getItem('wkjasdka-language'), sessionStorage.getItem('wkjasdka-language-session')]) {
+          for (const value of [localStorage.getItem('wkjasdka-language-v2'), sessionStorage.getItem('wkjasdka-language-v2-session')]) {
             const locale = normalizeLocale(value);
             if (locale) return locale;
           }
         } catch (_) {}
-        for (const value of [...(navigator.languages || []), navigator.language]) {
-          const locale = normalizeLocale(value);
-          if (locale) return locale;
-        }
         return 'en';
       }
       const locale = resolveLocale();

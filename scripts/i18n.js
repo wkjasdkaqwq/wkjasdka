@@ -1,7 +1,8 @@
 (function (window, document) {
   'use strict';
 
-  const STORAGE_KEY = 'wkjasdka-language';
+  // The internal `en` key maps to the en-GB document locale and dictionary.
+  const STORAGE_KEY = 'wkjasdka-language-v2';
   const SESSION_STORAGE_KEY = `${STORAGE_KEY}-session`;
   const FULL_RELOAD_QUERY_PARAM = '_wkjasdka_full_reload';
   const DEFAULT_LOCALE = 'en';
@@ -35,7 +36,6 @@
   let languageSelect = null;
   let selectChangeHandler = null;
   let storageListenerBound = false;
-  let firstVisitDetectionScheduled = false;
   let reloadMarkerCleanupScheduled = false;
   let requestId = 0;
   let optimisticLocaleWrite = null;
@@ -123,55 +123,6 @@
 
     if (document.readyState === 'complete') window.setTimeout(cleanUrl, 0);
     else window.addEventListener('load', cleanUrl, { once: true });
-  }
-
-  function forceFullPageReload() {
-    const url = new URL(window.location.href);
-    const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    url.searchParams.set(FULL_RELOAD_QUERY_PARAM, nonce);
-    window.location.replace(url.href);
-  }
-
-  function detectSystemLocale() {
-    const preferences = [];
-    if (window.navigator && window.navigator.languages) preferences.push(...window.navigator.languages);
-    if (window.navigator && window.navigator.language) preferences.push(window.navigator.language);
-
-    for (const preference of preferences) {
-      const locale = matchSupportedLocale(preference);
-      if (locale) return locale;
-    }
-    return null;
-  }
-
-  function scheduleFirstVisitLanguageDetection(fallbackLocale) {
-    if (firstVisitDetectionScheduled) return;
-    firstVisitDetectionScheduled = true;
-
-    const detectAfterLoad = () => {
-      // A user may have changed the language while the page was loading.
-      if (readStoredLocale() || readSessionLocale()) return;
-
-      const detectedLocale = detectSystemLocale();
-      const selectedLocale = detectedLocale || fallbackLocale;
-      const savedLocally = saveLocale(selectedLocale);
-      const savedForSession = saveSessionLocale(selectedLocale);
-
-      if (!detectedLocale) return;
-      if (!savedLocally && !savedForSession) {
-        // Storage is unavailable; apply the language without risking a reload loop.
-        setLocale(detectedLocale, { persist: false }).catch(error => {
-          console.warn('[i18n] Could not apply the detected system language.', error);
-        });
-        return;
-      }
-
-      // A unique document URL forces a fresh full-page request and avoids a reload loop.
-      forceFullPageReload();
-    };
-
-    if (document.readyState === 'complete') window.setTimeout(detectAfterLoad, 0);
-    else window.addEventListener('load', detectAfterLoad, { once: true });
   }
 
   async function parseDictionaryResponse(response, locale) {
@@ -439,9 +390,6 @@
     const storedLocale = readStoredLocale();
     const sessionLocale = readSessionLocale();
     const initialLocale = storedLocale || sessionLocale || settings.defaultLocale || DEFAULT_LOCALE;
-    if (!storedLocale && !sessionLocale) {
-      scheduleFirstVisitLanguageDetection(normalizeLocale(settings.defaultLocale || DEFAULT_LOCALE));
-    }
     return setLocale(initialLocale, { persist: false });
   }
 

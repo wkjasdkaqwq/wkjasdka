@@ -503,14 +503,8 @@
     async function loadAccountLanguagePreferences(headers = {}) {
       if (!languageSelectedList) return null;
       accountLanguageAuthHeaders = headers && typeof headers === 'object' ? { ...headers } : {};
-      let preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
-      if (!preferences.primaryLocale) {
-        preferences = await requestAccountLanguagePreferences('/initialize', {
-          method: 'POST',
-          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ primaryLocale: SiteI18n.locale })
-        }, 'Unable to initialize your language preferences.');
-      }
+      const preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
+      // Missing preferences use the local en-GB default and stay unpersisted until an explicit user choice.
       const normalized = await applyAccountLanguagePreferences(preferences);
       accountLanguagePreferencesLoaded = true;
       return normalized;
@@ -518,9 +512,10 @@
 
     async function applyAccountLanguagePreferences(preferences, focusLocale = '') {
       const normalized = renderAccountLanguagePreferences(preferences);
+      const hasSavedPrimaryLocale = Boolean(preferences && preferences.primaryLocale);
       if (normalized && normalized.primaryLocale !== SiteI18n.locale) {
         try {
-          await SiteI18n.setLocale(normalized.primaryLocale, { strictLocale: true });
+          await SiteI18n.setLocale(normalized.primaryLocale, { strictLocale: true, persist: hasSavedPrimaryLocale });
         } catch (error) {
           console.warn('[account language preferences] Could not apply the account primary language.', error);
         }

@@ -52,9 +52,9 @@
 
 @media (hover: hover) and (pointer: fine) {
 .language-current-icon-button:not(:disabled):hover { background: rgba(128,128,128,.15); }
-
-.language-current-icon-button:not(:disabled):active { transform: scale(.9); }
 }
+
+.language-current-icon-button:not(:disabled):active:not(.is-long-press-ready) { background: rgba(128,128,128,.18); transform: scale(.9); }
 
 .language-current-icon--list {
   -webkit-mask: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/list.svg") center / contain no-repeat;
@@ -254,6 +254,8 @@ html.dark-mode .language-choice:not([aria-selected="true"]):hover { background: 
 html.dark-mode .language-divider { background: #9A623D; }
 
 html.dark-mode .language-current-icon-button:not(:disabled):hover { background: rgba(255,255,255,.12); }
+
+html.dark-mode .language-current-icon-button:not(:disabled):active:not(.is-long-press-ready) { background: rgba(255,255,255,.18); }
 
 html.dark-mode .language-current-icon-button--drag.is-long-press-ready { background: rgba(230,126,34,.28); }
 

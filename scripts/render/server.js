@@ -988,6 +988,29 @@ async function initializeDatabase() {
         )
     `);
 
+    const languagePreferenceResetClient = await pool.connect();
+    try {
+        await languagePreferenceResetClient.query("BEGIN");
+        const resetMigration = await languagePreferenceResetClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('account_language_preferences_reset_en_gb_default_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (resetMigration.rowCount === 1) {
+            const deletedPreferences = await languagePreferenceResetClient.query(
+                "DELETE FROM account_language_preferences"
+            );
+            console.info(`Cleared ${deletedPreferences.rowCount} saved account language preference rows.`);
+        }
+        await languagePreferenceResetClient.query("COMMIT");
+    } catch (error) {
+        await languagePreferenceResetClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        languagePreferenceResetClient.release();
+    }
+
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_profiles (
             uid BIGINT PRIMARY KEY CHECK (uid >= 0),
