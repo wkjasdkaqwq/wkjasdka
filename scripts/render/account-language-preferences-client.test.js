@@ -28,7 +28,8 @@ test("appearance press sinks icon and text together, then the icon jumps directl
     assert.doesNotMatch(pageSource, /appearance-choice-content::before/);
     assert.doesNotMatch(pageSource, /\.appearance-options::before|\.appearance-options:has\([^}]+\)::before/);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\); background-size: 200% 100%; background-position: 100% 0;[^}]*background-clip: text;[^}]*transition: font-weight 220ms ease, transform/s);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ font-weight: 700; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\) \{ background-position: 0 0; \}/);
     assert.match(pageSource, /@keyframes appearance-text-fill-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
     assert.match(pageSource, /@keyframes appearance-text-fill-rtl \{ from \{ background-position: 0 0; \} to \{ background-position: 100% 0; \} \}/);
     assert.match(pageSource, /@keyframes appearance-text-wipe-ltr \{ from \{ background-position: 100% 0; \} to \{ background-position: 0 0; \} \}/);
@@ -702,7 +703,8 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
     assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: \.88rem; font-weight: 500;/s);
     assert.match(pageSource, /\.appearance-choice-title \{[^}]*color: transparent; background-image: linear-gradient\(to right, var\(--accent\) 0 50%, var\(--text\) 50% 100%\);[^}]*font-size: 1rem; font-weight: 500; line-height: normal;/);
-    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ background-position: 0 0; font-weight: 700; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title \{ font-weight: 700; \}/);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-title:not\(\.is-selecting-ltr\):not\(\.is-selecting-rtl\) \{ background-position: 0 0; \}/);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);
     assert.match(pageSource, /\.appearance-choice-icon \{[^}]*opacity: \.62;/s);
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-icon/);

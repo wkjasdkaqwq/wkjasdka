@@ -465,7 +465,8 @@
     .appearance-choice { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(66px, auto); justify-items: stretch; align-items: stretch; min-width: 0; min-height: 86px; padding: 10px 4px; color: var(--text); cursor: pointer; font-size: .88rem; font-weight: 500; line-height: 1.3; text-align: center; }
     .appearance-choice-content { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); justify-items: center; align-items: center; align-self: stretch; width: 100%; min-width: 0; gap: 8px; }
     .appearance-choice-title { min-width: 0; max-width: 100%; color: transparent; background-image: linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%); background-size: 200% 100%; background-position: 100% 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; font-size: 1rem; font-weight: 500; line-height: normal; transform: translateY(0) scale(1); transition: font-weight 220ms ease, transform 120ms cubic-bezier(.2, .7, .3, 1); }
-    .appearance-choice:has(input:checked) .appearance-choice-title { background-position: 0 0; font-weight: 700; }
+    .appearance-choice:has(input:checked) .appearance-choice-title { font-weight: 700; }
+    .appearance-choice:has(input:checked) .appearance-choice-title:not(.is-selecting-ltr):not(.is-selecting-rtl) { background-position: 0 0; }
     @keyframes appearance-text-fill-ltr { from { background-position: 100% 0; } to { background-position: 0 0; } }
     @keyframes appearance-text-fill-rtl { from { background-position: 0 0; } to { background-position: 100% 0; } }
     @keyframes appearance-text-wipe-ltr { from { background-position: 100% 0; } to { background-position: 0 0; } }
