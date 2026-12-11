@@ -568,8 +568,9 @@ test("clicks elsewhere and keyboard activation are not swallowed by the drag gua
 test("appearance exposes exactly dark, light, and system and migrates a saved local choice", () => {
     const choices = [...pageSource.matchAll(/name="appearancePreference"\s+value="(dark|light|system)"/g)].map(match => match[1]);
     assert.deepEqual(choices, ["light", "system", "dark"]);
-    const icons = [...pageSource.matchAll(/class="appearance-choice-icon" src="resource\/icon\/bootstrap-icons\/([^"]+)"/g)].map(match => match[1]);
+    const icons = [...pageSource.matchAll(/class="appearance-choice-icon" src="https:\/\/liuyanlin\.wkjasdka\.net\/resource\/icon\/bootstrap-icons\/([^"]+)"/g)].map(match => match[1]);
     assert.deepEqual(icons, ["brightness-high-fill.svg", "circle-half.svg", "moon-fill.svg"]);
+    assert.doesNotMatch(pageSource, /class="appearance-choice-icon" src="resource\//);
     assert.match(pageSource, /<fieldset class="appearance-options"/);
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
     assert.match(pageSource, /appearance-choice:not\(:last-child\) \{ border-inline-end: 1px solid var\(--line\); \}/);
