@@ -587,7 +587,9 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.doesNotMatch(pageSource, /\.appearance-choice:has\(input:checked\) > span \{ color:/);
     assert.match(pageSource, /\.appearance-choice-icon \{[^}]*opacity: \.62;/s);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) > \.appearance-choice-icon \{ opacity: 1; \}/);
-    assert.match(pageSource, /appearance-choice:not\(:last-child\) \{ border-inline-end: 1px solid var\(--line\); \}/);
+    assert.match(pageSource, /\.appearance-choice \{[^}]*display: grid; grid-template-columns: minmax\(0, 1fr\); grid-template-rows: 24px minmax\(0, 1fr\); justify-items: center;/s);
+    assert.match(pageSource, /\.appearance-choice:not\(:last-child\)::after \{ position: absolute;[^}]*width: 1px; background: var\(--line\);/s);
+    assert.doesNotMatch(pageSource, /\.appearance-choice:not\(:last-child\) \{ border-inline-end:/);
     assert.match(pageSource, /appearance-options \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
     assert.match(pageSource, /appearance-choice input \{ position: absolute;[^}]*clip-path: inset\(50%\)/s);
     assert.doesNotMatch(clientSource, /wkjasdka-dark-mode|LEGACY_THEME_STORAGE_KEY/);
