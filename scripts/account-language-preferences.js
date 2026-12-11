@@ -925,10 +925,11 @@
     function clearAppearanceTransition() {
       const active = activeAppearanceTransition;
       if (!active) return;
-      window.clearTimeout(active.timer);
-      active.entries.forEach(({ title, className }) => {
+      active.timers.forEach(timer => window.clearTimeout(timer));
+      active.entries.forEach(({ title }) => {
         title.classList.add('is-resetting');
-        title.classList.remove(className);
+        title.classList.remove('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl');
+        title.style.removeProperty('--appearance-text-duration');
       });
       activeAppearanceTransition = null;
       window.requestAnimationFrame(() => active.entries.forEach(({ title }) => title.classList.remove('is-resetting')));
@@ -936,25 +937,51 @@
 
     function animateAppearanceTransition(previousInput, input) {
       clearAppearanceTransition();
-      const previousTitle = previousInput?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-      const nextTitle = input?.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-      if (!previousTitle || !nextTitle || previousTitle === nextTitle || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      const direction = appearanceInputs.indexOf(input) > appearanceInputs.indexOf(previousInput) ? 'ltr' : 'rtl';
-      const entries = [
-        { title: previousTitle, className: `is-deselecting-${direction}` },
-        { title: nextTitle, className: `is-selecting-${direction}` }
-      ];
-      entries.forEach(({ title, className }) => {
-        title.classList.remove(className, 'is-resetting');
-      });
-      void previousTitle.offsetWidth;
-      void nextTitle.offsetWidth;
-      const active = { entries, timer: null };
+      const previousIndex = appearanceInputs.indexOf(previousInput);
+      const nextIndex = appearanceInputs.indexOf(input);
+      if (previousIndex < 0 || nextIndex < 0 || previousIndex === nextIndex || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const direction = nextIndex > previousIndex ? 'ltr' : 'rtl';
+      const step = nextIndex > previousIndex ? 1 : -1;
+      const path = [];
+      for (let index = previousIndex; index !== nextIndex + step; index += step) path.push(appearanceInputs[index]);
+      const stepDuration = 320 / (path.length - 1);
+      const active = { entries: new Map(), timers: new Set() };
       activeAppearanceTransition = active;
-      entries.forEach(({ title, className }) => title.classList.add(className));
-      active.timer = window.setTimeout(() => {
-        if (activeAppearanceTransition === active) clearAppearanceTransition();
-      }, 360);
+      function animateStep(index) {
+        if (activeAppearanceTransition !== active) return;
+        const fromTitle = path[index].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+        const toTitle = path[index + 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+        if (!fromTitle || !toTitle) {
+          clearAppearanceTransition();
+          return;
+        }
+        const fromEntry = active.entries.get(fromTitle);
+        if (fromEntry) {
+          fromTitle.classList.remove(fromEntry.className);
+          fromEntry.className = `is-deselecting-${direction}`;
+          fromTitle.classList.add(fromEntry.className);
+        } else {
+          const className = `is-deselecting-${direction}`;
+          fromTitle.classList.remove('is-resetting');
+          fromTitle.style.setProperty('--appearance-text-duration', `${stepDuration}ms`);
+          fromTitle.classList.add(className);
+          active.entries.set(fromTitle, { title: fromTitle, className });
+        }
+        const className = `is-selecting-${direction}`;
+        toTitle.classList.remove('is-resetting');
+        toTitle.style.setProperty('--appearance-text-duration', `${stepDuration}ms`);
+        toTitle.classList.add(className);
+        active.entries.set(toTitle, { title: toTitle, className });
+        let timer;
+        timer = window.setTimeout(() => {
+          active.timers.delete(timer);
+          if (activeAppearanceTransition !== active) return;
+          if (index + 1 < path.length - 1) animateStep(index + 1);
+          else clearAppearanceTransition();
+        }, stepDuration);
+        active.timers.add(timer);
+      }
+      animateStep(0);
     }
 
     function activate() {
