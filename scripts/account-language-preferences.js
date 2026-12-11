@@ -14,6 +14,7 @@
     const languageOpen = page.querySelector('#languageOpen');
     let languageCurrent = page.querySelector('#languageCurrent');
     const languageSelectedList = page.querySelector('#languageSelectedList');
+    const languageDragClipContainer = languageSelectedList?.closest('.language-drag-viewport');
     const languageModal = page.querySelector('#languageModal');
     const languageDialog = languageModal.querySelector('.language-dialog');
     const languageClose = page.querySelector('#languageClose');
@@ -34,6 +35,7 @@
     let accountLanguageMutationPending = false;
     let languageDragState = null;
     let languageDragClickGuard = null;
+    let languageDragClipGeneration = 0;
     const languageReorderAnimations = new WeakMap();
     const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;
     const LANGUAGE_REORDER_ANIMATION_MS = 180;
@@ -1038,6 +1040,24 @@
       if (languageDragState) event.preventDefault();
     }, true);
 
+    function startLanguageDragClipping() {
+      languageDragClipGeneration += 1;
+      languageDragClipContainer?.classList.add('is-language-drag-clipped');
+    }
+
+    function finishLanguageDragClipping(animation, content = null) {
+      const generation = ++languageDragClipGeneration;
+      const release = () => {
+        if (generation === languageDragClipGeneration) languageDragClipContainer?.classList.remove('is-language-drag-clipped');
+      };
+      // The independent scale transition can outlast the position animation.
+      const animations = content && typeof content.getAnimations === 'function' ? content.getAnimations() : [];
+      if (animation && !animations.includes(animation)) animations.push(animation);
+      const finished = animations.map(item => item.finished).filter(item => item && typeof item.then === 'function');
+      if (finished.length) Promise.allSettled(finished).then(release);
+      else release();
+    }
+
     function finishLanguageDrag(pointerId, saveOrder, event = null) {
       const state = languageDragState;
       if (!state || state.pointerId !== pointerId) return;
@@ -1046,10 +1066,10 @@
       const content = state.active ? state.row.querySelector('.language-current-content') : null;
       const dragStyle = saveOrder && content ? window.getComputedStyle(content) : null;
       const dragTransform = dragStyle ? dragStyle.transform : '';
+      const dragTranslate = dragStyle ? dragStyle.translate : '';
       const dragOrigin = dragStyle ? dragStyle.transformOrigin : '';
       state.row.classList.remove('is-language-dragging');
       languageSelectedList.classList.remove('is-language-reordering');
-      document.documentElement.classList.remove('is-language-reordering');
       state.row.style.removeProperty('--language-drag-x');
       state.row.style.removeProperty('--language-drag-y');
       state.row.style.removeProperty('--language-drag-origin-x');
@@ -1061,16 +1081,24 @@
         return;
       }
       if (saveOrder) {
+        let returnAnimation = null;
         if (content && dragTransform && dragTransform !== 'none') {
-          animateLanguageRowContent(content, [
-            { transform: dragTransform, transformOrigin: dragOrigin },
-            { transform: 'translateY(-50%)', transformOrigin: dragOrigin }
-          ]);
+          const from = { transform: dragTransform, transformOrigin: dragOrigin };
+          const to = { transform: 'translateY(-50%)', transformOrigin: dragOrigin };
+          if (dragTranslate && dragTranslate !== 'none') {
+            from.translate = dragTranslate;
+            to.translate = '0px 0px';
+          }
+          returnAnimation = animateLanguageRowContent(content, [from, to]);
         }
+        finishLanguageDragClipping(returnAnimation, content);
         guardLanguageDragClick(pointerId, event);
         void saveLanguagePreferenceOrder(state.row.dataset.locale);
       }
-      else if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
+      else {
+        if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
+        finishLanguageDragClipping(null, content?.isConnected ? content : null);
+      }
     }
 
     function cancelLanguageDrag() {
@@ -1117,14 +1145,15 @@
         state.originY = rect.top;
         const content = state.row.querySelector('.language-current-content');
         if (content) {
+          languageReorderAnimations.get(content)?.cancel();
           const contentRect = content.getBoundingClientRect();
           state.row.style.setProperty('--language-drag-origin-x', `${state.startX - contentRect.left}px`);
           state.row.style.setProperty('--language-drag-origin-y', `${state.startY - contentRect.top}px`);
         }
         state.active = true;
+        startLanguageDragClipping();
         state.row.classList.add('is-language-dragging');
         languageSelectedList.classList.add('is-language-reordering');
-        document.documentElement.classList.add('is-language-reordering');
         state.handle.classList.add('is-long-press-ready');
         state.handle.setAttribute('aria-grabbed', 'true');
         positionLanguageDrag(state, state.lastX, state.lastY);
@@ -1177,6 +1206,7 @@
         }, () => {
           if (languageReorderAnimations.get(content) === animation) languageReorderAnimations.delete(content);
         });
+        return animation;
       } catch (_) { /* Reordering still works when animation is unavailable. */ }
     }
 

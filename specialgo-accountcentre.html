@@ -1073,9 +1073,10 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
   </style>
-  <link rel="stylesheet" href="./styles/language-picker.css?v=20261211-language-drag-zoom-v1">
+  <link rel="stylesheet" href="./styles/language-picker.css?v=20261211-language-drag-zoom-v2">
 </head>
 <body>
+  <div class="language-drag-viewport">
   <main class="settings-shell" id="accountSettings" aria-label="SpecialGo account settings" hidden>
     <nav class="settings-nav" id="settingsTabs" role="tablist" aria-label="Account settings categories">
       <button class="setting-tab" id="tab-personal" type="button" role="tab" aria-controls="panel-personal" aria-selected="true" tabindex="0">Personal Information</button>
@@ -1738,6 +1739,7 @@
       </section>
     </section>
   </main>
+  </div>
   <div class="language-modal" id="languageModal" aria-hidden="true">
     <section class="language-dialog" role="dialog" aria-modal="true" aria-labelledby="languageModalTitle">
       <header class="language-header">
@@ -1775,7 +1777,7 @@
   </div>
   <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
-  <script src="./scripts/account-language-preferences.js?v=20261211-language-drag-zoom-v1"></script>
+  <script src="./scripts/account-language-preferences.js?v=20261211-language-drag-zoom-v2"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">

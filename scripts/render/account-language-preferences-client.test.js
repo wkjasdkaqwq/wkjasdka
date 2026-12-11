@@ -18,14 +18,14 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-drag-zoom-v1/);
-    assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-drag-zoom-v2/);
+    assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
 test("language drag zoom animates and middle dividers appear only during long-press reordering", () => {
     assert.match(stylesSource, /\.language-current-content \{ scale: 1; transition: scale \.2s/);
-    assert.match(stylesSource, /\.language-selected-row\.is-language-dragging \.language-current-content \{ transform: translate\(var\(--language-drag-x/);
+    assert.match(stylesSource, /\.language-selected-row\.is-language-dragging \.language-current-content \{ translate: var\(--language-drag-x/);
     assert.match(stylesSource, /scale: 1\.3;/);
     assert.match(stylesSource, /\.language-selected-row > \.language-divider-line \{[^}]*repeating-linear-gradient[^}]*opacity: 0/s);
     assert.match(stylesSource, /\.language-selected-row:first-child > \.language-divider-line \{[^}]*opacity: 1/s);
@@ -35,11 +35,51 @@ test("language drag zoom animates and middle dividers appear only during long-pr
     assert.match(clientSource, /languageSelectedList\.classList\.remove\('is-language-reordering'\)/);
 });
 
-test("native mobile zoom and horizontal page overflow are suppressed only during reordering", () => {
-    assert.match(stylesSource, /\.language-divider-stack\.is-language-reordering \{ touch-action: none; overscroll-behavior: contain; \}/);
-    assert.match(stylesSource, /html\.is-language-reordering \{ overflow-x: clip; touch-action: none; overscroll-behavior-x: contain; \}/);
-    assert.match(clientSource, /document\.documentElement\.classList\.add\('is-language-reordering'\)/);
-    assert.match(clientSource, /document\.documentElement\.classList\.remove\('is-language-reordering'\)/);
+test("mobile dragging clips transformed content locally without disabling page zoom", () => {
+    assert.match(stylesSource, /\.language-current-icon-button \{[^}]*touch-action: none;/s);
+    assert.match(stylesSource, /\.language-drag-viewport \{ display: contents; \}/);
+    assert.match(stylesSource, /\.language-drag-viewport\.is-language-drag-clipped \{ overflow-x: clip; \}/);
+    assert.match(stylesSource, /margin-inline: -12px; padding-inline: 12px/);
+    assert.match(stylesSource, /margin-inline: -8px; padding-inline: 8px/);
+    assert.doesNotMatch(stylesSource, /html\.is-language-reordering/);
+    assert.match(clientSource, /startLanguageDragClipping\(\);/);
+    assert.match(clientSource, /finishLanguageDragClipping\(returnAnimation, content\);/);
+});
+
+test("mobile clipping lasts through return animation and cannot be removed by an older drag", async () => {
+    const start = clientSource.indexOf("    function startLanguageDragClipping() {");
+    const end = clientSource.indexOf("    function finishLanguageDrag(pointerId, saveOrder, event = null) {", start);
+    assert.ok(start >= 0 && end > start);
+    const classes = new Set();
+    const context = {
+        languageDragClipGeneration: 0,
+        languageDragClipContainer: { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } }
+    };
+    vm.runInNewContext(`${clientSource.slice(start, end)}\nthis.start = startLanguageDragClipping; this.finish = finishLanguageDragClipping;`, context);
+    let finishFirst;
+    const first = new Promise(resolve => { finishFirst = resolve; });
+    context.start();
+    context.finish({ finished: first });
+    assert.equal(classes.has("is-language-drag-clipped"), true);
+    context.start();
+    finishFirst();
+    await first;
+    await Promise.resolve();
+    assert.equal(classes.has("is-language-drag-clipped"), true, "an older animation must not release a new drag's clipping");
+    let cancelSecond, finishScale;
+    const second = new Promise((resolve, reject) => { cancelSecond = reject; });
+    const scale = new Promise(resolve => { finishScale = resolve; });
+    context.finish({ finished: second }, { getAnimations: () => [{ finished: scale }] });
+    cancelSecond(new Error("cancelled"));
+    await second.catch(() => {});
+    await new Promise(setImmediate);
+    assert.equal(classes.has("is-language-drag-clipped"), true, "the scale animation may outlast the position animation");
+    finishScale();
+    await new Promise(setImmediate);
+    assert.equal(classes.has("is-language-drag-clipped"), false, "cancelled animations release clipping");
+    context.start();
+    context.finish(null);
+    assert.equal(classes.has("is-language-drag-clipped"), false, "reduced motion and cancelled drags release immediately");
 });
 
 test("both language action buttons are tracked and post-gesture clicks are captured before defaults", () => {
@@ -79,6 +119,7 @@ test("pointer release and abnormal interruption always clear the language drag s
         languageSelectedList: { classList: { remove() {} } },
         document: { documentElement: { classList: { remove() {} } } },
         window: { clearTimeout() {} },
+        finishLanguageDragClipping() {},
         guardLanguageDragClick() {},
         saveLanguagePreferenceOrder(locale) { savedLocales.push(locale); },
         accountLanguagePreferences: null,
@@ -105,7 +146,7 @@ function createLanguageDragHarness(canReorder = true) {
     let hold;
     let captured;
     const listClasses = [];
-    const rootClasses = [];
+    const clipEvents = [];
     class FakeElement {}
     const row = {
         dataset: { locale: "en" },
@@ -160,11 +201,10 @@ function createLanguageDragHarness(canReorder = true) {
         LANGUAGE_REORDER_ANIMATION_MS: 180,
         Element: FakeElement,
         Math,
-        document: {
-            documentElement: { classList: { add(value) { rootClasses.push(["add", value]); }, remove(value) { rootClasses.push(["remove", value]); } } },
-            addEventListener(type, callback) { documentListeners[type] = callback; }
-        },
+        document: { addEventListener(type, callback) { documentListeners[type] = callback; } },
         window: { setTimeout(callback) { hold = callback; return 1; }, clearTimeout() {} },
+        startLanguageDragClipping() { clipEvents.push("start"); },
+        finishLanguageDragClipping() { clipEvents.push("finish"); },
         guardLanguageDragClick() {},
         saveLanguagePreferenceOrder() { saved.push(order.filter(item => item !== bottomDivider).map(item => item.dataset.locale)); },
         renderAccountLanguagePreferences() { cancelled++; }
@@ -172,7 +212,7 @@ function createLanguageDragHarness(canReorder = true) {
     vm.runInNewContext(`${handlers}\nthis.finish = finishLanguageDrag;`, context);
     const pointerDown = { target: handle, pointerId: 17, button: 0, isPrimary: true, clientX: 200, clientY: 10 };
     listListeners.pointerdown(pointerDown);
-    return { context, listListeners, documentListeners, row, handle, list, listClasses, rootClasses, order, saved, hold: () => hold(), cancelled: () => cancelled, captured: () => captured };
+    return { context, listListeners, documentListeners, row, handle, list, listClasses, clipEvents, order, saved, hold: () => hold(), cancelled: () => cancelled, captured: () => captured };
 }
 
 test("moving a row does not lose capture or cancel a drag before saving its new order", () => {
@@ -180,7 +220,7 @@ test("moving a row does not lose capture or cancel a drag before saving its new 
     assert.equal(drag.captured(), drag.list, "the stable list, not the moved row handle, captures the pointer");
     drag.hold();
     assert.deepEqual(drag.listClasses, [["add", "is-language-reordering"]]);
-    assert.deepEqual(drag.rootClasses, [["add", "is-language-reordering"]]);
+    assert.deepEqual(drag.clipEvents, ["start"]);
     // A bubbled loss from a different element must not cancel this capture.
     drag.listListeners.lostpointercapture({ target: drag.handle, pointerId: 17 });
     const event = { pointerId: 17, clientX: -500, clientY: 100, preventDefault() {} };
@@ -191,7 +231,7 @@ test("moving a row does not lose capture or cancel a drag before saving its new 
     drag.context.finish(17, true, event);
     assert.equal(drag.context.languageDragState, null);
     assert.deepEqual(drag.listClasses, [["add", "is-language-reordering"], ["remove", "is-language-reordering"]]);
-    assert.deepEqual(drag.rootClasses, [["add", "is-language-reordering"], ["remove", "is-language-reordering"]]);
+    assert.deepEqual(drag.clipEvents, ["start", "finish"]);
     assert.deepEqual(drag.saved, [["fr", "en"]]);
 });
 
@@ -239,8 +279,9 @@ test("release animates the label back from its current transform using the same 
         languageDragState: state,
         languageSelectedList: { classList: { remove() {} } },
         document: { documentElement: { classList: { remove() {} } } },
-        window: { clearTimeout() {}, getComputedStyle() { return { transform: "matrix(1.3, 0, 0, 1.3, 20, 30)", transformOrigin: "10px 8px" }; } },
+        window: { clearTimeout() {}, getComputedStyle() { return { transform: "matrix(1, 0, 0, 1, 0, -10)", translate: "20px 30px", transformOrigin: "10px 8px" }; } },
         animateLanguageRowContent(item, keyframes) { frames.push({ item, keyframes }); },
+        finishLanguageDragClipping() {},
         guardLanguageDragClick() {},
         saveLanguagePreferenceOrder() {},
         accountLanguagePreferences: null,
@@ -250,7 +291,9 @@ test("release animates the label back from its current transform using the same 
     context.finish(17, true, { clientX: 220, clientY: 80 });
     assert.equal(frames.length, 1);
     assert.equal(frames[0].item, content);
-    assert.equal(frames[0].keyframes[0].transform, "matrix(1.3, 0, 0, 1.3, 20, 30)");
+    assert.equal(frames[0].keyframes[0].transform, "matrix(1, 0, 0, 1, 0, -10)");
+    assert.equal(frames[0].keyframes[0].translate, "20px 30px");
+    assert.equal(frames[0].keyframes[1].translate, "0px 0px");
     assert.equal(frames[0].keyframes[0].transformOrigin, "10px 8px");
     assert.equal(frames[0].keyframes[1].transform, "translateY(-50%)");
     assert.equal(frames[0].keyframes[1].transformOrigin, "10px 8px");
