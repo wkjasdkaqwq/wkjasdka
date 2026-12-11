@@ -182,12 +182,6 @@
     "projectTitle": "Semi-rounded Corner",
     "projectDescription": "項目介紹即將提供。",
     "projectLink": "查看詳情",
-    "copyrightNotice": "版權所有 (C) W.K.Jasdka。保留所有權利。",
-    "accountLanguageSyncButton": "重試帳戶語言同步",
-    "accountLanguageSyncHelp": "本站會短暫檢查您 SpecialGo 的登入狀態；若未登入，會直接返回本站並顯示預設英文，不會開啟登入頁面。",
-    "accountLanguageSyncConnected": "本站正在使用您 SpecialGo 帳戶的主要語言。",
-    "accountLanguageDisconnectButton": "中斷帳戶語言同步",
-    "accountLanguageSyncDisconnected": "已中斷帳戶語言同步。",
-    "accountLanguageSyncFailed": "無法同步帳戶語言，請重試。"
+    "copyrightNotice": "版權所有 (C) W.K.Jasdka。保留所有權利。"
   }
 }

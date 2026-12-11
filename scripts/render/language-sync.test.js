@@ -200,19 +200,19 @@ function exchangeRequest(fields, verifier, origin = ORIGIN) {
     };
 }
 
-test("language sync returns signed-out visitors to the main site and validates fixed PKCE client", async () => {
+test("language sync returns signed-out visitors to the marked main site and validates the fixed PKCE client", async () => {
     const harness = createHarness();
     const credentials = makeAuthorization();
     const noSession = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", { query: credentials.query });
     assert.equal(noSession.statusCode, 302);
-    assert.equal(noSession.redirectTarget, CALLBACK_URL);
+    assert.equal(noSession.redirectTarget, `${CALLBACK_URL}?wkjasdka_language_sync=skipped`);
 
     const expiredSession = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", {
         query: credentials.query,
         headers: { Cookie: credentials.cookie }
     });
     assert.equal(expiredSession.statusCode, 302);
-    assert.equal(expiredSession.redirectTarget, CALLBACK_URL);
+    assert.equal(expiredSession.redirectTarget, `${CALLBACK_URL}?wkjasdka_language_sync=skipped`);
 
     const invalid = await harness.call("GET", "/api/sso/wkjasdka-language/authorize", {
         query: { ...credentials.query, redirect_uri: "https://attacker.example/" },

@@ -7,6 +7,7 @@ const {
 
 const CLIENT_ID = "wkjasdka-language-sync";
 const CALLBACK_URL = "https://liuyanlin.wkjasdka.net/";
+const SIGNED_OUT_CALLBACK_URL = `${CALLBACK_URL}?wkjasdka_language_sync=skipped`;
 const LOGIN_COOKIE = "specialgo_session";
 const ACCESS_COOKIE = "wkjasdka_language_sync";
 const STATE_COOKIE = "wkjasdka_language_sync_state";
@@ -123,7 +124,7 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
         }
 
         const sourceToken = getRequestCookie(req, LOGIN_COOKIE);
-        if (!isToken(sourceToken)) return res.redirect(302, CALLBACK_URL);
+        if (!isToken(sourceToken)) return res.redirect(302, SIGNED_OUT_CALLBACK_URL);
 
         try {
             await ensureDatabaseInitialized();
@@ -135,7 +136,7 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
                  LIMIT 1`,
                 [hash(sourceToken)]
             );
-            if (source.rowCount !== 1) return res.redirect(302, CALLBACK_URL);
+            if (source.rowCount !== 1) return res.redirect(302, SIGNED_OUT_CALLBACK_URL);
 
             await pool.query(
                 "DELETE FROM account_language_sync_codes WHERE expires_at <= clock_timestamp() OR consumed_at IS NOT NULL"
