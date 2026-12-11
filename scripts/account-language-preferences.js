@@ -1054,6 +1054,11 @@
       else if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
     }
 
+    function cancelLanguageDrag() {
+      languagePointerFocusPending = false;
+      if (languageDragState) finishLanguageDrag(languageDragState.pointerId, false);
+    }
+
     languageSelectedList?.addEventListener('pointerdown', event => {
       const handle = event.target instanceof Element
         ? event.target.closest('.language-current-icon-button')
@@ -1074,6 +1079,9 @@
         holdTimer: 0
       };
       languageDragState = state;
+      handle.addEventListener('lostpointercapture', captureEvent => {
+        finishLanguageDrag(captureEvent.pointerId, false, captureEvent);
+      }, { once: true });
       try { handle.setPointerCapture(event.pointerId); } catch (_) {}
       if (!canReorder) return;
       state.holdTimer = window.setTimeout(() => {
@@ -1103,8 +1111,6 @@
       languageSelectedList.insertBefore(state.row, target || bottomDivider);
     });
 
-    languageSelectedList?.addEventListener('pointerup', event => finishLanguageDrag(event.pointerId, true, event));
-    languageSelectedList?.addEventListener('pointercancel', event => finishLanguageDrag(event.pointerId, false, event));
     languageSelectedList?.addEventListener('contextmenu', event => {
       if (event.target instanceof Element && event.target.closest('.language-current-icon-button')) event.preventDefault();
     });
@@ -1163,7 +1169,15 @@
       else if (darkPreference.addListener) darkPreference.addListener(syncSystemTheme);
     }
     ['pointerup', 'pointercancel'].forEach(type => {
-      document.addEventListener(type, () => { languagePointerFocusPending = false; });
+      document.addEventListener(type, event => {
+        languagePointerFocusPending = false;
+        finishLanguageDrag(event.pointerId, type === 'pointerup', event);
+      }, true);
+    });
+    window.addEventListener('blur', cancelLanguageDrag);
+    window.addEventListener('pagehide', cancelLanguageDrag);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelLanguageDrag();
     });
     document.addEventListener('keydown', event => {
       if (languageModal.classList.contains('open')) {

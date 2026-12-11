@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-icon-no-select/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-drag-pointer-cleanup/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -28,6 +28,47 @@ test("both language action buttons are tracked and post-gesture clicks are captu
     assert.match(clientSource, /document\.addEventListener\('click', suppressPostLanguageDragClick, true\)/);
     assert.match(clientSource, /state\.cancelledByMovement/);
     assert.match(clientSource, /guardLanguageDragClick\(pointerId, event\)/);
+});
+
+test("pointer release and abnormal interruption always clear the language drag state", () => {
+    assert.match(clientSource, /document\.addEventListener\(type, event => \{\s*languagePointerFocusPending = false;\s*finishLanguageDrag\(event\.pointerId, type === 'pointerup', event\);\s*\}, true\)/);
+    assert.match(clientSource, /handle\.addEventListener\('lostpointercapture', captureEvent => \{\s*finishLanguageDrag\(captureEvent\.pointerId, false, captureEvent\);/);
+    assert.match(clientSource, /window\.addEventListener\('blur', cancelLanguageDrag\)/);
+    assert.match(clientSource, /function cancelLanguageDrag\(\) \{\s*languagePointerFocusPending = false;\s*if \(languageDragState\) finishLanguageDrag\(languageDragState\.pointerId, false\);/);
+    assert.match(clientSource, /if \(document\.hidden\) cancelLanguageDrag\(\)/);
+
+    const start = clientSource.indexOf("    function finishLanguageDrag(pointerId, saveOrder, event = null) {");
+    const end = clientSource.indexOf("\n    function cancelLanguageDrag()", start);
+    assert.ok(start >= 0 && end > start, "drag finalizer should be available for a direct lifecycle test");
+    const declaration = clientSource.slice(start, end).trim();
+    const removedClasses = [];
+    const removedAttributes = [];
+    const savedLocales = [];
+    const state = {
+        pointerId: 17,
+        active: true,
+        holdTimer: 99,
+        row: { dataset: { locale: "fr" }, classList: { remove(value) { removedClasses.push(value); } } },
+        handle: {
+            classList: { remove(value) { removedClasses.push(value); } },
+            removeAttribute(value) { removedAttributes.push(value); }
+        }
+    };
+    const context = {
+        languageDragState: state,
+        window: { clearTimeout() {} },
+        guardLanguageDragClick() {},
+        saveLanguagePreferenceOrder(locale) { savedLocales.push(locale); },
+        accountLanguagePreferences: null,
+        renderAccountLanguagePreferences() {}
+    };
+    vm.runInNewContext(`${declaration}\nthis.runFinish = finishLanguageDrag;`, context);
+    context.runFinish(17, true, { pointerId: 17, clientX: 10, clientY: 20 });
+
+    assert.equal(context.languageDragState, null);
+    assert.deepEqual(removedClasses, ["is-language-dragging", "is-long-press-ready"]);
+    assert.deepEqual(removedAttributes, ["aria-grabbed"]);
+    assert.deepEqual(savedLocales, ["fr"]);
 });
 
 test("long pressing either language action icon suppresses text selection and native callouts", () => {
