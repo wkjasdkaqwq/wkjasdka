@@ -40,6 +40,9 @@
 
 .language-current-icon-button { display: grid; flex: 0 0 22px; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; transition: transform .18s ease, background-color .18s ease, opacity .18s ease; }
 
+.language-current-icon-button,
+.language-current-icon-button * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
 .language-current-icon-button:focus-visible { outline: 2px solid #64b5f6; outline-offset: 2px; }
 
 .language-current-icon-button:disabled { cursor: not-allowed; opacity: .45; }

@@ -6,8 +6,10 @@ const vm = require("node:vm");
 
 const clientPath = path.resolve(__dirname, "../account-language-preferences.js");
 const pagePath = path.resolve(__dirname, "../../specialgo-accountcentre.html");
+const stylesPath = path.resolve(__dirname, "../../styles/language-picker.css");
 const clientSource = fs.readFileSync(clientPath, "utf8");
 const pageSource = fs.readFileSync(pagePath, "utf8");
+const stylesSource = fs.readFileSync(stylesPath, "utf8");
 
 test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
     assert.match(clientSource, /const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;/);
@@ -16,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-drag-200ms/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-icon-no-select/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -26,6 +28,12 @@ test("both language action buttons are tracked and post-gesture clicks are captu
     assert.match(clientSource, /document\.addEventListener\('click', suppressPostLanguageDragClick, true\)/);
     assert.match(clientSource, /state\.cancelledByMovement/);
     assert.match(clientSource, /guardLanguageDragClick\(pointerId, event\)/);
+});
+
+test("long pressing either language action icon suppresses text selection and native callouts", () => {
+    assert.match(stylesSource, /\.language-current-icon-button,\s*\.language-current-icon-button \*\s*\{[^}]*-webkit-user-select:\s*none;[^}]*user-select:\s*none;[^}]*-webkit-touch-callout:\s*none;/s);
+    assert.match(clientSource, /document\.addEventListener\('selectstart', event => \{\s*if \(languageDragState\) event\.preventDefault\(\);\s*\}, true\)/);
+    assert.match(clientSource, /closest\('\.language-current-icon-button'\)\) event\.preventDefault\(\)/);
 });
 
 test("post-drag click guard prevents the default checkbox/selection action for the release gesture", () => {
