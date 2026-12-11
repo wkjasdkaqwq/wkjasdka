@@ -908,13 +908,13 @@
     }
 
     function animateAppearanceSelection(input) {
-      const content = input.closest('.appearance-choice')?.querySelector('.appearance-choice-content');
-      if (!content || typeof content.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      content.getAnimations?.().forEach(animation => animation.cancel());
-      content.animate([
+      const icon = input.closest('.appearance-choice')?.querySelector('.appearance-choice-icon');
+      if (!icon || typeof icon.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      icon.getAnimations?.().forEach(animation => animation.cancel());
+      icon.animate([
         { transform: 'translateY(3px) scale(.97)', offset: 0 },
         { transform: 'translateY(3px) scale(.97)', offset: .18, easing: 'cubic-bezier(.2, .8, .2, 1)' },
-        { transform: 'translateY(-24px) scale(1)', offset: .55, easing: 'cubic-bezier(.2, .7, .3, 1)' },
+        { transform: 'translateY(-36px) scale(1)', offset: .55, easing: 'cubic-bezier(.2, .7, .3, 1)' },
         { transform: 'translateY(2px) scale(.98)', offset: .78, easing: 'cubic-bezier(.2, .7, .3, 1)' },
         { transform: 'translateY(0) scale(1)', offset: 1 }
       ], { duration: 560, easing: 'linear' });

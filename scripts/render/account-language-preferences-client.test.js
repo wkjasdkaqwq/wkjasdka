@@ -18,17 +18,20 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v2/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
-test("appearance choices share one pressable content group and animate a 24px selection bounce", () => {
+test("appearance removes the hint and animates only the selected icon upward by 36px", () => {
     assert.match(pageSource, /class="appearance-choice-content"/);
     assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \.appearance-choice-content::before/);
-    assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-content \{ transform: translateY\(3px\) scale\(\.97\); \}/);
+    assert.match(pageSource, /\.appearance-choice:active \.appearance-choice-icon \{ transform: translateY\(3px\) scale\(\.97\); \}/);
+    assert.match(pageSource, /<fieldset class="appearance-options" id="appearancePreferenceOptions" aria-labelledby="appearanceHeading">/);
+    assert.doesNotMatch(pageSource, /appearanceDescription|Choose system, light, or dark appearance\./);
     assert.match(pageSource, /\.appearance-choice:not\(:last-child\)::after/);
-    assert.match(clientSource, /translateY\(-24px\) scale\(1\)/);
+    assert.match(clientSource, /querySelector\('\.appearance-choice-icon'\)/);
+    assert.match(clientSource, /translateY\(-36px\) scale\(1\)/);
     assert.match(clientSource, /prefers-reduced-motion: reduce/);
     assert.match(clientSource, /animateAppearanceSelection\(input\);/);
 });
