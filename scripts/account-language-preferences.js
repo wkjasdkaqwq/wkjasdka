@@ -976,14 +976,17 @@
         toTitle.style.setProperty('--appearance-text-duration', `${stepDuration}ms`);
         toTitle.classList.add(className);
         active.entries.set(toTitle, { title: toTitle, className });
-        let timer;
-        timer = window.setTimeout(() => {
-          active.timers.delete(timer);
+        window.requestAnimationFrame(() => {
           if (activeAppearanceTransition !== active) return;
-          if (index + 1 < path.length - 1) animateStep(index + 1);
-          else clearAppearanceTransition();
-        }, stepDuration);
-        active.timers.add(timer);
+          let timer;
+          timer = window.setTimeout(() => {
+            active.timers.delete(timer);
+            if (activeAppearanceTransition !== active) return;
+            if (index + 1 < path.length - 1) animateStep(index + 1);
+            else clearAppearanceTransition();
+          }, stepDuration);
+          active.timers.add(timer);
+        });
       }
       animateStep(0);
     }

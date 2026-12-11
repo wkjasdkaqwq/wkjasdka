@@ -70,11 +70,12 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     const helpers = clientSource.slice(start, end);
     let nextTimer = 0;
     const timers = new Map();
+    const frames = [];
     const window = {
         matchMedia() { return { matches: false }; },
         setTimeout(callback, delay) { const id = ++nextTimer; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); },
-        requestAnimationFrame(callback) { callback(); }
+        requestAnimationFrame(callback) { frames.push(callback); }
     };
     function makeTitle() {
         const classes = new Set();
@@ -102,7 +103,16 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     const rightInput = makeInput(rightTitle);
     const context = { window, appearanceInputs: [leftInput, middleInput, rightInput], activeAppearanceTransition: null };
     vm.runInNewContext(`${helpers}\nthis.runTransition = animateAppearanceTransition; this.clearTransition = clearAppearanceTransition;`, context);
+    function flushFrame() {
+        const callback = frames.shift();
+        assert.ok(callback, "a frame should be queued before a sweep segment timer starts");
+        callback();
+    }
+    function flushFrames() {
+        while (frames.length) frames.shift()();
+    }
     function advanceStep() {
+        flushFrame();
         const [id, timer] = timers.entries().next().value;
         assert.equal(timer.delay, 160, "each half of a two-step transfer should take half the unchanged total duration");
         timers.delete(id);
@@ -115,6 +125,7 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     assert.ok(rightTitle.classes.has("is-selection-pending"), "the final choice must suppress checked-state highlight before either sweep segment reaches it");
     assert.equal(rightTitle.classes.has("is-selecting-ltr"), false);
     assert.equal(leftTitle.style.getPropertyValue("--appearance-text-duration"), "160ms");
+    assert.equal(timers.size, 0, "segment timing must wait until the first animation frame");
     advanceStep();
     assert.ok(middleTitle.classes.has("is-deselecting-ltr"));
     assert.ok(rightTitle.classes.has("is-selecting-ltr"));
@@ -125,6 +136,7 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     assert.equal(middleTitle.classes.has("is-deselecting-ltr"), false);
     assert.equal(rightTitle.classes.has("is-selecting-ltr"), false);
     assert.equal(rightTitle.classes.has("is-selection-pending"), false);
+    flushFrames();
     assert.equal(leftTitle.classes.has("is-resetting"), false);
     assert.equal(middleTitle.classes.has("is-resetting"), false);
     assert.equal(rightTitle.classes.has("is-resetting"), false);
@@ -139,15 +151,18 @@ test("appearance color transfer uses the travel direction and cleanup leaves bot
     assert.ok(leftTitle.classes.has("is-selection-pending"));
     advanceStep();
     context.clearTransition();
+    flushFrames();
     assert.equal(rightTitle.classes.has("is-deselecting-rtl"), false);
     assert.equal(middleTitle.classes.has("is-deselecting-rtl"), false);
     assert.equal(leftTitle.classes.has("is-selecting-rtl"), false);
     assert.equal(leftTitle.classes.has("is-selection-pending"), false);
 
     context.runTransition(leftInput, middleInput);
+    flushFrame();
     assert.equal([...timers.values()][0].delay, 320, "a single-step transfer should keep its original 320ms duration");
     assert.ok(middleTitle.classes.has("is-selection-pending"));
     context.clearTransition();
+    flushFrames();
     assert.equal(middleTitle.classes.has("is-selection-pending"), false);
 });
 
