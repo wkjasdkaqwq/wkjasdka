@@ -463,9 +463,10 @@
     .general-appearance-item { display: flex; flex-direction: column; gap: 8px; }
     .appearance-description { margin: 0; color: var(--muted); font-size: .92rem; font-weight: 400; line-height: 1.5; }
     .appearance-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 0; padding: 0; border: 0; }
-    .appearance-choice { position: relative; display: flex; min-width: 0; min-height: 86px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px; color: var(--text); cursor: pointer; font-size: 1rem; font-weight: 700; line-height: 1.3; text-align: center; }
+    .appearance-choice { position: relative; display: flex; min-width: 0; min-height: 86px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px; color: var(--text); cursor: pointer; font-size: .88rem; font-weight: 500; line-height: 1.3; text-align: center; }
+    .appearance-choice > span { font-size: 1rem; font-weight: 700; }
     .appearance-choice:not(:last-child) { border-inline-end: 1px solid var(--line); }
-    .appearance-choice:has(input:checked) { color: var(--accent, #1677ff); }
+    .appearance-choice:has(input:checked) > span { color: var(--accent, #ff8000); }
     .appearance-choice input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
     .appearance-choice-icon { display: block; width: 24px; height: 24px; flex: 0 0 24px; }
     html.dark-mode .appearance-choice-icon { filter: brightness(0) invert(1); }
