@@ -6,6 +6,8 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../language-sync.js"), "utf8");
 const homepage = fs.readFileSync(path.resolve(__dirname, "../../wkjasdka.html"), "utf8");
+const aboutPage = fs.readFileSync(path.resolve(__dirname, "../../about.html"), "utf8");
+const communityPage = fs.readFileSync(path.resolve(__dirname, "_protected/community.html"), "utf8");
 const dictionaryDirectory = path.resolve(__dirname, "../../resource/language");
 const REMOVED_UI_KEYS = [
     "accountLanguageSyncButton",
@@ -24,34 +26,66 @@ function response(status, body) {
     };
 }
 
+function createStorage() {
+    const values = new Map();
+    return {
+        getItem(key) { return values.has(key) ? values.get(key) : null; },
+        setItem(key, value) { values.set(key, String(value)); },
+        values
+    };
+}
+
 function createClient({
     url = "https://liuyanlin.wkjasdka.net/",
     preferences = { success: true, connected: false, primaryLocale: null },
     exchangeStatus = 201,
-    preferenceStatus = 200
+    preferenceStatus = 200,
+    autoConnect = true
 } = {}) {
-    let currentUrl = new URL(url);
-    const assigned = [];
-    const calls = [];
-    const location = {
+  let currentUrl = new URL(url);
+  const assigned = [];
+  const calls = [];
+  const intervals = [];
+  const windowListeners = new Map();
+  const documentListeners = new Map();
+  const localStorage = createStorage();
+  const sessionStorage = createStorage();
+  const location = {
         get href() { return currentUrl.href; },
         get pathname() { return currentUrl.pathname; },
         get search() { return currentUrl.search; },
-        get hash() { return currentUrl.hash; },
-        assigned,
-        assign(target) { assigned.push(target); }
-    };
-    const window = {
-        location,
-        history: {
+    get hash() { return currentUrl.hash; },
+    assigned,
+    reloadCount: 0,
+    assign(target) { assigned.push(target); },
+    reload() { this.reloadCount += 1; }
+  };
+  const window = {
+    location,
+    localStorage,
+    sessionStorage,
+    SiteI18n: { locale: "en" },
+    setInterval(callback, delay) { intervals.push({ callback, delay }); return intervals.length; },
+    addEventListener(type, handler) {
+      const listeners = windowListeners.get(type) || [];
+      listeners.push(handler);
+      windowListeners.set(type, listeners);
+    },
+    dispatchEvent(event) {
+      for (const handler of windowListeners.get(event.type) || []) handler(event);
+    },
+    history: {
             state: null,
             replaceState(_state, _title, target) {
                 currentUrl = new URL(target, currentUrl);
             }
         }
-    };
-    const document = {
-        getElementById() { return null; }
+  };
+  const document = {
+    currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false" } },
+    hidden: false,
+    addEventListener(type, handler) { documentListeners.set(type, handler); },
+    getElementById() { return null; }
     };
     const fetch = async (urlValue, options = {}) => {
         calls.push({ url: String(urlValue), options });
@@ -66,9 +100,9 @@ function createClient({
         URL,
         URLSearchParams,
         AbortSignal: { timeout() { return {}; } }
-    };
-    vm.runInNewContext(source, context, { filename: "language-sync.js" });
-    return { window, calls, ready: window.WkjasdkaLanguageSync.ready };
+  };
+  vm.runInNewContext(source, context, { filename: "language-sync.js" });
+  return { window, calls, intervals, localStorage, sessionStorage, documentListeners, ready: window.WkjasdkaLanguageSync.ready };
 }
 
 test("automatically starts one top-level sync without requiring any visible UI", async () => {
@@ -96,6 +130,42 @@ test("automatic sync remains available on a later independent page visit", async
     const client = createClient();
     await client.ready;
     assert.deepEqual(client.window.location.assigned, ["/language/sync/start"]);
+});
+
+test("connected pages poll the account language and refresh after a remote primary-language change", async () => {
+    const preferences = { success: true, connected: true, primaryLocale: "en" };
+    const client = createClient({ preferences, autoConnect: false });
+    const result = await client.ready;
+    assert.equal(result.connected, true);
+    assert.equal(client.intervals.length, 0, "monitor waits until SiteI18n applies the initial locale");
+
+    client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "en" } });
+    assert.equal(client.intervals.length, 1);
+    assert.equal(client.intervals[0].delay, 15_000);
+    assert.ok(client.documentListeners.has("visibilitychange"));
+
+    await client.intervals[0].callback();
+    assert.equal(client.window.location.reloadCount, 0, "unchanged primary locale must not reload");
+    preferences.primaryLocale = "fr";
+    await client.intervals[0].callback();
+
+    assert.equal(client.window.location.reloadCount, 1);
+    assert.equal(client.localStorage.getItem("wkjasdka-language-v2"), "fr");
+    assert.equal(client.sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
+});
+
+test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {
+    const aboutClient = createClient({ autoConnect: false });
+    await aboutClient.ready;
+    assert.deepEqual(aboutClient.window.location.assigned, []);
+
+    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch/);
+    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch" data-auto-connect="false"/);
+    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-primary-locale-watch" data-auto-connect="false"/);
+    assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
+    assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
+    assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
+    assert.match(communityPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
 });
 
 test("exchanges the PKCE callback and returns the connected account primary locale", async () => {

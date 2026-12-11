@@ -139,17 +139,13 @@
       title.textContent = titles[initialLocale];
       document.head.appendChild(title);
 
-      let initialLanguageApplied = false;
       window.addEventListener('site:languagechange', event => {
-        if (!initialLanguageApplied) {
-          initialLanguageApplied = true;
-          return;
-        }
         const nextTitle = titles[event.detail && event.detail.locale];
         if (nextTitle) title.textContent = nextTitle;
       });
     })();
   </script>
+    <script src="./scripts/language-sync.js?v=20261211-primary-locale-watch" data-auto-connect="false"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css">
     <style>
@@ -6630,7 +6626,11 @@
                     timer = window.setTimeout(() => reject(new Error('Language application timed out')), timeoutMs * 3);
                 });
                 try {
-                    await Promise.all([SiteI18n.init({ namespace: 'community', defaultLocale: 'en' }), ready]);
+                    const sync = window.WkjasdkaLanguageSync ? await window.WkjasdkaLanguageSync.ready : null;
+                    const syncLocaleOptions = sync && sync.connected && sync.primaryLocale
+                        ? { initialLocale: sync.primaryLocale, persistInitialLocale: true }
+                        : {};
+                    await Promise.all([SiteI18n.init({ namespace: 'community', defaultLocale: 'en', ...syncLocaleOptions }), ready]);
                 } finally {
                     window.clearTimeout(timer);
                     window.removeEventListener('site:languagechange', applied);

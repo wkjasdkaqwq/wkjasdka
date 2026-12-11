@@ -408,12 +408,6 @@
       return { primaryLocale, additionalLocales };
     }
 
-    function reloadAfterPrimaryLanguageChange(previousLocale, nextLocale) {
-      if (!previousLocale || !nextLocale || previousLocale === nextLocale) return false;
-      window.location.reload();
-      return true;
-    }
-
     function createLanguageListRow(locale, isPrimary = false, canDelete = true) {
       const choice = languageChoice(locale);
       if (!choice) return null;
@@ -539,7 +533,6 @@
     async function addLanguageListEntry(locale) {
       const choice = languageChoice(locale);
       if (!languageSelectedList || !choice || accountLanguageMutationPending) return false;
-      const previousPrimaryLocale = accountLanguagePreferences?.primaryLocale || SiteI18n.locale;
       accountLanguageMutationPending = true;
       updateLanguageActionAvailability();
       try {
@@ -552,7 +545,6 @@
           })
         }, 'Unable to save this language right now.');
         await applyAccountLanguagePreferences(preferences, choice.dataset.value);
-        reloadAfterPrimaryLanguageChange(previousPrimaryLocale, accountLanguagePreferences?.primaryLocale);
         accountLanguagePreferencesLoaded = true;
         return true;
       } finally {
@@ -564,7 +556,6 @@
     async function removeLanguagePreference(locale) {
       if (!languageSelectedList || accountLanguageMutationPending || !accountLanguagePreferences) return false;
       if (accountLanguagePreferences.additionalLocales.length === 0 && accountLanguagePreferences.primaryLocale === locale) return false;
-      const previousPrimaryLocale = accountLanguagePreferences.primaryLocale;
       accountLanguageMutationPending = true;
       updateLanguageActionAvailability();
       try {
@@ -574,7 +565,6 @@
           body: JSON.stringify({ locale })
         }, 'Unable to remove this language right now.');
         await applyAccountLanguagePreferences(preferences);
-        reloadAfterPrimaryLanguageChange(previousPrimaryLocale, accountLanguagePreferences?.primaryLocale);
         return preferences.removed === true;
       } catch (error) {
         console.error('[account language preferences] Could not remove the language preference.', error);
@@ -587,7 +577,6 @@
 
     async function saveLanguagePreferenceOrder(focusLocale = '') {
       if (!languageSelectedList || accountLanguageMutationPending || !accountLanguagePreferencesLoaded) return false;
-      const previousPrimaryLocale = accountLanguagePreferences?.primaryLocale;
       const locales = [...languageSelectedList.querySelectorAll('.language-selected-row')]
         .map(row => row.dataset.locale);
       accountLanguageMutationPending = true;
@@ -599,7 +588,6 @@
           body: JSON.stringify({ locales })
         }, 'Unable to reorder your languages right now.');
         await applyAccountLanguagePreferences(preferences, focusLocale);
-        reloadAfterPrimaryLanguageChange(previousPrimaryLocale, accountLanguagePreferences?.primaryLocale);
         return true;
       } catch (error) {
         if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
@@ -833,12 +821,7 @@
       try {
         const appliedLocale = languageSelectedList
           ? await addLanguageListEntry(selectedLocale)
-          : await (async () => {
-            const previousLocale = SiteI18n.locale;
-            const nextLocale = await SiteI18n.setLocale(selectedLocale, { persistBeforeLoad: true, strictLocale: true });
-            reloadAfterPrimaryLanguageChange(previousLocale, nextLocale);
-            return nextLocale;
-          })();
+          : await SiteI18n.setLocale(selectedLocale, { persistBeforeLoad: true, strictLocale: true });
         if (dialogVersion !== languageDialogVersion || !languageModal.classList.contains('open')) return;
         if (languageSelectedList ? appliedLocale === true : appliedLocale === selectedLocale) closeLanguage();
         else setLanguageError('languageSaveError');

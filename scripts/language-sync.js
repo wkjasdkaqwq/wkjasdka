@@ -3,8 +3,16 @@
 
   const API_ROOT = '/api/wkjasdka-language-sync';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
+  const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
+  const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
+  const scriptElement = document.currentScript;
+  const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
   let connected = false;
   let primaryLocale = null;
+  let appliedLocale = null;
+  let localeMonitorStarted = false;
+  let localeCheckPending = false;
+  let reloadStarted = false;
 
   function clearSignedOutReturnMarker() {
     const currentUrl = new URL(window.location.href);
@@ -72,6 +80,47 @@
       : null;
   }
 
+  function persistPrimaryLocale(locale) {
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
+      window.sessionStorage.setItem(`${LANGUAGE_STORAGE_KEY}-session`, locale);
+    } catch (_) {}
+  }
+
+  async function checkForPrimaryLocaleChange() {
+    if (!connected || localeCheckPending || reloadStarted) return;
+    localeCheckPending = true;
+    try {
+      await loadAccountLanguage();
+      if (!connected || !primaryLocale || !appliedLocale || primaryLocale === appliedLocale) return;
+      persistPrimaryLocale(primaryLocale);
+      reloadStarted = true;
+      window.location.reload();
+    } catch (_) {
+      // Keep the current page usable; the next visibility or interval check retries.
+    } finally {
+      localeCheckPending = false;
+    }
+  }
+
+  function startPrimaryLocaleMonitor() {
+    if (localeMonitorStarted || !connected || typeof window.setInterval !== 'function') return;
+    localeMonitorStarted = true;
+    const checkWhenVisible = () => document.hidden
+      ? Promise.resolve()
+      : checkForPrimaryLocaleChange();
+    window.setInterval(checkWhenVisible, PRIMARY_LOCALE_POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    window.addEventListener('focus', checkWhenVisible);
+  }
+
+  window.addEventListener('site:languagechange', event => {
+    const locale = event.detail && event.detail.locale;
+    if (typeof locale !== 'string' || !locale) return;
+    appliedLocale = locale;
+    startPrimaryLocaleMonitor();
+  });
+
   const ready = (async () => {
     const signedOutReturn = clearSignedOutReturnMarker();
     const callbackReceived = await exchangeAuthorization();
@@ -84,7 +133,7 @@
       primaryLocale = null;
     }
 
-    if (preferencesLoaded && !connected && !callbackReceived && !signedOutReturn) {
+    if (preferencesLoaded && autoConnect && !connected && !callbackReceived && !signedOutReturn) {
       window.location.assign('/language/sync/start');
     }
     return { connected, primaryLocale };

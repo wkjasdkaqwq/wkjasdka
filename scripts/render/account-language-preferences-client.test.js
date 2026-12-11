@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-change-reload/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-icon-no-select/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 
@@ -36,21 +36,8 @@ test("long pressing either language action icon suppresses text selection and na
     assert.match(clientSource, /closest\('\.language-current-icon-button'\)\) event\.preventDefault\(\)/);
 });
 
-test("a primary language change reloads the page, while unchanged or missing locales do not", () => {
-    const start = clientSource.indexOf("    function reloadAfterPrimaryLanguageChange(previousLocale, nextLocale) {");
-    const end = clientSource.indexOf("\n    function createLanguageListRow", start);
-    assert.ok(start >= 0 && end > start, "primary-language reload helper should be present");
-    const declaration = clientSource.slice(start, end).trim();
-    let reloads = 0;
-    const context = { window: { location: { reload() { reloads += 1; } } } };
-    vm.runInNewContext(`${declaration}\nthis.runReload = reloadAfterPrimaryLanguageChange;`, context);
-
-    assert.equal(context.runReload("en", "en"), false);
-    assert.equal(context.runReload("", "fr"), false);
-    assert.equal(reloads, 0);
-    assert.equal(context.runReload("en", "fr"), true);
-    assert.equal(reloads, 1);
-    assert.equal((clientSource.match(/reloadAfterPrimaryLanguageChange\(previousPrimaryLocale, accountLanguagePreferences\?\.primaryLocale\)/g) || []).length, 3);
+test("account language preferences do not reload the SpecialGo account-centre page", () => {
+    assert.doesNotMatch(clientSource, /window\.location\.reload\(\)/);
 });
 
 test("post-drag click guard prevents the default checkbox/selection action for the release gesture", () => {
