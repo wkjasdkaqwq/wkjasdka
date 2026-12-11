@@ -1048,6 +1048,7 @@
       const dragTransform = dragStyle ? dragStyle.transform : '';
       const dragOrigin = dragStyle ? dragStyle.transformOrigin : '';
       state.row.classList.remove('is-language-dragging');
+      languageSelectedList.classList.remove('is-language-reordering');
       state.row.style.removeProperty('--language-drag-x');
       state.row.style.removeProperty('--language-drag-y');
       state.row.style.removeProperty('--language-drag-origin-x');
@@ -1121,6 +1122,7 @@
         }
         state.active = true;
         state.row.classList.add('is-language-dragging');
+        languageSelectedList.classList.add('is-language-reordering');
         state.handle.classList.add('is-long-press-ready');
         state.handle.setAttribute('aria-grabbed', 'true');
         positionLanguageDrag(state, state.lastX, state.lastY);
