@@ -573,6 +573,9 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.doesNotMatch(pageSource, /class="appearance-choice-icon" src="resource\//);
     assert.match(pageSource, /<fieldset class="appearance-options"/);
     assert.match(pageSource, /class="appearance-choice"[^>]*><input type="radio"/);
+    assert.match(pageSource, /\.preferences-card h2 \{ margin: 0; font-size: 1rem; \}/);
+    assert.match(pageSource, /\.appearance-choice \{[^}]*font-size: 1rem; font-weight: 700;/s);
+    assert.match(pageSource, /\.appearance-choice:has\(input:checked\) \{ color: var\(--accent, #1677ff\); \}/);
     assert.match(pageSource, /appearance-choice:not\(:last-child\) \{ border-inline-end: 1px solid var\(--line\); \}/);
     assert.match(pageSource, /appearance-options \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
     assert.match(pageSource, /appearance-choice input \{ position: absolute;[^}]*clip-path: inset\(50%\)/s);
