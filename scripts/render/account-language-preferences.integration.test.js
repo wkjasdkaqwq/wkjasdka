@@ -111,6 +111,26 @@ test("account language preferences with isolated PostgreSQL", { skip: !pgPort, t
         assert.equal((await api("PUT", "/api/account/language-preferences/primary", alice, { locale: "es" })).status, 400);
     });
 
+    await t.test("appearance preference is authenticated, validated, persisted, and isolated", async () => {
+        assert.equal((await api("GET", "/api/account/appearance-preference", null)).status, 401);
+        const initial = await api("GET", "/api/account/appearance-preference", alice);
+        assert.equal(initial.status, 200);
+        assert.equal(initial.body.appearancePreference, "system");
+
+        for (const preference of ["dark", "light", "system"]) {
+            const saved = await api("PUT", "/api/account/appearance-preference", alice, { appearancePreference: preference });
+            assert.equal(saved.status, 200);
+            assert.equal(saved.body.appearancePreference, preference);
+            const refreshed = await api("GET", "/api/account/appearance-preference", alice);
+            assert.equal(refreshed.body.appearancePreference, preference);
+            assert.equal(refreshed.body.preferenceSaved, true);
+        }
+        assert.equal((await api("PUT", "/api/account/appearance-preference", alice, { appearancePreference: "auto" })).status, 400);
+        assert.equal((await api("PUT", "/api/account/appearance-preference", bob, { appearancePreference: "dark" })).status, 200);
+        assert.equal((await api("GET", "/api/account/appearance-preference", alice)).body.appearancePreference, "system");
+        assert.equal((await api("GET", "/api/account/appearance-preference", bob)).body.appearancePreference, "dark");
+    });
+
     await t.test("additions persist in order without changing the primary language", async () => {
         const empty = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(empty.status, 200);
@@ -166,6 +186,8 @@ test("account language preferences with isolated PostgreSQL", { skip: !pgPort, t
         assert.equal(renamed.body.username, "alice-renamed");
         const afterRename = await api("GET", "/api/account/language-preferences", alice);
         assert.equal(afterRename.body.primaryLocale, "zh-TW");
+        const appearanceAfterRename = await api("GET", "/api/account/appearance-preference", alice);
+        assert.equal(appearanceAfterRename.body.appearancePreference, "system");
         assert.deepEqual(afterRename.body.additionalLocales, ["fr", "zh-CN", "de"]);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_language_preferences WHERE username = 'alice'")).rows[0].n, 0);
         assert.equal((await db.query("SELECT COUNT(*)::int AS n FROM account_language_preferences WHERE username = 'alice-renamed'")).rows[0].n, 1);

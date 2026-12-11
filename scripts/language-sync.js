@@ -1,19 +1,20 @@
 (function (window, document) {
   'use strict';
 
-  const ABOUT_HOST = 'about.wkjasdka.net';
   const MAIN_SITE_ORIGIN = 'https://liuyanlin.wkjasdka.net';
-  const isAboutHost = String(window.location.hostname || '').toLowerCase() === ABOUT_HOST;
-  const API_ROOT = `${isAboutHost ? MAIN_SITE_ORIGIN : ''}/api/wkjasdka-language-sync`;
-  const API_CREDENTIALS = isAboutHost ? 'include' : 'same-origin';
+  const API_ROOT = `${MAIN_SITE_ORIGIN}/api/wkjasdka-language-sync`;
+  const API_CREDENTIALS = 'include';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
+  const THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
   const scriptElement = document.currentScript;
   const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
   let connected = false;
   let primaryLocale = null;
   let appliedLocale = null;
+  let appearancePreference = null;
+  let appliedAppearancePreference = null;
   let localeMonitorStarted = false;
   let localeCheckPending = false;
   let reloadStarted = false;
@@ -82,6 +83,16 @@
     primaryLocale = connected && typeof result.primaryLocale === 'string'
       ? result.primaryLocale
       : null;
+    appearancePreference = connected && ['dark', 'light', 'system'].includes(result.appearancePreference)
+      ? result.appearancePreference
+      : null;
+    if (appearancePreference && appearancePreference !== appliedAppearancePreference) {
+      appliedAppearancePreference = appearancePreference;
+      try { window.localStorage.setItem(THEME_STORAGE_KEY, appearancePreference); } catch (_) {}
+      window.dispatchEvent(new window.CustomEvent('wkjasdka:theme-preference-change', {
+        detail: { preference: appearancePreference }
+      }));
+    }
   }
 
   function persistPrimaryLocale(locale) {
@@ -140,7 +151,8 @@
     if (preferencesLoaded && autoConnect && !connected && !callbackReceived && !signedOutReturn) {
       window.location.assign('/language/sync/start');
     }
-    return { connected, primaryLocale };
+    if (connected) startPrimaryLocaleMonitor();
+    return { connected, primaryLocale, appearancePreference };
   })();
 
   window.WkjasdkaLanguageSync = Object.freeze({ ready });

@@ -5,6 +5,7 @@
   function init(page = document) {
     const root = document.documentElement;
     const languageSelect = page.querySelector('#languageSelect');
+    const appearanceInputs = [...page.querySelectorAll('input[name="appearancePreference"]')];
     const languageSelectCard = page.querySelector('#languageSelectCard');
     const languagePicker = page.querySelector('#languagePicker');
     const languageDropdown = page.querySelector('#languageDropdown');
@@ -33,6 +34,7 @@
     let accountLanguagePreferencesLoaded = false;
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
+    let appearanceMutationPending = false;
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -60,22 +62,26 @@
     const fadingLanguageWaits = new Set();
     const LANGUAGE_WAIT_DELAY_MS = 2000;
     const LANGUAGE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/language-preferences';
+    const APPEARANCE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/appearance-preference';
     const THEME_STORAGE_KEY = 'specialgo-theme-preference';
     const LEGACY_THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
     const darkPreference = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    function resolveThemePreference() {
+    function readSavedThemePreference() {
       let saved;
       try {
         saved = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!saved) {
+        if (!['dark', 'light', 'system', 'true', 'false'].includes(saved)) {
           saved = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
           if (saved) localStorage.setItem(THEME_STORAGE_KEY, saved);
         }
-      }
-      catch (_) { return 'system'; }
+      } catch (_) { return null; }
       if (saved === 'dark' || saved === 'true') return 'dark';
       if (saved === 'light' || saved === 'false') return 'light';
-      return 'system';
+      return saved === 'system' ? 'system' : null;
+    }
+
+    function resolveThemePreference() {
+      return readSavedThemePreference() || 'system';
     }
 
     function setThemePreference(preference, persist = false) {
@@ -84,9 +90,66 @@
       root.classList.toggle('dark-mode', enabled);
       root.classList.toggle('light-mode', !enabled);
       root.style.colorScheme = enabled ? 'dark' : 'light';
+      appearanceInputs.forEach(input => { input.checked = input.value === selectedPreference; });
       if (persist) {
-        try { localStorage.setItem(THEME_STORAGE_KEY, selectedPreference); }
-        catch (_) { /* Keep the current theme if browser storage is unavailable. */ }
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, selectedPreference);
+          localStorage.setItem(LEGACY_THEME_STORAGE_KEY, selectedPreference);
+        } catch (_) { /* Keep the current theme if browser storage is unavailable. */ }
+      }
+      return selectedPreference;
+    }
+
+    async function loadAppearancePreference(headers = accountLanguageAuthHeaders) {
+      if (!appearanceInputs.length) return null;
+      const response = await fetch(APPEARANCE_PREFERENCES_API_URL, {
+        method: 'GET', headers, credentials: 'include', cache: 'no-store'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        const error = new Error(result.message || 'Your account session has expired.');
+        error.status = 401;
+        throw error;
+      }
+      if (!response.ok || result.success !== true || !['dark', 'light', 'system'].includes(result.appearancePreference)) {
+        throw new Error(result.message || 'Unable to load your appearance preference.');
+      }
+      const savedLocalPreference = readSavedThemePreference();
+      if (result.preferenceSaved === false && savedLocalPreference) {
+        await saveAppearancePreference(savedLocalPreference, savedLocalPreference);
+        return savedLocalPreference;
+      }
+      return setThemePreference(result.appearancePreference, true);
+    }
+
+    async function saveAppearancePreference(preference, previous) {
+      if (appearanceMutationPending || !['dark', 'light', 'system'].includes(preference)) return;
+      appearanceMutationPending = true;
+      appearanceInputs.forEach(input => { input.disabled = true; });
+      const selected = setThemePreference(preference, true);
+      try {
+        const response = await fetch(APPEARANCE_PREFERENCES_API_URL, {
+          method: 'PUT',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          credentials: 'include', cache: 'no-store',
+          body: JSON.stringify({ appearancePreference: selected })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          const error = new Error(result.message || 'Your account session has expired.');
+          error.status = 401;
+          throw error;
+        }
+        if (!response.ok || result.success !== true || result.appearancePreference !== selected) {
+          throw new Error(result.message || 'Unable to save your appearance preference.');
+        }
+        setThemePreference(result.appearancePreference, true);
+      } catch (error) {
+        setThemePreference(previous, true);
+        console.warn('[account appearance preferences] Could not save the appearance preference.', error);
+      } finally {
+        appearanceMutationPending = false;
+        appearanceInputs.forEach(input => { input.disabled = false; });
       }
     }
 
@@ -512,6 +575,12 @@
       const preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
       // Missing preferences use the local en-GB default and stay unpersisted until an explicit user choice.
       const normalized = await applyAccountLanguagePreferences(preferences);
+      try {
+        await loadAppearancePreference(accountLanguageAuthHeaders);
+      } catch (error) {
+        if (error.status === 401) throw error;
+        console.warn('[account appearance preferences] Could not load the saved appearance preference.', error);
+      }
       accountLanguagePreferencesLoaded = true;
       return normalized;
     }
@@ -846,6 +915,11 @@
 
     function activate() {
       setThemePreference(resolveThemePreference(), false);
+      appearanceInputs.forEach(input => input.addEventListener('change', () => {
+        if (!input.checked) return;
+        const previous = resolveThemePreference();
+        saveAppearancePreference(input.value, previous);
+      }));
       resumeLanguageLoading();
       return SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en' })
         .then(() => syncLanguageDisplay())

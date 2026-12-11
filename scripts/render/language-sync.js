@@ -268,8 +268,15 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
             );
             if (connected.rowCount !== 1) {
                 clearAccessCookie(res);
-                return res.status(200).json({ success: true, connected: false, primaryLocale: null });
+                return res.status(200).json({ success: true, connected: false, primaryLocale: null, appearancePreference: null });
             }
+            const appearance = await pool.query(
+                `SELECT appearance_preference
+                 FROM account_appearance_preferences
+                 WHERE username = $1
+                 LIMIT 1`,
+                [connected.rows[0].username]
+            );
             const preferences = await pool.query(
                 `SELECT primary_locale
                  FROM account_language_preferences
@@ -280,7 +287,8 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
             return res.status(200).json({
                 success: true,
                 connected: true,
-                primaryLocale: preferences.rows[0]?.primary_locale || "en"
+                primaryLocale: preferences.rows[0]?.primary_locale || "en",
+                appearancePreference: appearance.rows[0]?.appearance_preference || "system"
             });
         } catch (error) {
             console.error("Wkjasdka language preference sync read failed:", error.message);

@@ -8,6 +8,9 @@ const source = fs.readFileSync(path.join(__dirname, "../language-sync.js"), "utf
 const homepage = fs.readFileSync(path.resolve(__dirname, "../../wkjasdka.html"), "utf8");
 const aboutPage = fs.readFileSync(path.resolve(__dirname, "../../about.html"), "utf8");
 const communityPage = fs.readFileSync(path.resolve(__dirname, "_protected/community.html"), "utf8");
+const publicCommunityPage = fs.readFileSync(path.resolve(__dirname, "../../community.html"), "utf8");
+const resourceButtonPage = fs.readFileSync(path.resolve(__dirname, "../../resource/button.html"), "utf8");
+const resourceLoadingPage = fs.readFileSync(path.resolve(__dirname, "../../resource/loading animation.html"), "utf8");
 const dictionaryDirectory = path.resolve(__dirname, "../../resource/language");
 const REMOVED_UI_KEYS = [
     "accountLanguageSyncButton",
@@ -37,7 +40,7 @@ function createStorage() {
 
 function createClient({
     url = "https://liuyanlin.wkjasdka.net/",
-    preferences = { success: true, connected: false, primaryLocale: null },
+    preferences = { success: true, connected: false, primaryLocale: null, appearancePreference: null },
     exchangeStatus = 201,
     preferenceStatus = 200,
     autoConnect = true
@@ -65,6 +68,7 @@ function createClient({
     location,
     localStorage,
     sessionStorage,
+    CustomEvent: class CustomEvent { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
     SiteI18n: { locale: "en" },
     setInterval(callback, delay) { intervals.push({ callback, delay }); return intervals.length; },
     addEventListener(type, handler) {
@@ -111,10 +115,12 @@ test("automatically starts one top-level sync without requiring any visible UI",
     const result = await client.ready;
     assert.equal(result.connected, false);
     assert.equal(result.primaryLocale, null);
+    assert.equal(result.appearancePreference, null);
     assert.deepEqual(client.window.location.assigned, ["/language/sync/start"]);
     assert.equal(client.calls.length, 1);
     assert.ok(client.calls[0].url.endsWith("/preferences"));
-    assert.equal(client.calls[0].options.credentials, "same-origin");
+    assert.equal(client.calls[0].options.credentials, "include");
+    assert.equal(client.calls[0].url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences");
 });
 
 test("a signed-out return marker is removed and prevents another authorization redirect", async () => {
@@ -135,11 +141,13 @@ test("automatic sync remains available on a later independent page visit", async
 });
 
 test("connected pages poll the account language and refresh after a remote primary-language change", async () => {
-    const preferences = { success: true, connected: true, primaryLocale: "en" };
+    const preferences = { success: true, connected: true, primaryLocale: "en", appearancePreference: "dark" };
     const client = createClient({ preferences, autoConnect: false });
     const result = await client.ready;
     assert.equal(result.connected, true);
-    assert.equal(client.intervals.length, 0, "monitor waits until SiteI18n applies the initial locale");
+    assert.equal(result.appearancePreference, "dark");
+    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), "dark");
+    assert.equal(client.intervals.length, 1, "connected sites immediately monitor both account preferences");
 
     client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "en" } });
     assert.equal(client.intervals.length, 1);
@@ -149,8 +157,10 @@ test("connected pages poll the account language and refresh after a remote prima
     await client.intervals[0].callback();
     assert.equal(client.window.location.reloadCount, 0, "unchanged primary locale must not reload");
     preferences.primaryLocale = "fr";
+    preferences.appearancePreference = "light";
     await client.intervals[0].callback();
 
+    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), "light");
     assert.equal(client.window.location.reloadCount, 1);
     assert.equal(client.localStorage.getItem("wkjasdka-language-v2"), "fr");
     assert.equal(client.sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
@@ -159,12 +169,13 @@ test("connected pages poll the account language and refresh after a remote prima
 test("About subdomain reads account language from the main-site API with credentials", async () => {
     const client = createClient({
         url: "https://about.wkjasdka.net/",
-        preferences: { success: true, connected: true, primaryLocale: "fr" },
+        preferences: { success: true, connected: true, primaryLocale: "fr", appearancePreference: "system" },
         autoConnect: false
     });
     const result = await client.ready;
     assert.equal(result.connected, true);
     assert.equal(result.primaryLocale, "fr");
+    assert.equal(result.appearancePreference, "system");
     assert.equal(client.calls[0].url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences");
     assert.equal(client.calls[0].options.credentials, "include");
     assert.deepEqual(client.window.location.assigned, []);
@@ -175,9 +186,12 @@ test("about and Community pages use the shared watcher without starting a sign-i
     await aboutClient.ready;
     assert.deepEqual(aboutClient.window.location.assigned, []);
 
-    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-about-api-origin/);
-    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-about-api-origin" data-auto-connect="false"/);
+    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-appearance-sync/);
+    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
     assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-about-api-origin" data-auto-connect="false"/);
+    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
+    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
+    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);

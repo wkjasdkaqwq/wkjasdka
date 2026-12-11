@@ -988,6 +988,14 @@ async function initializeDatabase() {
             CHECK (array_position(additional_locales, primary_locale) IS NULL)
         )
     `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_appearance_preferences (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            appearance_preference TEXT NOT NULL DEFAULT 'system'
+                CHECK (appearance_preference IN ('dark', 'light', 'system')),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
     await ensureLanguageSyncSchema(pool);
 
     const languagePreferenceResetClient = await pool.connect();
@@ -4259,6 +4267,64 @@ app.delete("/api/account/sessions/:sessionId", requireSession, async (req, res) 
     }
 });
 
+const APPEARANCE_PREFERENCES = new Set(["dark", "light", "system"]);
+
+app.get("/api/account/appearance-preference", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT appearance_preference
+             FROM account_appearance_preferences
+             WHERE username = $1
+             LIMIT 1`,
+            [req.loginSession.username]
+        );
+        return res.status(200).json({
+            success: true,
+            appearancePreference: result.rows[0]?.appearance_preference || "system",
+            preferenceSaved: result.rowCount === 1
+        });
+    } catch (error) {
+        console.error("Account appearance preference read failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your appearance preference right now." });
+    }
+});
+
+app.put("/api/account/appearance-preference", requireSession, async (req, res) => {
+    const appearancePreference = typeof req.body?.appearancePreference === "string"
+        ? req.body.appearancePreference.trim().toLowerCase()
+        : "";
+    if (!APPEARANCE_PREFERENCES.has(appearancePreference)) {
+        return res.status(400).json({ success: false, message: "Choose dark, light, or system appearance." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const result = await client.query(
+            `INSERT INTO account_appearance_preferences (username, appearance_preference)
+             VALUES ($1, $2)
+             ON CONFLICT (username) DO UPDATE
+             SET appearance_preference = EXCLUDED.appearance_preference,
+                 updated_at = NOW()
+             RETURNING appearance_preference`,
+            [req.loginSession.username, appearancePreference]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, appearancePreference: result.rows[0].appearance_preference });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account appearance preference save failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to save your appearance preference right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.get("/api/account/language-preferences", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
@@ -4793,6 +4859,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_email_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_language_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_appearance_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             // Preference-code hashes include the username, so invalidate them on rename.
             await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);

@@ -27,6 +27,7 @@
                 root.style.colorScheme = dark ? 'dark' : 'light';
             };
             applyTheme();
+window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
             window.addEventListener('storage', event => {
                 if (event.key === themeKey || event.key === null) applyTheme();
             });
@@ -270,5 +271,6 @@
             if (event.persisted) resetAnimation();
         });
     </script>
+  <script src="../scripts/language-sync.js?v=20261211-appearance-sync" data-auto-connect="false"></script>
 </body>
 </html>

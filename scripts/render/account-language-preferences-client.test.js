@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-drag-zoom-v2/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-preference/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -562,4 +562,13 @@ test("clicks elsewhere and keyboard activation are not swallowed by the drag gua
     context.runGuard(keyboard);
     assert.equal(keyboard.prevented, false);
     assert.ok(context.languageDragClickGuard);
+});
+
+
+test("appearance exposes exactly dark, light, and system and migrates a saved local choice", () => {
+    const choices = [...pageSource.matchAll(/name="appearancePreference"\s+value="(dark|light|system)"/g)].map(match => match[1]);
+    assert.deepEqual(choices, ["dark", "light", "system"]);
+    assert.match(clientSource, /preferenceSaved === false && savedLocalPreference/);
+    assert.match(clientSource, /await saveAppearancePreference\(savedLocalPreference, savedLocalPreference\)/);
+    assert.match(clientSource, /APPEARANCE_PREFERENCES_API_URL/);
 });

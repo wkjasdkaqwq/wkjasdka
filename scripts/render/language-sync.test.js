@@ -21,6 +21,7 @@ function createHarness() {
     const sourceSessions = new Map();
     const syncSessions = new Map();
     const preferences = new Map();
+    const appearancePreferences = new Map();
     const pool = {
         async query(sql, values = []) {
             if (sql.includes("FROM login_sessions sessions")) {
@@ -43,6 +44,10 @@ function createHarness() {
                     return { rowCount: 0, rows: [] };
                 }
                 return { rowCount: 1, rows: [{ username: sync.username }] };
+            }
+            if (sql.includes("FROM account_appearance_preferences")) {
+                const preference = appearancePreferences.get(values[0]);
+                return { rowCount: preference ? 1 : 0, rows: preference ? [{ appearance_preference: preference }] : [] };
             }
             if (sql.includes("FROM account_language_preferences")) {
                 const locale = preferences.get(values[0]);
@@ -146,7 +151,7 @@ function createHarness() {
         return response;
     }
 
-    return { call, sourceSessions, syncSessions, preferences, codes };
+    return { call, sourceSessions, syncSessions, preferences, appearancePreferences, codes };
 }
 
 function makeAuthorization(username = "alice") {
@@ -255,15 +260,18 @@ test("language sync exchange enforces Origin and PKCE, consumes codes once, and 
     const accessTokenHash = hash(accessCookie.value);
 
     harness.preferences.set("alice", "zh-CN");
+    harness.appearancePreferences.set("alice", "dark");
     const readFirst = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
         headers: { Cookie: `${ACCESS_COOKIE}=${accessCookie.value}` }
     });
-    assert.deepEqual(readFirst.body, { success: true, connected: true, primaryLocale: "zh-CN" });
+    assert.deepEqual(readFirst.body, { success: true, connected: true, primaryLocale: "zh-CN", appearancePreference: "dark" });
     harness.preferences.set("alice", "de");
+    harness.appearancePreferences.set("alice", "light");
     const readLatest = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
         headers: { Cookie: `${ACCESS_COOKIE}=${accessCookie.value}` }
     });
     assert.equal(readLatest.body.primaryLocale, "de");
+    assert.equal(readLatest.body.appearancePreference, "light");
     assert.ok(harness.syncSessions.has(accessTokenHash));
 
     const replay = await harness.call("POST", "/api/wkjasdka-language-sync/exchange", {
