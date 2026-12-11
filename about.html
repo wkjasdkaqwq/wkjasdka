@@ -4,35 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <script>
-    (function () {
-      const themeKey = 'wkjasdka-dark-mode';
+    (() => {
       const root = document.documentElement;
       const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-      const savedTheme = () => {
-        try {
-          const value = localStorage.getItem(themeKey);
-          if (value === 'dark' || value === 'true') return 'dark';
-          if (value === 'light' || value === 'false') return 'light';
-          return 'system';
-        } catch (_) {
-          return 'system';
-        }
-      };
+      let appearancePreference = 'system';
       const applyTheme = preferenceOverride => {
-        const preference = ['dark', 'light', 'system'].includes(preferenceOverride) ? preferenceOverride : savedTheme();
-        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        if (['dark', 'light', 'system'].includes(preferenceOverride)) appearancePreference = preferenceOverride;
+        const dark = appearancePreference === 'dark' || (appearancePreference === 'system' && Boolean(systemTheme && systemTheme.matches));
         root.classList.toggle('dark-mode', dark);
         root.classList.toggle('light-mode', !dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07121C' : '#ffffff');
       };
       applyTheme();
       window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
-      window.addEventListener('storage', event => {
-        if (event.key === themeKey || event.key === null) applyTheme();
-      });
       if (systemTheme) {
         const onSystemThemeChange = () => {
-          if (savedTheme() === 'system') applyTheme();
+          if (appearancePreference === 'system') applyTheme();
         };
         if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
         else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
@@ -811,7 +799,7 @@
   <footer></footer>
 
   <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
-  <script src="./scripts/language-sync.js?v=20261211-appearance-sync" data-auto-connect="false"></script>
+  <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
   <!-- Embedded to start immediately, even when the article request is slow.
        Keep in sync with scripts/loading-animation.js used by the reference page. -->
   <script id="about-loading-animation">

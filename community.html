@@ -8,21 +8,13 @@
   <title>Community — W.K.Jasdka</title>
   <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
   <script>
-    (function () {
-      const themeKey = 'wkjasdka-dark-mode';
+    (() => {
       const root = document.documentElement;
       const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-      const savedTheme = () => {
-        try {
-          const value = localStorage.getItem(themeKey);
-          if (value === 'dark' || value === 'true') return 'dark';
-          if (value === 'light' || value === 'false') return 'light';
-          return 'system';
-        } catch (_) { return 'system'; }
-      };
+      let appearancePreference = 'system';
       const applyTheme = preferenceOverride => {
-        const preference = ['dark', 'light', 'system'].includes(preferenceOverride) ? preferenceOverride : savedTheme();
-        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        if (['dark', 'light', 'system'].includes(preferenceOverride)) appearancePreference = preferenceOverride;
+        const dark = appearancePreference === 'dark' || (appearancePreference === 'system' && Boolean(systemTheme && systemTheme.matches));
         root.classList.toggle('dark-mode', dark);
         root.classList.toggle('light-mode', !dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
@@ -30,9 +22,13 @@
       };
       applyTheme();
       window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
-      systemTheme?.addEventListener?.('change', () => {
-        if (savedTheme() === 'system') applyTheme();
-      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (appearancePreference === 'system') applyTheme();
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
     })();
   </script>
   <style>
@@ -443,6 +439,6 @@
       void checkCommunityState();
     })();
   </script>
-  <script src="./scripts/language-sync.js?v=20261211-appearance-sync" data-auto-connect="false"></script>
+  <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
 </body>
 </html>

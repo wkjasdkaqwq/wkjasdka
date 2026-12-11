@@ -64,34 +64,26 @@
         })();
     </script>
   <script>
-    (function () {
-      const themeKey = 'wkjasdka-dark-mode';
+    (() => {
       const root = document.documentElement;
       const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-      const savedTheme = () => {
-        try {
-          const value = localStorage.getItem(themeKey);
-          if (value === 'dark' || value === 'true') return 'dark';
-          if (value === 'light' || value === 'false') return 'light';
-          return 'system';
-        } catch (_) {
-          return 'system';
-        }
-      };
-      const applyTheme = () => {
-        const preference = savedTheme();
-        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+      let appearancePreference = 'system';
+      const applyTheme = preferenceOverride => {
+        if (['dark', 'light', 'system'].includes(preferenceOverride)) appearancePreference = preferenceOverride;
+        const dark = appearancePreference === 'dark' || (appearancePreference === 'system' && Boolean(systemTheme && systemTheme.matches));
         root.classList.toggle('dark-mode', dark);
         root.classList.toggle('light-mode', !dark);
         root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07121C' : '#ffffff');
       };
       applyTheme();
-      window.addEventListener('storage', event => {
-        if (event.key === themeKey || event.key === null) applyTheme();
-      });
+      window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
       if (systemTheme) {
         const onSystemThemeChange = () => {
-          if (savedTheme() === 'system') applyTheme();
+          if (appearancePreference === 'system') {
+            applyTheme();
+            window.dispatchEvent(new window.CustomEvent('wkjasdka:theme-preference-change', { detail: { preference: 'system' } }));
+          }
         };
         if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
         else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
@@ -145,7 +137,7 @@
       });
     })();
   </script>
-    <script src="./scripts/language-sync.js?v=20261211-about-api-origin" data-auto-connect="false"></script>
+    <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css">
     <style>
@@ -6346,9 +6338,7 @@
                 });
             }
             syncCommunityLogoSources();
-            window.addEventListener('storage', event => {
-                if (event.key === 'wkjasdka-dark-mode' || event.key === null) syncCommunityLogoSources();
-            });
+            window.addEventListener('wkjasdka:theme-preference-change', syncCommunityLogoSources);
             const loading = document.getElementById('loadingScreen');
             const main = document.getElementById('mainContent');
             const navbar = document.getElementById('navbar');

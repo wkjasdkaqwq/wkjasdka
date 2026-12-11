@@ -5,41 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WKJASDKA LOADING ANIMATION</title>
     <script>
-        (() => {
-            const themeKey = 'wkjasdka-dark-mode';
-            const root = document.documentElement;
-            const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-            const savedTheme = () => {
-                try {
-                    const value = localStorage.getItem(themeKey);
-                    if (value === 'dark' || value === 'true') return 'dark';
-                    if (value === 'light' || value === 'false') return 'light';
-                    return 'system';
-                } catch (_) {
-                    return 'system';
-                }
-            };
-            const applyTheme = () => {
-                const preference = savedTheme();
-                const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
-                root.classList.toggle('dark-mode', dark);
-                root.classList.toggle('light-mode', !dark);
-                root.style.colorScheme = dark ? 'dark' : 'light';
-            };
-            applyTheme();
-window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
-            window.addEventListener('storage', event => {
-                if (event.key === themeKey || event.key === null) applyTheme();
-            });
-            if (systemTheme) {
-                const onSystemThemeChange = () => {
-                    if (savedTheme() === 'system') applyTheme();
-                };
-                if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
-                else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
-            }
-        })();
-    </script>
+    (() => {
+      const root = document.documentElement;
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      let appearancePreference = 'system';
+      const applyTheme = preferenceOverride => {
+        if (['dark', 'light', 'system'].includes(preferenceOverride)) appearancePreference = preferenceOverride;
+        const dark = appearancePreference === 'dark' || (appearancePreference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#07121C' : '#ffffff');
+      };
+      applyTheme();
+      window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (appearancePreference === 'system') applyTheme();
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { min-height: 100vh; padding-top: 50px; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
@@ -271,6 +259,6 @@ window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(
             if (event.persisted) resetAnimation();
         });
     </script>
-  <script src="../scripts/language-sync.js?v=20261211-appearance-sync" data-auto-connect="false"></script>
+  <script src="../scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
 </body>
 </html>

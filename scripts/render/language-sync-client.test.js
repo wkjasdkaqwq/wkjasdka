@@ -49,6 +49,7 @@ function createClient({
   const assigned = [];
   const calls = [];
   const intervals = [];
+  const dispatchedEvents = [];
   const windowListeners = new Map();
   const documentListeners = new Map();
   const localStorage = createStorage();
@@ -77,6 +78,7 @@ function createClient({
       windowListeners.set(type, listeners);
     },
     dispatchEvent(event) {
+      dispatchedEvents.push(event);
       for (const handler of windowListeners.get(event.type) || []) handler(event);
     },
     history: {
@@ -107,7 +109,7 @@ function createClient({
         AbortSignal: { timeout() { return {}; } }
   };
   vm.runInNewContext(source, context, { filename: "language-sync.js" });
-  return { window, calls, intervals, localStorage, sessionStorage, documentListeners, ready: window.WkjasdkaLanguageSync.ready };
+  return { window, calls, intervals, localStorage, sessionStorage, documentListeners, dispatchedEvents, ready: window.WkjasdkaLanguageSync.ready };
 }
 
 test("automatically starts one top-level sync without requiring any visible UI", async () => {
@@ -146,7 +148,8 @@ test("connected pages poll the account language and refresh after a remote prima
     const result = await client.ready;
     assert.equal(result.connected, true);
     assert.equal(result.appearancePreference, "dark");
-    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), "dark");
+    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), null, "the site no longer caches account appearance in localStorage");
+    assert.deepEqual(client.dispatchedEvents.filter(event => event.type === "wkjasdka:theme-preference-change").map(event => event.detail.preference), ["dark"]);
     assert.equal(client.intervals.length, 1, "connected sites immediately monitor both account preferences");
 
     client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "en" } });
@@ -160,7 +163,8 @@ test("connected pages poll the account language and refresh after a remote prima
     preferences.appearancePreference = "light";
     await client.intervals[0].callback();
 
-    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), "light");
+    assert.equal(client.localStorage.getItem("wkjasdka-dark-mode"), null);
+    assert.deepEqual(client.dispatchedEvents.filter(event => event.type === "wkjasdka:theme-preference-change").map(event => event.detail.preference), ["dark", "light"]);
     assert.equal(client.window.location.reloadCount, 1);
     assert.equal(client.localStorage.getItem("wkjasdka-language-v2"), "fr");
     assert.equal(client.sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
@@ -186,12 +190,12 @@ test("about and Community pages use the shared watcher without starting a sign-i
     await aboutClient.ready;
     assert.deepEqual(aboutClient.window.location.assigned, []);
 
-    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-appearance-sync/);
-    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
-    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-about-api-origin" data-auto-connect="false"/);
-    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
-    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
-    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=20261211-appearance-sync" data-auto-connect="false"/);
+    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1/);
+    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
+    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
+    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
+    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
+    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
@@ -264,4 +268,15 @@ test("all eight home dictionaries omit the removed account-language UI copy", ()
             assert.equal(Object.hasOwn(dictionary.home, key), false, `${file} still contains home.${key}`);
         }
     }
+});
+
+
+test("Wkjasdka pages use account theme events and no legacy theme localStorage compatibility", () => {
+    for (const page of [homepage, aboutPage, communityPage, publicCommunityPage, resourceButtonPage, resourceLoadingPage]) {
+        assert.doesNotMatch(page, /wkjasdka-dark-mode/);
+        assert.doesNotMatch(page, /event\.key === themeKey/);
+        assert.match(page, /wkjasdka:theme-preference-change/);
+    }
+    assert.doesNotMatch(source, /wkjasdka-dark-mode|THEME_STORAGE_KEY/);
+    assert.doesNotMatch(source, /localStorage\.setItem\(THEME_STORAGE_KEY/);
 });

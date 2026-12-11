@@ -64,16 +64,11 @@
     const LANGUAGE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/language-preferences';
     const APPEARANCE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/appearance-preference';
     const THEME_STORAGE_KEY = 'specialgo-theme-preference';
-    const LEGACY_THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
     const darkPreference = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     function readSavedThemePreference() {
       let saved;
       try {
         saved = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!['dark', 'light', 'system', 'true', 'false'].includes(saved)) {
-          saved = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
-          if (saved) localStorage.setItem(THEME_STORAGE_KEY, saved);
-        }
       } catch (_) { return null; }
       if (saved === 'dark' || saved === 'true') return 'dark';
       if (saved === 'light' || saved === 'false') return 'light';
@@ -94,7 +89,6 @@
       if (persist) {
         try {
           localStorage.setItem(THEME_STORAGE_KEY, selectedPreference);
-          localStorage.setItem(LEGACY_THEME_STORAGE_KEY, selectedPreference);
         } catch (_) { /* Keep the current theme if browser storage is unavailable. */ }
       }
       return selectedPreference;
@@ -1376,7 +1370,7 @@
     });
     activate();
     window.addEventListener('storage', event => {
-      if (event.key === THEME_STORAGE_KEY || event.key === LEGACY_THEME_STORAGE_KEY || event.key === null) {
+      if (event.key === THEME_STORAGE_KEY || event.key === null) {
         setThemePreference(resolveThemePreference(), false);
       }
     });

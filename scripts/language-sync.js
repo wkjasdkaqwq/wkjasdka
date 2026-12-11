@@ -6,7 +6,6 @@
   const API_CREDENTIALS = 'include';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
-  const THEME_STORAGE_KEY = 'wkjasdka-dark-mode';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
   const scriptElement = document.currentScript;
   const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
@@ -88,7 +87,6 @@
       : null;
     if (appearancePreference && appearancePreference !== appliedAppearancePreference) {
       appliedAppearancePreference = appearancePreference;
-      try { window.localStorage.setItem(THEME_STORAGE_KEY, appearancePreference); } catch (_) {}
       window.dispatchEvent(new window.CustomEvent('wkjasdka:theme-preference-change', {
         detail: { preference: appearancePreference }
       }));
