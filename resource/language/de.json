@@ -183,11 +183,11 @@
     "projectDescription": "Eine Projektbeschreibung folgt in Kürze.",
     "projectLink": "Details ansehen",
     "copyrightNotice": "Copyright (C) W.K.Jasdka. Alle Rechte vorbehalten.",
-    "accountLanguageSyncButton": "Kontosprache verwenden",
-    "accountLanguageSyncHelp": "Erlauben Sie dieser Website, nur die bevorzugte Hauptsprache Ihres SpecialGo-Kontos abzurufen.",
+    "accountLanguageSyncButton": "Kontosprache erneut synchronisieren",
+    "accountLanguageSyncHelp": "Diese Website verwendet automatisch die Hauptsprache Ihres SpecialGo-Kontos. Beim ersten Besuch werden Sie möglicherweise zur Anmeldung weitergeleitet und anschließend hierher zurückgeleitet.",
     "accountLanguageSyncConnected": "Diese Website verwendet die Hauptsprache Ihres SpecialGo-Kontos.",
     "accountLanguageDisconnectButton": "Sprachsynchronisierung trennen",
     "accountLanguageSyncDisconnected": "Die Sprachsynchronisierung des Kontos wurde getrennt.",
-    "accountLanguageSyncFailed": "Die Sprachsynchronisierung konnte nicht geändert werden. Bitte versuchen Sie es erneut."
+    "accountLanguageSyncFailed": "Die Kontosprache konnte nicht synchronisiert werden. Bitte versuchen Sie es erneut."
   }
 }

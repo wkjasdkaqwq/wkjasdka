@@ -183,11 +183,11 @@
     "projectDescription": "Project description coming soon.",
     "projectLink": "View details",
     "copyrightNotice": "Copyright (C) W.K.Jasdka. All rights reserved.",
-    "accountLanguageSyncButton": "Use account language",
-    "accountLanguageSyncHelp": "Allow this site to read only your primary language preference from your SpecialGo account.",
+    "accountLanguageSyncButton": "Retry account language sync",
+    "accountLanguageSyncHelp": "This site automatically uses your SpecialGo account’s primary language. On your first visit, you may be redirected to sign in and then returned here.",
     "accountLanguageSyncConnected": "This site is using your SpecialGo account’s primary language.",
     "accountLanguageDisconnectButton": "Disconnect account language",
     "accountLanguageSyncDisconnected": "Account language sync has been disconnected.",
-    "accountLanguageSyncFailed": "Could not update account language sync. Please try again."
+    "accountLanguageSyncFailed": "Could not sync account language. Please try again."
   }
 }

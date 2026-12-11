@@ -183,11 +183,11 @@
     "projectDescription": "Description du projet à venir.",
     "projectLink": "Voir les détails",
     "copyrightNotice": "Copyright (C) W.K.Jasdka. Tous droits réservés.",
-    "accountLanguageSyncButton": "Utiliser la langue du compte",
-    "accountLanguageSyncHelp": "Autorisez ce site à lire uniquement la langue principale de votre compte SpecialGo.",
+    "accountLanguageSyncButton": "Réessayer la synchronisation de la langue du compte",
+    "accountLanguageSyncHelp": "Ce site utilise automatiquement la langue principale de votre compte SpecialGo. Lors de votre première visite, vous serez peut-être redirigé vers la page de connexion, puis ramené ici.",
     "accountLanguageSyncConnected": "Ce site utilise la langue principale de votre compte SpecialGo.",
     "accountLanguageDisconnectButton": "Déconnecter la langue du compte",
     "accountLanguageSyncDisconnected": "La synchronisation de la langue du compte a été déconnectée.",
-    "accountLanguageSyncFailed": "Impossible de modifier la synchronisation de la langue. Veuillez réessayer."
+    "accountLanguageSyncFailed": "Impossible de synchroniser la langue du compte. Veuillez réessayer."
   }
 }

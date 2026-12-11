@@ -222,9 +222,9 @@
       <li class="sidebar-item"><a href="https://about.wkjasdka.net/" class="sidebar-link" id="about-link"><i class="fas fa-info-circle"></i> <span data-i18n="aboutLink">About</span></a></li>
       <li class="sidebar-item language-sync-item">
         <button class="sidebar-link language-sync-button" id="accountLanguageSyncButton" type="button" aria-describedby="accountLanguageSyncHelp accountLanguageSyncStatus">
-          <i class="fas fa-language" aria-hidden="true"></i><span id="accountLanguageSyncLabel" data-i18n="accountLanguageSyncButton">Use account language</span>
+          <i class="fas fa-language" aria-hidden="true"></i><span id="accountLanguageSyncLabel" data-i18n="accountLanguageSyncButton">Retry account language sync</span>
         </button>
-        <p class="language-sync-help" id="accountLanguageSyncHelp" data-i18n="accountLanguageSyncHelp">Allow this site to read only your primary language preference from your SpecialGo account.</p>
+        <p class="language-sync-help" id="accountLanguageSyncHelp" data-i18n="accountLanguageSyncHelp">This site automatically uses your SpecialGo account’s primary language. On your first visit, you may be redirected to sign in and then returned here.</p>
         <p class="language-sync-status" id="accountLanguageSyncStatus" role="status" aria-live="polite" hidden></p>
       </li>
     </ul>
@@ -233,8 +233,8 @@
   <div class="overlay" id="overlay"></div>
   <div class="loading-screen" id="loadingScreen"><img data-src="index/logo3.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoLight"><img data-src="index/dark_mode.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoDark"><div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="index/under%20logo.png" alt="from - Wkjasdka -"></div></div>
   <div class="content" id="mainContent"><h1><span class="mobile-welcome-hello" data-i18n="welcomeLead">Welcome to</span><span class="mobile-welcome-break"></span><span class="mobile-welcome-url" data-i18n="welcomeSite">the W.K.Jasdka Official Website!</span></h1><div class="cards-wrapper"><div class="card-container" id="cardContainer1"><div class="card-tooltip" id="cardTooltip1" data-i18n="cardOneTooltip">What is Liuyanlin.Wkjasdka.NET?</div><div class="card" id="infoCard1"><div class="card-front" data-i18n="cardOneFront">What is this?</div><div class="card-back" data-i18n="cardOneBack">This is the official website of W.K.Jasdka.</div></div></div><div class="card-container" id="cardContainer2"><div class="card-tooltip" id="cardTooltip2" data-i18n="cardTwoTooltip">What is Liuyanlin.Wkjasdka.NET used for?</div><div class="card" id="infoCard2"><div class="card-front" data-i18n="cardTwoFront">What is it for?</div><div class="card-back" data-i18n="cardTwoBack">This is used to retrieve completed development projects of W.K.Jasdka.</div></div></div></div><hr class="middle-line"><section class="projects-section"><h2 data-i18n="projectsHeading">Projects</h2><div class="projects-container"><div class="project-card"><div class="project-image-container"><img data-src="index/untitled.png" alt="Project image" class="project-image"></div><div class="project-content"><h3 data-i18n="projectTitle">Semi-rounded Corner</h3><p data-i18n="projectDescription">Project description coming soon.</p><a href="https://liuyanlin.wkjasdka.net/community.html" class="project-link"><span data-i18n="projectLink">View details</span> <i class="fas fa-arrow-right"></i></a></div></div></div></section><footer><p><span id="current-year">2025</span> <span data-i18n="copyrightNotice">Copyright © W.K.Jasdka. All rights reserved.</span></p></footer></div>
-  <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
-  <script src="./scripts/language-sync.js?v=20261211-account-language"></script>
+  <script src="./scripts/i18n.js?v=20261211-account-language-auto"></script>
+  <script src="./scripts/language-sync.js?v=20261211-account-language-auto"></script>
   <script>
     (function(){const domain='https://wkjasdkaqwq.github.io/wkjasdka/';if(location.protocol==='file:')location.href=domain;})();
     Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null)

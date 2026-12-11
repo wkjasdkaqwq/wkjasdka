@@ -2,6 +2,8 @@
   'use strict';
 
   const API_ROOT = '/api/wkjasdka-language-sync';
+  const AUTO_ATTEMPT_KEY = 'wkjasdka-language-sync-auto-attempt-v1';
+  const AUTO_DISABLED_KEY = 'wkjasdka-language-sync-auto-disabled-v1';
   const button = document.getElementById('accountLanguageSyncButton');
   const label = document.getElementById('accountLanguageSyncLabel');
   const help = document.getElementById('accountLanguageSyncHelp');
@@ -10,6 +12,29 @@
   let primaryLocale = null;
   let pendingStatusKey = '';
   let actionPending = true;
+
+  function storageGet(storage, key) {
+    try {
+      return storage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function storageSet(storage, key, value) {
+    try {
+      storage.setItem(key, value);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function storageRemove(storage, key) {
+    try {
+      storage.removeItem(key);
+    } catch (_) {}
+  }
 
   function clearAuthorizationFragment() {
     const currentHash = window.location.hash;
@@ -29,10 +54,10 @@
 
   async function exchangeAuthorization() {
     const callback = clearAuthorizationFragment();
-    if (!callback) return;
+    if (!callback) return false;
     if (!/^[a-f0-9]{64}$/i.test(callback.code) || !/^[A-Za-z0-9_-]{43}$/.test(callback.state)) {
       pendingStatusKey = 'accountLanguageSyncFailed';
-      return;
+      return true;
     }
 
     try {
@@ -53,6 +78,7 @@
     } catch (_) {
       pendingStatusKey = 'accountLanguageSyncFailed';
     }
+    return true;
   }
 
   async function loadAccountLanguage() {
@@ -71,6 +97,7 @@
     primaryLocale = connected && typeof result.primaryLocale === 'string'
       ? result.primaryLocale
       : null;
+    if (connected) storageRemove(window.localStorage, AUTO_ATTEMPT_KEY);
   }
 
   function applyTranslatedText(element, key) {
@@ -97,6 +124,15 @@
     }
   }
 
+  function startAccountLanguageSync(isAutomatic) {
+    storageRemove(window.localStorage, AUTO_DISABLED_KEY);
+    storageRemove(window.localStorage, AUTO_ATTEMPT_KEY);
+    if (isAutomatic && !storageSet(window.localStorage, AUTO_ATTEMPT_KEY, '1')) return false;
+    if (!isAutomatic) storageSet(window.localStorage, AUTO_ATTEMPT_KEY, '1');
+    window.location.assign('/language/sync/start');
+    return true;
+  }
+
   async function disconnectAccountLanguage() {
     actionPending = true;
     applyUi();
@@ -113,6 +149,8 @@
       if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to disconnect language sync.');
       connected = false;
       primaryLocale = null;
+      storageSet(window.localStorage, AUTO_DISABLED_KEY, '1');
+      storageRemove(window.localStorage, AUTO_ATTEMPT_KEY);
       pendingStatusKey = 'accountLanguageSyncDisconnected';
       if (window.SiteI18n) {
         await window.SiteI18n.setLocale('en', { persist: true });
@@ -132,7 +170,7 @@
       if (connected) {
         disconnectAccountLanguage();
       } else {
-        window.location.assign('/language/sync/start');
+        startAccountLanguageSync(false);
       }
     });
   }
@@ -140,9 +178,11 @@
   applyUi();
 
   const ready = (async () => {
-    await exchangeAuthorization();
+    const callbackReceived = await exchangeAuthorization();
+    let preferencesLoaded = false;
     try {
       await loadAccountLanguage();
+      preferencesLoaded = true;
     } catch (_) {
       connected = false;
       primaryLocale = null;
@@ -150,6 +190,12 @@
     } finally {
       actionPending = false;
       applyUi();
+    }
+
+    if (preferencesLoaded && !connected && !callbackReceived
+      && storageGet(window.localStorage, AUTO_DISABLED_KEY) !== '1'
+      && storageGet(window.localStorage, AUTO_ATTEMPT_KEY) !== '1') {
+      startAccountLanguageSync(true);
     }
     return { connected, primaryLocale };
   })();

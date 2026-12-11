@@ -183,11 +183,11 @@
     "projectDescription": "项目介绍待补充。",
     "projectLink": "查看详情",
     "copyrightNotice": "版权所有 © W.K.Jasdka。保留所有权利。",
-    "accountLanguageSyncButton": "使用账户语言",
-    "accountLanguageSyncHelp": "授权本站仅读取您 SpecialGo 账户中的主语言偏好。",
+    "accountLanguageSyncButton": "重试账户语言同步",
+    "accountLanguageSyncHelp": "本站会自动使用您 SpecialGo 账户的主语言。首次访问时，您可能会跳转至登录页面，登录后将自动返回本站。",
     "accountLanguageSyncConnected": "本站正在使用您 SpecialGo 账户的主语言。",
     "accountLanguageDisconnectButton": "断开账户语言同步",
     "accountLanguageSyncDisconnected": "已断开账户语言同步。",
-    "accountLanguageSyncFailed": "无法更新账户语言同步，请重试。"
+    "accountLanguageSyncFailed": "无法同步账户语言，请重试。"
   }
 }
