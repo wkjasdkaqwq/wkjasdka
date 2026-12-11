@@ -33,6 +33,8 @@
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
     let languageDragState = null;
+    let languageDragClickGuard = null;
+    const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;
     let languageDraft = 'en';
     let activeLanguageChoice = null;
     let languageInputIsPreview = false;
@@ -426,9 +428,9 @@
       dragHandle.className = 'language-current-icon-button language-current-icon-button--drag';
       dragHandle.type = 'button';
       dragHandle.disabled = accountLanguageMutationPending;
-      dragHandle.setAttribute('aria-label', `Hold for 0.5 seconds to reorder ${languageLabel}`);
+      dragHandle.setAttribute('aria-label', `Hold for 0.2 seconds to reorder ${languageLabel}`);
       dragHandle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
-      dragHandle.title = 'Hold for 0.5 seconds to drag; use arrow keys to reorder';
+      dragHandle.title = 'Hold for 0.2 seconds to drag; use arrow keys to reorder';
       const dragIcon = document.createElement('span');
       dragIcon.className = 'language-current-icon language-current-icon--list';
       dragIcon.setAttribute('aria-hidden', 'true');
@@ -997,7 +999,40 @@
       window.visualViewport.addEventListener('resize', fitLanguageDropdown);
       window.visualViewport.addEventListener('scroll', fitLanguageDropdown);
     }
-    function finishLanguageDrag(pointerId, saveOrder) {
+    function clearLanguageDragClickGuard() {
+      if (!languageDragClickGuard) return;
+      window.clearTimeout(languageDragClickGuard.timer);
+      languageDragClickGuard = null;
+    }
+
+    function guardLanguageDragClick(pointerId, event) {
+      clearLanguageDragClickGuard();
+      const guard = {
+        pointerId,
+        clientX: event ? event.clientX : NaN,
+        clientY: event ? event.clientY : NaN,
+        timer: 0
+      };
+      guard.timer = window.setTimeout(() => {
+        if (languageDragClickGuard === guard) languageDragClickGuard = null;
+      }, 700);
+      languageDragClickGuard = guard;
+    }
+
+    function suppressPostLanguageDragClick(event) {
+      const guard = languageDragClickGuard;
+      if (!guard || event.detail === 0) return;
+      const samePointer = Number.isFinite(event.pointerId) && event.pointerId === guard.pointerId;
+      const samePoint = Number.isFinite(event.clientX) && Number.isFinite(event.clientY) &&
+        Math.hypot(event.clientX - guard.clientX, event.clientY - guard.clientY) <= 3;
+      if (!samePointer && !samePoint) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clearLanguageDragClickGuard();
+    }
+    document.addEventListener('click', suppressPostLanguageDragClick, true);
+
+    function finishLanguageDrag(pointerId, saveOrder, event = null) {
       const state = languageDragState;
       if (!state || state.pointerId !== pointerId) return;
       window.clearTimeout(state.holdTimer);
@@ -1005,45 +1040,55 @@
       state.row.classList.remove('is-language-dragging');
       state.handle.classList.remove('is-long-press-ready');
       state.handle.removeAttribute('aria-grabbed');
-      if (!state.active) return;
-      if (saveOrder) void saveLanguagePreferenceOrder(state.row.dataset.locale);
+      if (!state.active) {
+        if (saveOrder && state.cancelledByMovement) guardLanguageDragClick(pointerId, event);
+        return;
+      }
+      if (saveOrder) {
+        guardLanguageDragClick(pointerId, event);
+        void saveLanguagePreferenceOrder(state.row.dataset.locale);
+      }
       else if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
     }
 
     languageSelectedList?.addEventListener('pointerdown', event => {
       const handle = event.target instanceof Element
-        ? event.target.closest('.language-current-icon-button--drag')
+        ? event.target.closest('.language-current-icon-button')
         : null;
-      if (!handle || !languageSelectedList.contains(handle) || event.button !== 0 || accountLanguageMutationPending) return;
+      if (!handle || !languageSelectedList.contains(handle) || event.button !== 0 || event.isPrimary === false || accountLanguageMutationPending) return;
       const row = handle.closest('.language-selected-row');
       if (!row) return;
+      const canReorder = handle.classList.contains('language-current-icon-button--drag');
       const state = {
         handle,
         row,
+        canReorder,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
         active: false,
+        cancelledByMovement: false,
         holdTimer: 0
       };
       languageDragState = state;
       try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+      if (!canReorder) return;
       state.holdTimer = window.setTimeout(() => {
         if (languageDragState !== state) return;
         state.active = true;
         state.row.classList.add('is-language-dragging');
         state.handle.classList.add('is-long-press-ready');
         state.handle.setAttribute('aria-grabbed', 'true');
-      }, 500);
+      }, LANGUAGE_DRAG_HOLD_DELAY_MS);
     });
 
     languageSelectedList?.addEventListener('pointermove', event => {
       const state = languageDragState;
       if (!state || state.pointerId !== event.pointerId) return;
       if (!state.active) {
-        if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > 10) {
+        if (!state.cancelledByMovement && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > 10) {
           window.clearTimeout(state.holdTimer);
-          languageDragState = null;
+          state.cancelledByMovement = true;
         }
         return;
       }
@@ -1055,8 +1100,8 @@
       languageSelectedList.insertBefore(state.row, target || bottomDivider);
     });
 
-    languageSelectedList?.addEventListener('pointerup', event => finishLanguageDrag(event.pointerId, true));
-    languageSelectedList?.addEventListener('pointercancel', event => finishLanguageDrag(event.pointerId, false));
+    languageSelectedList?.addEventListener('pointerup', event => finishLanguageDrag(event.pointerId, true, event));
+    languageSelectedList?.addEventListener('pointercancel', event => finishLanguageDrag(event.pointerId, false, event));
     languageSelectedList?.addEventListener('contextmenu', event => {
       if (event.target instanceof Element && event.target.closest('.language-current-icon-button--drag')) event.preventDefault();
     });

@@ -1,0 +1,94 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const clientPath = path.resolve(__dirname, "../account-language-preferences.js");
+const pagePath = path.resolve(__dirname, "../../specialgo-accountcentre.html");
+const clientSource = fs.readFileSync(clientPath, "utf8");
+const pageSource = fs.readFileSync(pagePath, "utf8");
+
+test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
+    assert.match(clientSource, /const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;/);
+    assert.match(clientSource, /\}, LANGUAGE_DRAG_HOLD_DELAY_MS\);/);
+    assert.match(clientSource, /Hold for 0\.2 seconds to reorder/);
+    assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
+    assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
+    assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-language-drag-200ms/);
+    assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
+});
+
+test("both language action buttons are tracked and post-gesture clicks are captured before defaults", () => {
+    assert.match(clientSource, /closest\('\.language-current-icon-button'\)/);
+    assert.match(clientSource, /handle\.classList\.contains\('language-current-icon-button--drag'\)/);
+    assert.match(clientSource, /document\.addEventListener\('click', suppressPostLanguageDragClick, true\)/);
+    assert.match(clientSource, /state\.cancelledByMovement/);
+    assert.match(clientSource, /guardLanguageDragClick\(pointerId, event\)/);
+});
+
+test("post-drag click guard prevents the default checkbox/selection action for the release gesture", () => {
+    const start = clientSource.indexOf("    function suppressPostLanguageDragClick(event) {");
+    const end = clientSource.indexOf("\n    document.addEventListener('click', suppressPostLanguageDragClick, true);", start);
+    assert.ok(start >= 0 && end > start, "click guard declaration should be present before registration");
+    const declaration = clientSource.slice(start, end).trim();
+
+    const context = {
+        languageDragClickGuard: { pointerId: 17, clientX: 42, clientY: 88 },
+        Math,
+        Number,
+        clearLanguageDragClickGuard() {
+            context.languageDragClickGuard = null;
+        }
+    };
+    vm.runInNewContext(`${declaration}\nthis.runGuard = suppressPostLanguageDragClick;`, context);
+    const event = {
+        detail: 1,
+        pointerId: 17,
+        clientX: 42,
+        clientY: 88,
+        defaultPrevented: false,
+        propagationStopped: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; }
+    };
+
+    context.runGuard(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(event.propagationStopped, true);
+    assert.equal(context.languageDragClickGuard, null);
+});
+
+test("clicks elsewhere and keyboard activation are not swallowed by the drag guard", () => {
+    const start = clientSource.indexOf("    function suppressPostLanguageDragClick(event) {");
+    const end = clientSource.indexOf("\n    document.addEventListener('click', suppressPostLanguageDragClick, true);", start);
+    const declaration = clientSource.slice(start, end).trim();
+    const context = {
+        languageDragClickGuard: { pointerId: 17, clientX: 42, clientY: 88 },
+        Math,
+        Number,
+        clearLanguageDragClickGuard() { context.languageDragClickGuard = null; }
+    };
+    vm.runInNewContext(`${declaration}\nthis.runGuard = suppressPostLanguageDragClick;`, context);
+
+    const elsewhere = {
+        detail: 1, pointerId: 18, clientX: 130, clientY: 220,
+        prevented: false,
+        preventDefault() { this.prevented = true; },
+        stopImmediatePropagation() { this.prevented = true; }
+    };
+    context.runGuard(elsewhere);
+    assert.equal(elsewhere.prevented, false);
+    assert.ok(context.languageDragClickGuard);
+
+    const keyboard = {
+        detail: 0, pointerId: 17, clientX: 42, clientY: 88,
+        prevented: false,
+        preventDefault() { this.prevented = true; },
+        stopImmediatePropagation() { this.prevented = true; }
+    };
+    context.runGuard(keyboard);
+    assert.equal(keyboard.prevented, false);
+    assert.ok(context.languageDragClickGuard);
+});
