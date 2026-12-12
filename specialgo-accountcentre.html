@@ -544,6 +544,43 @@
     .privacy-option-copy { display: grid; gap: 4px; min-width: 0; }
     .privacy-option-copy strong { font-size: .88rem; }
     .privacy-option-copy span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .accessibility-shortcut-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .accessibility-shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .accessibility-shortcut-copy { display: grid; gap: 6px; min-width: 0; }
+    .accessibility-shortcut-copy h2 { margin: 0; font-size: 1rem; }
+    .accessibility-shortcut-copy p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .accessibility-shortcuts-open { flex: 0 0 auto; min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .86rem; font-weight: 650; cursor: pointer; transition: border-color .16s ease, background-color .16s ease, transform .16s ease; }
+    .accessibility-shortcuts-open:hover { border-color: var(--accent); background: rgba(255, 128, 0, .08); }
+    .accessibility-shortcuts-open:active { transform: translateY(1px) scale(.98); }
+    .accessibility-shortcuts-open:focus-visible, .accessibility-shortcuts-close:focus-visible, .accessibility-shortcut-card-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .accessibility-shortcuts-modal { position: fixed; inset: 0; z-index: 9800; display: grid; place-items: center; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: rgba(5, 12, 20, .68); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
+    .accessibility-shortcuts-modal.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .accessibility-shortcuts-dialog { display: flex; flex-direction: column; width: min(1200px, 100%); height: min(900px, 94vh); height: min(900px, 94dvh); max-height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0, 0, 0, .32); transform: translateY(12px) scale(.985); transition: transform .2s ease; }
+    .accessibility-shortcuts-modal.open .accessibility-shortcuts-dialog { transform: translateY(0) scale(1); }
+    .accessibility-shortcuts-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 1rem; min-height: 68px; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); }
+    .accessibility-shortcuts-header h2 { margin: 0; font-size: clamp(1.2rem, 2.5vw, 1.65rem); }
+    .accessibility-shortcuts-close { display: grid; flex: 0 0 42px; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--field); color: var(--text); font-size: 1.65rem; line-height: 1; cursor: pointer; touch-action: manipulation; transition: transform .18s ease, background-color .18s ease; }
+    .accessibility-shortcuts-close:hover { background: rgba(255, 128, 0, .12); }
+    .accessibility-shortcuts-layout { display: grid; flex: 1 1 auto; grid-template-rows: minmax(0, 7fr) minmax(170px, 3fr); min-height: 0; }
+    .accessibility-shortcuts-information { min-height: 0; overflow: auto; padding: clamp(1rem, 3vw, 2rem); overscroll-behavior: contain; }
+    .accessibility-shortcut-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .accessibility-shortcut-card-button { display: flex; min-width: 0; min-height: 145px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: 14px; background: var(--field); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+    .accessibility-shortcut-card-button strong { font-size: clamp(1rem, 2vw, 1.2rem); }
+    .accessibility-shortcut-description { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+    .accessibility-shortcut-card-button.is-active, .accessibility-shortcut-card-button.is-selected { border-color: var(--accent); background: rgba(255, 128, 0, .12); box-shadow: 0 8px 24px rgba(230, 126, 34, .16); transform: translateY(-2px); }
+    .accessibility-shortcut-card-button.is-preview, .accessibility-shortcuts-dialog.has-selected-shortcut .accessibility-shortcut-card-button:hover:not(.is-selected) { border-color: var(--accent-hover); background: rgba(255, 128, 0, .07); box-shadow: 0 5px 18px rgba(230, 126, 34, .09); }
+    .accessibility-shortcut-combo { display: inline-flex; align-items: center; gap: .45rem; }
+    .accessibility-shortcut-combo kbd { min-width: 42px; padding: .45rem .7rem; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--surface); color: var(--text); font: 700 .9rem/1.2 system-ui, sans-serif; text-align: center; }
+    .accessibility-shortcut-combo b { color: var(--muted); }
+    .accessibility-shortcuts-keyboard-area { display: flex; min-height: 0; flex-direction: column; justify-content: center; gap: .3rem; padding: .45rem clamp(.5rem, 2vw, 1.5rem) .55rem; border-top: 1px solid var(--line); background: var(--page); }
+    .accessibility-shortcuts-keyboard { display: flex; flex-direction: column; gap: .3rem; width: min(1100px, 100%); margin: 0 auto; }
+    .accessibility-shortcuts-keyboard-row { display: flex; justify-content: center; gap: .28rem; }
+    .accessibility-keyboard-key { display: grid; flex: 1 1 0; place-items: center; min-width: 0; height: clamp(24px, 3.2vh, 38px); padding: 0 .2rem; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; background: var(--surface); color: var(--text); font: 600 clamp(.62rem, 1vw, .9rem)/1 system-ui, sans-serif; opacity: .78; transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .18s ease, opacity .2s ease; }
+    .accessibility-keyboard-key[data-key="Shift"], .accessibility-keyboard-key[data-key="Backspace"], .accessibility-keyboard-key[data-key="Tab"], .accessibility-keyboard-key[data-key="CapsLock"], .accessibility-keyboard-key[data-key="Enter"], .accessibility-keyboard-key[data-key="Control"], .accessibility-keyboard-key[data-key="Alt"], .accessibility-keyboard-key[data-key="Escape"] { flex-grow: 1.6; }
+    .accessibility-keyboard-key[data-key="Space"] { flex-grow: 5.5; }
+    .accessibility-keyboard-key.is-preview-highlighted { border-color: var(--accent-hover); background: rgba(255, 128, 0, .16); color: var(--text); opacity: .95; }
+    .accessibility-keyboard-key.is-highlighted { border-color: var(--accent); border-bottom-width: 1px; background: var(--accent); color: #fff; opacity: 1; box-shadow: inset 0 2px 4px rgba(100, 45, 0, .24), 0 0 0 2px rgba(230, 126, 34, .18); transform: translate(2px, 2px); }
+    .accessibility-shortcuts-close:active, .accessibility-shortcut-card-button:active { transform: translateY(1px) scale(.985); }
     .account-sign-in-option-copy { display: grid; gap: 3px; min-width: 0; }
     .account-sign-in-option-count { color: var(--muted); font-size: .68rem; line-height: 1.25; }
     .two-step-content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 100%; }
@@ -1108,6 +1145,24 @@
       .account-actions { padding-top: 12px; }
       .privacy-actions { flex-direction: column; }
       .privacy-actions > button { width: 100%; }
+      .accessibility-shortcut-card { padding: 16px; }
+      .accessibility-shortcut-row { align-items: stretch; flex-direction: column; gap: 14px; }
+      .accessibility-shortcuts-open { width: 100%; }
+      .accessibility-shortcuts-modal { padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)); }
+      .accessibility-shortcuts-dialog { width: 100%; height: 96vh; height: 96dvh; border-radius: 14px; }
+      .accessibility-shortcuts-header { min-height: 56px; padding: .55rem .85rem; }
+      .accessibility-shortcuts-layout { grid-template-rows: minmax(0, 7fr) minmax(145px, 3fr); }
+      .accessibility-shortcuts-information { padding: .8rem; }
+      .accessibility-shortcut-list { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+      .accessibility-shortcut-card-button { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "combo title" "description description"; align-items: center; min-height: 90px; gap: .65rem .85rem; padding: .75rem; }
+      .accessibility-shortcut-combo { grid-area: combo; gap: .25rem; }
+      .accessibility-shortcut-card-button strong { grid-area: title; font-size: .98rem; }
+      .accessibility-shortcut-description { grid-area: description; font-size: .82rem; }
+      .accessibility-shortcut-combo kbd { min-width: 34px; padding: .36rem .45rem; font-size: .8rem; }
+      .accessibility-shortcuts-keyboard-area { justify-content: center; gap: .2rem; overflow: auto; padding: .3rem .25rem; }
+      .accessibility-shortcuts-keyboard { gap: .14rem; }
+      .accessibility-shortcuts-keyboard-row { gap: .12rem; }
+      .accessibility-keyboard-key { height: clamp(19px, 3vh, 26px); padding: 0 .05rem; border-radius: 4px; font-size: clamp(.46rem, 1.55vw, .62rem); }
     }
     @media (max-width: 380px) {
       body { padding: 8px; }
@@ -1862,7 +1917,17 @@
       </section>
     </section>
 
-    <section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden></section>
+    <section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden>
+      <section class="accessibility-shortcut-card" aria-labelledby="accessibilityShortcutsTitle">
+        <div class="accessibility-shortcut-row">
+          <div class="accessibility-shortcut-copy">
+            <h2 id="accessibilityShortcutsTitle">Keyboard shortcuts</h2>
+            <p>View available shortcuts and their keys.</p>
+          </div>
+          <button class="accessibility-shortcuts-open" id="accessibilityShortcutsOpen" type="button" aria-haspopup="dialog" aria-controls="accessibilityShortcutsModal" aria-expanded="false">View shortcuts</button>
+        </div>
+      </section>
+    </section>
 
     <section class="settings-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" tabindex="0" hidden>
       <section class="privacy-card" aria-labelledby="cookiePreferencesTitle">
@@ -1950,6 +2015,40 @@
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
   <script src="./scripts/account-language-preferences.js?v=20261212-regional-am-pm-marker-v1"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
+  <div class="accessibility-shortcuts-modal" id="accessibilityShortcutsModal" aria-hidden="true">
+    <section class="accessibility-shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="accessibilityShortcutsModalTitle">
+      <header class="accessibility-shortcuts-header">
+        <h2 id="accessibilityShortcutsModalTitle">Keyboard shortcuts</h2>
+        <button class="accessibility-shortcuts-close" id="accessibilityShortcutsClose" type="button" aria-label="Close shortcuts">&times;</button>
+      </header>
+      <div class="accessibility-shortcuts-layout">
+        <div class="accessibility-shortcuts-information">
+          <div class="accessibility-shortcut-list">
+            <button class="accessibility-shortcut-card-button" type="button" aria-pressed="false" data-keys="Shift A">
+              <span class="accessibility-shortcut-combo"><kbd>Shift</kbd><b>+</b><kbd>A</kbd></span>
+              <strong>Toggle the side menu</strong>
+              <span class="accessibility-shortcut-description">Open the menu, or close it when it is already open.</span>
+            </button>
+            <button class="accessibility-shortcut-card-button" type="button" aria-pressed="false" data-keys="Escape">
+              <span class="accessibility-shortcut-combo"><kbd>Esc</kbd></span>
+              <strong>Close the side menu</strong>
+              <span class="accessibility-shortcut-description">Close the open side menu and return focus to its menu button.</span>
+            </button>
+          </div>
+        </div>
+        <div class="accessibility-shortcuts-keyboard-area">
+          <div class="accessibility-shortcuts-keyboard" role="img" aria-label="Keyboard visualization">
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="Escape">Esc</span><span class="accessibility-keyboard-key" data-key="F1">F1</span><span class="accessibility-keyboard-key" data-key="F2">F2</span><span class="accessibility-keyboard-key" data-key="F3">F3</span><span class="accessibility-keyboard-key" data-key="F4">F4</span><span class="accessibility-keyboard-key" data-key="F5">F5</span><span class="accessibility-keyboard-key" data-key="F6">F6</span><span class="accessibility-keyboard-key" data-key="F7">F7</span><span class="accessibility-keyboard-key" data-key="F8">F8</span><span class="accessibility-keyboard-key" data-key="F9">F9</span><span class="accessibility-keyboard-key" data-key="F10">F10</span><span class="accessibility-keyboard-key" data-key="F11">F11</span><span class="accessibility-keyboard-key" data-key="F12">F12</span><span class="accessibility-keyboard-key" data-key="Insert">Ins</span><span class="accessibility-keyboard-key" data-key="Delete">Del</span></div>
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="Backquote">`</span><span class="accessibility-keyboard-key" data-key="1">1</span><span class="accessibility-keyboard-key" data-key="2">2</span><span class="accessibility-keyboard-key" data-key="3">3</span><span class="accessibility-keyboard-key" data-key="4">4</span><span class="accessibility-keyboard-key" data-key="5">5</span><span class="accessibility-keyboard-key" data-key="6">6</span><span class="accessibility-keyboard-key" data-key="7">7</span><span class="accessibility-keyboard-key" data-key="8">8</span><span class="accessibility-keyboard-key" data-key="9">9</span><span class="accessibility-keyboard-key" data-key="0">0</span><span class="accessibility-keyboard-key" data-key="-">-</span><span class="accessibility-keyboard-key" data-key="=">=</span><span class="accessibility-keyboard-key" data-key="Backspace">Bksp</span></div>
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="Tab">Tab</span><span class="accessibility-keyboard-key" data-key="Q">Q</span><span class="accessibility-keyboard-key" data-key="W">W</span><span class="accessibility-keyboard-key" data-key="E">E</span><span class="accessibility-keyboard-key" data-key="R">R</span><span class="accessibility-keyboard-key" data-key="T">T</span><span class="accessibility-keyboard-key" data-key="Y">Y</span><span class="accessibility-keyboard-key" data-key="U">U</span><span class="accessibility-keyboard-key" data-key="I">I</span><span class="accessibility-keyboard-key" data-key="O">O</span><span class="accessibility-keyboard-key" data-key="P">P</span><span class="accessibility-keyboard-key" data-key="[">[</span><span class="accessibility-keyboard-key" data-key="]">]</span><span class="accessibility-keyboard-key" data-key="Backslash">&#92;</span></div>
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="CapsLock">Caps</span><span class="accessibility-keyboard-key" data-key="A">A</span><span class="accessibility-keyboard-key" data-key="S">S</span><span class="accessibility-keyboard-key" data-key="D">D</span><span class="accessibility-keyboard-key" data-key="F">F</span><span class="accessibility-keyboard-key" data-key="G">G</span><span class="accessibility-keyboard-key" data-key="H">H</span><span class="accessibility-keyboard-key" data-key="J">J</span><span class="accessibility-keyboard-key" data-key="K">K</span><span class="accessibility-keyboard-key" data-key="L">L</span><span class="accessibility-keyboard-key" data-key=";">;</span><span class="accessibility-keyboard-key" data-key="'">'</span><span class="accessibility-keyboard-key" data-key="Enter">Enter</span></div>
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="Shift" data-side="left">Shift</span><span class="accessibility-keyboard-key" data-key="Z">Z</span><span class="accessibility-keyboard-key" data-key="X">X</span><span class="accessibility-keyboard-key" data-key="C">C</span><span class="accessibility-keyboard-key" data-key="V">V</span><span class="accessibility-keyboard-key" data-key="B">B</span><span class="accessibility-keyboard-key" data-key="N">N</span><span class="accessibility-keyboard-key" data-key="M">M</span><span class="accessibility-keyboard-key" data-key=",">,</span><span class="accessibility-keyboard-key" data-key=".">.</span><span class="accessibility-keyboard-key" data-key="/">/</span><span class="accessibility-keyboard-key" data-key="Shift" data-side="right">Shift</span></div>
+            <div class="accessibility-shortcuts-keyboard-row"><span class="accessibility-keyboard-key" data-key="Control">Ctrl</span><span class="accessibility-keyboard-key" data-key="Alt">Alt</span><span class="accessibility-keyboard-key" data-key="Space">Space</span><span class="accessibility-keyboard-key" data-key="Alt">Alt</span><span class="accessibility-keyboard-key" data-key="Control">Ctrl</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">
       <header class="country-header">
@@ -8458,5 +8557,6 @@
   }, true);
 })();
   </script>
+  <script src="./scripts/account-accessibility-shortcuts.js?v=20261212-accessibility-shortcuts-v1"></script>
 </body>
 </html>

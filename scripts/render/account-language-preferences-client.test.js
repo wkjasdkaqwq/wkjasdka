@@ -10,6 +10,7 @@ const stylesPath = path.resolve(__dirname, "../../styles/language-picker.css");
 const clientSource = fs.readFileSync(clientPath, "utf8");
 const pageSource = fs.readFileSync(pagePath, "utf8");
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
+const accessibilityShortcutsSource = fs.readFileSync(path.resolve(__dirname, "../account-accessibility-shortcuts.js"), "utf8");
 
 test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
     assert.match(clientSource, /const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;/);
@@ -713,13 +714,26 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalMidnightHour/);
 });
 
-test("Accessibility follows Preferences and opens an empty panel", () => {
+test("Accessibility follows Preferences and exposes a mobile-ready keyboard shortcuts guide", () => {
     const preferencesTab = pageSource.indexOf('id="tab-preferences"');
     const accessibilityTab = pageSource.indexOf('id="tab-accessibility"');
     const privacyTab = pageSource.indexOf('id="tab-privacy"');
     assert.ok(preferencesTab >= 0 && preferencesTab < accessibilityTab && accessibilityTab < privacyTab);
     assert.match(pageSource, /<button class="setting-tab" id="tab-accessibility" type="button" role="tab" aria-controls="panel-accessibility" aria-selected="false" tabindex="-1">Accessibility<\/button>/);
-    assert.match(pageSource, /<section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden><\/section>/);
+    assert.match(pageSource, /<section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden>\s*<section class="accessibility-shortcut-card"/);
+    assert.match(pageSource, /id="accessibilityShortcutsOpen" type="button" aria-haspopup="dialog" aria-controls="accessibilityShortcutsModal" aria-expanded="false">View shortcuts<\/button>/);
+    assert.match(pageSource, /id="accessibilityShortcutsModal" aria-hidden="true"/);
+    assert.match(pageSource, /data-keys="Shift A"[\s\S]*?Toggle the side menu/);
+    assert.match(pageSource, /data-keys="Escape"[\s\S]*?Close the side menu/);
+    assert.match(pageSource, /role="img" aria-label="Keyboard visualization"/);
+    assert.match(pageSource, /\.accessibility-shortcut-row \{ align-items: stretch; flex-direction: column; gap: 14px; \}/);
+    assert.match(pageSource, /\.accessibility-shortcuts-open \{ width: 100%; \}/);
+    assert.match(pageSource, /account-accessibility-shortcuts\.js\?v=20261212-accessibility-shortcuts-v1/);
+    assert.match(accessibilityShortcutsSource, /openButton\.addEventListener\('click', openModal\)/);
+    assert.match(accessibilityShortcutsSource, /event\.key === 'Escape'[\s\S]*?closeModal\(\)/);
+    assert.match(accessibilityShortcutsSource, /event\.key !== 'Tab'[\s\S]*?event\.preventDefault\(\)/);
+    assert.match(accessibilityShortcutsSource, /key\.classList\.toggle\('is-highlighted', primary\)/);
+    assert.match(accessibilityShortcutsSource, /document\.body\.style\.overflow = 'hidden'/);
     assert.match(pageSource, /\['tab-accessibility', '\/accessibility'\]/);
     assert.match(pageSource, /\['\/accessibility', document\.getElementById\('tab-accessibility'\)\]/);
 });
