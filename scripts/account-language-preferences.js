@@ -925,12 +925,11 @@
     function clearAppearanceTransition() {
       const active = activeAppearanceTransition;
       if (!active) return;
-      active.timers.forEach(timer => window.clearTimeout(timer));
       active.entries.forEach(({ title }) => {
         title.classList.add('is-resetting');
-        title.classList.remove('is-selecting-ltr', 'is-selecting-rtl', 'is-deselecting-ltr', 'is-deselecting-rtl', 'is-passing-ltr', 'is-passing-rtl');
-        title.style.removeProperty('--appearance-text-duration');
-        title.style.removeProperty('--appearance-text-delay');
+        title.classList.remove('is-manual-sweep');
+        title.style.removeProperty('background-image');
+        title.style.removeProperty('background-position');
       });
       active.pendingTitle?.classList.remove('is-selection-pending');
       activeAppearanceTransition = null;
@@ -946,38 +945,63 @@
       const step = nextIndex > previousIndex ? 1 : -1;
       const path = [];
       for (let index = previousIndex; index !== nextIndex + step; index += step) path.push(appearanceInputs[index]);
-      const stepDuration = 320 / (path.length - 1);
+      const hopCount = path.length - 1;
       const totalDuration = 320;
       const pendingTitle = path[path.length - 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
       if (!pendingTitle) return;
-      const active = { entries: new Map(), timers: new Set(), pendingTitle };
+      const active = { entries: new Map(), pendingTitle };
       activeAppearanceTransition = active;
       pendingTitle.classList.add('is-selection-pending');
-      for (let index = 0; index < path.length; index += 1) {
-        const title = path[index].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+      const fillGradient = direction === 'ltr'
+        ? 'linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%)'
+        : 'linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%)';
+      const wipeGradient = direction === 'ltr'
+        ? 'linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%)'
+        : 'linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%)';
+      const neutralPosition = direction === 'ltr' ? 100 : 0;
+      const selectedPosition = direction === 'ltr' ? 0 : 100;
+      for (const inputInPath of path) {
+        const title = inputInPath.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
         if (!title) {
           clearAppearanceTransition();
           return;
         }
-        const isFirst = index === 0;
-        const isLast = index === path.length - 1;
-        const className = isFirst ? `is-deselecting-${direction}` : isLast ? `is-selecting-${direction}` : `is-passing-${direction}`;
-        const duration = isFirst || isLast ? stepDuration : totalDuration;
-        const delay = isLast ? stepDuration * (path.length - 2) : 0;
         title.classList.remove('is-resetting');
-        title.style.setProperty('--appearance-text-duration', `${duration}ms`);
-        title.style.setProperty('--appearance-text-delay', `${delay}ms`);
-        title.classList.add(className);
-        active.entries.set(title, { title, className });
+        title.classList.add('is-manual-sweep');
+        active.entries.set(title, { title });
       }
-      window.requestAnimationFrame(() => {
+      let startTime = null;
+      function clamp(value) { return Math.max(0, Math.min(1, value)); }
+      function paint(title, gradient, position) {
+        title.style.setProperty('background-image', gradient);
+        title.style.setProperty('background-position', `${position}% 0`);
+      }
+      function renderSweep(timestamp) {
         if (activeAppearanceTransition !== active) return;
-        const timer = window.setTimeout(() => {
-          active.timers.delete(timer);
-          if (activeAppearanceTransition === active) clearAppearanceTransition();
-        }, totalDuration);
-        active.timers.add(timer);
-      });
+        if (startTime === null) startTime = timestamp;
+        const elapsed = Math.min(totalDuration, Math.max(0, timestamp - startTime));
+        const pathProgress = elapsed / totalDuration * hopCount;
+        path.forEach((inputInPath, index) => {
+          const title = inputInPath.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
+          if (!title) return;
+          if (index === 0) {
+            const progress = clamp(pathProgress);
+            paint(title, wipeGradient, selectedPosition + (neutralPosition - selectedPosition) * progress);
+          } else if (index === hopCount) {
+            const progress = clamp(pathProgress - (hopCount - 1));
+            paint(title, fillGradient, neutralPosition + (selectedPosition - neutralPosition) * progress);
+          } else if (pathProgress <= index) {
+            const progress = clamp(pathProgress - (index - 1));
+            paint(title, fillGradient, neutralPosition + (selectedPosition - neutralPosition) * progress);
+          } else {
+            const progress = clamp(pathProgress - index);
+            paint(title, wipeGradient, selectedPosition + (neutralPosition - selectedPosition) * progress);
+          }
+        });
+        if (elapsed < totalDuration) window.requestAnimationFrame(renderSweep);
+        else clearAppearanceTransition();
+      }
+      window.requestAnimationFrame(renderSweep);
     }
 
     function activate() {
