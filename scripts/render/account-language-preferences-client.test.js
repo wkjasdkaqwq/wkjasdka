@@ -616,9 +616,10 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-time-format-radio \{ flex: 0 0 20px; width: 20px; height: 20px; margin: 0; cursor: pointer; \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\], \.regional-time-format-radio \{ display: grid; place-items: center; padding: 0; border: 2px solid #AEB4BC; border-radius: 50%; background: var\(--surface\); -webkit-appearance: none; appearance: none;/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]::before, \.regional-time-format-radio::before \{ width: 8px; height: 8px; border-radius: 50%; background: var\(--accent\); content: ""; transform: scale\(0\);/);
-    assert.match(pageSource, /\.regional-time-format-radio::before \{ transition: none; \}/);
+    assert.match(pageSource, /\.regional-time-format-radio::before \{ transform: none; opacity: 0; transition: opacity \.14s ease; \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]:checked, \.regional-time-format-radio:checked \{ border-color: var\(--accent\); \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]:checked::before, \.regional-time-format-radio:checked::before \{ transform: scale\(1\); \}/);
+    assert.match(pageSource, /\.regional-time-format-radio:checked::before \{ opacity: 1; transform: none; \}/);
     assert.match(pageSource, /\.regional-time-format-choice-text \{ display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: \.5rem; min-width: 0; \}/);
     assert.doesNotMatch(pageSource, /\.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text/);
     assert.match(pageSource, /html\.dark-mode \.regional-time-format-choice \{ color: #F2B27F; \}/);
@@ -640,8 +641,8 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(card, /<span class="regional-format-label" id="regionalClockFormatLabel">Time format<\/span>/);
     assert.match(card, /id="regionalClockFormatOptions" role="radiogroup" aria-labelledby="regionalClockFormatLabel"/);
     assert.deepEqual([...card.matchAll(/<label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat(12|24)Hour" type="radio" name="regionalClockFormat" value="([^"]+)"( checked)?><span class="regional-time-format-choice-text"><span>([^<]+)<\/span><span>([^<]+)<\/span><\/span><\/label>/g)].map(([, hours, value, checked, label, sample]) => [hours, value, label, sample, Boolean(checked)]), [
-        ["12", "12-hour", "12-hour", "1:31 PM", false],
-        ["24", "24-hour", "24-hour", "13:31", true]
+        ["12", "12-hour", "12-hour", "1:31 PM", true],
+        ["24", "24-hour", "24-hour", "13:31", false]
     ]);
     for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalAmPmDisplay", "regionalMidnightHour"]) {
         assert.match(card, new RegExp(`<button class="regional-format-trigger" id="${controlId}" type="button"[^>]*role="combobox"[^>]*aria-readonly="true"[^>]*aria-haspopup="listbox"[^>]*aria-expanded="false"[^>]*aria-controls="${controlId}Options"`));
@@ -671,18 +672,18 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         ["MM DD YYYY", "false"],
         ["YYYY MM DD", "true"]
     ]);
-    assert.match(card, /id="regionalMonthDisplayValue">2021 07 31</);
+    assert.match(card, /id="regionalMonthDisplayValue">2021 7 31</);
     assert.deepEqual([...card.matchAll(/id="regionalMonthDisplayOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
-        ["2021 7 31", "false"],
-        ["2021 07 31", "true"],
+        ["2021 7 31", "true"],
+        ["2021 07 31", "false"],
         ["2021 Jul 31", "false"],
         ["2021 July 31", "false"]
     ]);
-    assert.match(card, /id="regionalDateSeparatorValue">- Hyphen</);
+    assert.match(card, /id="regionalDateSeparatorValue">\. Period</);
     assert.deepEqual([...card.matchAll(/id="regionalDateSeparatorOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
         ["• Bullet", "false"],
-        ["- Hyphen", "true"],
-        [". Period", "false"],
+        ["- Hyphen", "false"],
+        [". Period", "true"],
         ["/ Slash", "false"]
     ]);
     assert.match(card, /id="regionalAmPmDisplay" type="button" disabled aria-disabled="true" role="combobox"/);

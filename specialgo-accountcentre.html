@@ -481,9 +481,10 @@
     .regional-time-format-radio { flex: 0 0 20px; width: 20px; height: 20px; margin: 0; cursor: pointer; }
     .profile-gender-option input[type="radio"], .regional-time-format-radio { display: grid; place-items: center; padding: 0; border: 2px solid #AEB4BC; border-radius: 50%; background: var(--surface); -webkit-appearance: none; appearance: none; transition: border-color .16s ease; }
     .profile-gender-option input[type="radio"]::before, .regional-time-format-radio::before { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); content: ""; transform: scale(0); transition: transform .14s ease; }
-    .regional-time-format-radio::before { transition: none; }
+    .regional-time-format-radio::before { transform: none; opacity: 0; transition: opacity .14s ease; }
     .profile-gender-option input[type="radio"]:checked, .regional-time-format-radio:checked { border-color: var(--accent); }
     .profile-gender-option input[type="radio"]:checked::before, .regional-time-format-radio:checked::before { transform: scale(1); }
+    .regional-time-format-radio:checked::before { opacity: 1; transform: none; }
     .regional-time-format-choice-text { display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: .5rem; min-width: 0; }
     .regional-time-format-choice input:focus-visible { outline: 2px solid #64b5f6; outline-offset: 2px; }
     html.dark-mode .regional-time-format-choice { color: #F2B27F; }
@@ -1544,14 +1545,14 @@
                   <label class="regional-format-label" id="regionalMonthDisplayLabel" for="regionalMonthDisplay">Month display</label>
                   <div class="regional-format-picker language-picker" data-regional-format-picker>
                     <div class="theme-option language-select-card">
-                      <button class="regional-format-trigger" id="regionalMonthDisplay" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalMonthDisplayOptions" aria-labelledby="regionalMonthDisplayLabel regionalMonthDisplayValue"><span class="regional-format-value" id="regionalMonthDisplayValue">2021 07 31</span></button>
+                      <button class="regional-format-trigger" id="regionalMonthDisplay" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalMonthDisplayOptions" aria-labelledby="regionalMonthDisplayLabel regionalMonthDisplayValue"><span class="regional-format-value" id="regionalMonthDisplayValue">2021 7 31</span></button>
                       <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                     </div>
                     <div class="language-dropdown" id="regionalMonthDisplayOptions" hidden>
                       <div class="language-divider" aria-hidden="true"></div>
                       <div class="language-options" role="listbox" aria-labelledby="regionalMonthDisplayLabel">
-                        <div class="language-choice" id="regionalMonthDisplayOption0" role="option" data-value="2021 7 31" aria-selected="false"><span class="language-choice-text">2021 7 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                        <div class="language-choice" id="regionalMonthDisplayOption1" role="option" data-value="2021 07 31" aria-selected="true"><span class="language-choice-text">2021 07 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalMonthDisplayOption0" role="option" data-value="2021 7 31" aria-selected="true"><span class="language-choice-text">2021 7 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalMonthDisplayOption1" role="option" data-value="2021 07 31" aria-selected="false"><span class="language-choice-text">2021 07 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         <div class="language-choice" id="regionalMonthDisplayOption2" role="option" data-value="2021 Jul 31" aria-selected="false"><span class="language-choice-text">2021 Jul 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         <div class="language-choice" id="regionalMonthDisplayOption3" role="option" data-value="2021 July 31" aria-selected="false"><span class="language-choice-text">2021 July 31</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                       </div>
@@ -1562,15 +1563,15 @@
                   <label class="regional-format-label" id="regionalDateSeparatorLabel" for="regionalDateSeparator">Date separator</label>
                   <div class="regional-format-picker language-picker" data-regional-format-picker>
                     <div class="theme-option language-select-card">
-                      <button class="regional-format-trigger" id="regionalDateSeparator" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalDateSeparatorOptions" aria-labelledby="regionalDateSeparatorLabel regionalDateSeparatorValue"><span class="regional-format-value" id="regionalDateSeparatorValue">- Hyphen</span></button>
+                      <button class="regional-format-trigger" id="regionalDateSeparator" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalDateSeparatorOptions" aria-labelledby="regionalDateSeparatorLabel regionalDateSeparatorValue"><span class="regional-format-value" id="regionalDateSeparatorValue">. Period</span></button>
                       <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                     </div>
                     <div class="language-dropdown" id="regionalDateSeparatorOptions" hidden>
                       <div class="language-divider" aria-hidden="true"></div>
                       <div class="language-options" role="listbox" aria-labelledby="regionalDateSeparatorLabel">
                         <div class="language-choice" id="regionalDateSeparatorOption0" role="option" data-value="• Bullet" aria-selected="false"><span class="language-choice-text">• Bullet</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                        <div class="language-choice" id="regionalDateSeparatorOption1" role="option" data-value="- Hyphen" aria-selected="true"><span class="language-choice-text">- Hyphen</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                        <div class="language-choice" id="regionalDateSeparatorOption2" role="option" data-value=". Period" aria-selected="false"><span class="language-choice-text">. Period</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalDateSeparatorOption1" role="option" data-value="- Hyphen" aria-selected="false"><span class="language-choice-text">- Hyphen</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalDateSeparatorOption2" role="option" data-value=". Period" aria-selected="true"><span class="language-choice-text">. Period</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         <div class="language-choice" id="regionalDateSeparatorOption3" role="option" data-value="/ Slash" aria-selected="false"><span class="language-choice-text">/ Slash</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                       </div>
                     </div>
@@ -1583,8 +1584,8 @@
                 <div class="regional-format-field">
                   <span class="regional-format-label" id="regionalClockFormatLabel">Time format</span>
                   <div class="regional-time-format-options" id="regionalClockFormatOptions" role="radiogroup" aria-labelledby="regionalClockFormatLabel">
-                    <label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat12Hour" type="radio" name="regionalClockFormat" value="12-hour"><span class="regional-time-format-choice-text"><span>12-hour</span><span>1:31 PM</span></span></label>
-                    <label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat24Hour" type="radio" name="regionalClockFormat" value="24-hour" checked><span class="regional-time-format-choice-text"><span>24-hour</span><span>13:31</span></span></label>
+                    <label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat12Hour" type="radio" name="regionalClockFormat" value="12-hour" checked><span class="regional-time-format-choice-text"><span>12-hour</span><span>1:31 PM</span></span></label>
+                    <label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat24Hour" type="radio" name="regionalClockFormat" value="24-hour"><span class="regional-time-format-choice-text"><span>24-hour</span><span>13:31</span></span></label>
                   </div>
                 </div>
                 <div class="regional-format-field">
