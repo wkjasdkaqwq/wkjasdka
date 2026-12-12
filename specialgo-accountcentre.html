@@ -1094,6 +1094,7 @@
       <button class="setting-tab" id="tab-personal" type="button" role="tab" aria-controls="panel-personal" aria-selected="true" tabindex="0">Personal Information</button>
       <button class="setting-tab" id="tab-security" type="button" role="tab" aria-controls="panel-security" aria-selected="false" tabindex="-1">Security</button>
       <button class="setting-tab" id="tab-preferences" type="button" role="tab" aria-controls="panel-preferences" aria-selected="false" tabindex="-1">Preferences</button>
+      <button class="setting-tab" id="tab-accessibility" type="button" role="tab" aria-controls="panel-accessibility" aria-selected="false" tabindex="-1">Accessibility</button>
       <button class="setting-tab" id="tab-privacy" type="button" role="tab" aria-controls="panel-privacy" aria-selected="false" tabindex="-1">Privacy</button>
     </nav>
     <div class="authenticator-route-feedback" id="authenticatorRouteFeedback" hidden>
@@ -1711,6 +1712,8 @@
         </ul>
       </section>
     </section>
+
+    <section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden></section>
 
     <section class="settings-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" tabindex="0" hidden>
       <section class="privacy-card" aria-labelledby="cookiePreferencesTitle">
@@ -3465,6 +3468,7 @@
         ['tab-personal', '/'],
         ['tab-security', '/security'],
         ['tab-preferences', '/preferences'],
+        ['tab-accessibility', '/accessibility'],
         ['tab-privacy', '/privacy']
       ]);
       const tabByRoute = new Map([
@@ -3473,6 +3477,7 @@
         ['/specialgo-accountcentre.html', document.getElementById('tab-personal')],
         ['/security', document.getElementById('tab-security')],
         ['/preferences', document.getElementById('tab-preferences')],
+        ['/accessibility', document.getElementById('tab-accessibility')],
         ['/privacy', document.getElementById('tab-privacy')]
       ]);
       const securitySubpageTitlesByRoute = new Map([

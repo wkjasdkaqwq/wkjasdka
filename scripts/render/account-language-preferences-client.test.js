@@ -593,6 +593,17 @@ test("preference card headings share Communication Preferences typography and of
     assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
 });
 
+test("Accessibility follows Preferences and opens an empty panel", () => {
+    const preferencesTab = pageSource.indexOf('id="tab-preferences"');
+    const accessibilityTab = pageSource.indexOf('id="tab-accessibility"');
+    const privacyTab = pageSource.indexOf('id="tab-privacy"');
+    assert.ok(preferencesTab >= 0 && preferencesTab < accessibilityTab && accessibilityTab < privacyTab);
+    assert.match(pageSource, /<button class="setting-tab" id="tab-accessibility" type="button" role="tab" aria-controls="panel-accessibility" aria-selected="false" tabindex="-1">Accessibility<\/button>/);
+    assert.match(pageSource, /<section class="settings-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" tabindex="0" hidden><\/section>/);
+    assert.match(pageSource, /\['tab-accessibility', '\/accessibility'\]/);
+    assert.match(pageSource, /\['\/accessibility', document\.getElementById\('tab-accessibility'\)\]/);
+});
+
 test("appearance exposes exactly dark, light, and system and migrates a saved local choice", () => {
     const choices = [...pageSource.matchAll(/name="appearancePreference"\s+value="(dark|light|system)"/g)].map(match => match[1]);
     assert.deepEqual(choices, ["light", "system", "dark"]);
