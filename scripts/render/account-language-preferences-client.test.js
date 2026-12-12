@@ -673,9 +673,9 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         ["/ Slash", "false"]
     ]);
     assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
-    assert.match(card, /id="regionalMidnightHourValue">11:59 PM - 0:00 AM</);
+    assert.match(card, /id="regionalMidnightHourValue">11:59 PM - 00:00 AM</);
     assert.deepEqual([...card.matchAll(/id="regionalMidnightHourOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
-        ["11:59 PM - 0:00 AM", "true"],
+        ["11:59 PM - 00:00 AM", "true"],
         ["23:59 - 0:00", "false"],
         ["23:59 - 00:00", "false"]
     ]);
