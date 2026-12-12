@@ -1387,6 +1387,7 @@
       const dropdown = picker.querySelector('.language-dropdown');
       const choices = [...picker.querySelectorAll('[role="option"]')];
       if (!input || !card || !dropdown || !choices.length) return null;
+      picker.addEventListener('pointerdown', () => picker.classList.add('is-pointer-interaction'));
       let activeIndex = -1;
 
       function setActive(index) {
@@ -1459,6 +1460,9 @@
 
       return { picker, close };
     });
+    document.addEventListener('keydown', () => {
+      regionalFormatPickerStates.forEach(state => state && state.picker.classList.remove('is-pointer-interaction'));
+    }, true);
     document.addEventListener('pointerdown', event => {
       regionalFormatPickerStates.forEach(state => {
         if (state && !state.picker.contains(event.target)) state.close();
