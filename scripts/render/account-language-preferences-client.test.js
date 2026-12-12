@@ -612,8 +612,9 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-trigger:focus-visible \{ outline: none; box-shadow: none; \}/);
     assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 12px; width: 12px; height: 12px;/);
     assert.match(pageSource, /\.regional-time-format-options \{ display: grid; gap: 6px; min-width: 0; \}/);
-    assert.match(pageSource, /\.regional-time-format-choice \{ display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 30px; color: #E67E22; font-size: \.72rem; font-weight: 550; line-height: 1\.2; cursor: pointer; \}/);
+    assert.match(pageSource, /\.regional-time-format-choice \{ display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 30px; color: #E67E22; font-size: \.9rem; font-weight: 600; line-height: 1\.2; cursor: pointer; \}/);
     assert.match(pageSource, /\.regional-time-format-radio \{ display: block; flex: 0 0 20px; width: 20px; height: 20px; margin: 0; accent-color: var\(--accent\); cursor: pointer; \}/);
+    assert.match(pageSource, /\.regional-time-format-choice-text \{ display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: \.5rem; min-width: 0; \}/);
     assert.match(pageSource, /\.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text \{ color: #B95D16; font-weight: 650; \}/);
     assert.match(pageSource, /html\.dark-mode \.regional-time-format-choice \{ color: #F2B27F; \}/);
     assert.match(pageSource, /html\.dark-mode \.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text \{ color: #FFD0A8; \}/);
