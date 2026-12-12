@@ -642,7 +642,11 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
         assert.ok(keyboardHandler[1].includes(`event.key === '${key}'`), `The picker should retain ${key || "Space"} keyboard behavior.`);
     }
     assert.match(keyboardHandler[1], /choose\(choices\[activeIndex\]\)/);
-    assert.match(card, /YYYY MM DD[\s\S]*MM DD YYYY[\s\S]*DD MM YYYY/);
+    assert.deepEqual([...card.matchAll(/id="regionalDateOrderOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
+        ["DD MM YYYY", "false"],
+        ["MM DD YYYY", "false"],
+        ["YYYY MM DD", "true"]
+    ]);
     assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);
     assert.match(card, /Abbreviated \(Jan, Feb, Mar…\)/);
     assert.match(card, /12-hour \(9:00 PM\)/);
