@@ -672,7 +672,13 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
         ["/ Slash", "false"]
     ]);
     assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
-    assert.match(card, /12 AM \(11 PM → 12 AM\)[\s\S]*0 AM \(11 PM → 0 AM\)/);
+    assert.match(card, /id="regionalMidnightHourValue">11:59 pm - 0:00 am</);
+    assert.deepEqual([...card.matchAll(/id="regionalMidnightHourOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
+        ["11:59 pm - 0:00 am", "true"],
+        ["11:59pm - 0:00am", "false"],
+        ["23:59 - 0:00", "false"],
+        ["23:59 - 00:00", "false"]
+    ]);
     assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalClockFormat|regionalAmPmDisplay|regionalMidnightHour/);
 });
 
