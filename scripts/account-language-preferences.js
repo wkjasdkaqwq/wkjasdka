@@ -35,8 +35,6 @@
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
     let appearanceMutationPending = false;
-    let currentAppearanceInput = null;
-    let activeAppearanceTransition = null;
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -922,95 +920,10 @@
       ], { duration: 560, easing: 'linear' });
     }
 
-    function clearAppearanceTransition() {
-      const active = activeAppearanceTransition;
-      if (!active) return;
-      active.entries.forEach(({ title }) => {
-        title.classList.add('is-resetting');
-        title.classList.remove('is-manual-sweep');
-        title.style.removeProperty('background-image');
-        title.style.removeProperty('background-position');
-      });
-      active.pendingTitle?.classList.remove('is-selection-pending');
-      activeAppearanceTransition = null;
-      window.requestAnimationFrame(() => active.entries.forEach(({ title }) => title.classList.remove('is-resetting')));
-    }
-
-    function animateAppearanceTransition(previousInput, input) {
-      clearAppearanceTransition();
-      const previousIndex = appearanceInputs.indexOf(previousInput);
-      const nextIndex = appearanceInputs.indexOf(input);
-      if (previousIndex < 0 || nextIndex < 0 || previousIndex === nextIndex || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-      const direction = nextIndex > previousIndex ? 'ltr' : 'rtl';
-      const step = nextIndex > previousIndex ? 1 : -1;
-      const path = [];
-      for (let index = previousIndex; index !== nextIndex + step; index += step) path.push(appearanceInputs[index]);
-      const hopCount = path.length - 1;
-      const totalDuration = 320;
-      const pendingTitle = path[path.length - 1].closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-      if (!pendingTitle) return;
-      const active = { entries: new Map(), pendingTitle };
-      activeAppearanceTransition = active;
-      pendingTitle.classList.add('is-selection-pending');
-      const fillGradient = direction === 'ltr'
-        ? 'linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%)'
-        : 'linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%)';
-      const wipeGradient = direction === 'ltr'
-        ? 'linear-gradient(to right, var(--text) 0 50%, var(--accent) 50% 100%)'
-        : 'linear-gradient(to right, var(--accent) 0 50%, var(--text) 50% 100%)';
-      const neutralPosition = direction === 'ltr' ? 100 : 0;
-      const selectedPosition = direction === 'ltr' ? 0 : 100;
-      for (const inputInPath of path) {
-        const title = inputInPath.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-        if (!title) {
-          clearAppearanceTransition();
-          return;
-        }
-        title.classList.remove('is-resetting');
-        title.classList.add('is-manual-sweep');
-        active.entries.set(title, { title });
-      }
-      let startTime = null;
-      function clamp(value) { return Math.max(0, Math.min(1, value)); }
-      function paint(title, gradient, position) {
-        title.style.setProperty('background-image', gradient);
-        title.style.setProperty('background-position', `${position}% 0`);
-      }
-      function renderSweep(timestamp) {
-        if (activeAppearanceTransition !== active) return;
-        if (startTime === null) startTime = timestamp;
-        const elapsed = Math.min(totalDuration, Math.max(0, timestamp - startTime));
-        const pathProgress = elapsed / totalDuration * hopCount;
-        path.forEach((inputInPath, index) => {
-          const title = inputInPath.closest('.appearance-choice')?.querySelector('.appearance-choice-title');
-          if (!title) return;
-          if (index === 0) {
-            const progress = clamp(pathProgress);
-            paint(title, wipeGradient, selectedPosition + (neutralPosition - selectedPosition) * progress);
-          } else if (index === hopCount) {
-            const progress = clamp(pathProgress - (hopCount - 1));
-            paint(title, fillGradient, neutralPosition + (selectedPosition - neutralPosition) * progress);
-          } else if (pathProgress <= index) {
-            const progress = clamp(pathProgress - (index - 1));
-            paint(title, fillGradient, neutralPosition + (selectedPosition - neutralPosition) * progress);
-          } else {
-            const progress = clamp(pathProgress - index);
-            paint(title, wipeGradient, selectedPosition + (neutralPosition - selectedPosition) * progress);
-          }
-        });
-        if (elapsed < totalDuration) window.requestAnimationFrame(renderSweep);
-        else clearAppearanceTransition();
-      }
-      window.requestAnimationFrame(renderSweep);
-    }
-
     function activate() {
       setThemePreference(resolveThemePreference(), false);
       appearanceInputs.forEach(input => input.addEventListener('change', () => {
         if (!input.checked) return;
-        const previousInput = currentAppearanceInput;
-        if (previousInput && previousInput !== input) animateAppearanceTransition(previousInput, input);
-        currentAppearanceInput = input;
         animateAppearanceSelection(input);
         const previous = resolveThemePreference();
         saveAppearancePreference(input.value, previous);
