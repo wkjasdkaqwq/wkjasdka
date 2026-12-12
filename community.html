@@ -74,6 +74,7 @@
       .community-session-loader, .loading-progress-fill, .community-primary-button { transition: none; }
     }
   </style>
+  <script src="./scripts/language-sync.js?v=20261213-community-i18n-bootstrap" data-auto-connect="false"></script>
 </head>
 <body>
   <div class="community-session-loader" id="communitySessionLoader">
@@ -107,7 +108,7 @@
   </main>
 
   <script>
-    (function () {
+    (async function () {
       const sessionUrl = '/community-api/session';
       const pageUrl = '/community-api/community-page';
       const registerUrl = '/community-api/register';
@@ -218,10 +219,31 @@
         } catch (_) {}
         return 'en';
       }
-      const locale = resolveLocale();
+      const accountLanguage = await Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null).catch(() => null);
+      const synchronizedLocale = accountLanguage && accountLanguage.connected
+        ? normalizeLocale(accountLanguage.primaryLocale)
+        : null;
+      const locale = synchronizedLocale || resolveLocale();
+      if (synchronizedLocale) {
+        try {
+          localStorage.setItem('wkjasdka-language-v2', synchronizedLocale);
+          sessionStorage.setItem('wkjasdka-language-v2-session', synchronizedLocale);
+        } catch (_) {}
+      }
       const copy = translations[locale] || translations.en;
       document.documentElement.lang = locale === 'en' ? 'en-GB' : locale;
       document.title = copy.title;
+      const progressLabels = {
+        en: 'Verifying Community session',
+        'zh-CN': '正在验证 Community 会话',
+        ru: 'Проверка сеанса Community',
+        de: 'Community-Sitzung wird überprüft',
+        fr: 'Vérification de la session Community',
+        'zh-HK': '正在驗證 Community 工作階段',
+        'zh-TW': '正在驗證 Community 工作階段',
+        'zh-MO': '正在驗證 Community 工作階段'
+      };
+      progress.setAttribute('aria-label', progressLabels[locale] || progressLabels.en);
       document.querySelectorAll('[data-i18n]').forEach(element => {
         const key = element.dataset.i18n;
         if (typeof copy[key] === 'string') element.textContent = copy[key];
@@ -439,6 +461,5 @@
       void checkCommunityState();
     })();
   </script>
-  <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
 </body>
 </html>

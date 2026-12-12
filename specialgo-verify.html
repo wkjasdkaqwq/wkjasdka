@@ -41,6 +41,19 @@
       }
     })();
   </script>
+  <style id="i18n-first-paint-gate">
+    html[data-i18n-pending] { overflow: hidden !important; }
+    html[data-i18n-pending] body { visibility: hidden !important; }
+    html[data-i18n-pending]::before { content: ""; position: fixed; inset: 0; z-index: 2147483646; background: var(--page, #f3f5f7); }
+    html[data-i18n-pending]::after { content: ""; position: fixed; top: calc(50% - 14px); left: calc(50% - 14px); z-index: 2147483647; width: 28px; height: 28px; border: 3px solid rgba(105, 119, 128, .2); border-top-color: #ff8000; border-radius: 50%; animation: i18n-first-paint-spin .8s linear infinite; }
+    html.dark-mode[data-i18n-pending]::before { background: var(--page, #111920); }
+    @keyframes i18n-first-paint-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { html[data-i18n-pending]::after { animation: none; } }
+  </style>
+  <script>
+    document.documentElement.setAttribute('data-i18n-pending', '');
+    window.setTimeout(() => document.documentElement.removeAttribute('data-i18n-pending'), 55000);
+  </script>
   <style>
     :root {
       color-scheme: light;
@@ -288,5 +301,9 @@
       window.requestAnimationFrame(() => currentPassword.focus({ preventScroll: true }));
     })();
   </script>
+  <script src="./scripts/i18n.js?v=20261213-auth-auto-i18n-v1"></script>
+  <script src="./scripts/language-sync.js?v=20261213-auth-auto-i18n-v1" data-auto-connect="false"></script>
+  <script src="./scripts/auth-page-i18n.js?v=20261213-auth-auto-i18n-v1"></script>
+
 </body>
 </html>

@@ -419,6 +419,8 @@ export default {
         incoming.pathname.startsWith("/index/") ||
         incoming.pathname.startsWith("/resource/") ||
         incoming.pathname === "/scripts/i18n.js" ||
+        incoming.pathname === "/scripts/language-sync.js" ||
+        incoming.pathname === "/scripts/auth-page-i18n.js" ||
         incoming.pathname === "/scripts/registration-country-picker.js";
       const upstreamPath = pagePaths[incoming.pathname] ||
         (SPECIALGO_PAGES.has(incoming.pathname) || assetPath ? incoming.pathname : null);

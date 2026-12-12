@@ -928,7 +928,7 @@
         saveAppearancePreference(input.value, previous);
       }));
       resumeLanguageLoading();
-      return SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en' })
+      return SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en', autoText: true })
         .then(() => syncLanguageDisplay())
         .catch(error => console.error('[account language preferences] Could not initialize translations.', error));
     }

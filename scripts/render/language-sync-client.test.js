@@ -190,12 +190,12 @@ test("about and Community pages use the shared watcher without starting a sign-i
     await aboutClient.ready;
     assert.deepEqual(aboutClient.window.location.assigned, []);
 
-    assert.match(homepage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1/);
-    assert.match(aboutPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
-    assert.match(communityPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
-    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
-    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
-    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"/);
+    assert.match(homepage, /scripts\/language-sync\.js\?v=[^" ]+/);
+    assert.match(aboutPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(communityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);

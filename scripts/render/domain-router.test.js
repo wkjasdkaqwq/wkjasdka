@@ -76,3 +76,32 @@ test("Accessibility URLs are canonical and reachable from the SpecialGo host", a
     assert.equal(specialgoHost.status, 301);
     assert.equal(specialgoHost.headers.get("location"), "https://account.specialgo.net/accessibility?from=refresh");
 });
+
+test("SpecialGo auth pages can load language scripts and on-demand user-page dictionaries", async t => {
+    const worker = await loadWorker();
+    const proxiedRequests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        proxiedRequests.push(request);
+        return new Response("proxied auth resource", { status: 200 });
+    });
+
+    const paths = [
+        "/scripts/i18n.js",
+        "/scripts/language-sync.js",
+        "/scripts/auth-page-i18n.js",
+        "/resource/language/user-pages/zh-cn.json",
+    ];
+    for (const path of paths) {
+        const response = await worker.fetch(new Request(`https://specialgo.net${path}?v=test`));
+        assert.equal(response.status, 200, path);
+    }
+
+    assert.deepEqual(
+        proxiedRequests.map(request => new URL(request.url).pathname),
+        paths
+    );
+    for (const request of proxiedRequests) {
+        assert.equal(new URL(request.url).hostname, "liuyanlin.wkjasdka.net");
+        assert.equal(request.headers.get("x-specialgo-origin-proxy"), "1");
+    }
+});

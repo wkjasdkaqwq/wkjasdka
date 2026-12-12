@@ -798,7 +798,7 @@
 
   <footer></footer>
 
-  <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
+  <script src="./scripts/i18n.js?v=20261213-auto-text-boot-v1"></script>
   <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
   <!-- Embedded to start immediately, even when the article request is slow.
        Keep in sync with scripts/loading-animation.js used by the reference page. -->
@@ -1044,7 +1044,7 @@
     const sidebar = document.getElementById('sidebar');
     const menuBtn = document.getElementById('menuBtn');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
-    Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null)
+    window.siteI18nReady = Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null)
       .then(sync => SiteI18n.init({
         namespace: 'about',
         defaultLocale: 'en',
@@ -1052,7 +1052,7 @@
           ? { initialLocale: sync.primaryLocale, persistInitialLocale: true }
           : {})
       }))
-      .catch(error => console.error('[about] Could not initialize translations.', error));
+      .catch(error => { console.error('[about] Could not initialize translations.', error); return null; });
     let lastScrollTop = 0;
     let navbarAutoHideHoldUntil = 0;
     let menuTouchStart = null;
@@ -1788,7 +1788,8 @@
 
     // 确保资源完全加载后关闭加载页
     window.addEventListener('load', function() {
-      Promise.all([loadingImagesReady, initialContentReady]).then(() => loadingScreen.classList.add('hidden'));
+      Promise.all([loadingImagesReady, initialContentReady, window.siteI18nReady || Promise.resolve()])
+        .then(() => loadingScreen.classList.add('hidden'));
     });
   </script>
 </body>

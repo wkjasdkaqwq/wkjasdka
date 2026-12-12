@@ -21,6 +21,7 @@
     ? new URL('../resource/language/', scriptSource)
     : new URL('./resource/language/', document.baseURI);
   const dictionaryPromises = new Map();
+  const automaticDictionaryPromises = new Map();
   const translatedAttributes = {
     'data-i18n-aria-label': 'aria-label',
     'data-i18n-title': 'title',
@@ -33,12 +34,19 @@
   let currentNamespace = '';
   let currentDictionary = {};
   let fallbackDictionary = {};
+  let currentAutomaticDictionary = {};
+  let fallbackAutomaticDictionary = {};
   let languageSelect = null;
   let selectChangeHandler = null;
   let storageListenerBound = false;
   let reloadMarkerCleanupScheduled = false;
   let requestId = 0;
   let optimisticLocaleWrite = null;
+  let automaticTextEnabled = false;
+  let automaticTextObserver = null;
+  const automaticTextSources = new WeakMap();
+  const automaticAttributeSources = new WeakMap();
+  const automaticAttributes = ['aria-label', 'aria-description', 'aria-placeholder', 'aria-valuetext', 'title', 'placeholder', 'alt', 'content', 'value'];
 
   function matchSupportedLocale(locale) {
     const tag = String(locale || '').trim().replace(/_/g, '-').toLowerCase();
@@ -181,6 +189,32 @@
     return dictionaryPromises.get(locale);
   }
 
+  function loadAutomaticDictionary(locale) {
+    if (!automaticDictionaryPromises.has(locale)) {
+      const filenameLocale = locale === 'en' ? 'en-gb' : locale.toLowerCase();
+      const url = new URL(`user-pages/${encodeURIComponent(filenameLocale)}.json`, localeDirectory);
+      if (dictionaryVersion) url.searchParams.set('v', dictionaryVersion);
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      let timeoutId;
+      const deadline = new Promise((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          if (controller) controller.abort();
+          reject(new Error(`User-page locale dictionary request timed out: ${url.pathname}`));
+        }, DICTIONARY_TIMEOUT_MS);
+      });
+      const fetchOptions = { credentials: 'same-origin', cache: 'default' };
+      if (controller) fetchOptions.signal = controller.signal;
+      const responsePromise = fetch(url, fetchOptions).then(response => {
+        if (!response.ok) throw new Error(`Could not load user-page locale dictionary: ${url.pathname} (${response.status})`);
+        return response.json();
+      });
+      const request = Promise.race([responsePromise, deadline]).finally(() => window.clearTimeout(timeoutId));
+      automaticDictionaryPromises.set(locale, request);
+      request.catch(() => automaticDictionaryPromises.delete(locale));
+    }
+    return automaticDictionaryPromises.get(locale);
+  }
+
   // Load a locale for a scoped preview without changing or persisting the site locale.
   async function loadLocale(locale) {
     const selectedLocale = normalizeLocale(locale);
@@ -261,7 +295,174 @@
         }
       }
     }
+    if (automaticTextEnabled) applied += applyAutomaticText(scope);
     return applied;
+  }
+
+  function normalizeAutomaticText(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  }
+
+  function automaticTextMap(dictionary) {
+    const namespaceDictionary = getValue(dictionary, currentNamespace);
+    return namespaceDictionary && namespaceDictionary.__autoText && typeof namespaceDictionary.__autoText === 'object'
+      ? namespaceDictionary.__autoText
+      : {};
+  }
+
+  function escapeRegularExpression(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function translateAutomaticTemplate(source, map) {
+    const normalizedSource = normalizeAutomaticText(source);
+    for (const [template, translation] of Object.entries(map)) {
+      const tokens = template.match(/\{value\d+\}/g);
+      if (!tokens || !tokens.length) continue;
+      const parts = template.split(/(\{value\d+\})/g);
+      const literalLength = parts.filter(part => !/^\{value\d+\}$/.test(part)).join('').replace(/\s/g, '').length;
+      if (literalLength < 5 || literalLength / Math.max(normalizedSource.length, 1) < 0.25) continue;
+      const pattern = new RegExp(`^${parts.map(part => /^\{value\d+\}$/.test(part) ? '([\\s\\S]*?)' : escapeRegularExpression(part)).join('')}$`);
+      const match = normalizedSource.match(pattern);
+      if (!match) continue;
+      let result = String(translation);
+      tokens.forEach((token, index) => {
+        result = result.split(token).join(match[index + 1] || '');
+      });
+      return result;
+    }
+    return undefined;
+  }
+
+  function translateAutomaticValue(source) {
+    const normalized = normalizeAutomaticText(source);
+    if (!normalized) return undefined;
+    const activeMap = automaticTextMap(currentAutomaticDictionary);
+    if (Object.prototype.hasOwnProperty.call(activeMap, normalized)) return String(activeMap[normalized]);
+    const activeTemplate = translateAutomaticTemplate(normalized, activeMap);
+    if (activeTemplate !== undefined) return activeTemplate;
+    const fallbackMap = automaticTextMap(fallbackAutomaticDictionary);
+    if (Object.prototype.hasOwnProperty.call(fallbackMap, normalized)) return String(fallbackMap[normalized]);
+    return translateAutomaticTemplate(normalized, fallbackMap);
+  }
+
+  function shouldAutoTranslateTextNode(node) {
+    const parent = node && node.parentElement;
+    if (!parent) return true;
+    const tagName = String(parent.tagName || '').toUpperCase();
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA'].includes(tagName)) return false;
+    if (parent.isContentEditable || (typeof parent.closest === 'function' && parent.closest('[data-i18n]'))) return false;
+    return true;
+  }
+
+  function applyAutomaticTextNode(node) {
+    if (!automaticTextEnabled || !node || node.nodeType !== 3 || !shouldAutoTranslateTextNode(node)) return 0;
+    const raw = String(node.nodeValue == null ? '' : node.nodeValue);
+    const current = normalizeAutomaticText(raw);
+    if (!current) return 0;
+    let record = automaticTextSources.get(node);
+    if (!record) {
+      record = { source: raw, normalizedSource: current, translated: null };
+      automaticTextSources.set(node, record);
+    } else if (current !== record.translated && current !== record.normalizedSource) {
+      record.source = raw;
+      record.normalizedSource = current;
+    }
+    const translation = translateAutomaticValue(record.normalizedSource);
+    if (translation === undefined) return 0;
+    const leading = (raw.match(/^\s*/) || [''])[0];
+    const trailing = (raw.match(/\s*$/) || [''])[0];
+    const nextValue = `${leading}${translation}${trailing}`;
+    if (raw !== nextValue) node.nodeValue = nextValue;
+    record.translated = normalizeAutomaticText(nextValue);
+    return 1;
+  }
+
+  function applyAutomaticAttributes(scope) {
+    if (!scope || typeof scope.querySelectorAll !== 'function') return 0;
+    const selector = '[aria-label], [aria-description], [aria-placeholder], [aria-valuetext], [title], [placeholder], [alt], [value], meta[name="description"][content]';
+    const elements = [];
+    if (scope.nodeType === 1 && typeof scope.matches === 'function' && scope.matches(selector)) elements.push(scope);
+    elements.push(...scope.querySelectorAll(selector));
+    let translated = 0;
+    for (const element of elements) {
+      let records = automaticAttributeSources.get(element);
+      if (!records) {
+        records = Object.create(null);
+        automaticAttributeSources.set(element, records);
+      }
+      for (const attribute of automaticAttributes) {
+        if (!element.hasAttribute(attribute)) continue;
+        if (attribute === 'content' && !(String(element.tagName).toUpperCase() === 'META' && element.getAttribute('name') === 'description')) continue;
+        if (attribute === 'value' && !(String(element.tagName).toUpperCase() === 'INPUT' && ['button', 'submit', 'reset'].includes(String(element.type).toLowerCase()))) continue;
+        if (element.hasAttribute(`data-i18n-${attribute}`)) continue;
+        const current = element.getAttribute(attribute);
+        if (current == null || !normalizeAutomaticText(current)) continue;
+        const translatedKey = `${attribute}:translated`;
+        if (!Object.prototype.hasOwnProperty.call(records, attribute)) records[attribute] = current;
+        else if (current !== records[translatedKey] && current !== records[attribute]) records[attribute] = current;
+        const value = translateAutomaticValue(records[attribute]);
+        if (value === undefined) continue;
+        if (current !== value) element.setAttribute(attribute, value);
+        records[translatedKey] = value;
+        translated += 1;
+      }
+    }
+    return translated;
+  }
+
+  function applyAutomaticText(scope) {
+    if (!automaticTextEnabled || !scope) return 0;
+    let translated = applyAutomaticAttributes(scope);
+    if (scope.nodeType === 3) return translated + applyAutomaticTextNode(scope);
+    if (typeof document.createTreeWalker !== 'function') return translated;
+    const walker = document.createTreeWalker(scope, 4);
+    let node;
+    while ((node = walker.nextNode())) translated += applyAutomaticTextNode(node);
+    return translated;
+  }
+
+  function observeAutomaticText() {
+    if (!automaticTextEnabled || automaticTextObserver || !document.documentElement) return;
+    const Observer = window.MutationObserver;
+    if (typeof Observer !== 'function') return;
+    automaticTextObserver = new Observer(records => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          applyAutomaticAttributes(record.target);
+          continue;
+        }
+        if (record.type === 'characterData') {
+          applyAutomaticTextNode(record.target);
+          continue;
+        }
+        for (const node of record.addedNodes || []) applyAutomaticText(node);
+      }
+    });
+    automaticTextObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: automaticAttributes,
+      characterData: true
+    });
+  }
+
+  function releaseInitialLanguageGate() {
+    if (document.documentElement && document.documentElement.hasAttribute('data-i18n-pending')) {
+      document.documentElement.removeAttribute('data-i18n-pending');
+    }
+  }
+
+  function translate(key, replacements, namespace) {
+    const value = translatedValue(key, namespace || currentNamespace);
+    if (value === undefined || value === null) return String(key || '');
+    return String(value).replace(/\{([A-Za-z0-9_]+)\}/g, (_match, name) => {
+      const replacement = replacements && Object.prototype.hasOwnProperty.call(replacements, name)
+        ? replacements[name]
+        : '';
+      return String(replacement);
+    });
   }
 
   async function setLocale(locale, options) {
@@ -286,11 +487,14 @@
     const thisRequest = ++requestId;
     let activeDictionary;
     let defaultDictionary;
+    let activeAutomaticDictionary = {};
+    let defaultAutomaticDictionary = {};
     let resolvedLocale = selectedLocale;
 
     try {
       try {
         activeDictionary = await loadDictionary(selectedLocale);
+        activeAutomaticDictionary = automaticTextEnabled ? await loadAutomaticDictionary(selectedLocale) : {};
       } catch (error) {
         if (selectedLocale === DEFAULT_LOCALE || settings.strictLocale) throw error;
         const previousLocale = observedWrite && [observedWrite.previousCurrentLocale, observedWrite.previousStoredLocale, observedWrite.previousSessionLocale]
@@ -299,21 +503,26 @@
         console.warn('[i18n] Falling back after a language load failure.', error);
         try {
           activeDictionary = await loadDictionary(resolvedLocale);
+          activeAutomaticDictionary = automaticTextEnabled ? await loadAutomaticDictionary(resolvedLocale) : {};
         } catch (fallbackError) {
           if (resolvedLocale === DEFAULT_LOCALE) throw fallbackError;
           resolvedLocale = DEFAULT_LOCALE;
           activeDictionary = await loadDictionary(DEFAULT_LOCALE);
+          activeAutomaticDictionary = automaticTextEnabled ? await loadAutomaticDictionary(DEFAULT_LOCALE) : {};
         }
       }
 
       if (resolvedLocale === DEFAULT_LOCALE) {
         defaultDictionary = activeDictionary;
+        defaultAutomaticDictionary = activeAutomaticDictionary;
       } else {
         try {
           defaultDictionary = await loadDictionary(DEFAULT_LOCALE);
+          defaultAutomaticDictionary = automaticTextEnabled ? await loadAutomaticDictionary(DEFAULT_LOCALE) : {};
         } catch (error) {
           console.warn('[i18n] Default fallback dictionary could not be loaded.', error);
           defaultDictionary = {};
+          defaultAutomaticDictionary = {};
         }
       }
     } catch (error) {
@@ -340,6 +549,8 @@
     currentLocale = resolvedLocale;
     currentDictionary = activeDictionary;
     fallbackDictionary = defaultDictionary;
+    currentAutomaticDictionary = activeAutomaticDictionary;
+    fallbackAutomaticDictionary = defaultAutomaticDictionary;
     document.documentElement.lang = LOCALE_TAGS[currentLocale] || currentLocale;
     if (languageSelect) languageSelect.value = currentLocale;
     apply(document);
@@ -376,6 +587,8 @@
     const settings = options || {};
     cleanFullReloadMarkerAfterLoad();
     if (settings.namespace !== undefined) currentNamespace = settings.namespace;
+    automaticTextEnabled = settings.autoText === true;
+    if (automaticTextEnabled) observeAutomaticText();
     if (Object.prototype.hasOwnProperty.call(settings, 'select')) bindLanguageSelect(settings.select);
 
     if (!storageListenerBound) {
@@ -391,7 +604,15 @@
     const sessionLocale = readSessionLocale();
     const accountLocale = SUPPORTED_LOCALES.includes(settings.initialLocale) ? settings.initialLocale : null;
     const initialLocale = accountLocale || storedLocale || sessionLocale || settings.defaultLocale || DEFAULT_LOCALE;
-    return setLocale(initialLocale, { persist: Boolean(accountLocale && settings.persistInitialLocale === true) });
+    try {
+      return await setLocale(initialLocale, { persist: Boolean(accountLocale && settings.persistInitialLocale === true) });
+    } finally {
+      if (automaticTextEnabled) {
+        applyAutomaticText(document);
+        observeAutomaticText();
+      }
+      releaseInitialLanguageGate();
+    }
   }
 
   window.SiteI18n = Object.freeze({
@@ -399,6 +620,7 @@
     setLocale,
     apply,
     loadLocale,
+    translate,
     get locale() { return currentLocale; },
     get storageKey() { return STORAGE_KEY; }
   });

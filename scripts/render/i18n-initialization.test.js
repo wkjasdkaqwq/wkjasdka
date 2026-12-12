@@ -17,23 +17,57 @@ function createStorage(initial = {}) {
     };
 }
 
-async function createI18n({ storedLocale = null, sessionLocale = null } = {}) {
+async function createI18n({
+    storedLocale = null,
+    sessionLocale = null,
+    automaticTextSource = null,
+    initialGate = false,
+    failAutomaticLocales = []
+} = {}) {
     const translatedElement = {
         nodeType: 1,
         dataset: { i18n: "welcomeLead" },
         textContent: "Welcome to",
-        matches() { return true; },
+        matches(selector) { return String(selector).includes("[data-i18n]"); },
         getAttribute() { return null; },
-        setAttribute() {}
+        setAttribute() {},
+        hasAttribute() { return false; }
+    };
+    const parentElement = {
+        tagName: "P",
+        isContentEditable: false,
+        closest() { return null; },
+        matches() { return false; },
+        hasAttribute() { return false; },
+        querySelectorAll() { return []; }
+    };
+    const textNode = automaticTextSource == null ? null : {
+        nodeType: 3,
+        nodeValue: automaticTextSource,
+        parentElement
+    };
+    const gateAttributes = new Set(initialGate ? ["data-i18n-pending"] : []);
+    const documentElement = {
+        lang: "en-GB",
+        hasAttribute(name) { return gateAttributes.has(name); },
+        removeAttribute(name) { gateAttributes.delete(name); },
+        gateAttributes
     };
     const document = {
         currentScript: { dataset: {}, src: "https://liuyanlin.wkjasdka.net/scripts/i18n.js?v=test" },
         baseURI: "https://liuyanlin.wkjasdka.net/",
         readyState: "complete",
-        documentElement: {},
+        documentElement,
         nodeType: 9,
         querySelector() { return null; },
-        querySelectorAll() { return [translatedElement]; },
+        querySelectorAll(selector) {
+            return String(selector).includes("[data-i18n]") ? [translatedElement] : [];
+        },
+        createTreeWalker() {
+            const nodes = textNode ? [textNode] : [];
+            let index = 0;
+            return { nextNode() { return nodes[index++] || null; } };
+        },
         addEventListener() {}
     };
     const localStorage = createStorage(storedLocale ? { "wkjasdka-language-v2": storedLocale } : {});
@@ -48,7 +82,12 @@ async function createI18n({ storedLocale = null, sessionLocale = null } = {}) {
         setTimeout,
         clearTimeout,
         addEventListener() {},
-        dispatchEvent() {}
+        dispatchEvent() {},
+        MutationObserver: class {
+            constructor(callback) { this.callback = callback; window.latestObserver = this; }
+            observe(target, options) { this.target = target; this.options = options; }
+            disconnect() {}
+        }
     };
     class CustomEvent {
         constructor(type, options) { this.type = type; this.detail = options?.detail; }
@@ -67,7 +106,13 @@ async function createI18n({ storedLocale = null, sessionLocale = null } = {}) {
         fetch: async url => {
             const parsed = new URL(url);
             const filename = path.basename(parsed.pathname);
-            const dictionaryPath = path.join(dictionaryDirectory, filename);
+            const isAutomatic = parsed.pathname.includes("/user-pages/");
+            if (isAutomatic && failAutomaticLocales.includes(filename.replace(/\.json$/, ""))) {
+                return { ok: false, status: 404 };
+            }
+            const dictionaryPath = isAutomatic
+                ? path.join(dictionaryDirectory, "user-pages", filename)
+                : path.join(dictionaryDirectory, filename);
             if (!fs.existsSync(dictionaryPath)) return { ok: false, status: 404 };
             const dictionary = JSON.parse(fs.readFileSync(dictionaryPath, "utf8"));
             return {
@@ -79,7 +124,15 @@ async function createI18n({ storedLocale = null, sessionLocale = null } = {}) {
         }
     };
     vm.runInNewContext(source, context, { filename: "i18n.js" });
-    return { i18n: window.SiteI18n, translatedElement, localStorage, sessionStorage };
+    return {
+        i18n: window.SiteI18n,
+        translatedElement,
+        textNode,
+        localStorage,
+        sessionStorage,
+        documentElement,
+        window
+    };
 }
 
 test("an authorized account primary locale overrides stale browser language and becomes the new local value", async () => {
@@ -125,4 +178,79 @@ test("the homepage can explicitly fall back to English when no SpecialGo account
     assert.equal(locale, "en");
     assert.equal(translatedElement.textContent, "Welcome to");
     assert.equal(localStorage.getItem("wkjasdka-language-v2"), "zh-CN");
+});
+
+test("automatic user-page translations resolve placeholders and dynamic text before releasing the first-paint gate", async () => {
+    const { i18n, textNode, documentElement, window } = await createI18n({
+        automaticTextSource: "A verification code has been sent to security@example.com.",
+        initialGate: true
+    });
+    const locale = await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: "zh-CN", autoText: true });
+    assert.equal(locale, "zh-CN");
+    assert.equal(textNode.nodeValue, "验证码已发送至 security@example.com。");
+    assert.equal(documentElement.hasAttribute("data-i18n-pending"), false);
+
+    const lateNode = {
+        nodeType: 3,
+        nodeValue: "Create",
+        parentElement: { ...textNode.parentElement }
+    };
+    window.latestObserver.callback([{ type: "childList", addedNodes: [lateNode] }]);
+    assert.equal(lateNode.nodeValue, "创建");
+});
+
+test("a missing selected user-page dictionary falls back to a complete English page and releases the gate", async () => {
+    const { i18n, textNode, documentElement } = await createI18n({
+        automaticTextSource: "Create a SpecialGo account",
+        initialGate: true,
+        failAutomaticLocales: ["zh-cn"]
+    });
+    const locale = await i18n.init({ namespace: "auth", defaultLocale: "en", initialLocale: "zh-CN", autoText: true });
+    assert.equal(locale, "en");
+    assert.equal(textNode.nodeValue, "Create a SpecialGo account");
+    assert.equal(documentElement.lang, "en-GB");
+    assert.equal(documentElement.hasAttribute("data-i18n-pending"), false);
+});
+
+test("all eight user-page dictionaries have complete matching phrase and placeholder coverage", () => {
+    const locales = ["en-gb", "zh-cn", "zh-hk", "zh-tw", "zh-mo", "fr", "de", "ru"];
+    const basePath = path.join(dictionaryDirectory, "user-pages");
+    const baseline = JSON.parse(fs.readFileSync(path.join(basePath, "en-gb.json"), "utf8"));
+    const placeholders = value => String(value).match(/\{value\d+\}/g) || [];
+
+    for (const locale of locales) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
+        for (const namespace of ["settings", "auth"]) {
+            const expected = baseline[namespace].__autoText;
+            const actual = dictionary[namespace].__autoText;
+            assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), `${locale}/${namespace} phrase coverage`);
+            for (const [phrase, translation] of Object.entries(actual)) {
+                assert.deepEqual(placeholders(translation).sort(), placeholders(phrase).sort(), `${locale}/${namespace}: ${phrase}`);
+            }
+        }
+    }
+});
+
+test("auth, account, homepage, About and Community pages gate their first render on language readiness", () => {
+    const authPages = [
+        "specialgo.html",
+        "specialgo-register.html",
+        "specialgo-recovery.html",
+        "specialgo-verify.html",
+        "specialgo-community-register.html"
+    ];
+    const repoRoot = path.resolve(__dirname, "../..");
+    for (const filename of authPages) {
+        const html = fs.readFileSync(path.join(repoRoot, filename), "utf8");
+        assert.match(html, /id="i18n-first-paint-gate"/);
+        assert.match(html, /data-i18n-pending/);
+        assert.match(html, /data-auto-connect="false"/);
+        assert.match(html, /auth-page-i18n\.js/);
+    }
+    const home = fs.readFileSync(path.join(repoRoot, "wkjasdka.html"), "utf8");
+    const about = fs.readFileSync(path.join(repoRoot, "about.html"), "utf8");
+    const community = fs.readFileSync(path.join(repoRoot, "community.html"), "utf8");
+    assert.match(home, /await \(window\.siteI18nReady \|\| Promise\.resolve\(\)\)/);
+    assert.match(about, /loadingImagesReady, initialContentReady, window\.siteI18nReady/);
+    assert.match(community, /await Promise\.resolve\(window\.WkjasdkaLanguageSync/);
 });
