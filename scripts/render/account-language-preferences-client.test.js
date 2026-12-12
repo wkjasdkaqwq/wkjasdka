@@ -607,6 +607,9 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-format-field\.is-disabled \.regional-format-label \{ color: var\(--muted\); \}/);
     assert.match(pageSource, /\.regional-format-field\.is-disabled \.regional-format-picker \{ opacity: \.45; pointer-events: none; \}/);
     assert.match(pageSource, /\.regional-format-picker \.language-select-card \{ min-height: 24px; padding: 0 \.5rem; border-radius: 999px; font-size: \.72rem; line-height: 1\.2; \}/);
+    assert.match(pageSource, /\.regional-format-picker \.language-options \.language-choice:active \{ background: #f1f1f1; color: #4c4c4c; \}/);
+    assert.match(pageSource, /html\.dark-mode \.regional-format-picker \.language-options \.language-choice:active \{ background: #2b3a46; color: #dedede; \}/);
+    assert.match(pageSource, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\.regional-format-picker \.language-options \.language-choice:hover \{ background: rgba\(185,93,22,\.1\); \}\s*html\.dark-mode \.regional-format-picker \.language-options \.language-choice:hover \{ background: rgba\(255,255,255,\.07\); \}\s*\}/);
     assert.match(pageSource, /\.regional-format-trigger \{ display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1\.2; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; \}/);
     assert.match(pageSource, /\.regional-format-picker:not\(\.is-pointer-interaction\) \.regional-format-trigger:focus-visible \{ outline: 2px solid #64b5f6; outline-offset: 1px; border-radius: 4px; \}/);
     assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-trigger:focus-visible \{ outline: none; box-shadow: none; \}/);
