@@ -612,7 +612,8 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-trigger:focus-visible \{ outline: none; box-shadow: none; \}/);
     assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 12px; width: 12px; height: 12px;/);
     assert.match(pageSource, /\.regional-time-format-options \{ display: grid; gap: 6px; min-width: 0; \}/);
-    assert.match(pageSource, /\.regional-time-format-radio \{ display: block; flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: var\(--accent\); cursor: pointer; \}/);
+    assert.match(pageSource, /\.regional-time-format-choice \{ display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 30px; color: var\(--text\); font-size: \.82rem; font-weight: 550; line-height: 1\.2; cursor: pointer; \}/);
+    assert.match(pageSource, /\.regional-time-format-radio \{ display: block; flex: 0 0 20px; width: 20px; height: 20px; margin: 0; accent-color: var\(--accent\); cursor: pointer; \}/);
     assert.match(pageSource, /\.regional-time-format-choice input:focus-visible \{ outline: 2px solid #64b5f6; outline-offset: 2px; \}/);
     assert.doesNotMatch(pageSource, /\.regional-time-format-choice \{[^}]*border:/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
