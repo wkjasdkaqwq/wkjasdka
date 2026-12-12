@@ -604,6 +604,8 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(pageSource, /\.regional-format-group:first-child \{ padding-right: 24px; border-right: 1px solid var\(--line\); \}/);
     assert.match(pageSource, /\.regional-format-fields \{ display: grid; gap: 14px; \}/);
     assert.match(pageSource, /\.regional-format-field \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 7px; min-width: 0; \}/);
+    assert.match(pageSource, /\.regional-format-picker \.language-select-card \{ min-height: 34px; padding: \.3rem \.6rem; border-radius: 999px; font-size: \.78rem; \}/);
+    assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 14px; width: 14px; height: 14px;/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
     assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
