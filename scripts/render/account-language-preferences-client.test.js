@@ -654,7 +654,13 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
         ["2021 Jul 31", "false"],
         ["2021 July 31", "false"]
     ]);
-    assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);
+    assert.match(card, /id="regionalDateSeparatorValue">- Hyphen</);
+    assert.deepEqual([...card.matchAll(/id="regionalDateSeparatorOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
+        ["• Bullet", "false"],
+        ["- Hyphen", "true"],
+        [". Period", "false"],
+        ["/ Slash", "false"]
+    ]);
     assert.match(card, /12-hour \(9:00 PM\)/);
     assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
     assert.match(card, /12 AM \(11 PM → 12 AM\)[\s\S]*0 AM \(11 PM → 0 AM\)/);
