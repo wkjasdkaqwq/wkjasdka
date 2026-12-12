@@ -467,6 +467,8 @@
     .regional-format-fields { display: grid; gap: 14px; }
     .regional-format-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; }
     .regional-format-label { min-width: 0; color: var(--text); font-size: .82rem; font-weight: 550; line-height: 1.3; }
+    .regional-format-field.is-disabled .regional-format-label { color: var(--muted); }
+    .regional-format-field.is-disabled .regional-format-picker { opacity: .45; pointer-events: none; }
     .regional-format-picker { min-width: 0; }
     .regional-format-picker .language-select-card { min-height: 24px; padding: 0 .5rem; border-radius: 999px; font-size: .72rem; line-height: 1.2; }
     .regional-format-trigger { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.2; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
@@ -1598,18 +1600,20 @@
                     </div>
                   </div>
                 </div>
-                <div class="regional-format-field">
+                <div class="regional-format-field is-disabled" aria-disabled="true">
                   <label class="regional-format-label" id="regionalAmPmDisplayLabel" for="regionalAmPmDisplay">AM/PM marker</label>
                   <div class="regional-format-picker language-picker" data-regional-format-picker>
                     <div class="theme-option language-select-card">
-                      <button class="regional-format-trigger" id="regionalAmPmDisplay" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalAmPmDisplayOptions" aria-labelledby="regionalAmPmDisplayLabel regionalAmPmDisplayValue"><span class="regional-format-value" id="regionalAmPmDisplayValue">Show AM/PM</span></button>
+                      <button class="regional-format-trigger" id="regionalAmPmDisplay" type="button" disabled aria-disabled="true" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="regionalAmPmDisplayOptions" aria-labelledby="regionalAmPmDisplayLabel regionalAmPmDisplayValue"><span class="regional-format-value" id="regionalAmPmDisplayValue">Shown</span></button>
                       <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                     </div>
                     <div class="language-dropdown" id="regionalAmPmDisplayOptions" hidden>
                       <div class="language-divider" aria-hidden="true"></div>
                       <div class="language-options" role="listbox" aria-labelledby="regionalAmPmDisplayLabel">
-                        <div class="language-choice" id="regionalAmPmDisplayOption0" role="option" data-value="Show AM/PM" aria-selected="true"><span class="language-choice-text">Show AM/PM</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                        <div class="language-choice" id="regionalAmPmDisplayOption1" role="option" data-value="Hide AM/PM" aria-selected="false"><span class="language-choice-text">Hide AM/PM</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalAmPmDisplayOption0" role="option" data-value="Shown" aria-selected="true"><span class="language-choice-text">Shown</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalAmPmDisplayOption1" role="option" data-value="Invisible" aria-selected="false"><span class="language-choice-text">Invisible</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalAmPmDisplayOption2" role="option" data-value="Only AM" aria-selected="false"><span class="language-choice-text">Only AM</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                        <div class="language-choice" id="regionalAmPmDisplayOption3" role="option" data-value="Only PM" aria-selected="false"><span class="language-choice-text">Only PM</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                       </div>
                     </div>
                   </div>
@@ -1932,7 +1936,7 @@
   </div>
   <script src="./scripts/i18n.js?v=20261211-default-en-gb"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
-  <script src="./scripts/account-language-preferences.js?v=20261212-regional-time-format-radio-v1"></script>
+  <script src="./scripts/account-language-preferences.js?v=20261212-regional-am-pm-marker-v1"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
   <div class="country-modal" id="phoneNumberCountryModal" aria-hidden="true">
     <section class="country-dialog" role="dialog" aria-modal="true" aria-labelledby="phoneNumberCountryModalTitle">

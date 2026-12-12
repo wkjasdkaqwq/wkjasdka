@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-time-format-radio-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-am-pm-marker-v1/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -604,6 +604,8 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-format-group:first-child \{ padding-right: 24px; border-right: 1px solid var\(--line\); \}/);
     assert.match(pageSource, /\.regional-format-fields \{ display: grid; gap: 14px; \}/);
     assert.match(pageSource, /\.regional-format-field \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 7px; min-width: 0; \}/);
+    assert.match(pageSource, /\.regional-format-field\.is-disabled \.regional-format-label \{ color: var\(--muted\); \}/);
+    assert.match(pageSource, /\.regional-format-field\.is-disabled \.regional-format-picker \{ opacity: \.45; pointer-events: none; \}/);
     assert.match(pageSource, /\.regional-format-picker \.language-select-card \{ min-height: 24px; padding: 0 \.5rem; border-radius: 999px; font-size: \.72rem; line-height: 1\.2; \}/);
     assert.match(pageSource, /\.regional-format-trigger \{ display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1\.2; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; \}/);
     assert.match(pageSource, /\.regional-format-picker:not\(\.is-pointer-interaction\) \.regional-format-trigger:focus-visible \{ outline: 2px solid #64b5f6; outline-offset: 1px; border-radius: 4px; \}/);
@@ -672,7 +674,20 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         [". Period", "false"],
         ["/ Slash", "false"]
     ]);
-    assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
+    assert.match(card, /id="regionalAmPmDisplay" type="button" disabled aria-disabled="true" role="combobox"/);
+    assert.match(card, /id="regionalAmPmDisplayValue">Shown</);
+    assert.deepEqual([...card.matchAll(/id="regionalAmPmDisplayOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
+        ["Shown", "true"],
+        ["Invisible", "false"],
+        ["Only AM", "false"],
+        ["Only PM", "false"]
+    ]);
+    assert.match(clientSource, /const enabled = regionalClockFormatInputs\.some\(input => input\.checked && input\.value === '12-hour'\)/);
+    assert.match(clientSource, /regionalAmPmTrigger\.disabled = !enabled;/);
+    assert.match(clientSource, /regionalClockFormatInputs\.forEach\(input => input\.addEventListener\('change', updateRegionalAmPmAvailability\)\)/);
+    assert.match(clientSource, /if \(trigger\.disabled\) return;\s*regionalFormatPickerStates\.forEach/);
+    assert.match(clientSource, /card\.addEventListener\('click', \(\) => \{\s*if \(trigger\.disabled\) return;/);
+    assert.match(clientSource, /trigger\.addEventListener\('keydown', event => \{\s*if \(trigger\.disabled\) return;/);
     assert.match(card, /id="regionalMidnightHourValue">11:59 PM - 0:00 AM</);
     assert.deepEqual([...card.matchAll(/id="regionalMidnightHourOption\d+" role="option" data-value="([^"]+)" aria-selected="(true|false)"/g)].map(([, value, selected]) => [value, selected]), [
         ["11:59 PM - 0:00 AM", "true"],
@@ -680,7 +695,7 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         ["23:59 - 0:00", "false"],
         ["23:59 - 00:00", "false"]
     ]);
-    assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalClockFormat|regionalAmPmDisplay|regionalMidnightHour/);
+    assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalMidnightHour/);
 });
 
 test("Accessibility follows Preferences and opens an empty panel", () => {

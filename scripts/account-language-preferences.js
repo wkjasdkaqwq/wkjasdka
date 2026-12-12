@@ -1411,6 +1411,7 @@
       }
 
       function open(initialIndex = choices.findIndex(choice => choice.getAttribute('aria-selected') === 'true')) {
+        if (trigger.disabled) return;
         regionalFormatPickerStates.forEach(state => {
           if (state && state.picker !== picker) state.close();
         });
@@ -1421,13 +1422,14 @@
       }
 
       function choose(choice) {
-        if (!choices.includes(choice)) return;
+        if (trigger.disabled || !choices.includes(choice)) return;
         value.textContent = choice.dataset.value ?? choice.querySelector('.language-choice-text')?.textContent ?? '';
         choices.forEach(option => option.setAttribute('aria-selected', option === choice ? 'true' : 'false'));
         close(true);
       }
 
       card.addEventListener('click', () => {
+        if (trigger.disabled) return;
         if (dropdown.hidden) open();
         else close();
         trigger.focus({ preventScroll: true });
@@ -1437,6 +1439,7 @@
         if (choice) choose(choice);
       });
       trigger.addEventListener('keydown', event => {
+        if (trigger.disabled) return;
         if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
           event.preventDefault();
           if (dropdown.hidden) open(event.key === 'ArrowDown' ? 0 : choices.length - 1);
@@ -1459,8 +1462,23 @@
         }
       });
 
-      return { picker, close };
+      return { picker, close, trigger };
     });
+    const regionalClockFormatInputs = [...page.querySelectorAll('input[name="regionalClockFormat"]')];
+    const regionalAmPmTrigger = page.querySelector('#regionalAmPmDisplay');
+    const regionalAmPmField = regionalAmPmTrigger?.closest('.regional-format-field');
+    const regionalAmPmPickerState = regionalFormatPickerStates.find(state => state && state.trigger === regionalAmPmTrigger);
+    function updateRegionalAmPmAvailability() {
+      if (!regionalAmPmTrigger || !regionalAmPmField) return;
+      const enabled = regionalClockFormatInputs.some(input => input.checked && input.value === '12-hour');
+      regionalAmPmTrigger.disabled = !enabled;
+      regionalAmPmTrigger.setAttribute('aria-disabled', String(!enabled));
+      regionalAmPmField.classList.toggle('is-disabled', !enabled);
+      regionalAmPmField.setAttribute('aria-disabled', String(!enabled));
+      if (!enabled) regionalAmPmPickerState?.close();
+    }
+    regionalClockFormatInputs.forEach(input => input.addEventListener('change', updateRegionalAmPmAvailability));
+    updateRegionalAmPmAvailability();
     document.addEventListener('keydown', () => {
       regionalFormatPickerStates.forEach(state => state && state.picker.classList.remove('is-pointer-interaction'));
     }, true);
