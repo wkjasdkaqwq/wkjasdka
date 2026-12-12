@@ -606,7 +606,8 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(pageSource, /\.regional-format-field \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 7px; min-width: 0; \}/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
-    assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
+    assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
+    assert.match(pageSource, /\.regional-format-group:last-child \{ padding-top: 16px; \}/);
     assert.deepEqual([...card.matchAll(/class="language-select regional-format-input" id="([^"]+)" type="text"/g)].map(match => match[1]), [
         "regionalDateOrder",
         "regionalMonthDisplay",
