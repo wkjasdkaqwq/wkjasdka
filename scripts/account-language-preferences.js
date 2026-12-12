@@ -933,6 +933,12 @@
         .catch(error => console.error('[account language preferences] Could not initialize translations.', error));
     }
     languageOpen.setAttribute('aria-expanded', 'false');
+    languageModal.addEventListener('pointerdown', () => {
+      languagePicker.classList.add('is-pointer-interaction');
+    }, true);
+    document.addEventListener('keydown', () => {
+      languagePicker.classList.remove('is-pointer-interaction');
+    }, true);
     languageOpen.addEventListener('click', openLanguage);
     languageClose.addEventListener('click', () => closeLanguage());
     languageSelectCard.addEventListener('pointerdown', event => {

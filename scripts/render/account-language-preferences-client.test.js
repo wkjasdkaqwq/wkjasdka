@@ -19,10 +19,18 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-am-pm-marker-v1/);
-    assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-language-pointer-focus-guard-v1/);
+    assert.match(pageSource, /language-picker\.css\?v=20261212-language-pointer-focus-guard-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
+
+test("language search hides the focus line during pointer dismissal and restores it for keyboard use", () => {
+    assert.match(stylesSource, /\.language-picker\.is-pointer-interaction \.language-select-card:has\(\.language-select:focus-visible\) \{ outline: none; \}/);
+    assert.match(stylesSource, /\.language-picker\.is-pointer-interaction \.language-select:focus-visible:not\(\.is-mobile-focus-hidden\) \{ box-shadow: none; \}/);
+    assert.match(clientSource, /languageModal\.addEventListener\('pointerdown', \(\) => \{\s*languagePicker\.classList\.add\('is-pointer-interaction'\);\s*\}, true\)/);
+    assert.match(clientSource, /document\.addEventListener\('keydown', \(\) => \{\s*languagePicker\.classList\.remove\('is-pointer-interaction'\);\s*\}, true\)/);
+});
+
 
 test("appearance press sinks icon and text together, then the icon jumps directly from pressed state", () => {
     assert.match(pageSource, /class="appearance-choice-content"/);
