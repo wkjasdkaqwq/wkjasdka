@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-format-buttons-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-time-format-buttons-v1/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -609,6 +609,8 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
     assert.match(pageSource, /\.regional-format-picker:not\(\.is-pointer-interaction\) \.regional-format-trigger:focus-visible \{ outline: 2px solid #64b5f6; outline-offset: 1px; border-radius: 4px; \}/);
     assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-trigger:focus-visible \{ outline: none; box-shadow: none; \}/);
     assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 12px; width: 12px; height: 12px;/);
+    assert.match(pageSource, /\.regional-time-format-options \{ display: grid; gap: 6px; min-width: 0; \}/);
+    assert.match(pageSource, /\.regional-time-format-choice\[aria-pressed="true"\] \{ border-color: var\(--accent\); background: rgba\(255, 128, 0, \.1\); color: var\(--text\); \}/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
     assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
@@ -617,16 +619,21 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
         "regionalDateOrder",
         "regionalMonthDisplay",
         "regionalDateSeparator",
-        "regionalClockFormat",
         "regionalMidnightHour",
         "regionalAmPmDisplay"
     ]);
-    assert.match(card, /<label class="regional-format-label" id="regionalClockFormatLabel" for="regionalClockFormat">Time format<\/label>/);
-    for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
+    assert.match(card, /<span class="regional-format-label" id="regionalClockFormatLabel">Time format<\/span>/);
+    assert.match(card, /id="regionalClockFormatOptions" role="group" aria-labelledby="regionalClockFormatLabel" data-regional-time-format-options/);
+    assert.deepEqual([...card.matchAll(/id="regionalClockFormat(12|24)Hour" type="button" data-regional-time-format-choice aria-pressed="(true|false)"><span>([^<]+)<\/span><span>([^<]+)<\/span><\/button>/g)].map(([, hours, selected, label, sample]) => [hours, label, sample, selected]), [
+        ["12", "12-hour", "1:31 PM", "false"],
+        ["24", "24-hour", "13:31", "true"]
+    ]);
+    for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalAmPmDisplay", "regionalMidnightHour"]) {
         assert.match(card, new RegExp(`<button class="regional-format-trigger" id="${controlId}" type="button"[^>]*role="combobox"[^>]*aria-readonly="true"[^>]*aria-haspopup="listbox"[^>]*aria-expanded="false"[^>]*aria-controls="${controlId}Options"`));
         assert.match(card, new RegExp(`aria-labelledby="${controlId}Label ${controlId}Value"`));
         assert.match(card, new RegExp(`aria-controls="${controlId}Options"`));
     }
+    assert.doesNotMatch(card, /regionalClockFormatOption\d+|regionalClockFormatValue/);
     assert.doesNotMatch(card, /<input\b|<select\b|inputmode=|aria-autocomplete=/);
     assert.match(card, /role="listbox"/);
     assert.match(card, /role="option"/);
@@ -634,6 +641,9 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
     assert.match(clientSource, /picker\.addEventListener\('pointerdown', \(\) => picker\.classList\.add\('is-pointer-interaction'\)\)/);
     assert.match(clientSource, /regionalFormatPickerStates\.forEach\(state => state && state\.picker\.classList\.remove\('is-pointer-interaction'\)\)/);
     assert.match(clientSource, /const trigger = picker\.querySelector\('\.regional-format-trigger'\)/);
+    assert.match(clientSource, /page\.querySelector\('\[data-regional-time-format-options\]'\)/);
+    assert.match(clientSource, /candidate\.setAttribute\('aria-pressed', String\(candidate === choice\)\)/);
+    assert.match(clientSource, /regionalTimeFormatOptions\?\.classList\.remove\('is-pointer-interaction'\)/);
     assert.match(clientSource, /value\.textContent = choice\.dataset\.value/);
     const keyboardHandler = clientSource.match(/trigger\.addEventListener\('keydown', event => \{([\s\S]*?)\n      \}\);/);
     assert.ok(keyboardHandler, "Regional format triggers should handle keyboard selection.");
@@ -661,7 +671,6 @@ test("Regional Formats uses non-editable buttons and retains picker keyboard sel
         [". Period", "false"],
         ["/ Slash", "false"]
     ]);
-    assert.match(card, /12-hour \(9:00 PM\)/);
     assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
     assert.match(card, /12 AM \(11 PM → 12 AM\)[\s\S]*0 AM \(11 PM → 0 AM\)/);
     assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalClockFormat|regionalAmPmDisplay|regionalMidnightHour/);

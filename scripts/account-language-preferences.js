@@ -1461,8 +1461,19 @@
 
       return { picker, close };
     });
+    const regionalTimeFormatOptions = page.querySelector('[data-regional-time-format-options]');
+    const regionalTimeFormatChoices = [...(regionalTimeFormatOptions?.querySelectorAll('[data-regional-time-format-choice]') ?? [])];
+    if (regionalTimeFormatOptions && regionalTimeFormatChoices.length) {
+      regionalTimeFormatOptions.addEventListener('pointerdown', () => regionalTimeFormatOptions.classList.add('is-pointer-interaction'));
+      regionalTimeFormatChoices.forEach(choice => {
+        choice.addEventListener('click', () => {
+          regionalTimeFormatChoices.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === choice)));
+        });
+      });
+    }
     document.addEventListener('keydown', () => {
       regionalFormatPickerStates.forEach(state => state && state.picker.classList.remove('is-pointer-interaction'));
+      regionalTimeFormatOptions?.classList.remove('is-pointer-interaction');
     }, true);
     document.addEventListener('pointerdown', event => {
       regionalFormatPickerStates.forEach(state => {
