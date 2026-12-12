@@ -86,7 +86,6 @@
       root.classList.toggle('light-mode', !enabled);
       root.style.colorScheme = enabled ? 'dark' : 'light';
       appearanceInputs.forEach(input => { input.checked = input.value === selectedPreference; });
-      currentAppearanceInput = appearanceInputs.find(input => input.checked) || null;
       if (persist) {
         try {
           localStorage.setItem(THEME_STORAGE_KEY, selectedPreference);
