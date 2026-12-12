@@ -593,7 +593,7 @@ test("preference card headings share Communication Preferences typography and of
     assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
 });
 
-test("Regional Formats shows a redesigned list without visible Date or Time subheadings", () => {
+test("Regional Formats uses non-editable buttons and retains picker keyboard selection", () => {
     const regionalCard = pageSource.match(/<li class="general-preference-item regional-formats-item">([\s\S]*?)<\/li>/);
     assert.ok(regionalCard, "Regional Formats should have its own preference card");
     const card = regionalCard[1];
@@ -635,7 +635,13 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(clientSource, /regionalFormatPickerStates\.forEach\(state => state && state\.picker\.classList\.remove\('is-pointer-interaction'\)\)/);
     assert.match(clientSource, /const trigger = picker\.querySelector\('\.regional-format-trigger'\)/);
     assert.match(clientSource, /value\.textContent = choice\.dataset\.value/);
-    assert.match(clientSource, /event\.key === 'Escape'/);
+    const keyboardHandler = clientSource.match(/trigger\.addEventListener\('keydown', event => \{([\s\S]*?)\n      \}\);/);
+    assert.ok(keyboardHandler, "Regional format triggers should handle keyboard selection.");
+    assert.match(keyboardHandler[1], /\['ArrowDown', 'ArrowUp'\]\.includes\(event\.key\)/);
+    for (const key of ["Enter", " ", "Home", "End", "Escape", "Tab"]) {
+        assert.ok(keyboardHandler[1].includes(`event.key === '${key}'`), `The picker should retain ${key || "Space"} keyboard behavior.`);
+    }
+    assert.match(keyboardHandler[1], /choose\(choices\[activeIndex\]\)/);
     assert.match(card, /YYYY MM DD[\s\S]*MM DD YYYY[\s\S]*DD MM YYYY/);
     assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);
     assert.match(card, /Abbreviated \(Jan, Feb, Mar…\)/);
