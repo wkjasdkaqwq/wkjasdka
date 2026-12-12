@@ -1381,6 +1381,89 @@
         console.warn('[account language preferences] Could not save the account primary language.', error);
       }
     });
+    const regionalFormatPickerStates = [...page.querySelectorAll('[data-regional-format-picker]')].map(picker => {
+      const input = picker.querySelector('.regional-format-input');
+      const card = picker.querySelector('.language-select-card');
+      const dropdown = picker.querySelector('.language-dropdown');
+      const choices = [...picker.querySelectorAll('[role="option"]')];
+      if (!input || !card || !dropdown || !choices.length) return null;
+      let activeIndex = -1;
+
+      function setActive(index) {
+        activeIndex = Math.max(0, Math.min(choices.length - 1, index));
+        choices.forEach((choice, choiceIndex) => choice.classList.toggle('is-active', choiceIndex === activeIndex));
+        const activeChoice = choices[activeIndex];
+        if (activeChoice.id) input.setAttribute('aria-activedescendant', activeChoice.id);
+        else input.removeAttribute('aria-activedescendant');
+        activeChoice.scrollIntoView?.({ block: 'nearest' });
+      }
+
+      function close(restoreFocus = false) {
+        dropdown.hidden = true;
+        picker.classList.remove('is-open');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        choices.forEach(choice => choice.classList.remove('is-active'));
+        activeIndex = -1;
+        if (restoreFocus) input.focus({ preventScroll: true });
+      }
+
+      function open(initialIndex = choices.findIndex(choice => choice.getAttribute('aria-selected') === 'true')) {
+        regionalFormatPickerStates.forEach(state => {
+          if (state && state.picker !== picker) state.close();
+        });
+        dropdown.hidden = false;
+        picker.classList.add('is-open');
+        input.setAttribute('aria-expanded', 'true');
+        setActive(initialIndex >= 0 ? initialIndex : 0);
+      }
+
+      function choose(choice) {
+        if (!choices.includes(choice)) return;
+        input.value = choice.dataset.value ?? choice.querySelector('.language-choice-text')?.textContent ?? '';
+        choices.forEach(option => option.setAttribute('aria-selected', option === choice ? 'true' : 'false'));
+        close(true);
+      }
+
+      card.addEventListener('click', () => {
+        if (dropdown.hidden) open();
+        else close();
+        input.focus({ preventScroll: true });
+      });
+      dropdown.addEventListener('click', event => {
+        const choice = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
+        if (choice) choose(choice);
+      });
+      input.addEventListener('keydown', event => {
+        if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+          event.preventDefault();
+          if (dropdown.hidden) open(event.key === 'ArrowDown' ? 0 : choices.length - 1);
+          else setActive((activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length);
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (dropdown.hidden) open();
+          else if (activeIndex >= 0) choose(choices[activeIndex]);
+        } else if (event.key === 'Home' && !dropdown.hidden) {
+          event.preventDefault();
+          setActive(0);
+        } else if (event.key === 'End' && !dropdown.hidden) {
+          event.preventDefault();
+          setActive(choices.length - 1);
+        } else if (event.key === 'Escape' && !dropdown.hidden) {
+          event.preventDefault();
+          close(true);
+        } else if (event.key === 'Tab' && !dropdown.hidden) {
+          close();
+        }
+      });
+
+      return { picker, close };
+    });
+    document.addEventListener('pointerdown', event => {
+      regionalFormatPickerStates.forEach(state => {
+        if (state && !state.picker.contains(event.target)) state.close();
+      });
+    });
     activate();
     window.addEventListener('storage', event => {
       if (event.key === THEME_STORAGE_KEY || event.key === null) {

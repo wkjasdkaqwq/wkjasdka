@@ -602,7 +602,7 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.doesNotMatch(card, /<h3[^>]*>\s*(?:Date|Time)\s*<\/h3>/i);
     assert.match(pageSource, /\.regional-format-groups \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 24px; \}/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
-    assert.deepEqual([...card.matchAll(/class="regional-format-field" for="([^"]+)"/g)].map(match => match[1]), [
+    assert.deepEqual([...card.matchAll(/class="language-select regional-format-input" id="([^"]+)" type="text"/g)].map(match => match[1]), [
         "regionalDateOrder",
         "regionalMonthDisplay",
         "regionalDateSeparator",
@@ -610,10 +610,17 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
         "regionalMidnightHour",
         "regionalAmPmDisplay"
     ]);
-    assert.match(card, /<span class="regional-format-label">Time format<\/span>/);
+    assert.match(card, /<label class="regional-format-label" id="regionalClockFormatLabel" for="regionalClockFormat">Time format<\/label>/);
     for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
-        assert.match(card, new RegExp(`<select class="regional-format-select" id="${controlId}" disabled>`));
+        assert.match(card, new RegExp(`<input class="language-select regional-format-input" id="${controlId}" type="text"[^>]*readonly inputmode="none"[^>]*role="combobox"`));
+        assert.match(card, new RegExp(`aria-controls="${controlId}Options"`));
     }
+    assert.doesNotMatch(card, /<select\b/);
+    assert.match(card, /role="listbox"/);
+    assert.match(card, /role="option"/);
+    assert.match(clientSource, /page\.querySelectorAll\('\[data-regional-format-picker\]'\)/);
+    assert.match(clientSource, /input\.value = choice\.dataset\.value/);
+    assert.match(clientSource, /event\.key === 'Escape'/);
     assert.match(card, /YYYY MM DD[\s\S]*MM DD YYYY[\s\S]*DD MM YYYY/);
     assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);
     assert.match(card, /Abbreviated \(Jan, Feb, Mar…\)/);
