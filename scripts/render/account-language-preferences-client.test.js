@@ -18,7 +18,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261211-appearance-selection-motion-v3/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261212-regional-format-buttons-v1/);
     assert.match(pageSource, /language-picker\.css\?v=20261211-language-drag-zoom-v2/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -605,15 +605,15 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(pageSource, /\.regional-format-fields \{ display: grid; gap: 14px; \}/);
     assert.match(pageSource, /\.regional-format-field \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 7px; min-width: 0; \}/);
     assert.match(pageSource, /\.regional-format-picker \.language-select-card \{ min-height: 24px; padding: 0 \.5rem; border-radius: 999px; font-size: \.72rem; line-height: 1\.2; \}/);
-    assert.match(pageSource, /\.regional-format-picker \.language-select-card \.regional-format-input \{ height: 1\.2em; font-size: \.72rem; line-height: 1\.2; \}/);
-    assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.language-select-card:has\(\.regional-format-input:focus-visible\) \{ outline: none; \}/);
-    assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.language-select-card \.regional-format-input:focus-visible:not\(\.is-mobile-focus-hidden\) \{ box-shadow: none; \}/);
+    assert.match(pageSource, /\.regional-format-trigger \{ display: flex; flex: 1 1 auto; align-items: center; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1\.2; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; \}/);
+    assert.match(pageSource, /\.regional-format-picker:not\(\.is-pointer-interaction\) \.regional-format-trigger:focus-visible \{ outline: 2px solid #64b5f6; outline-offset: 1px; border-radius: 4px; \}/);
+    assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-trigger:focus-visible \{ outline: none; box-shadow: none; \}/);
     assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 12px; width: 12px; height: 12px;/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
     assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
     assert.match(pageSource, /\.regional-format-group:last-child \{ padding-top: 16px; \}/);
-    assert.deepEqual([...card.matchAll(/class="language-select regional-format-input" id="([^"]+)" type="text"/g)].map(match => match[1]), [
+    assert.deepEqual([...card.matchAll(/<button class="regional-format-trigger" id="([^"]+)" type="button"/g)].map(match => match[1]), [
         "regionalDateOrder",
         "regionalMonthDisplay",
         "regionalDateSeparator",
@@ -623,16 +623,18 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     ]);
     assert.match(card, /<label class="regional-format-label" id="regionalClockFormatLabel" for="regionalClockFormat">Time format<\/label>/);
     for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
-        assert.match(card, new RegExp(`<input class="language-select regional-format-input" id="${controlId}" type="text"[^>]*readonly inputmode="none"[^>]*role="combobox"`));
+        assert.match(card, new RegExp(`<button class="regional-format-trigger" id="${controlId}" type="button"[^>]*role="combobox"[^>]*aria-readonly="true"[^>]*aria-haspopup="listbox"[^>]*aria-expanded="false"[^>]*aria-controls="${controlId}Options"`));
+        assert.match(card, new RegExp(`aria-labelledby="${controlId}Label ${controlId}Value"`));
         assert.match(card, new RegExp(`aria-controls="${controlId}Options"`));
     }
-    assert.doesNotMatch(card, /<select\b/);
+    assert.doesNotMatch(card, /<input\b|<select\b|inputmode=|aria-autocomplete=/);
     assert.match(card, /role="listbox"/);
     assert.match(card, /role="option"/);
     assert.match(clientSource, /page\.querySelectorAll\('\[data-regional-format-picker\]'\)/);
     assert.match(clientSource, /picker\.addEventListener\('pointerdown', \(\) => picker\.classList\.add\('is-pointer-interaction'\)\)/);
     assert.match(clientSource, /regionalFormatPickerStates\.forEach\(state => state && state\.picker\.classList\.remove\('is-pointer-interaction'\)\)/);
-    assert.match(clientSource, /input\.value = choice\.dataset\.value/);
+    assert.match(clientSource, /const trigger = picker\.querySelector\('\.regional-format-trigger'\)/);
+    assert.match(clientSource, /value\.textContent = choice\.dataset\.value/);
     assert.match(clientSource, /event\.key === 'Escape'/);
     assert.match(card, /YYYY MM DD[\s\S]*MM DD YYYY[\s\S]*DD MM YYYY/);
     assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);

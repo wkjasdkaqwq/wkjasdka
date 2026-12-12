@@ -1382,11 +1382,12 @@
       }
     });
     const regionalFormatPickerStates = [...page.querySelectorAll('[data-regional-format-picker]')].map(picker => {
-      const input = picker.querySelector('.regional-format-input');
+      const trigger = picker.querySelector('.regional-format-trigger');
+      const value = picker.querySelector('.regional-format-value');
       const card = picker.querySelector('.language-select-card');
       const dropdown = picker.querySelector('.language-dropdown');
       const choices = [...picker.querySelectorAll('[role="option"]')];
-      if (!input || !card || !dropdown || !choices.length) return null;
+      if (!trigger || !value || !card || !dropdown || !choices.length) return null;
       picker.addEventListener('pointerdown', () => picker.classList.add('is-pointer-interaction'));
       let activeIndex = -1;
 
@@ -1394,19 +1395,19 @@
         activeIndex = Math.max(0, Math.min(choices.length - 1, index));
         choices.forEach((choice, choiceIndex) => choice.classList.toggle('is-active', choiceIndex === activeIndex));
         const activeChoice = choices[activeIndex];
-        if (activeChoice.id) input.setAttribute('aria-activedescendant', activeChoice.id);
-        else input.removeAttribute('aria-activedescendant');
+        if (activeChoice.id) trigger.setAttribute('aria-activedescendant', activeChoice.id);
+        else trigger.removeAttribute('aria-activedescendant');
         activeChoice.scrollIntoView?.({ block: 'nearest' });
       }
 
       function close(restoreFocus = false) {
         dropdown.hidden = true;
         picker.classList.remove('is-open');
-        input.setAttribute('aria-expanded', 'false');
-        input.removeAttribute('aria-activedescendant');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.removeAttribute('aria-activedescendant');
         choices.forEach(choice => choice.classList.remove('is-active'));
         activeIndex = -1;
-        if (restoreFocus) input.focus({ preventScroll: true });
+        if (restoreFocus) trigger.focus({ preventScroll: true });
       }
 
       function open(initialIndex = choices.findIndex(choice => choice.getAttribute('aria-selected') === 'true')) {
@@ -1415,13 +1416,13 @@
         });
         dropdown.hidden = false;
         picker.classList.add('is-open');
-        input.setAttribute('aria-expanded', 'true');
+        trigger.setAttribute('aria-expanded', 'true');
         setActive(initialIndex >= 0 ? initialIndex : 0);
       }
 
       function choose(choice) {
         if (!choices.includes(choice)) return;
-        input.value = choice.dataset.value ?? choice.querySelector('.language-choice-text')?.textContent ?? '';
+        value.textContent = choice.dataset.value ?? choice.querySelector('.language-choice-text')?.textContent ?? '';
         choices.forEach(option => option.setAttribute('aria-selected', option === choice ? 'true' : 'false'));
         close(true);
       }
@@ -1429,13 +1430,13 @@
       card.addEventListener('click', () => {
         if (dropdown.hidden) open();
         else close();
-        input.focus({ preventScroll: true });
+        trigger.focus({ preventScroll: true });
       });
       dropdown.addEventListener('click', event => {
         const choice = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
         if (choice) choose(choice);
       });
-      input.addEventListener('keydown', event => {
+      trigger.addEventListener('keydown', event => {
         if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
           event.preventDefault();
           if (dropdown.hidden) open(event.key === 'ArrowDown' ? 0 : choices.length - 1);
