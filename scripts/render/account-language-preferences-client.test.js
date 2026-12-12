@@ -607,7 +607,7 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(pageSource, /\.regional-format-picker \.language-select-card \{ min-height: 24px; padding: 0 \.5rem; border-radius: 999px; font-size: \.72rem; line-height: 1\.2; \}/);
     assert.match(pageSource, /\.regional-format-picker \.language-select-card \.regional-format-input \{ height: 1\.2em; font-size: \.72rem; line-height: 1\.2; \}/);
     assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.language-select-card:has\(\.regional-format-input:focus-visible\) \{ outline: none; \}/);
-    assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.regional-format-input:focus-visible \{ box-shadow: none; \}/);
+    assert.match(pageSource, /\.regional-format-picker\.is-pointer-interaction \.language-select-card \.regional-format-input:focus-visible:not\(\.is-mobile-focus-hidden\) \{ box-shadow: none; \}/);
     assert.match(pageSource, /\.regional-format-picker-icon \{ display: block; flex: 0 0 12px; width: 12px; height: 12px;/);
     assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);

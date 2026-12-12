@@ -472,7 +472,7 @@
     .regional-format-input { min-width: 0; text-overflow: ellipsis; cursor: pointer; }
     .regional-format-picker .language-select-card .regional-format-input { height: 1.2em; font-size: .72rem; line-height: 1.2; }
     .regional-format-picker.is-pointer-interaction .language-select-card:has(.regional-format-input:focus-visible) { outline: none; }
-    .regional-format-picker.is-pointer-interaction .regional-format-input:focus-visible { box-shadow: none; }
+    .regional-format-picker.is-pointer-interaction .language-select-card .regional-format-input:focus-visible:not(.is-mobile-focus-hidden) { box-shadow: none; }
     .regional-format-picker-icon { display: block; flex: 0 0 12px; width: 12px; height: 12px; object-fit: contain; opacity: .72; }
     html:not(.dark-mode) .regional-format-picker-icon { filter: brightness(0) saturate(100%); }
     html.dark-mode .regional-format-picker-icon { filter: brightness(0) invert(1); }
