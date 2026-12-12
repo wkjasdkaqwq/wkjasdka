@@ -616,10 +616,11 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     assert.match(pageSource, /\.regional-time-format-radio \{ flex: 0 0 20px; width: 20px; height: 20px; margin: 0; cursor: pointer; \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\], \.regional-time-format-radio \{ display: grid; place-items: center; padding: 0; border: 2px solid #AEB4BC; border-radius: 50%; background: var\(--surface\); -webkit-appearance: none; appearance: none;/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]::before, \.regional-time-format-radio::before \{ width: 8px; height: 8px; border-radius: 50%; background: var\(--accent\); content: ""; transform: scale\(0\);/);
+    assert.match(pageSource, /\.regional-time-format-radio::before \{ transition: none; \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]:checked, \.regional-time-format-radio:checked \{ border-color: var\(--accent\); \}/);
     assert.match(pageSource, /\.profile-gender-option input\[type="radio"\]:checked::before, \.regional-time-format-radio:checked::before \{ transform: scale\(1\); \}/);
     assert.match(pageSource, /\.regional-time-format-choice-text \{ display: flex; flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: \.5rem; min-width: 0; \}/);
-    assert.match(pageSource, /\.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text \{ font-weight: 650; \}/);
+    assert.doesNotMatch(pageSource, /\.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text/);
     assert.match(pageSource, /html\.dark-mode \.regional-time-format-choice \{ color: #F2B27F; \}/);
     assert.doesNotMatch(pageSource, /\.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text \{[^}]*color:/);
     assert.doesNotMatch(pageSource, /html\.dark-mode \.regional-time-format-choice input:checked \+ \.regional-time-format-choice-text/);
