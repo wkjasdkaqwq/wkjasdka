@@ -43,3 +43,36 @@ test("language sync start only accepts GET", async () => {
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("allow"), "GET");
 });
+
+test("Accessibility refreshes serve the account page and load its shortcut script", async t => {
+    const worker = await loadWorker();
+    const proxiedRequests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        proxiedRequests.push(request);
+        return new Response("proxied account resource", { status: 200 });
+    });
+
+    const pageResponse = await worker.fetch(new Request("https://account.specialgo.net/accessibility?source=refresh"));
+    assert.equal(pageResponse.status, 200);
+    assert.equal(new URL(proxiedRequests[0].url).hostname, "liuyanlin.wkjasdka.net");
+    assert.equal(new URL(proxiedRequests[0].url).pathname, "/specialgo-accountcentre.html");
+    assert.equal(new URL(proxiedRequests[0].url).searchParams.get("source"), "refresh");
+    assert.equal(proxiedRequests[0].headers.get("x-specialgo-origin-proxy"), "1");
+
+    const assetResponse = await worker.fetch(new Request("https://account.specialgo.net/scripts/account-accessibility-shortcuts.js?v=test"));
+    assert.equal(assetResponse.status, 200);
+    assert.equal(new URL(proxiedRequests[1].url).pathname, "/scripts/account-accessibility-shortcuts.js");
+    assert.equal(new URL(proxiedRequests[1].url).searchParams.get("v"), "test");
+    assert.equal(proxiedRequests[1].headers.get("x-specialgo-origin-proxy"), "1");
+});
+
+test("Accessibility URLs are canonical and reachable from the SpecialGo host", async () => {
+    const worker = await loadWorker();
+    const trailingSlash = await worker.fetch(new Request("https://account.specialgo.net/accessibility/?from=mobile"));
+    assert.equal(trailingSlash.status, 308);
+    assert.equal(trailingSlash.headers.get("location"), "https://account.specialgo.net/accessibility?from=mobile");
+
+    const specialgoHost = await worker.fetch(new Request("https://specialgo.net/accessibility?from=refresh"));
+    assert.equal(specialgoHost.status, 301);
+    assert.equal(specialgoHost.headers.get("location"), "https://account.specialgo.net/accessibility?from=refresh");
+});

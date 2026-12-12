@@ -283,9 +283,15 @@ export default {
         "/accountcentre": "/specialgo-accountcentre.html",
         "/security": "/specialgo-accountcentre.html",
         "/preferences": "/specialgo-accountcentre.html",
+        "/accessibility": "/specialgo-accountcentre.html",
         "/privacy": "/specialgo-accountcentre.html",
       };
       const normalizedPath = incoming.pathname.replace(/\/+$/, "") || "/";
+      if (normalizedPath === "/accessibility" && incoming.pathname !== normalizedPath) {
+        const canonical = new URL(incoming.href);
+        canonical.pathname = normalizedPath;
+        return Response.redirect(canonical.toString(), 308);
+      }
       const securitySubroutePaths = new Set([
         "/security/2fa",
         "/security/passkey",
@@ -300,6 +306,7 @@ export default {
         "/scripts/i18n.js",
         "/scripts/loading-animation.js",
         "/scripts/account-language-preferences.js",
+        "/scripts/account-accessibility-shortcuts.js",
         "/styles/language-picker.css",
       ]);
       const isAccountAsset = accountAssetPaths.has(incoming.pathname) ||
@@ -381,11 +388,15 @@ export default {
         incoming.pathname === "/accountcentre" ||
         incoming.pathname === "/specialgo-accountcentre" ||
         incoming.pathname === "/preferences" ||
-        incoming.pathname === "/preferences/"
+        incoming.pathname === "/preferences/" ||
+        incoming.pathname === "/accessibility" ||
+        incoming.pathname === "/accessibility/"
       ) {
         const destination = new URL(incoming.href);
         destination.hostname = ACCOUNT_HOST;
-        destination.pathname = incoming.pathname.startsWith("/preferences") ? "/preferences" : "/";
+        destination.pathname = incoming.pathname.startsWith("/preferences")
+          ? "/preferences"
+          : incoming.pathname.startsWith("/accessibility") ? "/accessibility" : "/";
         destination.port = "";
         return Response.redirect(destination.toString(), 301);
       }
