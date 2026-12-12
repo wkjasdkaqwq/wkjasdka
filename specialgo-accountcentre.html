@@ -460,15 +460,21 @@
     .preferences-card h2, .general-preference-item > h2 { margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; }
     .general-preference-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .general-preference-item { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
-    .regional-formats-item { display: grid; gap: 16px; }
-    .regional-format-groups { display: grid; gap: 18px; }
-    .regional-format-group { display: grid; gap: 10px; min-width: 0; }
-    .regional-format-group-title { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase; }
-    .regional-format-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
-    .regional-format-field { display: grid; gap: 7px; min-width: 0; }
-    .regional-format-label { color: var(--text); font-size: .82rem; font-weight: 600; line-height: 1.25; }
-    .regional-format-select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text); font: inherit; font-size: .86rem; }
+    .regional-formats-item { display: grid; gap: 14px; }
+    .regional-format-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .regional-format-group { min-width: 0; }
+    .regional-format-group:first-child { padding-right: 24px; border-right: 1px solid var(--line); }
+    .regional-format-fields { display: grid; }
+    .regional-format-field { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: 12px; min-width: 0; min-height: 58px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .regional-format-field:last-child { border-bottom: 0; }
+    .regional-format-label { min-width: 0; color: var(--text); font-size: .82rem; font-weight: 550; line-height: 1.3; }
+    .regional-format-select { width: 100%; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); font: inherit; font-size: .82rem; text-overflow: ellipsis; }
     .regional-format-select:disabled { cursor: default; opacity: 1; }
+    @media (max-width: 640px) {
+      .regional-format-groups { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .regional-format-group:first-child { padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .regional-format-group:last-child { padding-top: 8px; }
+    }
     .general-appearance-item { display: flex; flex-direction: column; gap: 8px; }
     .appearance-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 0; padding: 0; border: 0; }
     .appearance-choice { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(66px, auto); justify-items: stretch; align-items: stretch; min-width: 0; min-height: 86px; padding: 10px 4px; color: var(--text); cursor: pointer; font-size: .88rem; font-weight: 500; line-height: 1.3; text-align: center; }
@@ -1496,8 +1502,7 @@
         <li class="general-preference-item regional-formats-item">
           <h2 id="regionalFormatsHeading">Regional Formats</h2>
           <div class="regional-format-groups">
-            <section class="regional-format-group" aria-labelledby="regionalDateFormatsTitle">
-              <h3 class="regional-format-group-title" id="regionalDateFormatsTitle">Date</h3>
+            <section class="regional-format-group" aria-label="Date formatting options">
               <div class="regional-format-fields">
                 <label class="regional-format-field" for="regionalDateOrder">
                   <span class="regional-format-label">Date order</span>
@@ -1526,8 +1531,7 @@
                 </label>
               </div>
             </section>
-            <section class="regional-format-group" aria-labelledby="regionalTimeFormatsTitle">
-              <h3 class="regional-format-group-title" id="regionalTimeFormatsTitle">Time</h3>
+            <section class="regional-format-group" aria-label="Time formatting options">
               <div class="regional-format-fields">
                 <label class="regional-format-field" for="regionalClockFormat">
                   <span class="regional-format-label">Clock format</span>

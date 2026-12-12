@@ -593,10 +593,15 @@ test("preference card headings share Communication Preferences typography and of
     assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
 });
 
-test("Regional Formats displays date and time controls without applying them", () => {
+test("Regional Formats shows a redesigned list without visible Date or Time subheadings", () => {
     const regionalCard = pageSource.match(/<li class="general-preference-item regional-formats-item">([\s\S]*?)<\/li>/);
     assert.ok(regionalCard, "Regional Formats should have its own preference card");
     const card = regionalCard[1];
+    assert.match(card, /aria-label="Date formatting options"/);
+    assert.match(card, /aria-label="Time formatting options"/);
+    assert.doesNotMatch(card, /<h3[^>]*>\s*(?:Date|Time)\s*<\/h3>/i);
+    assert.match(pageSource, /\.regional-format-groups \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 24px; \}/);
+    assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
     for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
         assert.match(card, new RegExp(`<select class="regional-format-select" id="${controlId}" disabled>`));
     }
