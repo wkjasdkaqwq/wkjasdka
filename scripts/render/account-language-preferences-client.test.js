@@ -601,7 +601,12 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.match(card, /aria-label="Time formatting options"/);
     assert.doesNotMatch(card, /<h3[^>]*>\s*(?:Date|Time)\s*<\/h3>/i);
     assert.match(pageSource, /\.regional-format-groups \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 24px; \}/);
+    assert.match(pageSource, /\.regional-format-group:first-child \{ padding-right: 24px; border-right: 1px solid var\(--line\); \}/);
+    assert.match(pageSource, /\.regional-format-fields \{ display: grid; gap: 14px; \}/);
+    assert.match(pageSource, /\.regional-format-field \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 7px; min-width: 0; \}/);
+    assert.doesNotMatch(pageSource, /\.regional-format-field[^}]*border-(?:top|bottom)/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
+    assert.match(pageSource, /\.regional-format-group:first-child \{ padding: 0 0 8px; border-right: 0; border-bottom: 1px solid var\(--line\); \}/);
     assert.deepEqual([...card.matchAll(/class="language-select regional-format-input" id="([^"]+)" type="text"/g)].map(match => match[1]), [
         "regionalDateOrder",
         "regionalMonthDisplay",
