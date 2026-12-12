@@ -1512,6 +1512,14 @@
                     <option>DD MM YYYY</option>
                   </select>
                 </label>
+                <label class="regional-format-field" for="regionalMonthDisplay">
+                  <span class="regional-format-label">Month display</span>
+                  <select class="regional-format-select" id="regionalMonthDisplay" disabled>
+                    <option selected>Numeric (01–12)</option>
+                    <option>Abbreviated (Jan, Feb, Mar…)</option>
+                    <option>Full name (January, February…)</option>
+                  </select>
+                </label>
                 <label class="regional-format-field" for="regionalDateSeparator">
                   <span class="regional-format-label">Date separator</span>
                   <select class="regional-format-select" id="regionalDateSeparator" disabled>
@@ -1521,30 +1529,15 @@
                     <option>Bullet (•)</option>
                   </select>
                 </label>
-                <label class="regional-format-field" for="regionalMonthDisplay">
-                  <span class="regional-format-label">Month display</span>
-                  <select class="regional-format-select" id="regionalMonthDisplay" disabled>
-                    <option selected>Numeric (01–12)</option>
-                    <option>Abbreviated (Jan, Feb, Mar…)</option>
-                    <option>Full name (January, February…)</option>
-                  </select>
-                </label>
               </div>
             </section>
             <section class="regional-format-group" aria-label="Time formatting options">
               <div class="regional-format-fields">
                 <label class="regional-format-field" for="regionalClockFormat">
-                  <span class="regional-format-label">Clock format</span>
+                  <span class="regional-format-label">Time format</span>
                   <select class="regional-format-select" id="regionalClockFormat" disabled>
                     <option selected>24-hour (21:00)</option>
                     <option>12-hour (9:00 PM)</option>
-                  </select>
-                </label>
-                <label class="regional-format-field" for="regionalAmPmDisplay">
-                  <span class="regional-format-label">AM/PM marker</span>
-                  <select class="regional-format-select" id="regionalAmPmDisplay" disabled>
-                    <option selected>Show AM/PM</option>
-                    <option>Hide AM/PM</option>
                   </select>
                 </label>
                 <label class="regional-format-field" for="regionalMidnightHour">
@@ -1552,6 +1545,13 @@
                   <select class="regional-format-select" id="regionalMidnightHour" disabled>
                     <option selected>12 AM (11 PM → 12 AM)</option>
                     <option>0 AM (11 PM → 0 AM)</option>
+                  </select>
+                </label>
+                <label class="regional-format-field" for="regionalAmPmDisplay">
+                  <span class="regional-format-label">AM/PM marker</span>
+                  <select class="regional-format-select" id="regionalAmPmDisplay" disabled>
+                    <option selected>Show AM/PM</option>
+                    <option>Hide AM/PM</option>
                   </select>
                 </label>
               </div>

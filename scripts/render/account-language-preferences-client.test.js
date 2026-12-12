@@ -602,6 +602,15 @@ test("Regional Formats shows a redesigned list without visible Date or Time subh
     assert.doesNotMatch(card, /<h3[^>]*>\s*(?:Date|Time)\s*<\/h3>/i);
     assert.match(pageSource, /\.regional-format-groups \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 24px; \}/);
     assert.match(pageSource, /@media \(max-width: 640px\)[\s\S]*?\.regional-format-groups \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; \}/);
+    assert.deepEqual([...card.matchAll(/class="regional-format-field" for="([^"]+)"/g)].map(match => match[1]), [
+        "regionalDateOrder",
+        "regionalMonthDisplay",
+        "regionalDateSeparator",
+        "regionalClockFormat",
+        "regionalMidnightHour",
+        "regionalAmPmDisplay"
+    ]);
+    assert.match(card, /<span class="regional-format-label">Time format<\/span>/);
     for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
         assert.match(card, new RegExp(`<select class="regional-format-select" id="${controlId}" disabled>`));
     }
