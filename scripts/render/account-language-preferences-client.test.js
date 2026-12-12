@@ -588,9 +588,25 @@ test("preference card headings share Communication Preferences typography and of
     assert.match(pageSource, /\.preferences-card h2, \.general-preference-item > h2 \{ margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; \}/);
     assert.match(pageSource, /<h2 id="languageHeading"[^>]*>Language<\/h2>/);
     assert.match(pageSource, /<h2 id="appearanceHeading"[^>]*>Appearance<\/h2>/);
-    assert.match(pageSource, /<li class="general-preference-item"><h2 id="regionalFormatsHeading">Regional Formats<\/h2><\/li>/);
+    assert.match(pageSource, /<h2 id="regionalFormatsHeading">Regional Formats<\/h2>/);
     assert.match(pageSource, /<h2 id="communicationPreferencesTitle">Communication Preferences<\/h2>/);
     assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
+});
+
+test("Regional Formats displays date and time controls without applying them", () => {
+    const regionalCard = pageSource.match(/<li class="general-preference-item regional-formats-item">([\s\S]*?)<\/li>/);
+    assert.ok(regionalCard, "Regional Formats should have its own preference card");
+    const card = regionalCard[1];
+    for (const controlId of ["regionalDateOrder", "regionalDateSeparator", "regionalMonthDisplay", "regionalClockFormat", "regionalAmPmDisplay", "regionalMidnightHour"]) {
+        assert.match(card, new RegExp(`<select class="regional-format-select" id="${controlId}" disabled>`));
+    }
+    assert.match(card, /YYYY MM DD[\s\S]*MM DD YYYY[\s\S]*DD MM YYYY/);
+    assert.match(card, /Hyphen \(-\)[\s\S]*Slash \(\/\)[\s\S]*Period \(\.\)[\s\S]*Bullet \(•\)/);
+    assert.match(card, /Abbreviated \(Jan, Feb, Mar…\)/);
+    assert.match(card, /12-hour \(9:00 PM\)/);
+    assert.match(card, /Show AM\/PM[\s\S]*Hide AM\/PM/);
+    assert.match(card, /12 AM \(11 PM → 12 AM\)[\s\S]*0 AM \(11 PM → 0 AM\)/);
+    assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalClockFormat|regionalAmPmDisplay|regionalMidnightHour/);
 });
 
 test("Accessibility follows Preferences and opens an empty panel", () => {

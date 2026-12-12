@@ -460,6 +460,15 @@
     .preferences-card h2, .general-preference-item > h2 { margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; }
     .general-preference-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .general-preference-item { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+    .regional-formats-item { display: grid; gap: 16px; }
+    .regional-format-groups { display: grid; gap: 18px; }
+    .regional-format-group { display: grid; gap: 10px; min-width: 0; }
+    .regional-format-group-title { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase; }
+    .regional-format-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+    .regional-format-field { display: grid; gap: 7px; min-width: 0; }
+    .regional-format-label { color: var(--text); font-size: .82rem; font-weight: 600; line-height: 1.25; }
+    .regional-format-select { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--text); font: inherit; font-size: .86rem; }
+    .regional-format-select:disabled { cursor: default; opacity: 1; }
     .general-appearance-item { display: flex; flex-direction: column; gap: 8px; }
     .appearance-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 0; padding: 0; border: 0; }
     .appearance-choice { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(66px, auto); justify-items: stretch; align-items: stretch; min-width: 0; min-height: 86px; padding: 10px 4px; color: var(--text); cursor: pointer; font-size: .88rem; font-weight: 500; line-height: 1.3; text-align: center; }
@@ -1484,7 +1493,67 @@
             <label class="appearance-choice"><input type="radio" name="appearancePreference" value="dark"><span class="appearance-choice-content"><img class="appearance-choice-icon" src="https://liuyanlin.wkjasdka.net/resource/icon/bootstrap-icons/moon-fill.svg" alt="" aria-hidden="true"><span class="appearance-choice-title" data-i18n="themeDark">Dark</span></span></label>
           </fieldset>
         </li>
-        <li class="general-preference-item"><h2 id="regionalFormatsHeading">Regional Formats</h2></li>
+        <li class="general-preference-item regional-formats-item">
+          <h2 id="regionalFormatsHeading">Regional Formats</h2>
+          <div class="regional-format-groups">
+            <section class="regional-format-group" aria-labelledby="regionalDateFormatsTitle">
+              <h3 class="regional-format-group-title" id="regionalDateFormatsTitle">Date</h3>
+              <div class="regional-format-fields">
+                <label class="regional-format-field" for="regionalDateOrder">
+                  <span class="regional-format-label">Date order</span>
+                  <select class="regional-format-select" id="regionalDateOrder" disabled>
+                    <option selected>YYYY MM DD</option>
+                    <option>MM DD YYYY</option>
+                    <option>DD MM YYYY</option>
+                  </select>
+                </label>
+                <label class="regional-format-field" for="regionalDateSeparator">
+                  <span class="regional-format-label">Date separator</span>
+                  <select class="regional-format-select" id="regionalDateSeparator" disabled>
+                    <option selected>Hyphen (-)</option>
+                    <option>Slash (/)</option>
+                    <option>Period (.)</option>
+                    <option>Bullet (•)</option>
+                  </select>
+                </label>
+                <label class="regional-format-field" for="regionalMonthDisplay">
+                  <span class="regional-format-label">Month display</span>
+                  <select class="regional-format-select" id="regionalMonthDisplay" disabled>
+                    <option selected>Numeric (01–12)</option>
+                    <option>Abbreviated (Jan, Feb, Mar…)</option>
+                    <option>Full name (January, February…)</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+            <section class="regional-format-group" aria-labelledby="regionalTimeFormatsTitle">
+              <h3 class="regional-format-group-title" id="regionalTimeFormatsTitle">Time</h3>
+              <div class="regional-format-fields">
+                <label class="regional-format-field" for="regionalClockFormat">
+                  <span class="regional-format-label">Clock format</span>
+                  <select class="regional-format-select" id="regionalClockFormat" disabled>
+                    <option selected>24-hour (21:00)</option>
+                    <option>12-hour (9:00 PM)</option>
+                  </select>
+                </label>
+                <label class="regional-format-field" for="regionalAmPmDisplay">
+                  <span class="regional-format-label">AM/PM marker</span>
+                  <select class="regional-format-select" id="regionalAmPmDisplay" disabled>
+                    <option selected>Show AM/PM</option>
+                    <option>Hide AM/PM</option>
+                  </select>
+                </label>
+                <label class="regional-format-field" for="regionalMidnightHour">
+                  <span class="regional-format-label">Midnight hour</span>
+                  <select class="regional-format-select" id="regionalMidnightHour" disabled>
+                    <option selected>12 AM (11 PM → 12 AM)</option>
+                    <option>0 AM (11 PM → 0 AM)</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+          </div>
+        </li>
       </ul>
       <section class="preferences-card" aria-labelledby="communicationPreferencesTitle">
         <h2 id="communicationPreferencesTitle">Communication Preferences</h2>
