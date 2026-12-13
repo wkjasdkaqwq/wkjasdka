@@ -19,7 +19,7 @@ test("frequency selectors use custom capsule pickers reduced to 36px height", ()
         assert.match(pageSource, new RegExp(`<select class="preferences-frequency-select" id="${id}"[^>]*hidden`));
         assert.match(pageSource, new RegExp(`data-frequency-value="weekly"`));
     }
-    assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ min-height: 36px; padding: 0 12px; border-radius: 999px;/);
+    assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ width: 30px; min-height: 36px; padding: 0 12px; border-radius: 999px;/);
     assert.match(clientSource, /linkedSelect\.value = choice\.dataset\.frequencyValue;/);
     assert.match(clientSource, /linkedSelect\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
 });
