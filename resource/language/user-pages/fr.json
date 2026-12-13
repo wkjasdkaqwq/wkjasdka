@@ -494,7 +494,12 @@
       "{value1} recovery code used, {value2} available": "{value1} code de récupération utilisé, {value2} disponibles",
       "{value1} recovery codes used, {value2} available": "{value1} codes de récupération utilisés, {value2} disponibles",
       "Signed in {value1}": "Première connexion : {value1}",
-      "Enabled": "Activé"
+      "Enabled": "Activé",
+      "Always notify": "Toujours notifier",
+      "Daily digest": "Récapitulatif quotidien",
+      "Weekly digest": "Récapitulatif hebdomadaire",
+      "Monthly digest": "Récapitulatif mensuel",
+      "Yearly digest": "Récapitulatif annuel"
     }
   },
   "auth": {

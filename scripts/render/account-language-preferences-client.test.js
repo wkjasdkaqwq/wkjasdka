@@ -13,7 +13,7 @@ const stylesSource = fs.readFileSync(stylesPath, "utf8");
 const accessibilityShortcutsSource = fs.readFileSync(path.resolve(__dirname, "../account-accessibility-shortcuts.js"), "utf8");
 
 test("frequency selectors use custom capsule pickers set to 30px height", () => {
-    const ids = ["friendsInformationFrequency", "followersGainedFrequency", "updatesFrequency", "fundTipsReceivedFrequency"];
+    const ids = ["friendsInformationFrequency", "followersGainedFrequency", "updatesFrequency"];
     for (const id of ids) {
         assert.match(pageSource, new RegExp(`id="${id}Trigger"[^>]*role="combobox"`));
         assert.match(pageSource, new RegExp(`<select class="preferences-frequency-select" id="${id}"[^>]*hidden`));
@@ -23,6 +23,13 @@ test("frequency selectors use custom capsule pickers set to 30px height", () => 
         const optionOrder = ["weekly", "monthly", "yearly"].map(value => pageSource.indexOf(`id="${id}Option${["weekly", "monthly", "yearly"].indexOf(value)}"`));
         assert.deepEqual(optionOrder, [...optionOrder].sort((a, b) => a - b));
     }
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyValue">Always notify<\/span>/);
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyOption0" role="option" data-frequency-value="always" aria-selected="true"><span class="language-choice-text">Always notify<\/span>/);
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyOption1" role="option" data-frequency-value="daily" aria-selected="false"><span class="language-choice-text">Daily digest<\/span>/);
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyOption2" role="option" data-frequency-value="weekly" aria-selected="false"><span class="language-choice-text">Weekly digest<\/span>/);
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyOption3" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Monthly digest<\/span>/);
+    assert.match(pageSource, /id="fundTipsReceivedFrequencyOption4" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Yearly digest<\/span>/);
+    assert.match(pageSource, /<option value="always" selected>Always notify<\/option>/);
     assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ height: 30px; min-height: 30px; padding: 0 12px; border-radius: 999px;/);
     assert.match(pageSource, /\.preferences-frequency-field\.is-disabled \.preferences-frequency-picker \{ opacity: \.45; pointer-events: none; \}/);
     assert.match(clientSource, /linkedSelect\.value = choice\.dataset\.frequencyValue;/);
@@ -39,7 +46,7 @@ test("frequency picker markup has no literal newline escape in its labels or opt
     assert.match(frequencyMarkup, /<span class="language-choice-text">Once per year<\/span>/);
 });
 
-test("fund tips received includes the same default frequency picker", () => {
+test("fund tips received includes its five-option digest frequency picker", () => {
     const receivedIndex = pageSource.indexOf('<span>Tips received</span>');
     const pickerIndex = pageSource.indexOf('id="fundTipsReceivedFrequencyTrigger"');
     const sentIndex = pageSource.indexOf('<span>Tips sent</span>');

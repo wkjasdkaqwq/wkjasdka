@@ -494,7 +494,12 @@
       "{value1} recovery code used, {value2} available": "Использовано кодов восстановления: {value1}; доступно: {value2}",
       "{value1} recovery codes used, {value2} available": "Использовано кодов восстановления: {value1}; доступно: {value2}",
       "Signed in {value1}": "Первый вход: {value1}",
-      "Enabled": "Включено"
+      "Enabled": "Включено",
+      "Always notify": "Всегда уведомлять",
+      "Daily digest": "Ежедневная сводка",
+      "Weekly digest": "Еженедельная сводка",
+      "Monthly digest": "Ежемесячная сводка",
+      "Yearly digest": "Ежегодная сводка"
     }
   },
   "auth": {

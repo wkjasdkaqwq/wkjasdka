@@ -494,7 +494,12 @@
       "{value1} recovery code used, {value2} available": "{value1} recovery code used, {value2} available",
       "{value1} recovery codes used, {value2} available": "{value1} recovery codes used, {value2} available",
       "Signed in {value1}": "Signed in {value1}",
-      "Enabled": "Enabled"
+      "Enabled": "Enabled",
+      "Always notify": "Always notify",
+      "Daily digest": "Daily digest",
+      "Weekly digest": "Weekly digest",
+      "Monthly digest": "Monthly digest",
+      "Yearly digest": "Yearly digest"
     }
   },
   "auth": {

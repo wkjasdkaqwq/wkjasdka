@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-ta-and-official-message-v3/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-fund-received-digest-v4/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
@@ -285,13 +285,13 @@ test("Display Format is localized and Chinese hides the duplicate full-month opt
 });
 
 test("regional Chinese wording preserves fund direction and uses localized terms", () => {
-    const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Official News", "Tips sent", "Tips received", "Replies from the platform or support team"];
+    const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Official News", "Tips sent", "Tips received", "Always notify", "Daily digest", "Weekly digest", "Monthly digest", "Yearly digest", "Replies from the platform or support team"];
     const basePath = path.join(dictionaryDirectory, "user-pages");
     const labels = {
-        "zh-cn": { "Official News": "官方消息", "Tips received": "收到TA人打赏", "Tips sent": "向TA人打款" },
-        "zh-hk": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款" },
-        "zh-mo": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款" },
-        "zh-tw": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方付款" }
+        "zh-cn": { "Official News": "官方消息", "Tips received": "收到TA人打赏", "Tips sent": "向TA人打款", "Always notify": "始终通知", "Daily digest": "每日汇总", "Weekly digest": "每周汇总", "Monthly digest": "每月汇总", "Yearly digest": "每年汇总" },
+        "zh-hk": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款", "Always notify": "始終通知", "Daily digest": "每日彙總", "Weekly digest": "每週彙總", "Monthly digest": "每月彙總", "Yearly digest": "每年彙總" },
+        "zh-mo": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款", "Always notify": "始終通知", "Daily digest": "每日彙總", "Weekly digest": "每週彙總", "Monthly digest": "每月彙總", "Yearly digest": "每年彙總" },
+        "zh-tw": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方付款", "Always notify": "始終通知", "Daily digest": "每日彙總", "Weekly digest": "每週彙總", "Monthly digest": "每月彙總", "Yearly digest": "每年彙總" }
     };
     for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));

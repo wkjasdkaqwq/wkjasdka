@@ -496,7 +496,12 @@
       "{value1} recovery code used, {value2} available": "{value1} 个恢复代码已被使用，{value2} 个可用",
       "{value1} recovery codes used, {value2} available": "{value1} 个恢复代码已被使用，{value2} 个可用",
       "Signed in {value1}": "首次登录 {value1}",
-      "Enabled": "已启用"
+      "Enabled": "已启用",
+      "Always notify": "始终通知",
+      "Daily digest": "每日汇总",
+      "Weekly digest": "每周汇总",
+      "Monthly digest": "每月汇总",
+      "Yearly digest": "每年汇总"
     }
   },
   "auth": {
