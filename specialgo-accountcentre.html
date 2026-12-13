@@ -310,6 +310,8 @@
     .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
     .signed-in-device-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
+    .signed-in-device-menu-item--signout { color: #dc3545; }
+    .signed-in-device-menu-item--signout .signed-in-device-menu-item-icon { filter: invert(20%) sepia(88%) saturate(4650%) hue-rotate(339deg) brightness(91%) contrast(103%); }
     .signed-in-device-menu-separator { height: 1px; margin: 2px 8px; background: var(--line); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
@@ -7513,7 +7515,7 @@
               separator.setAttribute('role', 'separator');
               menu.append(separator);
               const signOutItem = document.createElement('button');
-              signOutItem.className = 'signed-in-device-menu-item';
+              signOutItem.className = 'signed-in-device-menu-item signed-in-device-menu-item--signout';
               signOutItem.type = 'button';
               signOutItem.setAttribute('role', 'menuitem');
               const signOutIcon = document.createElement('img');
