@@ -40,15 +40,17 @@ test("frequency selectors use custom capsule pickers set to 30px height", () => 
 
 test("communication channel checkboxes use Bootstrap square and check-square icons", () => {
     assert.match(pageSource, /\.preferences-checkbox::before \{[^}]*background: url\("https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap-icons@1\.13\.2\/icons\/square\.svg"\) center \/ 14px 14px no-repeat/);
-    assert.match(pageSource, /\.preferences-checkbox:has\(input:checked\)::before \{ background-image: url\("https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap-icons@1\.13\.2\/icons\/check-square\.svg"\); \}/);
+    assert.match(pageSource, /\.preferences-checkbox::after \{[^}]*background: url\("https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap-icons@1\.13\.2\/icons\/check-square\.svg"\)[^}]*opacity: 0/);
+    assert.match(pageSource, /\.preferences-checkbox:has\(input:checked\)::before \{ opacity: 0; \}/);
+    assert.match(pageSource, /\.preferences-checkbox:has\(input:checked\)::after \{ opacity: 1; \}/);
     assert.match(pageSource, /\.preferences-checkbox input \{ position: absolute;[^}]*opacity: 0/);
-    assert.match(pageSource, /\.preferences-checkbox:has\(input:focus-visible\)::before \{ outline: 2px solid #64b5f6/);
-    assert.match(pageSource, /html\.dark-mode \.preferences-checkbox::before \{ filter: brightness\(0\) invert\(1\); \}/);
+    assert.match(pageSource, /\.preferences-checkbox:has\(input:focus-visible\)::before, \.preferences-checkbox:has\(input:focus-visible\)::after \{ outline: 2px solid #64b5f6/);
+    assert.match(pageSource, /html\.dark-mode \.preferences-checkbox::before, html\.dark-mode \.preferences-checkbox::after \{ filter: brightness\(0\) invert\(1\); \}/);
 });
 
 test("communication checkbox square and label text sink together while pressed", () => {
     assert.match(pageSource, /\.preferences-checkbox:active::before, \.preferences-checkbox:active span \{ transform: translateY\(2px\) scale\(\.97\); \}/);
-    assert.match(pageSource, /\.preferences-checkbox::before, \.preferences-checkbox span \{ transition-duration: \.01ms; \}/);
+    assert.match(pageSource, /\.preferences-checkbox::before, \.preferences-checkbox::after, \.preferences-checkbox span \{ transition-duration: \.01ms; \}/);
 });
 
 test("email address text alone triggers expansion or verification", () => {
