@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-cn-notification-copy-v1/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-afternoon-time-preview-v1/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
@@ -293,6 +293,14 @@ test("regional Chinese wording is localized for Simplified, Taiwan, Hong Kong an
             const translation = dictionary.settings.__autoText[phrase];
             assert.ok(translation && translation !== phrase, `${locale} missing localized phrase: ${phrase}`);
         }
+    }
+});
+
+test("the Chinese 12-hour time preview explicitly uses 下午 for PM", () => {
+    const basePath = path.join(dictionaryDirectory, "user-pages");
+    for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
+        assert.equal(dictionary.settings.__autoText["1:31 PM"], "下午1:31", `${locale} PM preview`);
     }
 });
 
