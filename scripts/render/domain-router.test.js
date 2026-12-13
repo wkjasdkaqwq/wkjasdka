@@ -105,3 +105,28 @@ test("SpecialGo auth pages can load language scripts and on-demand user-page dic
         assert.equal(request.headers.get("x-specialgo-origin-proxy"), "1");
     }
 });
+
+test("Community authorization pages can load their language scripts and locale dictionaries", async t => {
+    const worker = await loadWorker();
+    const proxiedRequests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        proxiedRequests.push(request);
+        return new Response("proxied Community resource", { status: 200 });
+    });
+
+    const paths = [
+        "/scripts/i18n.js",
+        "/scripts/language-sync.js",
+        "/scripts/auth-page-i18n.js",
+        "/resource/language/user-pages/zh-cn.json",
+    ];
+    for (const path of paths) {
+        const response = await worker.fetch(new Request(`https://connect.specialgo.net${path}?v=test`));
+        assert.equal(response.status, 200, path);
+    }
+    assert.deepEqual(proxiedRequests.map(request => new URL(request.url).pathname), paths);
+    for (const request of proxiedRequests) {
+        assert.equal(new URL(request.url).hostname, "liuyanlin.wkjasdka.net");
+        assert.equal(request.headers.get("x-specialgo-origin-proxy"), "1");
+    }
+});

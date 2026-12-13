@@ -240,6 +240,23 @@ export default {
           headers: { Allow: "GET, HEAD" },
         });
       }
+      const connectAssetPath = incoming.pathname.startsWith("/resource/") || new Set([
+        "/scripts/i18n.js",
+        "/scripts/language-sync.js",
+        "/scripts/auth-page-i18n.js",
+      ]).has(incoming.pathname);
+      if (connectAssetPath) {
+        const upstream = new URL(incoming.href);
+        upstream.hostname = MAIN_HOST;
+        upstream.port = "";
+        const headers = new Headers(request.headers);
+        headers.set(SPECIALGO_PROXY_HEADER, "1");
+        return fetch(new Request(upstream.toString(), {
+          method: request.method,
+          headers,
+          redirect: "manual",
+        }));
+      }
       let validConnectTarget = false;
       if (incoming.pathname.startsWith("/next=")) {
         try {
