@@ -12,6 +12,18 @@ const pageSource = fs.readFileSync(pagePath, "utf8");
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
 const accessibilityShortcutsSource = fs.readFileSync(path.resolve(__dirname, "../account-accessibility-shortcuts.js"), "utf8");
 
+test("frequency selectors use custom language-picker controls with the original 44px height", () => {
+    const ids = ["friendsInformationFrequency", "followersGainedFrequency", "updatesFrequency", "fundTipsReceivedFrequency"];
+    for (const id of ids) {
+        assert.match(pageSource, new RegExp(`id="${id}Trigger"[^>]*role="combobox"`));
+        assert.match(pageSource, new RegExp(`<select class="preferences-frequency-select" id="${id}"[^>]*hidden`));
+        assert.match(pageSource, new RegExp(`data-frequency-value="weekly"`));
+    }
+    assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ min-height: 44px;/);
+    assert.match(clientSource, /linkedSelect\.value = choice\.dataset\.frequencyValue;/);
+    assert.match(clientSource, /linkedSelect\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
+});
+
 test("language picker preserves each official name while keeping its localized label translatable", () => {
     const optionsStart = pageSource.indexOf('<div class="language-options" id="languageOptions"');
     const optionsEnd = pageSource.indexOf('<p class="language-no-results"', optionsStart);
@@ -28,7 +40,7 @@ test("selected language names in the right-hand divider area keep their official
     assert.match(pageSource, /<span class="language-current" id="languageCurrent" translate="no">English<\/span>/);
     assert.match(clientSource, /const languageLabel = choice\.querySelector\('\.language-choice-text'\)\.textContent;/);
     assert.match(clientSource, /label\.className = 'language-current';\s*label\.setAttribute\('translate', 'no'\);/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-account-i18n-ready-v3/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-custom-frequency-picker-v1/);
 });
 
 test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
@@ -38,7 +50,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-account-i18n-ready-v3/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-custom-frequency-picker-v1/);
     assert.match(pageSource, /language-picker\.css\?v=20261212-language-pointer-focus-guard-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
@@ -638,7 +650,7 @@ test("preference card headings share Communication Preferences typography and of
     assert.match(pageSource, /\.preferences-card h2, \.general-preference-item > h2 \{ margin: 0; font-size: 1rem; font-weight: 700; line-height: normal; \}/);
     assert.match(pageSource, /<h2 id="languageHeading"[^>]*>Language<\/h2>/);
     assert.match(pageSource, /<h2 id="appearanceHeading"[^>]*>Appearance<\/h2>/);
-    assert.match(pageSource, /<h2 id="regionalFormatsHeading">Regional Formats<\/h2>/);
+    assert.match(pageSource, /<h2 id="regionalFormatsHeading">Display Format<\/h2>/);
     assert.match(pageSource, /<h2 id="communicationPreferencesTitle">Communication Preferences<\/h2>/);
     assert.doesNotMatch(pageSource, /\.general-language-item > h2 \{[^}]*font: inherit;/);
 });

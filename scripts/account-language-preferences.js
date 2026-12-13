@@ -1434,6 +1434,11 @@
       function choose(choice) {
         if (trigger.disabled || !choices.includes(choice)) return;
         value.textContent = choice.dataset.value ?? choice.querySelector('.language-choice-text')?.textContent ?? '';
+        const linkedSelect = picker.querySelector('select.preferences-frequency-select');
+        if (linkedSelect && choice.dataset.frequencyValue) {
+          linkedSelect.value = choice.dataset.frequencyValue;
+          linkedSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         choices.forEach(option => option.setAttribute('aria-selected', option === choice ? 'true' : 'false'));
         close(true);
       }
