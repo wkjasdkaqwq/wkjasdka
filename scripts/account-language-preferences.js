@@ -32,6 +32,7 @@
     let languageSelectedListInitialized = false;
     let accountLanguagePreferences = null;
     let accountLanguagePreferencesLoaded = false;
+    let accountI18nReady = Promise.resolve();
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
     let appearanceMutationPending = false;
@@ -566,6 +567,7 @@
     async function loadAccountLanguagePreferences(headers = {}) {
       if (!languageSelectedList) return null;
       accountLanguageAuthHeaders = headers && typeof headers === 'object' ? { ...headers } : {};
+      await accountI18nReady;
       const preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
       // Missing preferences use the local en-GB default and stay unpersisted until an explicit user choice.
       const normalized = await applyAccountLanguagePreferences(preferences);
@@ -928,9 +930,10 @@
         saveAppearancePreference(input.value, previous);
       }));
       resumeLanguageLoading();
-      return SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en', autoText: true })
+      accountI18nReady = SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en', autoText: true })
         .then(() => syncLanguageDisplay())
         .catch(error => console.error('[account language preferences] Could not initialize translations.', error));
+      return accountI18nReady;
     }
     languageOpen.setAttribute('aria-expanded', 'false');
     languageModal.addEventListener('pointerdown', () => {

@@ -527,6 +527,28 @@ test("account language preferences do not reload the SpecialGo account-centre pa
     assert.doesNotMatch(clientSource, /window\.location\.reload\(\)/);
 });
 
+test("authenticated account language selection waits for i18n initialization before revealing the page", () => {
+    const loadStart = clientSource.indexOf("    async function loadAccountLanguagePreferences(headers = {}) {");
+    const loadEnd = clientSource.indexOf("\n    async function applyAccountLanguagePreferences", loadStart);
+    assert.ok(loadStart >= 0 && loadEnd > loadStart);
+    const loadPreferences = clientSource.slice(loadStart, loadEnd);
+    assert.ok(loadPreferences.indexOf("await accountI18nReady;") >= 0);
+    assert.ok(loadPreferences.indexOf("await accountI18nReady;") < loadPreferences.indexOf("requestAccountLanguagePreferences(''"));
+
+    const activateStart = clientSource.indexOf("    function activate() {");
+    const activateEnd = clientSource.indexOf("\n    languageOpen.setAttribute", activateStart);
+    assert.ok(activateStart >= 0 && activateEnd > activateStart);
+    const activate = clientSource.slice(activateStart, activateEnd);
+    assert.match(activate, /accountI18nReady = SiteI18n\.init\(/);
+    assert.match(activate, /return accountI18nReady;/);
+
+    const accountLoadStart = pageSource.indexOf("async function loadAccount() {");
+    const accountLoadEnd = pageSource.indexOf("\n      }\n\n      avatarImage.addEventListener", accountLoadStart);
+    assert.ok(accountLoadStart >= 0 && accountLoadEnd > accountLoadStart);
+    const accountLoad = pageSource.slice(accountLoadStart, accountLoadEnd);
+    assert.ok(accountLoad.indexOf("await window.accountCentreLanguagePreferences.loadLanguagePreferences(headers)") < accountLoad.indexOf("revealAccountCentre()"));
+});
+
 test("post-drag click guard prevents the default checkbox/selection action for the release gesture", () => {
     const start = clientSource.indexOf("    function suppressPostLanguageDragClick(event) {");
     const end = clientSource.indexOf("\n    document.addEventListener('click', suppressPostLanguageDragClick, true);", start);
