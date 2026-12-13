@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-afternoon-time-preview-v1/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-noon-and-bullet-copy-v1/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
@@ -301,6 +301,22 @@ test("the Chinese 12-hour time preview explicitly uses 下午 for PM", () => {
     for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
         assert.equal(dictionary.settings.__autoText["1:31 PM"], "下午1:31", `${locale} PM preview`);
+    }
+});
+
+test("Chinese midnight-hour and bullet-separator labels use the requested wording", () => {
+    const expected = {
+        "zh-cn": { "11:59 PM - 0:00 AM": "下午 11:59 - 上午 0:00", "11:59 PM - 00:00 AM": "下午 11:59 - 上午 00:00", "• Bullet": "• 圆点" },
+        "zh-hk": { "11:59 PM - 0:00 AM": "下午 11:59 - 凌晨 0:00", "11:59 PM - 00:00 AM": "下午 11:59 - 凌晨 00:00", "• Bullet": "• 圓點" },
+        "zh-mo": { "11:59 PM - 0:00 AM": "下午 11:59 - 凌晨 0:00", "11:59 PM - 00:00 AM": "下午 11:59 - 凌晨 00:00", "• Bullet": "• 圓點" },
+        "zh-tw": { "11:59 PM - 0:00 AM": "下午 11:59 - 凌晨 0:00", "11:59 PM - 00:00 AM": "下午 11:59 - 凌晨 00:00", "• Bullet": "• 圓點" }
+    };
+    const basePath = path.join(dictionaryDirectory, "user-pages");
+    for (const [locale, phrases] of Object.entries(expected)) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
+        for (const [phrase, translation] of Object.entries(phrases)) {
+            assert.equal(dictionary.settings.__autoText[phrase], translation, `${locale}: ${phrase}`);
+        }
     }
 });
 
