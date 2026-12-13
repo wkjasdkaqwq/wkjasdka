@@ -287,11 +287,20 @@ test("Display Format is localized and Chinese hides the duplicate full-month opt
 test("regional Chinese wording is localized for Simplified, Taiwan, Hong Kong and Macao", () => {
     const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Tips sent", "Tips received", "Replies from the platform or support team"];
     const basePath = path.join(dictionaryDirectory, "user-pages");
+    const fundTipLabels = {
+        "zh-cn": { "Tips received": "收到他人打赏", "Tips sent": "向他人打款" },
+        "zh-hk": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
+        "zh-mo": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
+        "zh-tw": { "Tips received": "收到他人打賞", "Tips sent": "向他人付款" }
+    };
     for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
         for (const phrase of phrases) {
             const translation = dictionary.settings.__autoText[phrase];
             assert.ok(translation && translation !== phrase, `${locale} missing localized phrase: ${phrase}`);
+        }
+        for (const [phrase, translation] of Object.entries(fundTipLabels[locale])) {
+            assert.equal(dictionary.settings.__autoText[phrase], translation, `${locale} ${phrase} label`);
         }
     }
 });
