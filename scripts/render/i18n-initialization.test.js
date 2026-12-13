@@ -284,14 +284,14 @@ test("Display Format is localized and Chinese hides the duplicate full-month opt
     assert.match(html, /html\[lang\^="zh"\] #regionalMonthDisplayOption3 \{ display: none; \}/);
 });
 
-test("regional Chinese wording is localized for Simplified, Taiwan, Hong Kong and Macao", () => {
+test("regional Chinese wording preserves the received-versus-sent fund direction", () => {
     const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Tips sent", "Tips received", "Replies from the platform or support team"];
     const basePath = path.join(dictionaryDirectory, "user-pages");
     const fundTipLabels = {
-        "zh-cn": { "Tips received": "向他人打款", "Tips sent": "收到他人打赏" },
-        "zh-hk": { "Tips received": "向他人打款", "Tips sent": "收到他人打賞" },
-        "zh-mo": { "Tips received": "向他人打款", "Tips sent": "收到他人打賞" },
-        "zh-tw": { "Tips received": "向他人付款", "Tips sent": "收到他人打賞" }
+        "zh-cn": { "Tips received": "收到他人打赏", "Tips sent": "向他人打款" },
+        "zh-hk": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
+        "zh-mo": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
+        "zh-tw": { "Tips received": "收到他人打賞", "Tips sent": "向他人付款" }
     };
     for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
