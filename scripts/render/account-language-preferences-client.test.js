@@ -24,6 +24,14 @@ test("frequency selectors use custom capsule pickers reduced to 36px height", ()
     assert.match(clientSource, /linkedSelect\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
 });
 
+test("frequency picker markup has no literal newline escape in its labels or options", () => {
+    const start = pageSource.indexOf('class="regional-format-picker language-picker preferences-frequency-picker"');
+    assert.ok(start >= 0);
+    const frequencyMarkup = pageSource.slice(start, pageSource.indexOf('</select>', start) + '</select>'.length);
+    assert.doesNotMatch(frequencyMarkup, /\\n/);
+    assert.match(frequencyMarkup, /<span class="language-choice-text">Yearly<\/span>/);
+});
+
 test("language picker preserves each official name while keeping its localized label translatable", () => {
     const optionsStart = pageSource.indexOf('<div class="language-options" id="languageOptions"');
     const optionsEnd = pageSource.indexOf('<p class="language-no-results"', optionsStart);
