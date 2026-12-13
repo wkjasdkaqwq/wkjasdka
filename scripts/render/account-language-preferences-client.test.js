@@ -58,9 +58,11 @@ test("email address text alone triggers expansion or verification", () => {
     assert.match(pageSource, /toggleRow\.append\(copy, toggle, chevron\);/);
     assert.match(pageSource, /card\.append\(toggleRow\);/);
     assert.match(pageSource, /card\.append\(toggleRow, details\);/);
-    assert.match(pageSource, /toggle\.addEventListener\('click', \(\) => \{/);
-    assert.match(pageSource, /\.email-address-toggle \{ display: block; min-width: 0; max-width: 100%;[^}]*cursor: pointer;/);
+    assert.match(pageSource, /toggle\.addEventListener\('click', event => \{\s*if \(event\.detail !== 0 && !value\.contains\(event\.target\)\) return;/);
+    assert.match(pageSource, /\.email-address-toggle \{[^}]*width: max-content;[^}]*cursor: pointer;/);
     assert.doesNotMatch(pageSource, /\.email-address-toggle \{[^}]*;\s*width:\s*100%/);
+    assert.match(pageSource, /\.email-address-toggle:active \{ transform: translateY\(2px\) scale\(\.97\); \}/);
+    assert.match(pageSource, /transition: transform \.12s ease;/);
 });
 
 test("frequency picker markup has no literal newline escape in its labels or options", () => {

@@ -909,7 +909,8 @@
     .email-address-card { margin-top: 25px; overflow: visible; }
     .email-address-toggle-row { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; gap: 8px; padding: 10px 18px 10px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); transition: border-color .18s ease, background-color .18s ease; }
     .email-address-toggle-row:has(.email-address-toggle:hover) { border-color: var(--accent); }
-    .email-address-toggle { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .email-address-toggle { display: block; flex: 0 1 auto; width: max-content; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transform: translateY(0) scale(1); transition: transform .12s ease; }
+    .email-address-toggle:active { transform: translateY(2px) scale(.97); }
     .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
     .email-address-copy { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
     .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.12rem; line-height: 1.4; overflow-wrap: anywhere; }
@@ -2599,7 +2600,10 @@
 
         if (!verified) {
           card.append(toggleRow);
-          toggle.addEventListener('click', () => openEmailModal(email, toggle));
+          toggle.addEventListener('click', event => {
+            if (event.detail !== 0 && !value.contains(event.target)) return;
+            openEmailModal(email, toggle);
+          });
           return card;
         }
 
@@ -2681,7 +2685,8 @@
         inner.append(deleteButton);
         details.append(inner);
         card.append(toggleRow, details);
-        toggle.addEventListener('click', () => {
+        toggle.addEventListener('click', event => {
+          if (event.detail !== 0 && !value.contains(event.target)) return;
           const expanded = toggle.getAttribute('aria-expanded') !== 'true';
           toggle.setAttribute('aria-expanded', String(expanded));
           card.classList.toggle('is-expanded', expanded);
