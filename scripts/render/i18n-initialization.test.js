@@ -22,7 +22,8 @@ async function createI18n({
     sessionLocale = null,
     automaticTextSource = null,
     initialGate = false,
-    failAutomaticLocales = []
+    failAutomaticLocales = [],
+    translateNoTextNode = false
 } = {}) {
     const translatedElement = {
         nodeType: 1,
@@ -36,7 +37,8 @@ async function createI18n({
     const parentElement = {
         tagName: "P",
         isContentEditable: false,
-        closest() { return null; },
+        getAttribute(name) { return name === "translate" && translateNoTextNode ? "no" : null; },
+        closest(selector) { return selector === '[translate="no"]' && translateNoTextNode ? this : null; },
         matches() { return false; },
         hasAttribute() { return false; },
         querySelectorAll() { return []; }
@@ -207,6 +209,16 @@ test("automatic user-page translations resolve placeholders and dynamic text bef
     };
     window.latestObserver.callback([{ type: "childList", addedNodes: [lateNode] }]);
     assert.equal(lateNode.nodeValue, "创建");
+});
+
+test("translate=no excludes content from automatic user-page translation", async () => {
+    const sourceText = "A verification code has been sent to security@example.com.";
+    const { i18n, textNode } = await createI18n({
+        automaticTextSource: sourceText,
+        translateNoTextNode: true
+    });
+    await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: "zh-CN", autoText: true });
+    assert.equal(textNode.nodeValue, sourceText);
 });
 
 test("a missing selected user-page dictionary falls back to a complete English page and releases the gate", async () => {

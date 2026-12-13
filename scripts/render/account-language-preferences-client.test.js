@@ -12,6 +12,18 @@ const pageSource = fs.readFileSync(pagePath, "utf8");
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
 const accessibilityShortcutsSource = fs.readFileSync(path.resolve(__dirname, "../account-accessibility-shortcuts.js"), "utf8");
 
+test("language picker preserves each official name while keeping its localized label translatable", () => {
+    const optionsStart = pageSource.indexOf('<div class="language-options" id="languageOptions"');
+    const optionsEnd = pageSource.indexOf('<p class="language-no-results"', optionsStart);
+    assert.ok(optionsStart >= 0 && optionsEnd > optionsStart, "the language options list should exist");
+    const languageOptions = pageSource.slice(optionsStart, optionsEnd);
+    const officialNames = [...languageOptions.matchAll(/<span class="language-choice-text" lang="[^"]+" translate="no">[^<]+<\/span>/g)];
+    const localizedNames = [...languageOptions.matchAll(/<span class="language-choice-local-name" data-i18n="[^"]+"[^>]*>/g)];
+    assert.equal(officialNames.length, 8, "all eight official language names should be protected from translation");
+    assert.equal(localizedNames.length, 8, "all eight localized labels should remain available to i18n");
+    assert.ok(localizedNames.every(([tag]) => !/translate="no"/.test(tag)), "localized labels must not inherit the no-translation marker");
+});
+
 test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
     assert.match(clientSource, /const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;/);
     assert.match(clientSource, /\}, LANGUAGE_DRAG_HOLD_DELAY_MS\);/);

@@ -276,6 +276,7 @@
 
     let applied = 0;
     for (const element of elements) {
+      if (isTranslationExcluded(element)) continue;
       const textKey = element.dataset.i18n;
       if (textKey) {
         const value = getTranslation(textKey);
@@ -297,6 +298,12 @@
     }
     if (automaticTextEnabled) applied += applyAutomaticText(scope);
     return applied;
+  }
+
+  function isTranslationExcluded(element) {
+    if (!element || typeof element.getAttribute !== 'function') return false;
+    if (String(element.getAttribute('translate') || '').trim().toLowerCase() === 'no') return true;
+    return typeof element.closest === 'function' && Boolean(element.closest('[translate="no"]'));
   }
 
   function normalizeAutomaticText(value) {
@@ -351,7 +358,8 @@
     if (!parent) return true;
     const tagName = String(parent.tagName || '').toUpperCase();
     if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA'].includes(tagName)) return false;
-    if (parent.isContentEditable || (typeof parent.closest === 'function' && parent.closest('[data-i18n]'))) return false;
+    if (parent.isContentEditable || isTranslationExcluded(parent) ||
+        (typeof parent.closest === 'function' && parent.closest('[data-i18n]'))) return false;
     return true;
   }
 
@@ -386,6 +394,7 @@
     elements.push(...scope.querySelectorAll(selector));
     let translated = 0;
     for (const element of elements) {
+      if (isTranslationExcluded(element)) continue;
       let records = automaticAttributeSources.get(element);
       if (!records) {
         records = Object.create(null);
