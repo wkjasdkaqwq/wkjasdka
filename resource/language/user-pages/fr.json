@@ -490,7 +490,9 @@
       "“{value1}” will be removed from this account and can no longer be used to verify it.": "« {value1} » sera supprimé de ce compte et ne pourra plus être utilisé pour le vérifier.",
       "• Bullet": "• Puce",
       "{value1} recovery code used, {value2} available": "{value1} code de récupération utilisé, {value2} disponibles",
-      "{value1} recovery codes used, {value2} available": "{value1} codes de récupération utilisés, {value2} disponibles"
+      "{value1} recovery codes used, {value2} available": "{value1} codes de récupération utilisés, {value2} disponibles",
+      "Signed in {value1}": "Première connexion : {value1}",
+      "Enabled": "Activé"
     }
   },
   "auth": {

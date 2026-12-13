@@ -138,7 +138,7 @@
       "Disable authenticator": "禁用驗證器",
       "Disable recovery codes": "停用復原代碼",
       "Disable two-step verification": "禁用兩步驟驗證",
-      "Disabled": "殘障人士",
+      "Disabled": "未啟用",
       "Disabling recovery codes immediately invalidates all unused codes. Continue?": "停用復原代碼會立即使所有未使用的代碼失效。繼續？",
       "Download recovery codes": "下載復原程式碼",
       "Edit": "編輯",
@@ -492,7 +492,9 @@
       "{value1} verified email address": "{value1} 個已驗證的電子郵件地址",
       "{value1} verified email addresses": "{value1} 個已驗證的電子郵件地址",
       "{value1} recovery code used, {value2} available": "{value1} 個復原代碼已使用，{value2} 個可用",
-      "{value1} recovery codes used, {value2} available": "{value1} 個復原代碼已使用，{value2} 個可用"
+      "{value1} recovery codes used, {value2} available": "{value1} 個復原代碼已使用，{value2} 個可用",
+      "Signed in {value1}": "首次登入 {value1}",
+      "Enabled": "已啟用"
     }
   },
   "auth": {

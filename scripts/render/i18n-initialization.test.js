@@ -236,10 +236,37 @@ test("recovery-code usage summaries translate dynamic counts in every supported 
     }
 });
 
+test("signed-in dates and two-step enabled states translate in every supported language", async () => {
+    const locales = [
+        { locale: "en", signedIn: "Signed in 2026-12-13 16:00", enabled: "Enabled", disabled: "Disabled" },
+        { locale: "zh-CN", signedIn: "首次登录 2026-12-13 16:00", enabled: "已启用", disabled: "未启用" },
+        { locale: "zh-TW", signedIn: "首次登入 2026-12-13 16:00", enabled: "已啟用", disabled: "未啟用" },
+        { locale: "zh-HK", signedIn: "首次登入 2026-12-13 16:00", enabled: "已啟用", disabled: "未啟用" },
+        { locale: "zh-MO", signedIn: "首次登入 2026-12-13 16:00", enabled: "已啟用", disabled: "未啟用" },
+        { locale: "fr", signedIn: "Première connexion : 2026-12-13 16:00", enabled: "Activé", disabled: "Désactivé" },
+        { locale: "de", signedIn: "Erste Anmeldung: 2026-12-13 16:00", enabled: "Aktiviert", disabled: "Deaktiviert" },
+        { locale: "ru", signedIn: "Первый вход: 2026-12-13 16:00", enabled: "Включено", disabled: "Отключено" }
+    ];
+
+    for (const { locale, signedIn, enabled, disabled } of locales) {
+        const { i18n, textNode, window } = await createI18n({
+            automaticTextSource: "Signed in 2026-12-13 16:00"
+        });
+        await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: locale, autoText: true });
+        assert.equal(textNode.nodeValue, signedIn, `${locale} signed-in date`);
+
+        for (const [source, expected] of [["Enabled", enabled], ["Disabled", disabled]]) {
+            textNode.nodeValue = source;
+            window.latestObserver.callback([{ type: "characterData", target: textNode }]);
+            assert.equal(textNode.nodeValue, expected, `${locale} ${source} state`);
+        }
+    }
+});
+
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-recovery-count-locales-v1/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-signedin-two-step-locales-v1/);
 });
 
 test("translate=no excludes content from automatic user-page translation", async () => {

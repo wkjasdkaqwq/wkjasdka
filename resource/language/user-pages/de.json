@@ -490,7 +490,9 @@
       "“{value1}” will be removed from this account and can no longer be used to verify it.": "„{value1}“ wird aus diesem Konto entfernt und kann nicht mehr zur Verifizierung verwendet werden.",
       "• Bullet": "• Aufzählungspunkt",
       "{value1} recovery code used, {value2} available": "{value1} Wiederherstellungscode verwendet, {value2} verfügbar",
-      "{value1} recovery codes used, {value2} available": "{value1} Wiederherstellungscodes verwendet, {value2} verfügbar"
+      "{value1} recovery codes used, {value2} available": "{value1} Wiederherstellungscodes verwendet, {value2} verfügbar",
+      "Signed in {value1}": "Erste Anmeldung: {value1}",
+      "Enabled": "Aktiviert"
     }
   },
   "auth": {
