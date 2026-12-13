@@ -540,6 +540,7 @@
     .preferences-activity-description { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .preferences-frequency-field { display: grid; gap: 7px; margin: 0; }
     .preferences-frequency-field label { color: var(--text); font-size: .82rem; font-weight: 650; }
+    .preferences-frequency-field.is-disabled .preferences-frequency-picker { opacity: .45; pointer-events: none; }
     .preferences-frequency-picker { width: 100%; max-width: 280px; }
     .preferences-frequency-picker .language-select-card { height: 30px; min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: .92rem; }
     .preferences-frequency-picker .regional-format-value { font-size: .92rem; }
@@ -1718,22 +1719,22 @@
                     <label id="friendsInformationFrequencyLabel">Frequency</label>
                     <div class="regional-format-picker language-picker preferences-frequency-picker" data-regional-format-picker>
                       <div class="theme-option language-select-card">
-                        <button class="regional-format-trigger" id="friendsInformationFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="friendsInformationFrequencyOptions" aria-labelledby="friendsInformationFrequencyLabel friendsInformationFrequencyValue"><span class="regional-format-value" id="friendsInformationFrequencyValue">Select frequency</span></button>
+                        <button class="regional-format-trigger" id="friendsInformationFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="friendsInformationFrequencyOptions" aria-labelledby="friendsInformationFrequencyLabel friendsInformationFrequencyValue"><span class="regional-format-value" id="friendsInformationFrequencyValue">Once per week</span></button>
                         <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                       </div>
                       <div class="language-dropdown" id="friendsInformationFrequencyOptions" hidden>
                         <div class="language-divider" aria-hidden="true"></div>
                         <div class="language-options" role="listbox" aria-labelledby="friendsInformationFrequencyLabel">
-                          <div class="language-choice" id="friendsInformationFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="false"><span class="language-choice-text">Weekly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="friendsInformationFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Monthly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="friendsInformationFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Yearly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="friendsInformationFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="true"><span class="language-choice-text">Once per week</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="friendsInformationFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Once per month</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="friendsInformationFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Once per year</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         </div>
                       </div>
                       <select class="preferences-frequency-select" id="friendsInformationFrequency" name="friendsInformationFrequency" hidden aria-hidden="true" tabindex="-1">
-                      <option value="" selected disabled>Select frequency</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
+                      <option value="" disabled>Select frequency</option>
+                      <option value="weekly" selected>Once per week</option>
+                      <option value="monthly">Once per month</option>
+                      <option value="yearly">Once per year</option>
                       </select>
                     </div>
                   </div>
@@ -1754,22 +1755,22 @@
                     <label id="followersGainedFrequencyLabel">Frequency</label>
                     <div class="regional-format-picker language-picker preferences-frequency-picker" data-regional-format-picker>
                       <div class="theme-option language-select-card">
-                        <button class="regional-format-trigger" id="followersGainedFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="followersGainedFrequencyOptions" aria-labelledby="followersGainedFrequencyLabel followersGainedFrequencyValue"><span class="regional-format-value" id="followersGainedFrequencyValue">Select frequency</span></button>
+                        <button class="regional-format-trigger" id="followersGainedFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="followersGainedFrequencyOptions" aria-labelledby="followersGainedFrequencyLabel followersGainedFrequencyValue"><span class="regional-format-value" id="followersGainedFrequencyValue">Once per week</span></button>
                         <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                       </div>
                       <div class="language-dropdown" id="followersGainedFrequencyOptions" hidden>
                         <div class="language-divider" aria-hidden="true"></div>
                         <div class="language-options" role="listbox" aria-labelledby="followersGainedFrequencyLabel">
-                          <div class="language-choice" id="followersGainedFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="false"><span class="language-choice-text">Weekly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="followersGainedFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Monthly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="followersGainedFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Yearly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="followersGainedFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="true"><span class="language-choice-text">Once per week</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="followersGainedFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Once per month</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="followersGainedFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Once per year</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         </div>
                       </div>
                       <select class="preferences-frequency-select" id="followersGainedFrequency" name="followersGainedFrequency" hidden aria-hidden="true" tabindex="-1">
-                      <option value="" selected disabled>Select frequency</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
+                      <option value="" disabled>Select frequency</option>
+                      <option value="weekly" selected>Once per week</option>
+                      <option value="monthly">Once per month</option>
+                      <option value="yearly">Once per year</option>
                       </select>
                     </div>
                   </div>
@@ -1790,22 +1791,22 @@
                     <label id="updatesFrequencyLabel">Frequency</label>
                     <div class="regional-format-picker language-picker preferences-frequency-picker" data-regional-format-picker>
                       <div class="theme-option language-select-card">
-                        <button class="regional-format-trigger" id="updatesFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="updatesFrequencyOptions" aria-labelledby="updatesFrequencyLabel updatesFrequencyValue"><span class="regional-format-value" id="updatesFrequencyValue">Select frequency</span></button>
+                        <button class="regional-format-trigger" id="updatesFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="updatesFrequencyOptions" aria-labelledby="updatesFrequencyLabel updatesFrequencyValue"><span class="regional-format-value" id="updatesFrequencyValue">Once per week</span></button>
                         <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                       </div>
                       <div class="language-dropdown" id="updatesFrequencyOptions" hidden>
                         <div class="language-divider" aria-hidden="true"></div>
                         <div class="language-options" role="listbox" aria-labelledby="updatesFrequencyLabel">
-                          <div class="language-choice" id="updatesFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="false"><span class="language-choice-text">Weekly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="updatesFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Monthly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="updatesFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Yearly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="updatesFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="true"><span class="language-choice-text">Once per week</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="updatesFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Once per month</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="updatesFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Once per year</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         </div>
                       </div>
                       <select class="preferences-frequency-select" id="updatesFrequency" name="updatesFrequency" hidden aria-hidden="true" tabindex="-1">
-                      <option value="" selected disabled>Select frequency</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
+                      <option value="" disabled>Select frequency</option>
+                      <option value="weekly" selected>Once per week</option>
+                      <option value="monthly">Once per month</option>
+                      <option value="yearly">Once per year</option>
                       </select>
                     </div>
                   </div>
@@ -1912,22 +1913,22 @@
                     <label id="fundTipsReceivedFrequencyLabel">Frequency</label>
                     <div class="regional-format-picker language-picker preferences-frequency-picker" data-regional-format-picker>
                       <div class="theme-option language-select-card">
-                        <button class="regional-format-trigger" id="fundTipsReceivedFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="fundTipsReceivedFrequencyOptions" aria-labelledby="fundTipsReceivedFrequencyLabel fundTipsReceivedFrequencyValue"><span class="regional-format-value" id="fundTipsReceivedFrequencyValue">Select frequency</span></button>
+                        <button class="regional-format-trigger" id="fundTipsReceivedFrequencyTrigger" type="button" role="combobox" aria-readonly="true" aria-haspopup="listbox" aria-expanded="false" aria-controls="fundTipsReceivedFrequencyOptions" aria-labelledby="fundTipsReceivedFrequencyLabel fundTipsReceivedFrequencyValue"><span class="regional-format-value" id="fundTipsReceivedFrequencyValue">Once per week</span></button>
                         <img class="regional-format-picker-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/chevron-down.svg" alt="" aria-hidden="true">
                       </div>
                       <div class="language-dropdown" id="fundTipsReceivedFrequencyOptions" hidden>
                         <div class="language-divider" aria-hidden="true"></div>
                         <div class="language-options" role="listbox" aria-labelledby="fundTipsReceivedFrequencyLabel">
-                          <div class="language-choice" id="fundTipsReceivedFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="false"><span class="language-choice-text">Weekly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="fundTipsReceivedFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Monthly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
-                          <div class="language-choice" id="fundTipsReceivedFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Yearly</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="fundTipsReceivedFrequencyOption0" role="option" data-frequency-value="weekly" aria-selected="true"><span class="language-choice-text">Once per week</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="fundTipsReceivedFrequencyOption1" role="option" data-frequency-value="monthly" aria-selected="false"><span class="language-choice-text">Once per month</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
+                          <div class="language-choice" id="fundTipsReceivedFrequencyOption2" role="option" data-frequency-value="yearly" aria-selected="false"><span class="language-choice-text">Once per year</span><span class="language-choice-check" aria-hidden="true">✓</span></div>
                         </div>
                       </div>
                       <select class="preferences-frequency-select" id="fundTipsReceivedFrequency" name="fundTipsReceivedFrequency" hidden aria-hidden="true" tabindex="-1">
-                      <option value="" selected disabled>Select frequency</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
+                      <option value="" disabled>Select frequency</option>
+                      <option value="weekly" selected>Once per week</option>
+                      <option value="monthly">Once per month</option>
+                      <option value="yearly">Once per year</option>
                       </select>
                     </div>
                   </div>

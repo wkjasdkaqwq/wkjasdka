@@ -1479,6 +1479,26 @@
 
       return { picker, close, trigger };
     });
+    const preferencesFrequencyFields = [...page.querySelectorAll('.preferences-frequency-field')];
+    preferencesFrequencyFields.forEach(field => {
+      const activity = field.closest('.preferences-activity');
+      const picker = field.querySelector('.preferences-frequency-picker');
+      const trigger = picker?.querySelector('.regional-format-trigger');
+      const linkedSelect = picker?.querySelector('select.preferences-frequency-select');
+      const channelInputs = [...(activity?.querySelectorAll('.preferences-checkbox-list input[type="checkbox"]') || [])];
+      if (!picker || !trigger || !channelInputs.length) return;
+      const pickerState = regionalFormatPickerStates.find(state => state?.picker === picker);
+      function updateFrequencyAvailability() {
+        const enabled = channelInputs.some(input => input.checked);
+        trigger.disabled = !enabled;
+        trigger.setAttribute('aria-disabled', String(!enabled));
+        linkedSelect?.toggleAttribute('disabled', !enabled);
+        field.classList.toggle('is-disabled', !enabled);
+        if (!enabled) pickerState?.close();
+      }
+      channelInputs.forEach(input => input.addEventListener('change', updateFrequencyAvailability));
+      updateFrequencyAvailability();
+    });
     const regionalClockFormatInputs = [...page.querySelectorAll('input[name="regionalClockFormat"]')];
     const regionalAmPmTrigger = page.querySelector('#regionalAmPmDisplay');
     const regionalAmPmField = regionalAmPmTrigger?.closest('.regional-format-field');

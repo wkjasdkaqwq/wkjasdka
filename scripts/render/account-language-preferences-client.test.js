@@ -17,11 +17,18 @@ test("frequency selectors use custom capsule pickers set to 30px height", () => 
     for (const id of ids) {
         assert.match(pageSource, new RegExp(`id="${id}Trigger"[^>]*role="combobox"`));
         assert.match(pageSource, new RegExp(`<select class="preferences-frequency-select" id="${id}"[^>]*hidden`));
-        assert.match(pageSource, new RegExp(`data-frequency-value="weekly"`));
+        assert.match(pageSource, new RegExp(`id="${id}Value">Once per week</span>`));
+        assert.match(pageSource, new RegExp(`id="${id}Option0" role="option" data-frequency-value="weekly" aria-selected="true"><span class="language-choice-text">Once per week</span>`));
+        assert.match(pageSource, new RegExp(`<option value="weekly" selected>Once per week</option>`));
+        const optionOrder = ["weekly", "monthly", "yearly"].map(value => pageSource.indexOf(`id="${id}Option${["weekly", "monthly", "yearly"].indexOf(value)}"`));
+        assert.deepEqual(optionOrder, [...optionOrder].sort((a, b) => a - b));
     }
     assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ height: 30px; min-height: 30px; padding: 0 12px; border-radius: 999px;/);
+    assert.match(pageSource, /\.preferences-frequency-field\.is-disabled \.preferences-frequency-picker \{ opacity: \.45; pointer-events: none; \}/);
     assert.match(clientSource, /linkedSelect\.value = choice\.dataset\.frequencyValue;/);
     assert.match(clientSource, /linkedSelect\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
+    assert.match(clientSource, /channelInputs\.some\(input => input\.checked\)/);
+    assert.match(clientSource, /trigger\.disabled = !enabled;/);
 });
 
 test("frequency picker markup has no literal newline escape in its labels or options", () => {
@@ -29,7 +36,14 @@ test("frequency picker markup has no literal newline escape in its labels or opt
     assert.ok(start >= 0);
     const frequencyMarkup = pageSource.slice(start, pageSource.indexOf('</select>', start) + '</select>'.length);
     assert.doesNotMatch(frequencyMarkup, /\\n/);
-    assert.match(frequencyMarkup, /<span class="language-choice-text">Yearly<\/span>/);
+    assert.match(frequencyMarkup, /<span class="language-choice-text">Once per year<\/span>/);
+});
+
+test("fund tips received includes the same default frequency picker", () => {
+    const receivedIndex = pageSource.indexOf('<span>Tips received</span>');
+    const pickerIndex = pageSource.indexOf('id="fundTipsReceivedFrequencyTrigger"');
+    const sentIndex = pageSource.indexOf('<span>Tips sent</span>');
+    assert.ok(receivedIndex >= 0 && receivedIndex < pickerIndex && pickerIndex < sentIndex);
 });
 
 test("language picker preserves each official name while keeping its localized label translatable", () => {
