@@ -310,6 +310,7 @@
     .signed-in-device-menu::after { position: absolute; top: 50%; right: -8px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 8px solid var(--surface); content: ""; filter: drop-shadow(1px 0 0 var(--line)); transform: translateY(-50%); }
     .signed-in-device-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
+    .signed-in-device-menu-separator { height: 1px; margin: 2px 8px; background: var(--line); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
     .signed-in-device-rename-dialog, .signed-in-device-signout-dialog, .signed-in-device-info-dialog { width: min(390px, calc(100% - 32px)); max-width: none; box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 18px 54px rgba(0, 0, 0, .24); }
@@ -2011,7 +2012,7 @@
       </form>
     </section>
   </div>
-  <script src="./scripts/i18n.js?v=20261213-signedin-two-step-locales-v1"></script>
+  <script src="./scripts/i18n.js?v=20261213-device-menu-locales-v1"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
   <script src="./scripts/account-language-preferences.js?v=20261213-account-i18n-ready-v3"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
@@ -7478,7 +7479,7 @@
               infoIcon.alt = '';
               infoIcon.setAttribute('aria-hidden', 'true');
               const infoLabel = document.createElement('span');
-              infoLabel.textContent = 'Info';
+              infoLabel.textContent = 'Information';
               infoItem.append(infoIcon, infoLabel);
               infoItem.addEventListener('click', () => {
                 closeSignedInDeviceMenus();
@@ -7486,7 +7487,6 @@
               });
               menu.append(infoItem);
               [
-                { action: 'signout', label: 'Sign out', icon: 'box-arrow-left.svg' },
                 { action: 'rename', label: 'Rename', icon: 'input-cursor-text.svg' }
               ].forEach(option => {
                 const item = document.createElement('button');
@@ -7508,6 +7508,27 @@
                 });
                 menu.append(item);
               });
+              const separator = document.createElement('div');
+              separator.className = 'signed-in-device-menu-separator';
+              separator.setAttribute('role', 'separator');
+              menu.append(separator);
+              const signOutItem = document.createElement('button');
+              signOutItem.className = 'signed-in-device-menu-item';
+              signOutItem.type = 'button';
+              signOutItem.setAttribute('role', 'menuitem');
+              const signOutIcon = document.createElement('img');
+              signOutIcon.className = 'signed-in-device-menu-item-icon';
+              signOutIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/box-arrow-left.svg`;
+              signOutIcon.alt = '';
+              signOutIcon.setAttribute('aria-hidden', 'true');
+              const signOutLabel = document.createElement('span');
+              signOutLabel.textContent = 'Sign out';
+              signOutItem.append(signOutIcon, signOutLabel);
+              signOutItem.addEventListener('click', () => {
+                closeSignedInDeviceMenus();
+                openSignedInDeviceSignOutConfirm(session, signOutItem, more);
+              });
+              menu.append(signOutItem);
               more.addEventListener('click', () => {
                 const shouldOpen = menu.hidden || menu.classList.contains('is-closing');
                 closeSignedInDeviceMenus();

@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-signedin-two-step-locales-v1/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-device-menu-locales-v1/);
 });
 
 test("translate=no excludes content from automatic user-page translation", async () => {
@@ -297,6 +297,7 @@ test("all eight user-page dictionaries have complete matching phrase and placeho
     const basePath = path.join(dictionaryDirectory, "user-pages");
     const baseline = JSON.parse(fs.readFileSync(path.join(basePath, "en-gb.json"), "utf8"));
     const placeholders = value => String(value).match(/\{value\d+\}/g) || [];
+    const deviceMenuPhrases = ["Information", "Rename"];
     const chineseSecurityCountPhrases = [
         "{value1} verified email address",
         "{value1} verified email addresses"
@@ -311,6 +312,9 @@ test("all eight user-page dictionaries have complete matching phrase and placeho
                 ? [...Object.keys(expected), ...chineseSecurityCountPhrases]
                 : Object.keys(expected);
             assert.deepEqual(Object.keys(actual).sort(), expectedPhrases.sort(), `${locale}/${namespace} phrase coverage`);
+            if (namespace === "settings") {
+                for (const phrase of deviceMenuPhrases) assert.ok(Object.hasOwn(actual, phrase), `${locale} missing ${phrase}`);
+            }
             for (const [phrase, translation] of Object.entries(actual)) {
                 assert.deepEqual(placeholders(translation).sort(), placeholders(phrase).sort(), `${locale}/${namespace}: ${phrase}`);
             }
