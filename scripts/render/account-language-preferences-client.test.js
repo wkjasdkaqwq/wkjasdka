@@ -672,6 +672,11 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         "regionalMidnightHour",
         "regionalAmPmDisplay"
     ]);
+    for (const labelId of ["regionalDateOrder", "regionalMonthDisplay", "regionalDateSeparator", "regionalMidnightHour", "regionalAmPmDisplay"]) {
+        const label = card.match(new RegExp(`<label class="regional-format-label" id="${labelId}Label"[^>]*>`));
+        assert.ok(label, `${labelId} should retain its visible field title`);
+        assert.doesNotMatch(label[0], /\sfor=/, `${labelId} field title must not activate the dropdown button`);
+    }
     assert.match(card, /<span class="regional-format-label" id="regionalClockFormatLabel">Time format<\/span>/);
     assert.match(card, /id="regionalClockFormatOptions" role="radiogroup" aria-labelledby="regionalClockFormatLabel"/);
     assert.deepEqual([...card.matchAll(/<label class="regional-time-format-choice"><input class="regional-time-format-radio" id="regionalClockFormat(12|24)Hour" type="radio" name="regionalClockFormat" value="([^"]+)"( checked)?><span class="regional-time-format-choice-text"><span>([^<]+)<\/span><span>([^<]+)<\/span><\/span><\/label>/g)].map(([, hours, value, checked, label, sample]) => [hours, value, label, sample, Boolean(checked)]), [

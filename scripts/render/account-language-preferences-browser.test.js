@@ -61,6 +61,14 @@ async function runBrowserChecks(engine, executablePath, webkit) {
             await window.preferences.loadLanguagePreferences();
           });
 
+          await page.locator('#regionalDateOrderLabel').click();
+          assert.equal(await page.locator('#regionalDateOrderOptions').evaluate(item => item.hidden), true,
+            `${engine} ${width}px: clicking the field title must not open the dropdown`);
+          await page.locator('#regionalDateOrder').click();
+          assert.equal(await page.locator('#regionalDateOrderOptions').evaluate(item => item.hidden), false,
+            `${engine} ${width}px: clicking the actual selector must still open the dropdown`);
+          await page.locator('#regionalDateOrder').click();
+
           const session = webkit ? null : await context.newCDPSession(page);
           async function touch(type, x, y) {
             if (!webkit) {

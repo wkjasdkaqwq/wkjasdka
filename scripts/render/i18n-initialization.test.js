@@ -164,6 +164,16 @@ test("without an authorized account locale, existing local preference precedence
     assert.equal(localStorage.getItem("wkjasdka-language-v2"), "de");
 });
 
+test("html lang updates immediately when the active locale changes", async () => {
+    const { i18n, documentElement } = await createI18n();
+    const changeToChinese = i18n.setLocale("zh-CN");
+    assert.equal(documentElement.lang, "zh-CN", "the page language should update before the Chinese dictionary finishes loading");
+    await changeToChinese;
+    const changeToEnglish = i18n.setLocale("en");
+    assert.equal(documentElement.lang, "en-GB", "the internal English locale should expose its matching BCP 47 tag immediately");
+    await changeToEnglish;
+});
+
 test("the homepage can explicitly fall back to English when no SpecialGo account is connected", async () => {
     const { i18n, translatedElement, localStorage } = await createI18n({
         storedLocale: "zh-CN",

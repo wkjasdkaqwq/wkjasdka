@@ -485,6 +485,7 @@
     const observedWrite = optimisticLocaleWrite && optimisticLocaleWrite.locale === selectedLocale
       ? optimisticLocaleWrite : null;
     const thisRequest = ++requestId;
+    document.documentElement.lang = LOCALE_TAGS[selectedLocale] || selectedLocale;
     let activeDictionary;
     let defaultDictionary;
     let activeAutomaticDictionary = {};
@@ -541,6 +542,7 @@
         } catch (_) {}
         optimisticLocaleWrite = null;
       }
+      if (thisRequest === requestId) document.documentElement.lang = LOCALE_TAGS[currentLocale] || currentLocale;
       throw error;
     }
 
