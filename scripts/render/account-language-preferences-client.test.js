@@ -38,6 +38,12 @@ test("frequency selectors use custom capsule pickers set to 30px height", () => 
     assert.match(clientSource, /trigger\.disabled = !enabled;/);
 });
 
+test("communication channel checkboxes use Bootstrap square and check-square icons", () => {
+    assert.match(pageSource, /\.preferences-checkbox input \{[^}]*icons\/square\.svg/);
+    assert.match(pageSource, /\.preferences-checkbox input:checked \{ background-image: url\("https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap-icons@1\.13\.2\/icons\/check-square\.svg"\); \}/);
+    assert.match(pageSource, /html\.dark-mode \.preferences-checkbox input \{ filter: brightness\(0\) invert\(1\); \}/);
+});
+
 test("frequency picker markup has no literal newline escape in its labels or options", () => {
     const start = pageSource.indexOf('class="regional-format-picker language-picker preferences-frequency-picker"');
     assert.ok(start >= 0);
