@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-display-format-locales-v1/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-cn-notification-copy-v1/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
@@ -282,6 +282,18 @@ test("Display Format is localized and Chinese hides the duplicate full-month opt
     const html = fs.readFileSync(path.join(path.resolve(__dirname, "../.."), "specialgo-accountcentre.html"), "utf8");
     assert.match(html, /<h2 id="regionalFormatsHeading">Display Format<\/h2>/);
     assert.match(html, /html\[lang\^="zh"\] #regionalMonthDisplayOption3 \{ display: none; \}/);
+});
+
+test("regional Chinese wording is localized for Simplified, Taiwan, Hong Kong and Macao", () => {
+    const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Tips sent", "Tips received", "Replies from the platform or support team"];
+    const basePath = path.join(dictionaryDirectory, "user-pages");
+    for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
+        for (const phrase of phrases) {
+            const translation = dictionary.settings.__autoText[phrase];
+            assert.ok(translation && translation !== phrase, `${locale} missing localized phrase: ${phrase}`);
+        }
+    }
 });
 
 test("translate=no excludes content from automatic user-page translation", async () => {
