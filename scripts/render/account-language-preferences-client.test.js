@@ -12,14 +12,14 @@ const pageSource = fs.readFileSync(pagePath, "utf8");
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
 const accessibilityShortcutsSource = fs.readFileSync(path.resolve(__dirname, "../account-accessibility-shortcuts.js"), "utf8");
 
-test("frequency selectors use custom language-picker controls with the original 44px height", () => {
+test("frequency selectors use custom capsule pickers reduced to 36px height", () => {
     const ids = ["friendsInformationFrequency", "followersGainedFrequency", "updatesFrequency", "fundTipsReceivedFrequency"];
     for (const id of ids) {
         assert.match(pageSource, new RegExp(`id="${id}Trigger"[^>]*role="combobox"`));
         assert.match(pageSource, new RegExp(`<select class="preferences-frequency-select" id="${id}"[^>]*hidden`));
         assert.match(pageSource, new RegExp(`data-frequency-value="weekly"`));
     }
-    assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ min-height: 44px;/);
+    assert.match(pageSource, /\.preferences-frequency-picker \.language-select-card \{ min-height: 36px; padding: 0 12px; border-radius: 999px;/);
     assert.match(clientSource, /linkedSelect\.value = choice\.dataset\.frequencyValue;/);
     assert.match(clientSource, /linkedSelect\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
 });
