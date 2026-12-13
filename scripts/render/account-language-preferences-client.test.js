@@ -53,9 +53,12 @@ test("communication checkbox square and label text sink together while pressed",
     assert.match(pageSource, /\.preferences-checkbox::before, \.preferences-checkbox::after, \.preferences-checkbox span \{ transition-duration: \.01ms; \}/);
 });
 
-test("communication preference disclosures activate only from the title text and sink while pressed", () => {
-    assert.match(pageSource, /\.preferences-disclosure-summary > span:active \{ transform: translateY\(2px\) scale\(\.97\); \}/);
-    assert.match(pageSource, /document\.querySelectorAll\('\.preferences-disclosure-summary'\)\.forEach\(summary => \{\s*summary\.addEventListener\('click', event => \{\s*if \(event\.detail !== 0 && !event\.target\.closest\('\.preferences-disclosure-summary > span'\)\) event\.preventDefault\(\);/);
+test("communication preference disclosures allow the icon-title range, exclude trailing blank space and sink together", () => {
+    assert.match(pageSource, /\.preferences-disclosure-summary\.is-pressing \.preferences-chevron, \.preferences-disclosure-summary\.is-pressing > span \{ translate: 0 2px; scale: \.97; \}/);
+    assert.match(pageSource, /return event\.clientX >= iconRect\.left && event\.clientX <= titleRect\.right &&\s*event\.clientY >= summaryRect\.top && event\.clientY <= summaryRect\.bottom;/);
+    assert.match(pageSource, /summary\.classList\.add\('is-pressing'\);/);
+    assert.match(pageSource, /if \(event\.detail !== 0 && !isInTriggerRange\(event\)\) event\.preventDefault\(\);/);
+    assert.match(pageSource, /document\.addEventListener\('pointerup', clearDisclosurePress, true\);/);
     assert.match(pageSource, /<summary class="preferences-disclosure-summary">\s*<img class="preferences-chevron"[^>]*>\s*<span>Friends information<\/span>/);
     assert.match(pageSource, /<summary class="preferences-disclosure-summary">\s*<img class="preferences-chevron"[^>]*>\s*<span>Followers gained<\/span>/);
 });

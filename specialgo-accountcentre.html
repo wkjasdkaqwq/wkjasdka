@@ -527,9 +527,9 @@
     .preferences-disclosure-summary { display: flex; align-items: center; gap: 8px; padding: 2px 0; list-style: none; color: var(--muted); font-size: .82rem; font-weight: 400; line-height: 1.45; cursor: pointer; user-select: none; }
     .preferences-disclosure-summary::-webkit-details-marker { display: none; }
     .preferences-disclosure-summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-    .preferences-disclosure-summary > span { transform: translateY(0) scale(1); transition: transform .12s cubic-bezier(.2, .7, .3, 1); }
-    .preferences-disclosure-summary > span:active { transform: translateY(2px) scale(.97); }
-    .preferences-chevron { display: block; flex: 0 0 12px; width: 12px; height: 12px; transition: transform .18s ease; }
+    .preferences-disclosure-summary > span { translate: 0 0; scale: 1; transition: translate .12s cubic-bezier(.2, .7, .3, 1), scale .12s cubic-bezier(.2, .7, .3, 1); }
+    .preferences-chevron { display: block; flex: 0 0 12px; width: 12px; height: 12px; translate: 0 0; scale: 1; transition: transform .18s ease, translate .12s cubic-bezier(.2, .7, .3, 1), scale .12s cubic-bezier(.2, .7, .3, 1); }
+    .preferences-disclosure-summary.is-pressing .preferences-chevron, .preferences-disclosure-summary.is-pressing > span { translate: 0 2px; scale: .97; }
     .preferences-disclosure:not([open]) .preferences-chevron { transform: rotate(-90deg); }
     html:not(.dark-mode) .preferences-chevron { filter: brightness(0) saturate(100%); }
     html.dark-mode .preferences-chevron { filter: brightness(0) invert(1); }
@@ -2097,10 +2097,27 @@
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
   <script>
     document.querySelectorAll('.preferences-disclosure-summary').forEach(summary => {
+      const icon = summary.querySelector('.preferences-chevron');
+      const title = summary.querySelector(':scope > span');
+      const isInTriggerRange = event => {
+        const iconRect = icon.getBoundingClientRect();
+        const titleRect = title.getBoundingClientRect();
+        const summaryRect = summary.getBoundingClientRect();
+        return event.clientX >= iconRect.left && event.clientX <= titleRect.right &&
+          event.clientY >= summaryRect.top && event.clientY <= summaryRect.bottom;
+      };
+      summary.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !isInTriggerRange(event)) return;
+        summary.classList.add('is-pressing');
+      });
       summary.addEventListener('click', event => {
-        if (event.detail !== 0 && !event.target.closest('.preferences-disclosure-summary > span')) event.preventDefault();
+        if (event.detail !== 0 && !isInTriggerRange(event)) event.preventDefault();
       });
     });
+    const clearDisclosurePress = () => document.querySelectorAll('.preferences-disclosure-summary.is-pressing')
+      .forEach(summary => summary.classList.remove('is-pressing'));
+    document.addEventListener('pointerup', clearDisclosurePress, true);
+    document.addEventListener('pointercancel', clearDisclosurePress, true);
   </script>
   <div class="accessibility-shortcuts-modal" id="accessibilityShortcutsModal" aria-hidden="true">
     <section class="accessibility-shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="accessibilityShortcutsModalTitle">
