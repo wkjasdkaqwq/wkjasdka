@@ -527,6 +527,8 @@
     .preferences-disclosure-summary { display: flex; align-items: center; gap: 8px; padding: 2px 0; list-style: none; color: var(--muted); font-size: .82rem; font-weight: 400; line-height: 1.45; cursor: pointer; user-select: none; }
     .preferences-disclosure-summary::-webkit-details-marker { display: none; }
     .preferences-disclosure-summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+    .preferences-disclosure-summary > span { transform: translateY(0) scale(1); transition: transform .12s cubic-bezier(.2, .7, .3, 1); }
+    .preferences-disclosure-summary > span:active { transform: translateY(2px) scale(.97); }
     .preferences-chevron { display: block; flex: 0 0 12px; width: 12px; height: 12px; transition: transform .18s ease; }
     .preferences-disclosure:not([open]) .preferences-chevron { transform: rotate(-90deg); }
     html:not(.dark-mode) .preferences-chevron { filter: brightness(0) saturate(100%); }
@@ -909,8 +911,7 @@
     .email-address-card { margin-top: 25px; overflow: visible; }
     .email-address-toggle-row { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; gap: 8px; padding: 10px 18px 10px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); transition: border-color .18s ease, background-color .18s ease; }
     .email-address-toggle-row:has(.email-address-toggle:hover) { border-color: var(--accent); }
-    .email-address-toggle { display: block; flex: 0 1 auto; width: max-content; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transform: translateY(0) scale(1); transition: transform .12s ease; }
-    .email-address-toggle:active { transform: translateY(2px) scale(.97); }
+    .email-address-toggle { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .email-address-toggle:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
     .email-address-copy { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
     .email-address-value { min-width: 0; margin: 0; color: var(--text); font-size: 1.12rem; line-height: 1.4; overflow-wrap: anywhere; }
@@ -2094,6 +2095,13 @@
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
   <script src="./scripts/account-language-preferences.js?v=20261213-custom-frequency-picker-v1"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
+  <script>
+    document.querySelectorAll('.preferences-disclosure-summary').forEach(summary => {
+      summary.addEventListener('click', event => {
+        if (event.detail !== 0 && !event.target.closest('.preferences-disclosure-summary > span')) event.preventDefault();
+      });
+    });
+  </script>
   <div class="accessibility-shortcuts-modal" id="accessibilityShortcutsModal" aria-hidden="true">
     <section class="accessibility-shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="accessibilityShortcutsModalTitle">
       <header class="accessibility-shortcuts-header">
@@ -2600,10 +2608,7 @@
 
         if (!verified) {
           card.append(toggleRow);
-          toggle.addEventListener('click', event => {
-            if (event.detail !== 0 && !value.contains(event.target)) return;
-            openEmailModal(email, toggle);
-          });
+          toggle.addEventListener('click', () => openEmailModal(email, toggle));
           return card;
         }
 
@@ -2685,8 +2690,7 @@
         inner.append(deleteButton);
         details.append(inner);
         card.append(toggleRow, details);
-        toggle.addEventListener('click', event => {
-          if (event.detail !== 0 && !value.contains(event.target)) return;
+        toggle.addEventListener('click', () => {
           const expanded = toggle.getAttribute('aria-expanded') !== 'true';
           toggle.setAttribute('aria-expanded', String(expanded));
           card.classList.toggle('is-expanded', expanded);
