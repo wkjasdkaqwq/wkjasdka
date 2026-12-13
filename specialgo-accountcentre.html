@@ -473,6 +473,7 @@
     .regional-format-label { min-width: 0; color: var(--text); font-size: .82rem; font-weight: 550; line-height: 1.3; }
     .regional-format-field.is-disabled .regional-format-label { color: var(--muted); }
     .regional-format-field.is-disabled .regional-format-picker { opacity: .45; pointer-events: none; }
+    html[lang^="zh"] #regionalMonthDisplayOption3 { display: none; }
     .regional-format-picker { min-width: 0; }
     .regional-format-picker .language-select-card { min-height: 24px; padding: 0 .5rem; border-radius: 999px; font-size: .72rem; line-height: 1.2; }
     .regional-format-picker .language-options .language-choice:active { background: #f1f1f1; color: #4c4c4c; }
@@ -1585,7 +1586,7 @@
           </fieldset>
         </li>
         <li class="general-preference-item regional-formats-item">
-          <h2 id="regionalFormatsHeading">Regional Formats</h2>
+          <h2 id="regionalFormatsHeading">Display Format</h2>
           <div class="regional-format-groups">
             <section class="regional-format-group" aria-label="Date formatting options">
               <div class="regional-format-fields">
@@ -2015,7 +2016,7 @@
       </form>
     </section>
   </div>
-  <script src="./scripts/i18n.js?v=20261213-device-menu-locales-v1"></script>
+  <script src="./scripts/i18n.js?v=20261213-display-format-locales-v1"></script>
   <script src="./scripts/loading-animation.js?v=20261210-language-picker"></script>
   <script src="./scripts/account-language-preferences.js?v=20261213-account-i18n-ready-v3"></script>
   <script>window.accountCentreLanguagePreferences = window.AccountCentreLanguagePreferences.init(document);</script>
