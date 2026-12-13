@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-fund-tip-direction-v2/);
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-ta-and-official-message-v3/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
@@ -284,14 +284,14 @@ test("Display Format is localized and Chinese hides the duplicate full-month opt
     assert.match(html, /html\[lang\^="zh"\] #regionalMonthDisplayOption3 \{ display: none; \}/);
 });
 
-test("regional Chinese wording preserves the received-versus-sent fund direction", () => {
-    const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Tips sent", "Tips received", "Replies from the platform or support team"];
+test("regional Chinese wording preserves fund direction and uses localized terms", () => {
+    const phrases = ["Date separator", "Month display", "Midnight hour", "AM/PM marker", "Shown", "Invisible", "Only AM", "Only PM", "Communication Preferences", "Trends", "Friends information", "Newly published posts", "Followers gained", "Likes, comments, follows, and new followers will be included in your activity statistics.", "Unusual sign-in activity from a new device", "Sign-in information changed", "Personal information changed", "Official News", "Tips sent", "Tips received", "Replies from the platform or support team"];
     const basePath = path.join(dictionaryDirectory, "user-pages");
-    const fundTipLabels = {
-        "zh-cn": { "Tips received": "收到他人打赏", "Tips sent": "向他人打款" },
-        "zh-hk": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
-        "zh-mo": { "Tips received": "收到他人打賞", "Tips sent": "向他人打款" },
-        "zh-tw": { "Tips received": "收到他人打賞", "Tips sent": "向他人付款" }
+    const labels = {
+        "zh-cn": { "Official News": "官方消息", "Tips received": "收到TA人打赏", "Tips sent": "向TA人打款" },
+        "zh-hk": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款" },
+        "zh-mo": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方打款" },
+        "zh-tw": { "Official News": "官方消息", "Tips received": "收到對方打賞", "Tips sent": "向對方付款" }
     };
     for (const locale of ["zh-cn", "zh-hk", "zh-mo", "zh-tw"]) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
@@ -299,7 +299,7 @@ test("regional Chinese wording preserves the received-versus-sent fund direction
             const translation = dictionary.settings.__autoText[phrase];
             assert.ok(translation && translation !== phrase, `${locale} missing localized phrase: ${phrase}`);
         }
-        for (const [phrase, translation] of Object.entries(fundTipLabels[locale])) {
+        for (const [phrase, translation] of Object.entries(labels[locale])) {
             assert.equal(dictionary.settings.__autoText[phrase], translation, `${locale} ${phrase} label`);
         }
     }
