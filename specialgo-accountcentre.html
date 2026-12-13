@@ -311,7 +311,8 @@
     .signed-in-device-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .82rem; text-align: left; cursor: pointer; }
     .signed-in-device-menu-item:hover, .signed-in-device-menu-item:focus-visible { outline: 0; background: var(--field); }
     .signed-in-device-menu-item--signout { color: #dc3545; }
-    .signed-in-device-menu-item--signout .signed-in-device-menu-item-icon { filter: invert(20%) sepia(88%) saturate(4650%) hue-rotate(339deg) brightness(91%) contrast(103%); }
+    .signed-in-device-menu-item--signout .signed-in-device-menu-item-icon { display: block; flex: 0 0 16px; width: 16px; height: 16px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+    html.dark-mode .signed-in-device-menu-item--signout .signed-in-device-menu-item-icon { filter: none; }
     .signed-in-device-menu-separator { height: 1px; margin: 2px 8px; background: var(--line); }
     .signed-in-device-menu-item-icon { flex: 0 0 16px; width: 16px; height: 16px; object-fit: contain; }
     html.dark-mode .signed-in-device-menu-item-icon { filter: invert(1); }
@@ -7518,10 +7519,10 @@
               signOutItem.className = 'signed-in-device-menu-item signed-in-device-menu-item--signout';
               signOutItem.type = 'button';
               signOutItem.setAttribute('role', 'menuitem');
-              const signOutIcon = document.createElement('img');
+              const signOutIcon = document.createElement('span');
               signOutIcon.className = 'signed-in-device-menu-item-icon';
-              signOutIcon.src = `${API_BASE}/resource/icon/bootstrap-icons/box-arrow-left.svg`;
-              signOutIcon.alt = '';
+              signOutIcon.style.webkitMaskImage = `url("${API_BASE}/resource/icon/bootstrap-icons/box-arrow-left.svg")`;
+              signOutIcon.style.maskImage = `url("${API_BASE}/resource/icon/bootstrap-icons/box-arrow-left.svg")`;
               signOutIcon.setAttribute('aria-hidden', 'true');
               const signOutLabel = document.createElement('span');
               signOutLabel.textContent = 'Sign out';
