@@ -239,13 +239,23 @@ test("all eight user-page dictionaries have complete matching phrase and placeho
     const basePath = path.join(dictionaryDirectory, "user-pages");
     const baseline = JSON.parse(fs.readFileSync(path.join(basePath, "en-gb.json"), "utf8"));
     const placeholders = value => String(value).match(/\{value\d+\}/g) || [];
+    const chineseSecurityCountPhrases = [
+        "10 recovery codes, all available",
+        "{value1} recovery code used, {value2} available",
+        "{value1} recovery codes used, {value2} available",
+        "{value1} verified email address",
+        "{value1} verified email addresses"
+    ];
 
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(basePath, `${locale}.json`), "utf8"));
         for (const namespace of ["settings", "auth"]) {
             const expected = baseline[namespace].__autoText;
             const actual = dictionary[namespace].__autoText;
-            assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), `${locale}/${namespace} phrase coverage`);
+            const expectedPhrases = namespace === "settings" && locale.startsWith("zh-")
+                ? [...Object.keys(expected), ...chineseSecurityCountPhrases]
+                : Object.keys(expected);
+            assert.deepEqual(Object.keys(actual).sort(), expectedPhrases.sort(), `${locale}/${namespace} phrase coverage`);
             for (const [phrase, translation] of Object.entries(actual)) {
                 assert.deepEqual(placeholders(translation).sort(), placeholders(phrase).sort(), `${locale}/${namespace}: ${phrase}`);
             }
