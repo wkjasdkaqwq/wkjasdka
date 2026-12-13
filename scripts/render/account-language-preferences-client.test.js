@@ -46,6 +46,16 @@ test("communication channel checkboxes use Bootstrap square and check-square ico
     assert.match(pageSource, /html\.dark-mode \.preferences-checkbox::before \{ filter: brightness\(0\) invert\(1\); \}/);
 });
 
+test("email address text alone triggers expansion or verification", () => {
+    assert.match(pageSource, /toggle\.append\(value\);/);
+    assert.match(pageSource, /toggleRow\.append\(copy, toggle, chevron\);/);
+    assert.match(pageSource, /card\.append\(toggleRow\);/);
+    assert.match(pageSource, /card\.append\(toggleRow, details\);/);
+    assert.match(pageSource, /toggle\.addEventListener\('click', \(\) => \{/);
+    assert.match(pageSource, /\.email-address-toggle \{ display: block; min-width: 0; max-width: 100%;[^}]*cursor: pointer;/);
+    assert.doesNotMatch(pageSource, /\.email-address-toggle \{[^}]*;\s*width:\s*100%/);
+});
+
 test("frequency picker markup has no literal newline escape in its labels or options", () => {
     const start = pageSource.indexOf('class="regional-format-picker language-picker preferences-frequency-picker"');
     assert.ok(start >= 0);
