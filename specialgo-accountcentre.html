@@ -533,12 +533,14 @@
     html.dark-mode .preferences-chevron { filter: brightness(0) invert(1); }
     .preferences-checkbox-list { display: grid; gap: 10px; margin: 0; }
     .preferences-checkbox { position: relative; display: inline-flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
-    .preferences-checkbox::before { display: block; flex: 0 0 16px; width: 16px; height: 16px; background: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/square.svg") center / 14px 14px no-repeat; content: ""; }
+    .preferences-checkbox::before { display: block; flex: 0 0 16px; width: 16px; height: 16px; background: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/square.svg") center / 14px 14px no-repeat; content: ""; transition: transform .12s ease; }
     .preferences-checkbox:has(input:checked)::before { background-image: url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/check-square.svg"); }
     .preferences-checkbox:has(input:focus-visible)::before { outline: 2px solid #64b5f6; outline-offset: 2px; border-radius: 3px; }
     .preferences-checkbox input { position: absolute; inset-inline-start: 0; top: 50%; width: 16px; height: 16px; margin: 0; opacity: 0; transform: translateY(-50%); cursor: pointer; }
     html.dark-mode .preferences-checkbox::before { filter: brightness(0) invert(1); }
-    .preferences-checkbox span { font-size: .8rem; font-weight: 400; line-height: 1.35; }
+    .preferences-checkbox span { font-size: .8rem; font-weight: 400; line-height: 1.35; transition: transform .12s ease; }
+    .preferences-checkbox:active::before, .preferences-checkbox:active span { transform: translateY(2px) scale(.97); }
+    @media (prefers-reduced-motion: reduce) { .preferences-checkbox::before, .preferences-checkbox span { transition-duration: .01ms; } }
     .preferences-posts-description { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
     .preferences-activity { display: grid; gap: 12px; margin: 12px 0 0 20px; }
     .preferences-activity-description { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }

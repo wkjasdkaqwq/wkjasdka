@@ -46,6 +46,11 @@ test("communication channel checkboxes use Bootstrap square and check-square ico
     assert.match(pageSource, /html\.dark-mode \.preferences-checkbox::before \{ filter: brightness\(0\) invert\(1\); \}/);
 });
 
+test("communication checkbox square and label text sink together while pressed", () => {
+    assert.match(pageSource, /\.preferences-checkbox:active::before, \.preferences-checkbox:active span \{ transform: translateY\(2px\) scale\(\.97\); \}/);
+    assert.match(pageSource, /\.preferences-checkbox::before, \.preferences-checkbox span \{ transition-duration: \.01ms; \}/);
+});
+
 test("email address text alone triggers expansion or verification", () => {
     assert.match(pageSource, /toggle\.append\(value\);/);
     assert.match(pageSource, /toggleRow\.append\(copy, toggle, chevron\);/);
