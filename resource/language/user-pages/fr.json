@@ -488,7 +488,9 @@
       "{value1}.{value2}.{value3} {value4}:{value5}": "{value1}.{value2}.{value3} {value4}:{value5}",
       "— valid": "— valide",
       "“{value1}” will be removed from this account and can no longer be used to verify it.": "« {value1} » sera supprimé de ce compte et ne pourra plus être utilisé pour le vérifier.",
-      "• Bullet": "• Puce"
+      "• Bullet": "• Puce",
+      "{value1} recovery code used, {value2} available": "{value1} code de récupération utilisé, {value2} disponibles",
+      "{value1} recovery codes used, {value2} available": "{value1} codes de récupération utilisés, {value2} disponibles"
     }
   },
   "auth": {

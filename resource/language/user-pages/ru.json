@@ -488,7 +488,9 @@
       "{value1}.{value2}.{value3} {value4}:{value5}": "{value1}.{value2}.{value3} {value4}:{value5}",
       "— valid": "— действительно",
       "“{value1}” will be removed from this account and can no longer be used to verify it.": "«{value1}» будет удалён из этой учётной записи и больше не сможет использоваться для её подтверждения.",
-      "• Bullet": "• маркер списка"
+      "• Bullet": "• маркер списка",
+      "{value1} recovery code used, {value2} available": "Использовано кодов восстановления: {value1}; доступно: {value2}",
+      "{value1} recovery codes used, {value2} available": "Использовано кодов восстановления: {value1}; доступно: {value2}"
     }
   },
   "auth": {
