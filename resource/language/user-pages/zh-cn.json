@@ -501,7 +501,10 @@
       "Daily digest": "每日汇总",
       "Weekly digest": "每周汇总",
       "Monthly digest": "每月汇总",
-      "Yearly digest": "每年汇总"
+      "Yearly digest": "每年汇总",
+      "Once per week": "每周 1 次",
+      "Once per month": "每月 1 次",
+      "Once per year": "每年 1 次"
     }
   },
   "auth": {

@@ -499,7 +499,10 @@
       "Daily digest": "Daily digest",
       "Weekly digest": "Weekly digest",
       "Monthly digest": "Monthly digest",
-      "Yearly digest": "Yearly digest"
+      "Yearly digest": "Yearly digest",
+      "Once per week": "Once per week",
+      "Once per month": "Once per month",
+      "Once per year": "Once per year"
     }
   },
   "auth": {

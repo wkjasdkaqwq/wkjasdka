@@ -499,7 +499,10 @@
       "Daily digest": "Tägliche Zusammenfassung",
       "Weekly digest": "Wöchentliche Zusammenfassung",
       "Monthly digest": "Monatliche Zusammenfassung",
-      "Yearly digest": "Jährliche Zusammenfassung"
+      "Yearly digest": "Jährliche Zusammenfassung",
+      "Once per week": "Einmal pro Woche",
+      "Once per month": "Einmal pro Monat",
+      "Once per year": "Einmal pro Jahr"
     }
   },
   "auth": {

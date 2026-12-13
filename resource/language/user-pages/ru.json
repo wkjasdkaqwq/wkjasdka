@@ -499,7 +499,10 @@
       "Daily digest": "Ежедневная сводка",
       "Weekly digest": "Еженедельная сводка",
       "Monthly digest": "Ежемесячная сводка",
-      "Yearly digest": "Ежегодная сводка"
+      "Yearly digest": "Ежегодная сводка",
+      "Once per week": "Раз в неделю",
+      "Once per month": "Раз в месяц",
+      "Once per year": "Раз в год"
     }
   },
   "auth": {

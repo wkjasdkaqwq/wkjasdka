@@ -501,7 +501,10 @@
       "Daily digest": "每日彙總",
       "Weekly digest": "每週彙總",
       "Monthly digest": "每月彙總",
-      "Yearly digest": "每年彙總"
+      "Yearly digest": "每年彙總",
+      "Once per week": "每週一次",
+      "Once per month": "每月一次",
+      "Once per year": "每年一次"
     }
   },
   "auth": {
