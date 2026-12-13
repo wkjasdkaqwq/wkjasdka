@@ -236,6 +236,12 @@ test("recovery-code usage summaries translate dynamic counts in every supported 
     }
 });
 
+test("account centre cache-busts updated automatic locale dictionaries", () => {
+    const repoRoot = path.resolve(__dirname, "../..");
+    const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
+    assert.match(html, /scripts\/i18n\.js\?v=20261213-recovery-count-locales-v1/);
+});
+
 test("translate=no excludes content from automatic user-page translation", async () => {
     const sourceText = "A verification code has been sent to security@example.com.";
     const { i18n, textNode } = await createI18n({
