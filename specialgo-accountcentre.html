@@ -5611,9 +5611,6 @@
 
       function formatRecoveryCodeOptionStatus(result) {
         if (!result.enabled) return 'Deactivated';
-        if (result.totalCount === 10 && result.usedCount === 0 && result.availableCount === 10) {
-          return '10 recovery codes, all available';
-        }
         const usedLabel = result.usedCount === 1 ? 'recovery code used' : 'recovery codes used';
         return `${result.usedCount} ${usedLabel}, ${result.availableCount} available`;
       }

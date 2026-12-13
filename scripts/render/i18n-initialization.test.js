@@ -211,6 +211,28 @@ test("automatic user-page translations resolve placeholders and dynamic text bef
     assert.equal(lateNode.nodeValue, "创建");
 });
 
+test("recovery-code usage summaries translate dynamic counts for every Chinese locale", async () => {
+    const locales = [
+        ["zh-CN", "1 个恢复代码已被使用，9 个可用"],
+        ["zh-TW", "1 個復原代碼已使用，9 個可用"],
+        ["zh-HK", "1 個復原碼已使用，9 個可用"],
+        ["zh-MO", "1 個復原碼已使用，9 個可用"]
+    ];
+
+    for (const [locale, expectedSingular] of locales) {
+        const { i18n, textNode, window } = await createI18n({
+            automaticTextSource: "1 recovery code used, 9 available"
+        });
+        await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: locale, autoText: true });
+        assert.equal(textNode.nodeValue, expectedSingular, `${locale} singular summary`);
+
+        textNode.nodeValue = "0 recovery codes used, 10 available";
+        window.latestObserver.callback([{ type: "characterData", target: textNode }]);
+        const expectedPlural = expectedSingular.replace("1 ", "0 ").replace("9 ", "10 ");
+        assert.equal(textNode.nodeValue, expectedPlural, `${locale} zero-used summary`);
+    }
+});
+
 test("translate=no excludes content from automatic user-page translation", async () => {
     const sourceText = "A verification code has been sent to security@example.com.";
     const { i18n, textNode } = await createI18n({
@@ -240,7 +262,6 @@ test("all eight user-page dictionaries have complete matching phrase and placeho
     const baseline = JSON.parse(fs.readFileSync(path.join(basePath, "en-gb.json"), "utf8"));
     const placeholders = value => String(value).match(/\{value\d+\}/g) || [];
     const chineseSecurityCountPhrases = [
-        "10 recovery codes, all available",
         "{value1} recovery code used, {value2} available",
         "{value1} recovery codes used, {value2} available",
         "{value1} verified email address",

@@ -323,6 +323,7 @@
 
   function translateAutomaticTemplate(source, map) {
     const normalizedSource = normalizeAutomaticText(source);
+    let bestMatch = null;
     for (const [template, translation] of Object.entries(map)) {
       const tokens = template.match(/\{value\d+\}/g);
       if (!tokens || !tokens.length) continue;
@@ -332,13 +333,16 @@
       const pattern = new RegExp(`^${parts.map(part => /^\{value\d+\}$/.test(part) ? '([\\s\\S]*?)' : escapeRegularExpression(part)).join('')}$`);
       const match = normalizedSource.match(pattern);
       if (!match) continue;
-      let result = String(translation);
-      tokens.forEach((token, index) => {
-        result = result.split(token).join(match[index + 1] || '');
-      });
-      return result;
+      if (!bestMatch || literalLength > bestMatch.literalLength) {
+        bestMatch = { literalLength, tokens, match, translation };
+      }
     }
-    return undefined;
+    if (!bestMatch) return undefined;
+    let result = String(bestMatch.translation);
+    bestMatch.tokens.forEach((token, index) => {
+      result = result.split(token).join(bestMatch.match[index + 1] || '');
+    });
+    return result;
   }
 
   function translateAutomaticValue(source) {
