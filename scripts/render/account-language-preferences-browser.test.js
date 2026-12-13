@@ -60,6 +60,13 @@ async function runBrowserChecks(engine, executablePath, webkit) {
             window.preferences = AccountCentreLanguagePreferences.init(document);
             await window.preferences.loadLanguagePreferences();
           });
+          const selectedLanguageNames = await page.locator('.language-current').evaluateAll(labels =>
+            labels.map(label => ({ text: label.textContent, translate: label.getAttribute('translate') })));
+          assert.deepEqual(selectedLanguageNames, [
+            { text: 'English', translate: 'no' },
+            { text: 'Français', translate: 'no' },
+            { text: 'Deutsch', translate: 'no' }
+          ], `${engine} ${width}px: selected language labels should preserve official names`);
 
           await page.locator('#regionalDateOrderLabel').click();
           assert.equal(await page.locator('#regionalDateOrderOptions').evaluate(item => item.hidden), true,

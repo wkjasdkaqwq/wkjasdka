@@ -514,6 +514,7 @@
 
       const label = document.createElement('span');
       label.className = 'language-current';
+      label.setAttribute('translate', 'no');
       if (isPrimary) label.id = 'languageCurrent';
       label.textContent = languageLabel;
       content.append(icons, label);

@@ -24,6 +24,13 @@ test("language picker preserves each official name while keeping its localized l
     assert.ok(localizedNames.every(([tag]) => !/translate="no"/.test(tag)), "localized labels must not inherit the no-translation marker");
 });
 
+test("selected language names in the right-hand divider area keep their official spelling", () => {
+    assert.match(pageSource, /<span class="language-current" id="languageCurrent" translate="no">English<\/span>/);
+    assert.match(clientSource, /const languageLabel = choice\.querySelector\('\.language-choice-text'\)\.textContent;/);
+    assert.match(clientSource, /label\.className = 'language-current';\s*label\.setAttribute\('translate', 'no'\);/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-account-i18n-ready-v2/);
+});
+
 test("language reorder long-press threshold is 200ms in generated and initial button labels", () => {
     assert.match(clientSource, /const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;/);
     assert.match(clientSource, /\}, LANGUAGE_DRAG_HOLD_DELAY_MS\);/);
@@ -31,7 +38,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.match(clientSource, /Hold for 0\.2 seconds to drag/);
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
-    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-account-i18n-ready-v1/);
+    assert.match(pageSource, /account-language-preferences\.js\?v=20261213-account-i18n-ready-v2/);
     assert.match(pageSource, /language-picker\.css\?v=20261212-language-pointer-focus-guard-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
