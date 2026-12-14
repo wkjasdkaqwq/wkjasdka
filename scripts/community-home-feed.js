@@ -11,9 +11,7 @@
     const postStatus = document.getElementById('communityPostStatus');
     const postStatusMessage = document.getElementById('communityPostStatusMessage');
     const postRegistrationLink = document.getElementById('communityPostRegistrationLink');
-    const viewer = document.getElementById('communityViewer');
     const viewerAvatar = document.getElementById('communityViewerAvatar');
-    const viewerName = document.getElementById('communityViewerName');
     const postsElement = document.getElementById('communityPosts');
     const postsStatus = document.getElementById('communityPostsStatus');
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
@@ -132,10 +130,8 @@
     }
 
     function renderViewer() {
-        if (!viewer || !currentViewer || typeof currentViewer.username !== 'string') return;
-        viewer.hidden = false;
+        if (!viewerAvatar || !currentViewer || typeof currentViewer.username !== 'string') return;
         setAvatar(viewerAvatar, currentViewer.username, currentViewer.avatarUrl);
-        viewerName.textContent = translate('communityPostingAs', { author: currentViewer.username });
     }
 
     function formatDate(value) {

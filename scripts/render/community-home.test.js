@@ -63,6 +63,10 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
 
 test("homepage provides a localized composer, refreshable feed, and load-more control", () => {
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
+    assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
+    assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
+    assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityPostContent"'), "composer avatar should precede its input");
+    assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
     assert.match(home, /id="communityPostContent"/);
     assert.match(home, /id="communityPostSubmit"/);
     assert.match(home, /id="communityPostsRefresh"/);
@@ -72,6 +76,8 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
+    assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
     assert.match(feedScript, /url\.searchParams\.set\('cursor', nextCursor\)/);
     assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
     assert.match(feedScript, /window\.location\.origin}\/community\.html/);
