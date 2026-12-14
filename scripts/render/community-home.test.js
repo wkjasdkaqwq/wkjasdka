@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, "../..");
 const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const template = fs.readFileSync(path.join(root, "community-template.html"), "utf8");
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
+const emptyCopy = fs.readFileSync(path.join(root, "resource/liuyanlin-community-empty.html"), "utf8");
+const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed.js"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
 function extractBetween(source, startMarker, endMarker) {
@@ -59,10 +61,23 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /@keyframes community-loader-zoom/);
 });
 
-test("homepage keeps only an empty loader target and navbar, with no posts or content form", () => {
-    assert.match(home, /<main id="mainContent" inert aria-busy="true"><\/main>/);
-    assert.doesNotMatch(home, /<article\b|<form\b|id="communityFeed"|id="postForm"|id="postContent"|community-api\/posts/);
-    assert.doesNotMatch(home, /\.community-feed\s*\{|\.community-message-card\s*\{/);
+test("homepage provides a localized composer, refreshable feed, and load-more control", () => {
+    assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
+    assert.match(home, /id="communityPostContent"/);
+    assert.match(home, /id="communityPostSubmit"/);
+    assert.match(home, /id="communityPostsRefresh"/);
+    assert.match(home, /id="communityPostsMore"/);
+    assert.match(home, /id="communityPostsRegistrationLink"/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=/);
+    assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
+    assert.match(feedScript, /method: 'GET'/);
+    assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /url\.searchParams\.set\('cursor', nextCursor\)/);
+    assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
+    assert.match(feedScript, /window\.location\.origin}\/community\.html/);
+    assert.match(feedScript, /content\.textContent = typeof post\.content === 'string' \? post\.content : ''/);
+    assert.doesNotMatch(feedScript, /\.innerHTML\s*=/);
+    assert.match(home, /community-auth-pending #mainContent/);
     assert.doesNotMatch(home, /communityI18nText|communityI18nApply|communityRelativeTime|syncCommunityDescriptionToggle|main-project-lower-divider/);
     assert.match(home, /id="navbar"[^>]*inert/);
     assert.match(home, /href="\/community" id="communityLogoLink"/);
@@ -70,6 +85,24 @@ test("homepage keeps only an empty loader target and navbar, with no posts or co
     assert.match(home, /id="menuPanel"/);
     assert.match(home, /id="siteAccountAvatar"/);
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
+});
+
+test("all eight Community language resources include the dynamic composer and feed strings", () => {
+    const languageDirectory = path.join(root, "resource/language");
+    const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
+    const requiredKeys = [
+        "communityShareHeading", "communityPostPlaceholder", "communityPostAction", "communityPostingAction",
+        "communityFeedHeading", "communityRefreshAction", "communityRefreshingAction", "communityLoadMoreAction",
+        "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
+        "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
+        "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
+        "communityCharacterCount", "communityUpdatesLabel"
+    ];
+    assert.equal(locales.length, 8);
+    for (const locale of locales) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
+        for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
+    }
 });
 
 test("mobile homepage menu follows an upward swipe in real time and closes by drag distance", () => {
@@ -95,12 +128,13 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
 
-test("the template keeps its registration scaffold while the homepage stays content-free", () => {
+test("the template keeps its registration scaffold while the resource snapshot stays blank", () => {
     assert.match(template, /id="communityRegistrationPanel"/);
     assert.match(template, /id="communityErrorPanel"/);
     assert.match(template, /community-api\/register/);
     assert.match(template, /community-api\/community-page/);
-    assert.match(home, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.match(emptyCopy, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.doesNotMatch(emptyCopy, /communityPostForm|communityPostsRefresh|community-api\/posts/);
     assert.doesNotMatch(home, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
 });
 
@@ -146,4 +180,5 @@ test("all homepage inline JavaScript parses successfully", () => {
     for (const [index, script] of inlineScripts.entries()) {
         assert.doesNotThrow(() => new vm.Script(script, { filename: `community.html:inline-${index + 1}` }));
     }
+    assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed.js" }));
 });

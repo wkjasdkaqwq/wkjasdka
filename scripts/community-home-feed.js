@@ -1,0 +1,372 @@
+(function () {
+    'use strict';
+
+    const endpoint = '/community-api/posts';
+    const maxCharacters = 5000;
+    const pageSize = 20;
+    const form = document.getElementById('communityPostForm');
+    const textarea = document.getElementById('communityPostContent');
+    const submitButton = document.getElementById('communityPostSubmit');
+    const counter = document.getElementById('communityPostCounter');
+    const postStatus = document.getElementById('communityPostStatus');
+    const postStatusMessage = document.getElementById('communityPostStatusMessage');
+    const postRegistrationLink = document.getElementById('communityPostRegistrationLink');
+    const viewer = document.getElementById('communityViewer');
+    const viewerAvatar = document.getElementById('communityViewerAvatar');
+    const viewerName = document.getElementById('communityViewerName');
+    const postsElement = document.getElementById('communityPosts');
+    const postsStatus = document.getElementById('communityPostsStatus');
+    const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
+    const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
+    const refreshButton = document.getElementById('communityPostsRefresh');
+    const moreButton = document.getElementById('communityPostsMore');
+
+    if (!form || !textarea || !submitButton || !postsElement || !refreshButton || !moreButton) return;
+
+    let posts = [];
+    let nextCursor = null;
+    let currentViewer = null;
+    const locallyPublishedPosts = new Map();
+    let started = false;
+    let hasLoaded = false;
+    let isLoading = false;
+    let isPosting = false;
+    let registrationRequired = false;
+    let postStatusKey = null;
+    let postsStatusKey = null;
+
+    const fallbackText = {
+        communityCharacterCount: '{count} / 5,000',
+        communityPostAction: 'Post update',
+        communityPostingAction: 'Posting…',
+        communityRefreshAction: 'Refresh',
+        communityRefreshingAction: 'Refreshing…',
+        communityLoadMoreAction: 'Load more',
+        communityLoadingPosts: 'Loading updates…',
+        communityEmptyPosts: 'No updates yet',
+        communityEmptyDescription: 'Be the first to share something with the community.',
+        communityFeedLoadError: 'Updates could not be loaded. Please try again.',
+        communityPostPublishError: 'Your update could not be published. Please try again.',
+        communityPostPublishSuccess: 'Your update has been published.',
+        communityPostRateLimit: 'You have posted several updates recently. Please try again later.',
+        communityPostTooLong: 'Please keep your update to 5,000 characters or fewer.',
+        communityRegistrationRequired: 'Complete Community registration before viewing or sharing updates.',
+        communitySessionExpired: 'Your session has expired. Please sign in again.',
+        communityPostingAs: 'Posting as {author}',
+        communityUpdatesLabel: 'Community updates',
+        communityMember: 'Community member'
+    };
+
+    function translate(key, replacements) {
+        if (window.SiteI18n && typeof window.SiteI18n.translate === 'function') {
+            return window.SiteI18n.translate(key, replacements, 'community');
+        }
+        return String(fallbackText[key] || key).replace(/\{([A-Za-z0-9_]+)\}/g, (_match, name) => {
+            return replacements && Object.prototype.hasOwnProperty.call(replacements, name)
+                ? String(replacements[name])
+                : '';
+        });
+    }
+
+    function setPostStatus(key) {
+        postStatusKey = key || null;
+        if (!postStatus) return;
+        postStatus.hidden = !postStatusKey;
+        if (postStatusMessage) postStatusMessage.textContent = postStatusKey ? translate(postStatusKey) : '';
+        if (postRegistrationLink) postRegistrationLink.hidden = postStatusKey !== 'communityRegistrationRequired';
+    }
+
+    function setPostsStatus(key) {
+        postsStatusKey = key || null;
+        if (!postsStatus) return;
+        postsStatus.hidden = !postsStatusKey;
+        if (postsStatusMessage) postsStatusMessage.textContent = postsStatusKey ? translate(postsStatusKey) : '';
+        if (postsRegistrationLink) postsRegistrationLink.hidden = postsStatusKey !== 'communityRegistrationRequired';
+    }
+
+    function characterCount(value) {
+        return Array.from(value).length;
+    }
+
+    function updateComposer() {
+        const count = characterCount(textarea.value);
+        const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
+        let formattedCount = String(count);
+        try { formattedCount = new Intl.NumberFormat(locale).format(count); } catch (_) {}
+        if (counter) counter.textContent = translate('communityCharacterCount', { count: formattedCount });
+        submitButton.textContent = translate(isPosting ? 'communityPostingAction' : 'communityPostAction');
+        textarea.disabled = registrationRequired;
+        submitButton.disabled = registrationRequired || isPosting || !textarea.value.trim() || count > maxCharacters;
+        textarea.setAttribute('aria-invalid', String(count > maxCharacters));
+        if (count > maxCharacters && !isPosting) setPostStatus('communityPostTooLong');
+        else if (postStatusKey === 'communityPostTooLong') setPostStatus(null);
+    }
+
+    function safeAvatarUrl(value) {
+        if (typeof value !== 'string' || !value.trim()) return null;
+        try {
+            const url = new URL(value, window.location.origin);
+            if (url.protocol === 'https:' || (url.origin === window.location.origin && url.protocol === 'http:')) return url.href;
+        } catch (_) {}
+        return null;
+    }
+
+    function setAvatar(element, author, avatarUrl) {
+        const label = typeof author === 'string' ? author.trim() : '';
+        const firstCharacter = Array.from(label)[0] || '•';
+        element.textContent = firstCharacter.toLocaleUpperCase();
+        const source = safeAvatarUrl(avatarUrl);
+        if (!source) return;
+
+        const image = document.createElement('img');
+        image.alt = '';
+        image.setAttribute('aria-hidden', 'true');
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.src = source;
+        image.addEventListener('error', () => {
+            image.remove();
+            element.textContent = firstCharacter.toLocaleUpperCase();
+        }, { once: true });
+        element.replaceChildren(image);
+    }
+
+    function renderViewer() {
+        if (!viewer || !currentViewer || typeof currentViewer.username !== 'string') return;
+        viewer.hidden = false;
+        setAvatar(viewerAvatar, currentViewer.username, currentViewer.avatarUrl);
+        viewerName.textContent = translate('communityPostingAs', { author: currentViewer.username });
+    }
+
+    function formatDate(value) {
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
+        try {
+            return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+        } catch (_) {
+            return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+        }
+    }
+
+    function setRegistrationLinks() {
+        const returnUrl = `${window.location.origin}/community.html`;
+        const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+        for (const link of [postRegistrationLink, postsRegistrationLink]) {
+            if (link) link.href = destination.href;
+        }
+    }
+
+    function createPostCard(post) {
+        const article = document.createElement('article');
+        article.className = 'community-home-post';
+
+        const header = document.createElement('header');
+        header.className = 'community-home-post-header';
+        const avatar = document.createElement('span');
+        avatar.className = 'community-home-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        const authorName = typeof post.author === 'string' && post.author.trim()
+            ? post.author.trim()
+            : (typeof post.username === 'string' && post.username.trim() ? post.username.trim() : translate('communityMember'));
+        setAvatar(avatar, authorName, post.avatarUrl);
+
+        const meta = document.createElement('div');
+        meta.className = 'community-home-post-meta';
+        const author = document.createElement('h3');
+        author.className = 'community-home-post-author';
+        author.textContent = authorName;
+        const time = document.createElement('time');
+        const date = new Date(post.createdAt);
+        if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
+        time.textContent = formatDate(post.createdAt);
+        meta.append(author, time);
+        header.append(avatar, meta);
+
+        const content = document.createElement('p');
+        content.className = 'community-home-post-content';
+        content.textContent = typeof post.content === 'string' ? post.content : '';
+        article.append(header, content);
+        return article;
+    }
+
+    function renderPosts() {
+        postsElement.replaceChildren();
+        if (!posts.length && hasLoaded) {
+            const empty = document.createElement('div');
+            empty.className = 'community-home-empty';
+            const heading = document.createElement('h3');
+            heading.textContent = translate('communityEmptyPosts');
+            const description = document.createElement('p');
+            description.textContent = translate('communityEmptyDescription');
+            empty.append(heading, description);
+            postsElement.append(empty);
+        } else {
+            for (const post of posts) postsElement.append(createPostCard(post));
+        }
+        postsElement.setAttribute('aria-busy', String(isLoading));
+        moreButton.hidden = !nextCursor;
+        moreButton.textContent = translate('communityLoadMoreAction');
+    }
+
+    async function readResponse(response) {
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        if (!response.ok || !data || data.success !== true) {
+            const error = new Error('Community posts request failed');
+            error.status = response.status;
+            error.registrationRequired = Boolean(data && data.registrationRequired);
+            throw error;
+        }
+        return data;
+    }
+
+    function errorMessageKey(error, action) {
+        if (error && error.status === 401) return 'communitySessionExpired';
+        if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
+        if (error && error.status === 429) return 'communityPostRateLimit';
+        if (error && error.status === 400 && action === 'publish') return 'communityPostTooLong';
+        return action === 'load' ? 'communityFeedLoadError' : 'communityPostPublishError';
+    }
+
+    async function loadPosts(options) {
+        const settings = options || {};
+        const append = settings.append === true;
+        if (isLoading || (append && !nextCursor)) return;
+
+        isLoading = true;
+        if (!append) {
+            refreshButton.disabled = true;
+            refreshButton.textContent = translate('communityRefreshingAction');
+            setPostsStatus('communityLoadingPosts');
+        } else {
+            moreButton.disabled = true;
+            moreButton.textContent = translate('communityLoadingPosts');
+        }
+        postsElement.setAttribute('aria-busy', 'true');
+
+        try {
+            const url = new URL(endpoint, window.location.origin);
+            url.searchParams.set('limit', String(pageSize));
+            if (append && nextCursor) url.searchParams.set('cursor', nextCursor);
+            const response = await fetch(url.toString(), {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json' }
+            });
+            const data = await readResponse(response);
+            const incomingPosts = Array.isArray(data.posts) ? data.posts : [];
+            if (append) {
+                const existingIds = new Set(posts.map(post => post.id));
+                posts = posts.concat(incomingPosts.filter(post => !existingIds.has(post.id)));
+            } else {
+                const incomingIds = new Set(incomingPosts.map(post => post.id));
+                for (const id of incomingIds) locallyPublishedPosts.delete(id);
+                const localPosts = Array.from(locallyPublishedPosts.values()).reverse();
+                const localIds = new Set(localPosts.map(post => post.id));
+                posts = localPosts.concat(incomingPosts.filter(post => !localIds.has(post.id)));
+            }
+            registrationRequired = false;
+            hasLoaded = true;
+            textarea.disabled = false;
+            updateComposer();
+            if (data.viewer && typeof data.viewer === 'object') currentViewer = data.viewer;
+            nextCursor = typeof data.nextCursor === 'string' ? data.nextCursor : null;
+            renderViewer();
+            setPostsStatus(null);
+            renderPosts();
+        } catch (error) {
+            registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
+            textarea.disabled = registrationRequired;
+            updateComposer();
+            if (registrationRequired) {
+                setPostsStatus('communityRegistrationRequired');
+            } else {
+                setPostsStatus(errorMessageKey(error, 'load'));
+            }
+            if (!posts.length) renderPosts();
+        } finally {
+            isLoading = false;
+            refreshButton.disabled = false;
+            refreshButton.textContent = translate('communityRefreshAction');
+            moreButton.disabled = false;
+            moreButton.textContent = translate('communityLoadMoreAction');
+            postsElement.setAttribute('aria-busy', 'false');
+        }
+    }
+
+    async function publishPost(event) {
+        event.preventDefault();
+        const content = textarea.value;
+        const count = characterCount(content);
+        if (registrationRequired || isPosting || !content.trim() || count > maxCharacters) {
+            updateComposer();
+            return;
+        }
+
+        isPosting = true;
+        setPostStatus(null);
+        updateComposer();
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            });
+            const data = await readResponse(response);
+            if (!data.post || typeof data.post !== 'object') throw new Error('Community post response is invalid');
+            registrationRequired = false;
+            textarea.disabled = false;
+            if (data.post.id) locallyPublishedPosts.set(data.post.id, data.post);
+            posts = [data.post, ...posts.filter(post => post.id !== data.post.id)];
+            hasLoaded = true;
+            setPostsStatus(null);
+            if (!currentViewer && typeof data.post.username === 'string') {
+                currentViewer = { username: data.post.username, avatarUrl: data.post.avatarUrl || null };
+                renderViewer();
+            }
+            textarea.value = '';
+            updateComposer();
+            renderPosts();
+            setPostStatus('communityPostPublishSuccess');
+        } catch (error) {
+            registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
+            if (registrationRequired) {
+                textarea.disabled = true;
+                updateComposer();
+                setPostStatus('communityRegistrationRequired');
+            } else {
+                setPostStatus(errorMessageKey(error, 'publish'));
+            }
+        } finally {
+            isPosting = false;
+            updateComposer();
+        }
+    }
+
+    function onLanguageChange() {
+        if (!started) {
+            started = true;
+            form.addEventListener('submit', publishPost);
+            textarea.addEventListener('input', updateComposer);
+            refreshButton.addEventListener('click', () => loadPosts({ append: false }));
+            moreButton.addEventListener('click', () => loadPosts({ append: true }));
+            updateComposer();
+            loadPosts({ append: false });
+            return;
+        }
+
+        updateComposer();
+        if (postStatusKey) setPostStatus(postStatusKey);
+        if (postsStatusKey) setPostsStatus(postsStatusKey);
+        renderViewer();
+        renderPosts();
+    }
+
+    setRegistrationLinks();
+    window.addEventListener('site:languagechange', onLanguageChange);
+    if (window.SiteI18n && window.SiteI18n.locale) onLanguageChange();
+})();

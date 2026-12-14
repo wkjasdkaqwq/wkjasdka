@@ -348,6 +348,68 @@
     <style>
         #mainContent { background-color: #f5f7f9; transition: background-color .25s ease; }
         html.dark-mode #mainContent { background-color: #0C1F30; }
+        #mainContent { justify-content: center; }
+        .community-home-page { display: grid; gap: 18px; box-sizing: border-box; width: min(100%, 760px); margin: 0 auto; padding-bottom: 24px; color: #23313d; }
+        .community-home-panel { box-sizing: border-box; width: 100%; padding: 22px; border: 1px solid #e1e7eb; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px rgba(24, 42, 56, .05); }
+        .community-home-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; }
+        .community-home-panel-heading h1, .community-home-panel-heading h2 { margin: 0; color: inherit; font-size: 1.1rem; font-weight: 650; line-height: 1.35; }
+        .community-home-viewer { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: #6f7d87; font-size: .88rem; }
+        .community-home-avatar { display: inline-grid; flex: 0 0 auto; place-items: center; box-sizing: border-box; width: 38px; height: 38px; overflow: hidden; border: 1px solid rgba(70, 91, 107, .12); border-radius: 50%; background: #edf1f4; color: #526573; font-size: .92rem; font-weight: 650; }
+        .community-home-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .community-home-viewer .community-home-avatar { width: 30px; height: 30px; font-size: .78rem; }
+        .community-home-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+        .community-home-textarea { display: block; box-sizing: border-box; width: 100%; min-height: 116px; padding: 13px 14px; border: 1px solid #d6dfe5; border-radius: 11px; outline: none; background: #fbfcfd; color: #26343e; font: inherit; font-size: .98rem; line-height: 1.55; resize: vertical; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+        .community-home-textarea::placeholder { color: #8a98a2; opacity: 1; }
+        .community-home-textarea:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230, 126, 34, .13); }
+        .community-home-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; }
+        .community-home-counter { color: #7a8791; font-size: .82rem; font-variant-numeric: tabular-nums; }
+        .community-home-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: #e67e22; color: #fff; font: inherit; font-size: .92rem; font-weight: 650; cursor: pointer; transition: background-color .16s ease, transform .16s ease, opacity .16s ease; -webkit-tap-highlight-color: transparent; }
+        .community-home-button:hover:not(:disabled) { background: #d96f16; }
+        .community-home-button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+        .community-home-button:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .community-home-button:disabled { opacity: .52; cursor: not-allowed; }
+        .community-home-button-secondary { min-height: 36px; padding: 0 13px; border-color: #dce3e8; background: transparent; color: #465661; font-size: .86rem; }
+        .community-home-button-secondary:hover:not(:disabled) { background: #f1f4f6; }
+        .community-home-feed-heading { margin-bottom: 15px; }
+        .community-home-posts { display: grid; gap: 12px; }
+        .community-home-post { min-width: 0; padding: 17px; border: 1px solid #e3e8ec; border-radius: 13px; background: #fff; }
+        .community-home-post-header { display: flex; align-items: center; gap: 11px; min-width: 0; }
+        .community-home-post-meta { display: grid; gap: 3px; min-width: 0; }
+        .community-home-post-author { margin: 0; overflow: hidden; color: #283641; font-size: .96rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+        .community-home-post time { color: #83909a; font-size: .79rem; }
+        .community-home-post-content { margin: 14px 0 0; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .community-home-status { margin: 12px 0 0; color: #9b4e15; font-size: .88rem; line-height: 1.45; }
+        .community-home-feed-status { margin: 0 0 12px; color: #72808a; font-size: .9rem; line-height: 1.45; }
+        .community-home-registration-link { margin-inline-start: 6px; color: #b85e13; font-weight: 650; text-underline-offset: 2px; }
+        .community-home-empty { padding: 24px 16px; border: 1px dashed #d5dee4; border-radius: 13px; color: #788690; text-align: center; }
+        .community-home-empty h3 { margin: 0; color: #475762; font-size: .98rem; font-weight: 620; }
+        .community-home-empty p { margin: 7px 0 0; font-size: .88rem; line-height: 1.5; }
+        .community-home-more { display: flex; width: fit-content; margin: 14px auto 0; }
+        html.dark-mode .community-home-page { color: #e2eaf0; }
+        html.dark-mode .community-home-panel { border-color: #2a4051; background: #132a3b; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+        html.dark-mode .community-home-viewer, html.dark-mode .community-home-counter { color: #9dafbb; }
+        html.dark-mode .community-home-avatar { border-color: #355064; background: #20394b; color: #d0dce4; }
+        html.dark-mode .community-home-textarea { border-color: #355064; background: #0e2434; color: #e4edf3; }
+        html.dark-mode .community-home-textarea::placeholder { color: #91a4b1; }
+        html.dark-mode .community-home-textarea:focus { border-color: #e99a50; background: #10283a; }
+        html.dark-mode .community-home-button-secondary { border-color: #3a5365; color: #d4e0e7; }
+        html.dark-mode .community-home-button-secondary:hover:not(:disabled) { background: #20394b; }
+        html.dark-mode .community-home-post { border-color: #2a4051; background: #102637; }
+        html.dark-mode .community-home-post-author { color: #e2eaf0; }
+        html.dark-mode .community-home-post time, html.dark-mode .community-home-feed-status { color: #9dafbb; }
+        html.dark-mode .community-home-post-content { color: #d1dde5; }
+        html.dark-mode .community-home-status { color: #f0ad70; }
+        html.dark-mode .community-home-registration-link { color: #ffb56f; }
+        html.dark-mode .community-home-empty { border-color: #385064; color: #a2b2bd; }
+        html.dark-mode .community-home-empty h3 { color: #d2dee6; }
+        @media (max-width: 600px) {
+            .community-home-page { gap: 14px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+            .community-home-panel { padding: 17px; border-radius: 14px; }
+            .community-home-panel-heading { gap: 8px; }
+            .community-home-panel-heading h1, .community-home-panel-heading h2 { font-size: 1.02rem; }
+            .community-home-viewer { font-size: .78rem; }
+            .community-home-post { padding: 14px; }
+        }
         html.community-auth-pending #mainContent,
         html.community-auth-pending #navbar {
             visibility: hidden !important;
@@ -396,7 +458,38 @@
         <div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="index/under%20logo.png" alt="from - Wkjasdka -"></div>
         <div class="loading-error" id="loadingError" hidden><div role="alert" data-i18n="loadingError">Unable to load the page. Please check your connection.</div><button class="loading-retry" id="loadingRetry" type="button" data-i18n="loadingRetry">Retry</button></div>
     </div>
-<main id="mainContent" inert aria-busy="true"></main>
+<main id="mainContent" inert aria-busy="true">
+    <div class="community-home-page">
+        <section class="community-home-panel" aria-labelledby="communityComposeHeading">
+            <div class="community-home-panel-heading">
+                <h1 id="communityComposeHeading" data-i18n="communityShareHeading">Share an update</h1>
+                <div class="community-home-viewer" id="communityViewer" hidden>
+                    <span class="community-home-avatar" id="communityViewerAvatar" aria-hidden="true"></span>
+                    <span id="communityViewerName"></span>
+                </div>
+            </div>
+            <form id="communityPostForm" novalidate>
+                <label class="community-home-sr-only" for="communityPostContent" data-i18n="communityPostPlaceholder">What would you like to share?</label>
+                <textarea class="community-home-textarea" id="communityPostContent" rows="4" data-i18n-placeholder="communityPostPlaceholder" aria-describedby="communityPostCounter" required></textarea>
+                <div class="community-home-composer-footer">
+                    <span class="community-home-counter" id="communityPostCounter" aria-live="polite">0 / 5,000</span>
+                    <button class="community-home-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post update</button>
+                </div>
+                <p class="community-home-status" id="communityPostStatus" role="status" aria-live="polite" hidden><span id="communityPostStatusMessage"></span><a class="community-home-registration-link" id="communityPostRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>
+            </form>
+        </section>
+        <section class="community-home-panel" aria-labelledby="communityFeedHeading">
+            <div class="community-home-panel-heading community-home-feed-heading">
+                <h2 id="communityFeedHeading" data-i18n="communityFeedHeading">Latest updates</h2>
+                <button class="community-home-button community-home-button-secondary" id="communityPostsRefresh" type="button" data-i18n="communityRefreshAction">Refresh</button>
+            </div>
+            <p class="community-home-feed-status" id="communityPostsStatus" role="status" aria-live="polite" hidden><span id="communityPostsStatusMessage"></span><a class="community-home-registration-link" id="communityPostsRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>
+            <div class="community-home-posts" id="communityPosts" role="feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false"></div>
+            <button class="community-home-button community-home-button-secondary community-home-more" id="communityPostsMore" type="button" data-i18n="communityLoadMoreAction" hidden>Load more</button>
+        </section>
+    </div>
+</main>
+<script src="/scripts/community-home-feed.js?v=20261214-community-posts"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
