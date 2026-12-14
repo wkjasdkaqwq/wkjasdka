@@ -78,10 +78,13 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
 
-test("community-template.html is the same content-free loader and navbar shell", () => {
-    assert.equal(template, home);
-    assert.match(template, /<main id="mainContent" inert aria-busy="true"><\/main>/);
-    assert.doesNotMatch(template, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
+test("the template keeps its registration scaffold while the homepage stays content-free", () => {
+    assert.match(template, /id="communityRegistrationPanel"/);
+    assert.match(template, /id="communityErrorPanel"/);
+    assert.match(template, /community-api\/register/);
+    assert.match(template, /community-api\/community-page/);
+    assert.match(home, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.doesNotMatch(home, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
 });
 
 test("the content area follows the template's light and dark background colors", () => {
@@ -105,6 +108,7 @@ test("Community entry routes normalize .html to the extensionless /community pat
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
     assert.match(template, /next=%2Fcommunity/);
+    assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(protectedCommunity, /next=%2Fcommunity/);
     assert.match(protectedCommunity, /<a href="\/community" id="communityLogoLink"/);
     for (const page of [home, template, protectedCommunity]) {
