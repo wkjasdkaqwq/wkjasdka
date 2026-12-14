@@ -24,8 +24,6 @@ test("Community homepage retains the existing session validation and sign-in red
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
     assert.match(home, /window\.communityAuthReady = validateSession\(\)/);
     assert.match(home, /window\.communityAuthReady\.catch\(redirectToSso\)/);
-    assert.match(template, /community-api\/community-page/);
-    assert.match(template, /community-api\/register/);
 });
 
 test("homepage loader markup, navbar markup, and loader styles are copied verbatim from protected Community", () => {
@@ -68,6 +66,24 @@ test("homepage keeps only an empty loader target and navbar, with no posts or co
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
 });
 
+test("clicking the homepage logo replays the reverse zoom and logo fade before reloading", () => {
+    assert.match(home, /@keyframes community-loader-zoom-reverse/);
+    assert.match(home, /@keyframes community-loader-logo-reverse/);
+    assert.match(home, /logoLink\?\.addEventListener\('click'/);
+    assert.match(home, /loading\.classList\.add\('loading-ready', 'is-soft-refresh-reverse'\)/);
+    assert.match(home, /loading\.classList\.add\('is-soft-refresh-logo-visible'\)/);
+    assert.match(home, /community-loader-zoom-reverse/);
+    assert.match(home, /community-loader-logo-reverse/);
+    assert.match(home, /destination\.location\.reload\(\)/);
+    assert.doesNotMatch(home, /community-api\/community-page/);
+});
+
+test("community-template.html is the same content-free loader and navbar shell", () => {
+    assert.equal(template, home);
+    assert.match(template, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.doesNotMatch(template, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
+});
+
 test("homepage carries the template's generic page metadata and theme/i18n bootstrap", () => {
     for (const page of [home, template]) {
         assert.match(page, /<meta name="theme-color" content="#ffffff">/);
@@ -82,7 +98,6 @@ test("Community entry routes normalize .html to the extensionless /community pat
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
     assert.match(template, /next=%2Fcommunity/);
-    assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(protectedCommunity, /next=%2Fcommunity/);
     assert.match(protectedCommunity, /<a href="\/community" id="communityLogoLink"/);
     for (const page of [home, template, protectedCommunity]) {

@@ -436,7 +436,88 @@
         const close = () => { panel.classList.remove('open'); button.setAttribute('aria-expanded', 'false'); };
         button.addEventListener('click', event => { event.stopPropagation(); const open = panel.classList.toggle('open'); button.setAttribute('aria-expanded', String(open)); });
         document.addEventListener('click', event => { if (!anchor.contains(event.target)) close(); }, true);
-        document.addEventListener('keydown', event => { if (event.key === 'Escape' && panel.classList.contains('open')) { close(); button.focus(); } });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && panel.classList.contains('open')) { close(); button.focus(); } });
+    })();
+</script>
+<script>
+    (function () {
+        'use strict';
+        const logoLink = document.getElementById('communityLogoLink');
+        const loading = document.getElementById('loadingScreen');
+        const loadingLogo = document.getElementById('loadingLogo');
+        const main = document.getElementById('mainContent');
+        let softRefreshInProgress = false;
+
+        function playSoftRefreshAnimation() {
+            if (!loading || !loadingLogo) return Promise.resolve();
+            loading.classList.remove('is-zooming-into-content', 'is-zoom-settled', 'allows-page-interaction');
+            loading.classList.remove('is-soft-refresh-logo-visible');
+            loading.style.display = 'flex';
+            loading.classList.add('loading-ready', 'is-soft-refresh-reverse');
+            return new Promise(resolve => {
+                let logoStarted = false;
+                let finished = false;
+                let fallbackStartTimer = 0;
+                let fallbackFinishTimer = 0;
+                const startLogo = () => {
+                    if (logoStarted) return;
+                    logoStarted = true;
+                    loading.classList.add('is-soft-refresh-logo-visible');
+                };
+                const finish = event => {
+                    if (event && (event.target !== loadingLogo || event.animationName !== 'community-loader-logo-reverse')) return;
+                    if (finished) return;
+                    finished = true;
+                    window.clearTimeout(fallbackStartTimer);
+                    window.clearTimeout(fallbackFinishTimer);
+                    loading.removeEventListener('animationend', onLoadingAnimationEnd);
+                    loadingLogo.removeEventListener('animationend', finish);
+                    resolve();
+                };
+                const onLoadingAnimationEnd = event => {
+                    if (event.target === loading && event.animationName === 'community-loader-zoom-reverse') startLogo();
+                };
+                loading.addEventListener('animationend', onLoadingAnimationEnd);
+                loadingLogo.addEventListener('animationend', finish);
+                fallbackStartTimer = window.setTimeout(() => {
+                    startLogo();
+                    fallbackFinishTimer = window.setTimeout(() => finish(), 250);
+                }, 600);
+            });
+        }
+
+        function reloadCurrentPage() {
+            const destination = window.top !== window.self ? window.top : window;
+            destination.location.reload();
+        }
+
+        function beginSoftRefresh() {
+            if (softRefreshInProgress) return;
+            softRefreshInProgress = true;
+            playSoftRefreshAnimation().then(reloadCurrentPage, reloadCurrentPage);
+        }
+
+        logoLink?.addEventListener('click', event => {
+            event.preventDefault();
+            if (document.documentElement.classList.contains('community-interaction-locked') || softRefreshInProgress) return;
+
+            const pageScrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+            const contentScrollTop = main ? main.scrollTop : 0;
+            if (pageScrollTop > 0 || contentScrollTop > 0) {
+                const scroller = contentScrollTop > 0 ? main : window;
+                scroller.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                return;
+            }
+
+            if (loading && loading.style.display !== 'none') {
+                softRefreshInProgress = true;
+                window.addEventListener('community-loading-complete', () => {
+                    playSoftRefreshAnimation().then(reloadCurrentPage, reloadCurrentPage);
+                }, { once: true });
+                return;
+            }
+            beginSoftRefresh();
+        });
     })();
 </script>
 <script>
