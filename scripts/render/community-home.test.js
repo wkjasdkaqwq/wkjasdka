@@ -11,6 +11,7 @@ const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_prot
 const emptyCopy = fs.readFileSync(path.join(root, "resource/liuyanlin-community-empty.html"), "utf8");
 const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed.js"), "utf8");
 const languagePickerStyles = fs.readFileSync(path.join(root, "styles/language-picker.css"), "utf8");
+const buttonExample = fs.readFileSync(path.join(root, "resource/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
 function extractBetween(source, startMarker, endMarker) {
@@ -87,7 +88,7 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /id="communityPostsRefresh"/);
     assert.match(home, /id="communityPostsMore"/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261214-community-composer-modal-button-feedback-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.match(feedScript, /method: 'POST'/);
@@ -100,6 +101,10 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(feedScript, /event\.key === 'Escape'/);
     assert.match(feedScript, /event\.key !== 'Tab'/);
     assert.match(feedScript, /composerReturnFocus\.focus\(\{ preventScroll: true \}\)/);
+    assert.match(feedScript, /function bindUiEvents\(\)\s*\{[\s\S]*?composeTrigger\.addEventListener\('click', openComposer\)/);
+    assert.ok(feedScript.indexOf("    bindUiEvents();") < feedScript.indexOf("window.addEventListener('site:languagechange'"), "composer listeners should bind before locale readiness");
+    assert.match(feedScript, /composeTrigger\.classList\.add\('is-touch-pressed'\)/);
+    assert.match(feedScript, /composeTrigger\.classList\.add\('is-highlighted'\)/);
     assert.match(feedScript, /textarea\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
     assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
@@ -116,6 +121,19 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /id="menuPanel"/);
     assert.match(home, /id="siteAccountAvatar"/);
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
+});
+
+test("composer trigger reproduces the example button hover, press, and touch feedback", () => {
+    assert.match(buttonExample, /transition:\s*transform 0\.4s cubic-bezier\(0\.34,\s*1\.56,\s*0\.64,\s*1\)/);
+    assert.match(buttonExample, /\.animated-btn:hover\s*\{\s*transform: translateX\(-50%\) scale\(1\.12\)/);
+    assert.match(buttonExample, /\.animated-btn:active\s*\{\s*transform: translateX\(-50%\) scale\(1\.08\)/);
+    assert.match(buttonExample, /\.animated-btn\.is-touch-pressed/);
+    assert.match(buttonExample, /\.animated-btn\.is-highlighted/);
+    assert.match(home, /community-home-compose-trigger \{ transition: transform \.4s cubic-bezier\(\.34,1\.56,\.64,1\)/);
+    assert.match(home, /community-home-compose-trigger:hover:not\(:disabled\) \{ transform: scale\(1\.12\)/);
+    assert.match(home, /community-home-compose-trigger:active:not\(:disabled\) \{ transform: scale\(1\.08\)/);
+    assert.match(home, /community-home-compose-trigger\.is-touch-pressed/);
+    assert.match(home, /community-home-compose-trigger\.is-highlighted/);
 });
 
 test("all eight Community language resources include the dynamic composer and feed strings", () => {

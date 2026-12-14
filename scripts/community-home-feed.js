@@ -414,25 +414,54 @@
         }
     }
 
+    function bindUiEvents() {
+        let pressedPointer = null;
+        form.addEventListener('submit', publishPost);
+        composeTrigger.addEventListener('click', openComposer);
+        composerCloseButton.addEventListener('click', () => closeComposer());
+        composerModal.addEventListener('click', event => {
+            if (event.target === composerModal) closeComposer();
+        });
+        document.addEventListener('keydown', handleComposerKeydown);
+        textarea.addEventListener('input', () => {
+            if (dialogStatusKey && dialogStatusKey !== 'communityPostTooLong') {
+                if (postStatusKey === dialogStatusKey) setPostStatus(null);
+                setDialogStatus(null);
+            }
+            updateComposer();
+        });
+        refreshButton.addEventListener('click', () => loadPosts({ append: false }));
+        moreButton.addEventListener('click', () => loadPosts({ append: true }));
+
+        composeTrigger.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse') return;
+            pressedPointer = event.pointerId;
+            composeTrigger.classList.add('is-touch-pressed');
+        }, { capture: true });
+        composeTrigger.addEventListener('touchstart', () => {
+            pressedPointer = null;
+            composeTrigger.classList.add('is-touch-pressed');
+        }, { capture: true, passive: true });
+        ['pointerup', 'pointercancel'].forEach(type => {
+            document.addEventListener(type, event => {
+                if (event.pointerId !== pressedPointer) return;
+                composeTrigger.classList.remove('is-touch-pressed');
+                pressedPointer = null;
+            });
+        });
+        ['touchend', 'touchcancel'].forEach(type => {
+            document.addEventListener(type, () => composeTrigger.classList.remove('is-touch-pressed'), { capture: true, passive: true });
+        });
+        composeTrigger.addEventListener('click', () => composeTrigger.classList.add('is-highlighted'));
+        document.addEventListener('pointerdown', event => {
+            if (!composeTrigger.contains(event.target)) composeTrigger.classList.remove('is-highlighted');
+        });
+        updateComposer();
+    }
+
     function onLanguageChange() {
         if (!started) {
             started = true;
-            form.addEventListener('submit', publishPost);
-            composeTrigger.addEventListener('click', openComposer);
-            composerCloseButton.addEventListener('click', () => closeComposer());
-            composerModal.addEventListener('click', event => {
-                if (event.target === composerModal) closeComposer();
-            });
-            document.addEventListener('keydown', handleComposerKeydown);
-            textarea.addEventListener('input', () => {
-                if (dialogStatusKey && dialogStatusKey !== 'communityPostTooLong') {
-                    if (postStatusKey === dialogStatusKey) setPostStatus(null);
-                    setDialogStatus(null);
-                }
-                updateComposer();
-            });
-            refreshButton.addEventListener('click', () => loadPosts({ append: false }));
-            moreButton.addEventListener('click', () => loadPosts({ append: true }));
             updateComposer();
             loadPosts({ append: false });
             return;
@@ -446,6 +475,7 @@
         renderPosts();
     }
 
+    bindUiEvents();
     setRegistrationLinks();
     window.addEventListener('site:languagechange', onLanguageChange);
     if (window.SiteI18n && window.SiteI18n.locale) onLanguageChange();
