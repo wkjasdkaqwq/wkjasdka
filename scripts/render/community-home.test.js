@@ -9,53 +9,68 @@ const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const template = fs.readFileSync(path.join(root, "community-template.html"), "utf8");
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
-const pageScript = inlineScripts.at(-1);
 
-test("Community homepage retains language sync and the existing sign-in and registration flow", () => {
-    assert.match(home, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(home, /await Promise\.resolve\(window\.WkjasdkaLanguageSync/);
-    assert.match(home, /fetch\(sessionUrl/);
-    assert.match(home, /communityRegistered !== true/);
-    assert.match(home, /community\/sso\/start/);
-    assert.match(home, /community-api\/register/);
-    assert.match(home, /connect\.specialgo\.net/);
+function extractBetween(source, startMarker, endMarker) {
+    const start = source.indexOf(startMarker);
+    assert.notEqual(start, -1, `missing start marker: ${startMarker}`);
+    const end = source.indexOf(endMarker, start);
+    assert.notEqual(end, -1, `missing end marker: ${endMarker}`);
+    return source.slice(start, end).trim();
+}
+
+test("Community homepage retains the existing session validation and sign-in redirect", () => {
+    assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
+    assert.match(home, /const apiUrl = '\/community-api\/session'/);
+    assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
+    assert.match(home, /window\.communityAuthReady = validateSession\(\)/);
+    assert.match(home, /window\.communityAuthReady\.catch\(redirectToSso\)/);
     assert.match(template, /community-api\/community-page/);
     assert.match(template, /community-api\/register/);
 });
 
-test("the registered homepage reads, refreshes, paginates, and publishes real posts", () => {
-    assert.match(home, /const postsUrl = '\/community-api\/posts'/);
-    assert.match(home, /method: 'GET', credentials: 'include', cache: 'no-store'/);
-    assert.match(home, /method: 'POST', credentials: 'include', cache: 'no-store'/);
-    assert.match(home, /community-api\/posts/);
-    assert.match(home, /id="refreshButton"/);
-    assert.match(home, /id="olderButton"/);
-    assert.match(home, /id="postForm"/);
-    assert.match(home, /id="postContent"[^>]*maxlength="10000"/);
-    assert.match(home, /Array\.from\(postContent\.value\)\.length > 5000/);
-    assert.match(home, /id="emptyState"/);
-    assert.match(home, /id="communityFeed"[^>]*hidden/);
+test("homepage loader markup, navbar markup, and loader styles are copied verbatim from protected Community", () => {
+    const loaderStart = '<div class="loading-screen" id="loadingScreen">';
+    const mainStart = '<main id="mainContent"';
+    const navStart = '<nav class="navbar" id="navbar"';
+    const runtimeStart = "(function () {\n            'use strict';\n            const themeLogoImages = Array.from(document.querySelectorAll('[data-community-light-src]'));";
+    const styleStart = '<style>';
+    const contentBoxStart = '.content-box {';
+    const homeLoaderMarkup = extractBetween(home, loaderStart, mainStart);
+    const protectedLoaderMarkup = extractBetween(protectedCommunity, loaderStart, mainStart);
+    const homeNavbar = extractBetween(home, navStart, '</nav>');
+    const protectedNavbar = extractBetween(protectedCommunity, navStart, '</nav>');
+    const homeFirstStyle = extractBetween(home, styleStart, '</style>');
+    const protectedFirstStyle = extractBetween(protectedCommunity, styleStart, contentBoxStart);
+    const homeLoaderRuntime = extractBetween(home, runtimeStart, '</script>');
+    const protectedLoaderRuntime = extractBetween(protectedCommunity, runtimeStart, '</script>');
+
+    assert.equal(homeLoaderMarkup, protectedLoaderMarkup);
+    assert.equal(homeNavbar, protectedNavbar);
+    const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").trim();
+    assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
+    assert.equal(homeLoaderRuntime, protectedLoaderRuntime);
+    assert.match(home, /id="loadingLogo"/);
+    assert.match(home, /id="loadingTexts"/);
+    assert.match(home, /id="loadingProgress"/);
+    assert.match(home, /id="communityPortalClip"/);
+    assert.match(home, /@keyframes community-loader-zoom/);
 });
 
-test("the homepage reuses the Community loader and navbar while keeping them hidden until posts load", () => {
-    assert.match(home, /id="loadingScreen"/);
-    assert.match(home, /id="loadingLogo"[^>]*community2\.png/);
-    assert.match(home, /loading-backdrop/);
-    assert.match(home, /--community-loader-hole-radius/);
-    assert.match(home, /id="navbar"[^>]*hidden inert/);
+test("homepage keeps only an empty loader target and navbar, with no posts or content form", () => {
+    assert.match(home, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.doesNotMatch(home, /<article\b|<form\b|id="communityFeed"|id="postForm"|id="postContent"|community-api\/posts/);
+    assert.doesNotMatch(home, /\.community-feed\s*\{|\.community-message-card\s*\{/);
+    assert.match(home, /id="navbar"[^>]*inert/);
     assert.match(home, /href="\/community" id="communityLogoLink"/);
     assert.match(home, /id="menuBtn"/);
     assert.match(home, /id="menuPanel"/);
-    assert.match(home, /setAccountAvatar\(result\.viewer\.avatarUrl\)/);
-    assert.match(home, /communityNavbar\.hidden = false/);
-    assert.match(home, /communityNavbar\.inert = false/);
-    assert.match(home, /menuPanel\.classList\.toggle\('open', open\)/);
+    assert.match(home, /id="siteAccountAvatar"/);
+    assert.match(home, /panel\.classList\.toggle\('open'\)/);
 });
 
-test("Community entry and return links use the extensionless /community route", () => {
+test("Community entry routes normalize .html to the extensionless /community path", () => {
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
-    assert.match(home, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(template, /next=%2Fcommunity/);
     assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(protectedCommunity, /next=%2Fcommunity/);
@@ -66,13 +81,9 @@ test("Community entry and return links use the extensionless /community route", 
     }
 });
 
-test("post author and content values are rendered as text, never HTML", () => {
-    assert.match(home, /author\.textContent = String\(post\.author/);
-    assert.match(home, /content\.textContent = String\(post\.content/);
-    assert.doesNotMatch(home, /\.innerHTML\s*=/);
-});
-
-test("homepage inline JavaScript parses successfully", () => {
-    assert.ok(pageScript, "an inline page script must exist");
-    assert.doesNotThrow(() => new vm.Script(pageScript, { filename: "community.html" }));
+test("all homepage inline JavaScript parses successfully", () => {
+    assert.ok(inlineScripts.length > 0, "inline scripts must exist");
+    for (const [index, script] of inlineScripts.entries()) {
+        assert.doesNotThrow(() => new vm.Script(script, { filename: `community.html:inline-${index + 1}` }));
+    }
 });

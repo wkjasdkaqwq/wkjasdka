@@ -424,5 +424,6 @@ test("auth, account, homepage, About and Community pages gate their first render
     const community = fs.readFileSync(path.join(repoRoot, "community.html"), "utf8");
     assert.match(home, /await \(window\.siteI18nReady \|\| Promise\.resolve\(\)\)/);
     assert.match(about, /loadingImagesReady, initialContentReady, window\.siteI18nReady/);
-    assert.match(community, /await Promise\.resolve\(window\.WkjasdkaLanguageSync/);
+    assert.match(community, /await window\.communityAuthReady/);
+    assert.match(community, /await initializeLanguage\(\)/);
 });
