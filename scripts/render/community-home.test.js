@@ -69,9 +69,9 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
-    assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
-    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px; margin-top: -3px;\s*\}/);
-    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px; margin-top: -1px;\s*\}/);
+    assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
+    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px;\s*\}/);
+    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
