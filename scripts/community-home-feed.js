@@ -7,7 +7,8 @@
     const form = document.getElementById('communityPostForm');
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
-    const composerDialog = document.getElementById('communityPostDialog');
+    const composerModal = document.getElementById('communityPostDialog');
+    const composerDialog = composerModal && composerModal.querySelector('.language-dialog');
     const composerCloseButton = document.getElementById('communityComposeClose');
     const submitButton = document.getElementById('communityPostSubmit');
     const counter = document.getElementById('communityPostCounter');
@@ -23,7 +24,7 @@
     const refreshButton = document.getElementById('communityPostsRefresh');
     const moreButton = document.getElementById('communityPostsMore');
 
-    if (!form || !textarea || !composeTrigger || !composerDialog || !composerCloseButton || !submitButton || !postsElement || !refreshButton || !moreButton) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !submitButton || !postsElement || !refreshButton || !moreButton) return;
 
     let posts = [];
     let nextCursor = null;
@@ -34,6 +35,8 @@
     let isLoading = false;
     let isPosting = false;
     let registrationRequired = false;
+    let composerReturnFocus = null;
+    let composerPreviousBodyOverflow = '';
     let postStatusKey = null;
     let dialogStatusKey = null;
     let postsStatusKey = null;
@@ -92,6 +95,51 @@
         postsStatus.hidden = !postsStatusKey;
         if (postsStatusMessage) postsStatusMessage.textContent = postsStatusKey ? translate(postsStatusKey) : '';
         if (postsRegistrationLink) postsRegistrationLink.hidden = postsStatusKey !== 'communityRegistrationRequired';
+    }
+
+    function openComposer() {
+        if (registrationRequired || isPosting || composerModal.classList.contains('open')) return;
+        composerReturnFocus = document.activeElement;
+        composerPreviousBodyOverflow = document.body.style.overflow;
+        setPostStatus(null);
+        setDialogStatus(null);
+        composerModal.classList.add('open');
+        composerModal.setAttribute('aria-hidden', 'false');
+        composeTrigger.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+        textarea.focus({ preventScroll: true });
+    }
+
+    function closeComposer(restoreFocus = true) {
+        if (!composerModal.classList.contains('open')) return;
+        composerModal.classList.remove('open');
+        composerModal.setAttribute('aria-hidden', 'true');
+        composeTrigger.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = composerPreviousBodyOverflow;
+        if (restoreFocus && composerReturnFocus && composerReturnFocus.isConnected) {
+            composerReturnFocus.focus({ preventScroll: true });
+        }
+        composerReturnFocus = null;
+    }
+
+    function handleComposerKeydown(event) {
+        if (!composerModal.classList.contains('open') || event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeComposer();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusable = [...composerModal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (first && event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (first && !event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
     }
 
     function characterCount(value) {
@@ -346,7 +394,7 @@
             updateComposer();
             renderPosts();
             setDialogStatus(null);
-            if (composerDialog.open) composerDialog.close('published');
+            if (composerModal.classList.contains('open')) closeComposer();
             setPostStatus('communityPostPublishSuccess');
         } catch (error) {
             registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
@@ -370,17 +418,12 @@
         if (!started) {
             started = true;
             form.addEventListener('submit', publishPost);
-            composeTrigger.addEventListener('click', () => {
-                if (registrationRequired || isPosting || composerDialog.open) return;
-                setPostStatus(null);
-                setDialogStatus(null);
-                composerDialog.showModal();
-                textarea.focus({ preventScroll: true });
+            composeTrigger.addEventListener('click', openComposer);
+            composerCloseButton.addEventListener('click', () => closeComposer());
+            composerModal.addEventListener('click', event => {
+                if (event.target === composerModal) closeComposer();
             });
-            composerCloseButton.addEventListener('click', () => composerDialog.close('cancel'));
-            composerDialog.addEventListener('close', () => {
-                if (!composeTrigger.disabled) composeTrigger.focus({ preventScroll: true });
-            });
+            document.addEventListener('keydown', handleComposerKeydown);
             textarea.addEventListener('input', () => {
                 if (dialogStatusKey && dialogStatusKey !== 'communityPostTooLong') {
                     if (postStatusKey === dialogStatusKey) setPostStatus(null);

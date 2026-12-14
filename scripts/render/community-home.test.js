@@ -10,6 +10,7 @@ const template = fs.readFileSync(path.join(root, "community-template.html"), "ut
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
 const emptyCopy = fs.readFileSync(path.join(root, "resource/liuyanlin-community-empty.html"), "utf8");
 const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed.js"), "utf8");
+const languagePickerStyles = fs.readFileSync(path.join(root, "styles/language-picker.css"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
 function extractBetween(source, startMarker, endMarker) {
@@ -65,12 +66,20 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
-    assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" data-i18n="communityPostPlaceholder">/);
+    assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
-    const composerDialog = extractBetween(home, '<dialog class="community-home-dialog" id="communityPostDialog"', '</dialog>');
+    assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
+    assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
+    const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
+    assert.match(composerDialog, /role="dialog" aria-modal="true"/);
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
-    assert.match(composerDialog, /id="communityComposeClose"[^>]*data-i18n="cancel"/);
+    assert.match(composerDialog, /class="language-header"/);
+    assert.match(composerDialog, /class="language-close" id="communityComposeClose"[^>]*data-i18n-aria-label="cancel">&times;<\/button>/);
+    assert.match(composerDialog, /<button class="community-home-button" id="communityPostSubmit" type="submit"/);
+    assert.match(languagePickerStyles, /\.language-modal\.open/);
+    assert.match(languagePickerStyles, /\.language-modal\.open \.language-dialog/);
+    assert.match(languagePickerStyles, /\.language-close/);
     assert.match(home, /id="communityPostContent"/);
     assert.match(home, /id="communityPostSubmit"/);
     assert.match(home, /id="communityPostsRefresh"/);
@@ -80,9 +89,15 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.match(feedScript, /method: 'POST'/);
-    assert.match(feedScript, /composerDialog\.showModal\(\)/);
-    assert.match(feedScript, /composerDialog\.close\('cancel'\)/);
-    assert.match(feedScript, /composerDialog\.addEventListener\('close'/);
+    assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
+    assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);
+    assert.match(feedScript, /document\.body\.style\.overflow = 'hidden'/);
+    assert.match(feedScript, /composerModal\.classList\.remove\('open'\)/);
+    assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'true'\)/);
+    assert.match(feedScript, /composerModal\.addEventListener\('click'/);
+    assert.match(feedScript, /event\.key === 'Escape'/);
+    assert.match(feedScript, /event\.key !== 'Tab'/);
+    assert.match(feedScript, /composerReturnFocus\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /textarea\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
     assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
