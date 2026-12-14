@@ -44,9 +44,14 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
 
     assert.equal(homeLoaderMarkup, protectedLoaderMarkup);
     assert.equal(homeNavbar, protectedNavbar);
-    const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").trim();
+    const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
-    assert.equal(homeLoaderRuntime, protectedLoaderRuntime);
+    const normalizeLoaderRuntime = runtime => runtime
+        .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
+        .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
+        .replace(/\n[ \t]+(?=\n)/g, "\n")
+        .trim();
+    assert.equal(normalizeLoaderRuntime(homeLoaderRuntime), normalizeLoaderRuntime(protectedLoaderRuntime));
     assert.match(home, /id="loadingLogo"/);
     assert.match(home, /id="loadingTexts"/);
     assert.match(home, /id="loadingProgress"/);
@@ -58,6 +63,7 @@ test("homepage keeps only an empty loader target and navbar, with no posts or co
     assert.match(home, /<main id="mainContent" inert aria-busy="true"><\/main>/);
     assert.doesNotMatch(home, /<article\b|<form\b|id="communityFeed"|id="postForm"|id="postContent"|community-api\/posts/);
     assert.doesNotMatch(home, /\.community-feed\s*\{|\.community-message-card\s*\{/);
+    assert.doesNotMatch(home, /communityI18nText|communityI18nApply|communityRelativeTime|syncCommunityDescriptionToggle|main-project-lower-divider/);
     assert.match(home, /id="navbar"[^>]*inert/);
     assert.match(home, /href="\/community" id="communityLogoLink"/);
     assert.match(home, /id="menuBtn"/);

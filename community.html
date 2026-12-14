@@ -339,7 +339,7 @@
             .menu-drawer { width: min(330px, calc(100vw - 1.5rem)); }
             .menu-panel { padding: .8rem 0; }
             .menu-community-grid { padding-top: .55rem; padding-bottom: .8rem; }
-            .main-project-lower-divider { right: -30px; left: -30px; }
+
             #mainContent { position: fixed; top: 3.75rem; right: 0; bottom: 0; left: 0; height: auto; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 28px 20px; }
         }
     </style>
@@ -353,41 +353,6 @@
     </style>
 </head>
 <body>
-<script>
-        window.communityI18nText = function (key, fallback, values = {}) {
-            const probe = document.createElement('span');
-            probe.dataset.i18n = key;
-            probe.textContent = fallback;
-            if (window.SiteI18n) window.SiteI18n.apply(probe, { namespace: 'community' });
-            return probe.textContent.replace(/\{([^{}]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
-        };
-        window.communityI18nApply = function (root = document) {
-            return window.SiteI18n ? window.SiteI18n.apply(root, { namespace: 'community' }) : 0;
-        };
-        window.addEventListener('site:languagechange', function () {
-            document.querySelectorAll('[data-developer-number]').forEach(button => {
-                button.setAttribute('aria-label', window.communityI18nText('developerNumber', 'Developer {number}', { number: button.dataset.developerNumber }));
-            });
-        });
-        window.communityRelativeTime = function (dateTime) {
-            const elapsed = Math.max(0, (Date.now() - Date.parse(dateTime)) / 1000);
-            if (!Number.isFinite(elapsed) || elapsed <= 30) return window.communityI18nText('justNow', 'just now');
-            let value;
-            let unit;
-            if (elapsed <= 100) { value = Math.floor(elapsed); unit = 'second'; }
-            else if (elapsed <= 100 * 60) { value = Math.floor(elapsed / 60); unit = 'minute'; }
-            else if (elapsed <= 50 * 60 * 60) { value = Math.floor(elapsed / 3600); unit = 'hour'; }
-            else if (elapsed <= 10 * 86400) { value = Math.floor(elapsed / 86400); unit = 'day'; }
-            else if (elapsed <= 5 * 7 * 86400) { value = Math.floor(elapsed / (7 * 86400)); unit = 'week'; }
-            else if (elapsed <= 20 * 30 * 86400) { value = Math.floor(elapsed / (30 * 86400)); unit = 'month'; }
-            else { value = Math.floor(elapsed / (365 * 86400)); unit = 'year'; }
-            try {
-                return new Intl.RelativeTimeFormat(document.documentElement.lang || 'en-GB', { numeric: 'auto' }).format(-value, unit);
-            } catch (_) {
-                return `${value} ${unit}${value === 1 ? '' : 's'} ago`;
-            }
-        };
-    </script>
 <nav class="navbar" id="navbar" aria-label="Site header" inert>
         <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
         <div class="menu-anchor">
@@ -1021,13 +986,7 @@
                 main.removeAttribute('aria-busy');
                 document.documentElement.classList.remove('community-interaction-locked');
                 loading.classList.add('allows-page-interaction');
-                window.requestAnimationFrame(() => {
-                    window.syncCommunityDescriptionToggle?.();
-                    window.setTimeout(() => window.syncCommunityDescriptionToggle?.(), 120);
-                });
-                if (document.fonts && document.fonts.ready) {
-                    document.fonts.ready.then(() => window.syncCommunityDescriptionToggle?.());
-                }
+
             }
 
             function waitForZoomAnimation() {
@@ -1298,7 +1257,6 @@
                     }
                     await initializeLanguage();
                     main.style.display = 'flex';
-                    window.syncCommunityDescriptionToggle?.();
                     setProgress(100);
 
                     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
