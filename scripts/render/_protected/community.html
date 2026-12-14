@@ -138,6 +138,7 @@
     })();
   </script>
     <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
+    <script src="./scripts/site-account-avatar.js?v=20261214-account-avatar-v2" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css">
     <style>
@@ -308,6 +309,9 @@
 
         /* Community navigation: fixed, permanently visible, and 50% lighter than the home page navbar. */
         .navbar { position: fixed; top: 0; left: 0; width: 100%; height: var(--community-navbar-height); box-sizing: border-box; padding: 0; background-color: #ebebeb; z-index: 9000; box-shadow: 0 2px 5px rgba(0,0,0,.08); }
+        .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
+        .site-account-avatar[hidden] { display: none; }
+        html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #243545; }
         .navbar-container { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; }
         #communityLogoLink { transform: translateX(0); transition: transform 180ms ease; }
         html.is-mit-license-open #communityLogoLink, html.is-relation-filter-open #communityLogoLink { transform: translateX(51px); }
@@ -1613,6 +1617,7 @@
         };
     </script>
     <nav class="navbar" id="navbar" aria-label="Site header" inert>
+        <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
         <div class="menu-anchor">
             <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" data-i18n-aria-label="menuToggle" aria-controls="menuPanel" aria-expanded="false">
                 <span class="dot"></span><span class="dot"></span><span class="dot"></span>

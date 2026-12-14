@@ -64,6 +64,10 @@
       align-items: center;
       justify-content: space-between;
     }
+
+    .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
+    .site-account-avatar[hidden] { display: none; }
+    html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #0f1f2e; }
     
     .navbar.hidden {
       transform: translateY(-100%);
@@ -745,6 +749,7 @@
         <img src="index/echo logo.png" alt="Echo logo" data-i18n-alt="echoLogoAlt" class="navbar-logo" id="logo">
         <span class="logo-text" id="aboutTitleButton" role="button" tabindex="0" data-i18n="pageHeading">About</span>
       </div>
+      <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
       <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" data-i18n-aria-label="menuToggle" aria-controls="sidebar" aria-expanded="false">
         <span class="line line1"></span>
         <span class="line line2"></span>
@@ -800,6 +805,7 @@
 
   <script src="./scripts/i18n.js?v=20261213-dynamic-html-lang-v2"></script>
   <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1" data-auto-connect="false"></script>
+  <script src="./scripts/site-account-avatar.js?v=20261214-account-avatar-v2"></script>
   <!-- Embedded to start immediately, even when the article request is slow.
        Keep in sync with scripts/loading-animation.js used by the reference page. -->
   <script id="about-loading-animation">
