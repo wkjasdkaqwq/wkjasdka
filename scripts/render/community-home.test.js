@@ -63,7 +63,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /@keyframes community-loader-zoom/);
 });
 
-test("homepage provides a localized composer, refreshable feed, and load-more control", () => {
+test("homepage provides a localized composer and unframed community feed", () => {
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
@@ -89,12 +89,14 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(languagePickerStyles, /\.language-close/);
     assert.match(home, /id="communityPostContent"/);
     assert.match(home, /id="communityPostSubmit"/);
-    assert.match(home, /id="communityPostsRefresh"/);
-    assert.match(home, /id="communityPostsMore"/);
+    assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
+    assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
+    assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-composer-scroll-lock-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-feed-unframed-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
+    assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
     assert.match(feedScript, /method: 'POST'/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);

@@ -22,10 +22,8 @@
     const postsStatus = document.getElementById('communityPostsStatus');
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
-    const refreshButton = document.getElementById('communityPostsRefresh');
-    const moreButton = document.getElementById('communityPostsMore');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !submitButton || !postsElement || !refreshButton || !moreButton) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !submitButton || !postsElement) return;
 
     let posts = [];
     let nextCursor = null;
@@ -294,8 +292,6 @@
             for (const post of posts) postsElement.append(createPostCard(post));
         }
         postsElement.setAttribute('aria-busy', String(isLoading));
-        moreButton.hidden = !nextCursor;
-        moreButton.textContent = translate('communityLoadMoreAction');
     }
 
     async function readResponse(response) {
@@ -325,12 +321,7 @@
 
         isLoading = true;
         if (!append) {
-            refreshButton.disabled = true;
-            refreshButton.textContent = translate('communityRefreshingAction');
             setPostsStatus('communityLoadingPosts');
-        } else {
-            moreButton.disabled = true;
-            moreButton.textContent = translate('communityLoadingPosts');
         }
         postsElement.setAttribute('aria-busy', 'true');
 
@@ -377,10 +368,6 @@
             if (!posts.length) renderPosts();
         } finally {
             isLoading = false;
-            refreshButton.disabled = false;
-            refreshButton.textContent = translate('communityRefreshAction');
-            moreButton.disabled = false;
-            moreButton.textContent = translate('communityLoadMoreAction');
             postsElement.setAttribute('aria-busy', 'false');
         }
     }
@@ -483,8 +470,6 @@
             }
             updateComposer();
         });
-        refreshButton.addEventListener('click', () => loadPosts({ append: false }));
-        moreButton.addEventListener('click', () => loadPosts({ append: true }));
         bindExampleButtonFeedback(composeTrigger);
         bindExampleButtonFeedback(submitButton);
         updateComposer();

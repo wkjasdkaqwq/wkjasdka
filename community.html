@@ -351,9 +351,6 @@
         html.dark-mode #mainContent { background-color: #0C1F30; }
         #mainContent { justify-content: center; }
         .community-home-page { display: grid; gap: 18px; box-sizing: border-box; width: min(100%, 760px); margin: 0 auto; padding-bottom: 24px; color: #23313d; }
-        .community-home-panel { box-sizing: border-box; width: 100%; padding: 22px; border: 1px solid #e1e7eb; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px rgba(24, 42, 56, .05); }
-        .community-home-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; }
-        .community-home-panel-heading h1, .community-home-panel-heading h2 { margin: 0; color: inherit; font-size: 1.1rem; font-weight: 650; line-height: 1.35; }
         .community-home-composer { box-sizing: border-box; width: 100%; }
         .community-home-compose-row { display: flex; align-items: center; gap: 12px; width: 100%; }
         .community-home-compose-body { flex: 1 1 auto; min-width: 0; }
@@ -411,7 +408,6 @@
             html.dark-mode .community-home-button.community-home-example-button.is-highlighted:not(:disabled) { box-shadow: 0 8px 20px rgba(0,0,0,.35); background-color: #4a382b; border-color: #d18a58; color: #ffc08a; }
             html.dark-mode .community-home-button.community-home-example-button:active:not(:disabled), html.dark-mode .community-home-button.community-home-example-button.is-touch-pressed:not(:disabled), html.dark-mode .community-home-button.community-home-example-button:hover:active:not(:disabled), html.dark-mode .community-home-button.community-home-example-button:hover.is-touch-pressed:not(:disabled), html.dark-mode .community-home-button.community-home-example-button.is-highlighted:active:not(:disabled), html.dark-mode .community-home-button.community-home-example-button.is-highlighted.is-touch-pressed:not(:disabled), html.dark-mode .community-home-button.community-home-example-button.is-highlighted:hover:active:not(:disabled), html.dark-mode .community-home-button.community-home-example-button.is-highlighted:hover.is-touch-pressed:not(:disabled) { background-color: #FFCF97; border-color: #FF8142; color: #E67E22; box-shadow: 0 2px 6px rgba(255,218,185,.5); transition-duration: .4s, .4s, 0s, 0s, .4s; }
         }
-        .community-home-feed-heading { margin-bottom: 15px; }
         .community-home-posts { display: grid; gap: 12px; }
         .community-home-post { min-width: 0; padding: 17px; border: 1px solid #e3e8ec; border-radius: 13px; background: #fff; }
         .community-home-post-header { display: flex; align-items: center; gap: 11px; min-width: 0; }
@@ -425,9 +421,7 @@
         .community-home-empty { padding: 24px 16px; border: 1px dashed #d5dee4; border-radius: 13px; color: #788690; text-align: center; }
         .community-home-empty h3 { margin: 0; color: #475762; font-size: .98rem; font-weight: 620; }
         .community-home-empty p { margin: 7px 0 0; font-size: .88rem; line-height: 1.5; }
-        .community-home-more { display: flex; width: fit-content; margin: 14px auto 0; }
         html.dark-mode .community-home-page { color: #e2eaf0; }
-        html.dark-mode .community-home-panel { border-color: #2a4051; background: #132a3b; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
         html.dark-mode .community-home-counter { color: #9dafbb; }
         html.dark-mode .community-home-avatar { border-color: #355064; background: #20394b; color: #d0dce4; }
         html.dark-mode .community-home-button-secondary.community-home-compose-trigger { color: #a9b9c4; }
@@ -446,9 +440,6 @@
         html.dark-mode .community-home-empty h3 { color: #d2dee6; }
         @media (max-width: 600px) {
             .community-home-page { gap: 14px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-            .community-home-panel { padding: 17px; border-radius: 14px; }
-            .community-home-panel-heading { gap: 8px; }
-            .community-home-panel-heading h1, .community-home-panel-heading h2 { font-size: 1.02rem; }
             .community-home-compose-row { gap: 10px; }
             .community-home-compose-avatar { width: 44px; height: 44px; }
             .community-home-post-dialog { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); }
@@ -532,18 +523,13 @@
                 </section>
             </div>
         </section>
-        <section class="community-home-panel" aria-labelledby="communityFeedHeading">
-            <div class="community-home-panel-heading community-home-feed-heading">
-                <h2 id="communityFeedHeading" data-i18n="communityFeedHeading">Latest updates</h2>
-                <button class="community-home-button community-home-button-secondary" id="communityPostsRefresh" type="button" data-i18n="communityRefreshAction">Refresh</button>
-            </div>
+        <section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">
             <p class="community-home-feed-status" id="communityPostsStatus" role="status" aria-live="polite" hidden><span id="communityPostsStatusMessage"></span><a class="community-home-registration-link" id="communityPostsRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>
             <div class="community-home-posts" id="communityPosts" role="feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false"></div>
-            <button class="community-home-button community-home-button-secondary community-home-more" id="communityPostsMore" type="button" data-i18n="communityLoadMoreAction" hidden>Load more</button>
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-composer-scroll-lock-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-feed-unframed-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
