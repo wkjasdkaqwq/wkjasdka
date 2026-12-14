@@ -3,10 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    if (window.location.pathname === '/community.html') {
+      window.history.replaceState(window.history.state, '', `/community${window.location.search}${window.location.hash}`);
+    }
+  </script>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>Community — W.K.Jasdka</title>
-  <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
+  <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=%2Fcommunity"></noscript>
   <script>
     (() => {
       const root = document.documentElement;
@@ -41,10 +46,56 @@
     html.dark-mode, html.dark-mode body { background: #07121C; }
     body { color: #263238; }
     html.dark-mode body { color: #d7e0e7; }
-    .community-session-loader { position: fixed; inset: 0 0 auto; z-index: 10002; pointer-events: none; transition: opacity .3s ease; }
-    .community-session-loader.is-fading { opacity: 0; }
-    .loading-progress { width: 100%; height: 8px; overflow: hidden; }
+    @property --community-loader-hole-radius { syntax: '<length>'; inherits: false; initial-value: 0px; }
+    .loading-screen { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; overflow: hidden; background: transparent; }
+    .loading-backdrop { position: absolute; inset: 0; z-index: 0; background: #ffffff; transform: scale(1); transform-origin: center; -webkit-mask-image: radial-gradient(circle at center, transparent 0 var(--community-loader-hole-radius), #000 calc(var(--community-loader-hole-radius) + 1px)); mask-image: radial-gradient(circle at center, transparent 0 var(--community-loader-hole-radius), #000 calc(var(--community-loader-hole-radius) + 1px)); pointer-events: none; transition: transform .82s cubic-bezier(.2,.72,.24,1), --community-loader-hole-radius .82s cubic-bezier(.2,.72,.24,1); }
+    .loading-backdrop.has-composite-alpha-mask { -webkit-mask-image: linear-gradient(#000 0 0), url("index/community2.png"); -webkit-mask-size: 100% 100%, min(300px, 62vw) auto; -webkit-mask-position: center, center; -webkit-mask-repeat: no-repeat, no-repeat; -webkit-mask-composite: xor; mask-mode: alpha; mask-image: linear-gradient(#000 0 0), url("index/community2.png"); mask-size: 100% 100%, min(300px, 62vw) auto; mask-position: center, center; mask-repeat: no-repeat, no-repeat; mask-composite: exclude; }
+    html.dark-mode .loading-backdrop { background: #07121C; }
+    .loading-backdrop-cell, .loading-backdrop-center { display: none; }
+    .loading-logo-cover { display: none; }
+    .loading-progress { position: fixed; inset: 0 0 auto; z-index: 10002; width: 100%; height: 8px; overflow: hidden; pointer-events: none; transition: opacity .2s ease; }
     .loading-progress-fill { width: 0%; min-width: 4px; height: 8px; border-radius: 4px; background: #ff8000; transition: width .15s linear; }
+    .loading-logo { position: relative; z-index: 10000; display: block; width: min(300px, 62vw, 35vh); max-height: 35vh; object-fit: contain; opacity: 1; transition: opacity .3s ease, transform .82s cubic-bezier(.2,.72,.24,1); }
+    .loading-text-container { position: fixed; inset: auto 0 max(20px, env(safe-area-inset-bottom)); z-index: 10001; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: opacity .2s ease; }
+    .loading-footer-image { display: block; width: 5.85rem; max-width: 54vw; max-height: 2.6625rem; height: auto; object-fit: contain; }
+    html.dark-mode .loading-footer-image { filter: invert(1); }
+    .loading-screen.is-opening .loading-backdrop { --community-loader-hole-radius: 160vmax; transform: scale(16); }
+    .loading-screen.is-opening .loading-logo { opacity: 0; transform: scale(1.08); }
+    .loading-screen.is-opening .loading-progress, .loading-screen.is-opening .loading-text-container { opacity: 0; }
+    .loading-error { position: absolute; z-index: 10003; top: calc(50% + 80px); left: 50%; width: min(85vw, 320px); transform: translateX(-50%); text-align: center; font-size: .9rem; }
+    .loading-error[hidden] { display: none; }
+    .loading-retry { margin-top: 12px; padding: 8px 24px; border: 1px solid #ffb380; border-radius: 20px; background: #ffdab9; color: #a64d00; font: inherit; cursor: pointer; }
+    .loading-screen[hidden] { display: none; }
+    .navbar { position: fixed; inset: 0 0 auto; z-index: 9000; display: flex; align-items: center; width: 100%; height: 4.125rem; padding: 0; background: #ebebeb; box-shadow: 0 2px 5px rgba(0,0,0,.08); }
+    html.dark-mode .navbar { background: #182734; }
+    .navbar[hidden] { display: none; }
+    .navbar-container { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 100%; }
+    #communityLogoLink { display: block; margin-left: 1rem; transform: translateX(0); transition: transform 180ms ease; }
+    .navbar-logo { display: block; width: min(83px, 22vw); height: auto; max-height: 1.9rem; object-fit: contain; object-position: left center; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+    .navbar-menu { display: flex; list-style: none; margin: 0; padding: 0 1rem; }
+    .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0,0,0,.16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.16); }
+    .site-account-avatar[hidden] { display: none; }
+    html.dark-mode .site-account-avatar { border-color: rgba(255,255,255,.24); background: #243545; }
+    .menu-anchor { position: absolute; inset: 0 .625rem 0 auto; z-index: 9001; width: 2.3rem; }
+    .menu-btn { position: absolute; top: 50%; left: 50%; display: grid; grid-template: repeat(3,.3rem) / repeat(3,.3rem); align-content: center; justify-content: center; gap: .2rem; width: 2.3rem; height: 2.3rem; margin: 0; padding: 0; border: 0; outline: none; appearance: none; -webkit-tap-highlight-color: transparent; background: transparent; color: #666; cursor: pointer; transform: translate(-50%,-50%); transition: transform .15s ease; }
+    .menu-btn .dot { display: block; width: .3rem; height: .3rem; border-radius: 50%; background: #666; }
+    .menu-btn[aria-expanded="true"] { border-radius: 0; background: #dcdcdc; }
+    html.dark-mode .menu-btn[aria-expanded="true"] { background: #283b49; }
+    .menu-btn[aria-expanded="true"] .dot { background: #333; }
+    html.dark-mode .menu-btn[aria-expanded="true"] .dot, html.dark-mode .menu-btn .dot { background: #d7e0e7; }
+    .menu-btn:focus-visible { outline: 2px solid #64b5f6; outline-offset: 3px; }
+    .menu-drawer { position: absolute; top: 100%; right: -.625rem; z-index: 9002; width: min(360px, calc(100vw - 1rem)); max-height: min(70vh, 520px); overflow: hidden; border-radius: 0 0 .35rem .35rem; pointer-events: none; }
+    .menu-panel { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; max-height: min(70vh, 420px); aspect-ratio: 1; overflow-y: auto; overscroll-behavior: contain; padding: .45rem 0; border: 1px solid #dedede; border-right: 0; border-radius: 0 0 .35rem .35rem; background: #fff; opacity: 1; visibility: hidden; transform: translateY(-100%); transition: transform .4s ease, visibility 0s linear .4s; }
+    html.dark-mode .menu-panel { border-color: #334653; background: #101d27; }
+    .menu-panel.open { visibility: visible; transform: translateY(0); transition: transform .4s ease, visibility 0s; pointer-events: auto; }
+    .menu-panel .menu-heading { display: block; padding: .2rem 1rem .45rem; color: #999; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
+    .menu-community-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .15rem .35rem; margin-top: -35px; padding: .35rem .5rem .5rem; }
+    .menu-community-cell { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 0; }
+    .menu-community-cell:nth-child(n + 4) { transform: translateY(-25px); }
+    .menu-community-module { display: block; width: 100%; aspect-ratio: 743 / 215; padding: .12rem .16rem; border: 0; background: transparent; cursor: pointer; transition: transform .3s ease; }
+    .menu-community-module img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    html.dark-mode .menu-community-module img, html.dark-mode .navbar-logo, html.dark-mode .loading-logo { filter: invert(1); }
+    .community-feed { width: min(100% - 32px, 760px); margin: 0 auto; padding: calc(4.125rem + 28px) 0 56px; }
     .community-message-panel { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; overflow: auto; padding: 24px; background: #f5f7f9; }
     html.dark-mode .community-message-panel { background: #07121C; }
     .community-message-card { width: min(100%, 500px); padding: clamp(24px, 6vw, 40px); border: 1px solid #dce2e7; border-radius: 24px; background: #ffffff; box-shadow: 0 18px 60px rgba(20, 32, 42, .09); }
@@ -66,7 +117,7 @@
     .community-registration-status.is-error { color: #c63f31; }
     html.dark-mode .community-registration-status { color: #aab8c2; }
     html.dark-mode .community-registration-status.is-error { color: #ff9387; }
-    .community-feed { width: min(100% - 32px, 760px); margin: 0 auto; padding: 28px 0 56px; }
+    .community-feed { width: min(100% - 32px, 760px); margin: 0 auto; padding: calc(4.125rem + 28px) 0 56px; }
     .community-feed[hidden] { display: none; }
     .community-feed-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
     .community-brand { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 760; letter-spacing: -.035em; }
@@ -110,23 +161,54 @@
     @media (max-width: 480px) {
       .community-message-panel { padding: 16px; }
       .community-message-card { border-radius: 20px; }
-      .community-feed { width: min(100% - 24px, 760px); padding-top: 18px; }
+      .community-feed { width: min(100% - 24px, 760px); padding-top: calc(4.125rem + 18px); }
       .community-compose, .community-post { padding: 15px; border-radius: 17px; }
       .community-compose-footer { align-items: flex-end; }
       .community-compose-status { flex: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .community-session-loader, .loading-progress-fill, .community-primary-button { transition: none; }
+      .loading-backdrop, .loading-logo, .loading-progress, .loading-progress-fill, .loading-text-container, .menu-panel, .community-primary-button { transition: none; }
     }
   </style>
   <script src="./scripts/language-sync.js?v=20261213-community-i18n-bootstrap" data-auto-connect="false"></script>
 </head>
 <body>
-  <div class="community-session-loader" id="communitySessionLoader">
+  <div class="loading-screen" id="loadingScreen">
+    <div class="loading-backdrop" aria-hidden="true"></div>
+    <div class="loading-logo-cover" aria-hidden="true"></div>
     <div class="loading-progress" id="sessionProgress" role="progressbar" aria-label="Community session verification" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="loading-progress-fill" id="sessionProgressFill"></div>
     </div>
+    <img class="loading-logo" id="loadingLogo" src="index/community2.png" data-community-light-src="index/community2.png" data-community-dark-src="index/community%20dark.png" alt="Liuyanlin Community">
+    <div class="loading-text-container" id="loadingTexts" aria-hidden="true"><img class="loading-footer-image" src="index/under%20logo.png" alt=""></div>
   </div>
+
+  <nav class="navbar" id="navbar" aria-label="Site header" aria-hidden="true" hidden inert>
+    <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
+    <div class="menu-anchor">
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="menuPanel" aria-expanded="false">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      </button>
+      <div class="menu-drawer">
+        <div class="menu-panel" id="menuPanel" role="menu" aria-label="Site menu" inert>
+          <div class="menu-heading">Social Platforms</div>
+          <div class="menu-community-grid" aria-label="Community modules">
+            <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 1"><img src="index/community2.png" data-community-light-src="index/community2.png" data-community-dark-src="index/community%20dark.png" alt=""></button></div>
+            <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Forum module"><img src="index/forum.png" data-community-light-src="index/forum.png" data-community-dark-src="index/forum%20dark.png" alt=""></button></div>
+            <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Social module"><img src="index/social.png" data-community-light-src="index/social.png" data-community-dark-src="index/social%20dark.png" alt=""></button></div>
+            <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 4"><img src="index/community2.png" data-community-light-src="index/community2.png" data-community-dark-src="index/community%20dark.png" alt=""></button></div>
+            <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 5"><img src="index/community2.png" data-community-light-src="index/community2.png" data-community-dark-src="index/community%20dark.png" alt=""></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="navbar-container">
+      <a href="/community" id="communityLogoLink" aria-label="Refresh Community page"><img class="navbar-logo" src="index/community2.png" data-community-light-src="index/community2.png" data-community-dark-src="index/community%20dark.png" alt="W.K.Jasdka Community"></a>
+      <ul class="navbar-menu"></ul>
+    </div>
+  </nav>
 
   <main class="community-message-panel" id="communityRegistrationPanel" hidden>
     <section class="community-message-card" aria-labelledby="communityRegistrationTitle">
@@ -193,9 +275,18 @@
       const postsUrl = '/community-api/posts';
       const registerUrl = '/community-api/register';
       const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
-      const loaderShell = document.getElementById('communitySessionLoader');
+      const loaderShell = document.getElementById('loadingScreen');
+      const loaderBackdrop = loaderShell.querySelector('.loading-backdrop');
+      const supportsCompositeAlphaMask = window.CSS && typeof window.CSS.supports === 'function' &&
+        (window.CSS.supports('mask-composite', 'exclude') || window.CSS.supports('-webkit-mask-composite', 'xor'));
+      if (supportsCompositeAlphaMask) loaderBackdrop.classList.add('has-composite-alpha-mask');
       const progress = document.getElementById('sessionProgress');
       const fill = document.getElementById('sessionProgressFill');
+      const communityNavbar = document.getElementById('navbar');
+      const accountAvatar = document.getElementById('siteAccountAvatar');
+      const menuButton = document.getElementById('menuBtn');
+      const menuPanel = document.getElementById('menuPanel');
+      const communityLogoLink = document.getElementById('communityLogoLink');
       const registrationPanel = document.getElementById('communityRegistrationPanel');
       const identity = document.getElementById('communityIdentity');
       const registerButton = document.getElementById('communityRegisterButton');
@@ -388,17 +479,68 @@
         authProgressTimer = 0;
       }
 
+      let loaderCloseTimer = 0;
+      function restoreLoader() {
+        window.clearTimeout(loaderCloseTimer);
+        loaderCloseTimer = 0;
+        loaderShell.hidden = false;
+        loaderShell.classList.remove('is-opening');
+      }
+
       function fadeLoader() {
         stopAuthProgress();
-        loaderShell.classList.add('is-fading');
+        loaderShell.classList.add('is-opening');
+        window.clearTimeout(loaderCloseTimer);
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        loaderCloseTimer = window.setTimeout(() => {
+          loaderShell.hidden = true;
+          loaderCloseTimer = 0;
+        }, reducedMotion ? 0 : 900);
       }
+
+      function setAccountAvatar(avatarUrl) {
+        if (typeof avatarUrl === 'string' && /^https:\/\//i.test(avatarUrl)) {
+          accountAvatar.src = avatarUrl;
+          accountAvatar.hidden = false;
+        } else {
+          accountAvatar.removeAttribute('src');
+          accountAvatar.hidden = true;
+        }
+      }
+
+      function setMenuOpen(open) {
+        menuButton.setAttribute('aria-expanded', String(open));
+        menuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+        menuPanel.classList.toggle('open', open);
+        menuPanel.inert = !open;
+      }
+
+      menuButton.addEventListener('click', () => setMenuOpen(menuButton.getAttribute('aria-expanded') !== 'true'));
+      document.addEventListener('pointerdown', event => {
+        if (!menuButton.closest('.menu-anchor').contains(event.target)) setMenuOpen(false);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') setMenuOpen(false);
+      });
+      communityLogoLink.addEventListener('click', event => {
+        event.preventDefault();
+        setMenuOpen(false);
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+        else void loadFeed({ reset: true });
+      });
+      menuPanel.querySelectorAll('.menu-community-module').forEach(button => {
+        button.addEventListener('click', () => {
+          setMenuOpen(false);
+          if (button.getAttribute('aria-label') === 'Community module 1') window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
 
       function showRegistration(username) {
         if (typeof username !== 'string' || !username.trim()) {
           showError(copy.verifyError);
           return;
         }
-        const returnUrl = `${window.location.origin}/community.html`;
+        const returnUrl = `${window.location.origin}/community`;
         const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
         window.location.replace(destination.toString());
       }
@@ -406,6 +548,9 @@
       function showError(message) {
         registrationPanel.hidden = true;
         communityFeed.hidden = true;
+        communityNavbar.hidden = true;
+        communityNavbar.inert = true;
+        communityNavbar.setAttribute('aria-hidden', 'true');
         errorPanel.hidden = false;
         errorMessage.textContent = message;
         fadeLoader();
@@ -487,10 +632,17 @@
           for (const post of result.posts) postList.appendChild(renderPost(post));
           nextCursor = typeof result.nextCursor === 'string' ? result.nextCursor : null;
           olderWrap.hidden = !nextCursor;
-          if (result.viewer) showAvatar(viewerAvatar, result.viewer.avatarUrl, result.viewer.username, 'Your profile photo');
+          if (result.viewer) {
+            showAvatar(viewerAvatar, result.viewer.avatarUrl, result.viewer.username, 'Your profile photo');
+            setAccountAvatar(result.viewer.avatarUrl);
+          }
           communityFeed.hidden = false;
+          communityNavbar.hidden = false;
+          communityNavbar.inert = false;
+          communityNavbar.removeAttribute('aria-hidden');
           feedStatus.hidden = true;
           updateEmptyState();
+          if (initial) setProgress(100);
           fadeLoader();
         } catch (error) {
           feedStatus.textContent = feedCopy.loadError;
@@ -556,6 +708,11 @@
       updateCharacterCount();
 
       async function checkCommunityState() {
+        restoreLoader();
+        communityFeed.hidden = true;
+        communityNavbar.hidden = true;
+        communityNavbar.inert = true;
+        communityNavbar.setAttribute('aria-hidden', 'true');
         startAuthProgress();
         errorPanel.hidden = true;
         try {
@@ -595,7 +752,7 @@
         registerButton.textContent = copy.registering;
         registrationStatus.textContent = copy.connecting;
         registrationStatus.className = 'community-registration-status';
-        loaderShell.classList.remove('is-fading');
+        restoreLoader();
         setProgress(5);
         try {
           const response = await fetch(registerUrl, {
@@ -620,7 +777,7 @@
           registrationStatus.className = 'community-registration-status is-error';
           registerButton.disabled = false;
           registerButton.textContent = copy.confirmButton;
-          loaderShell.classList.add('is-fading');
+          fadeLoader();
         } finally {
           registrationInProgress = false;
         }

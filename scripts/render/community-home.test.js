@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "../..");
 const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const template = fs.readFileSync(path.join(root, "community-template.html"), "utf8");
+const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 const pageScript = inlineScripts.at(-1);
 
@@ -34,6 +35,35 @@ test("the registered homepage reads, refreshes, paginates, and publishes real po
     assert.match(home, /Array\.from\(postContent\.value\)\.length > 5000/);
     assert.match(home, /id="emptyState"/);
     assert.match(home, /id="communityFeed"[^>]*hidden/);
+});
+
+test("the homepage reuses the Community loader and navbar while keeping them hidden until posts load", () => {
+    assert.match(home, /id="loadingScreen"/);
+    assert.match(home, /id="loadingLogo"[^>]*community2\.png/);
+    assert.match(home, /loading-backdrop/);
+    assert.match(home, /--community-loader-hole-radius/);
+    assert.match(home, /id="navbar"[^>]*hidden inert/);
+    assert.match(home, /href="\/community" id="communityLogoLink"/);
+    assert.match(home, /id="menuBtn"/);
+    assert.match(home, /id="menuPanel"/);
+    assert.match(home, /setAccountAvatar\(result\.viewer\.avatarUrl\)/);
+    assert.match(home, /communityNavbar\.hidden = false/);
+    assert.match(home, /communityNavbar\.inert = false/);
+    assert.match(home, /menuPanel\.classList\.toggle\('open', open\)/);
+});
+
+test("Community entry and return links use the extensionless /community route", () => {
+    assert.match(home, /window\.location\.pathname === '\/community\.html'/);
+    assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
+    assert.match(home, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
+    assert.match(template, /next=%2Fcommunity/);
+    assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
+    assert.match(protectedCommunity, /next=%2Fcommunity/);
+    assert.match(protectedCommunity, /<a href="\/community" id="communityLogoLink"/);
+    for (const page of [home, template, protectedCommunity]) {
+        assert.doesNotMatch(page, /href=["'](?:\.\/)?community\.html["']/);
+        assert.doesNotMatch(page, /next=community\.html/);
+    }
 });
 
 test("post author and content values are rendered as text, never HTML", () => {

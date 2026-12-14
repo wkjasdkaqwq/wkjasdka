@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>Community — W.K.Jasdka</title>
-  <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=community.html"></noscript>
+  <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=%2Fcommunity"></noscript>
   <script>
     (() => {
       const root = document.documentElement;
@@ -286,7 +286,7 @@
           showError(copy.verifyError);
           return;
         }
-        const returnUrl = `${window.location.origin}/community.html`;
+        const returnUrl = `${window.location.origin}/community`;
         const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
         window.location.replace(destination.toString());
       }
