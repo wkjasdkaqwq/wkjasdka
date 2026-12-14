@@ -414,8 +414,34 @@
         }
     }
 
-    function bindUiEvents() {
+    function bindExampleButtonFeedback(button) {
         let pressedPointer = null;
+        button.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse') return;
+            pressedPointer = event.pointerId;
+            button.classList.add('is-touch-pressed');
+        }, { capture: true });
+        button.addEventListener('touchstart', () => {
+            pressedPointer = null;
+            button.classList.add('is-touch-pressed');
+        }, { capture: true, passive: true });
+        ['pointerup', 'pointercancel'].forEach(type => {
+            document.addEventListener(type, event => {
+                if (event.pointerId !== pressedPointer) return;
+                button.classList.remove('is-touch-pressed');
+                pressedPointer = null;
+            });
+        });
+        ['touchend', 'touchcancel'].forEach(type => {
+            document.addEventListener(type, () => button.classList.remove('is-touch-pressed'), { capture: true, passive: true });
+        });
+        button.addEventListener('click', () => button.classList.add('is-highlighted'));
+        document.addEventListener('pointerdown', event => {
+            if (!button.contains(event.target)) button.classList.remove('is-highlighted');
+        });
+    }
+
+    function bindUiEvents() {
         form.addEventListener('submit', publishPost);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
@@ -432,30 +458,8 @@
         });
         refreshButton.addEventListener('click', () => loadPosts({ append: false }));
         moreButton.addEventListener('click', () => loadPosts({ append: true }));
-
-        composeTrigger.addEventListener('pointerdown', event => {
-            if (event.pointerType === 'mouse') return;
-            pressedPointer = event.pointerId;
-            composeTrigger.classList.add('is-touch-pressed');
-        }, { capture: true });
-        composeTrigger.addEventListener('touchstart', () => {
-            pressedPointer = null;
-            composeTrigger.classList.add('is-touch-pressed');
-        }, { capture: true, passive: true });
-        ['pointerup', 'pointercancel'].forEach(type => {
-            document.addEventListener(type, event => {
-                if (event.pointerId !== pressedPointer) return;
-                composeTrigger.classList.remove('is-touch-pressed');
-                pressedPointer = null;
-            });
-        });
-        ['touchend', 'touchcancel'].forEach(type => {
-            document.addEventListener(type, () => composeTrigger.classList.remove('is-touch-pressed'), { capture: true, passive: true });
-        });
-        composeTrigger.addEventListener('click', () => composeTrigger.classList.add('is-highlighted'));
-        document.addEventListener('pointerdown', event => {
-            if (!composeTrigger.contains(event.target)) composeTrigger.classList.remove('is-highlighted');
-        });
+        bindExampleButtonFeedback(composeTrigger);
+        bindExampleButtonFeedback(submitButton);
         updateComposer();
     }
 

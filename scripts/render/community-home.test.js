@@ -67,7 +67,7 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
-    assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
+    assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 42px; height: 42px; margin-top: -3px;\s*\}/);
@@ -79,7 +79,11 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
     assert.match(composerDialog, /class="language-header"/);
     assert.match(composerDialog, /class="language-close" id="communityComposeClose"[^>]*data-i18n-aria-label="cancel">&times;<\/button>/);
-    assert.match(composerDialog, /<button class="community-home-button" id="communityPostSubmit" type="submit"/);
+    assert.match(composerDialog, /<button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit"/);
+    assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
+    assert.match(buttonExample, /border: 2px solid #FFB380/);
+    assert.match(buttonExample, /background-color: #FFDAB9/);
+    assert.match(buttonExample, /color: #E67E22/);
     assert.match(languagePickerStyles, /\.language-modal\.open/);
     assert.match(languagePickerStyles, /\.language-modal\.open \.language-dialog/);
     assert.match(languagePickerStyles, /\.language-close/);
@@ -103,8 +107,11 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(feedScript, /composerReturnFocus\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function bindUiEvents\(\)\s*\{[\s\S]*?composeTrigger\.addEventListener\('click', openComposer\)/);
     assert.ok(feedScript.indexOf("    bindUiEvents();") < feedScript.indexOf("window.addEventListener('site:languagechange'"), "composer listeners should bind before locale readiness");
-    assert.match(feedScript, /composeTrigger\.classList\.add\('is-touch-pressed'\)/);
-    assert.match(feedScript, /composeTrigger\.classList\.add\('is-highlighted'\)/);
+    assert.match(feedScript, /function bindExampleButtonFeedback\(button\)/);
+    assert.match(feedScript, /bindExampleButtonFeedback\(composeTrigger\)/);
+    assert.match(feedScript, /bindExampleButtonFeedback\(submitButton\)/);
+    assert.match(feedScript, /button\.classList\.add\('is-touch-pressed'\)/);
+    assert.match(feedScript, /button\.classList\.add\('is-highlighted'\)/);
     assert.match(feedScript, /textarea\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
     assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
@@ -134,6 +141,8 @@ test("composer trigger reproduces the example button hover, press, and touch fee
     assert.match(home, /community-home-compose-trigger:active:not\(:disabled\) \{ transform: scale\(1\.08\)/);
     assert.match(home, /community-home-compose-trigger\.is-touch-pressed/);
     assert.match(home, /community-home-compose-trigger\.is-highlighted/);
+    assert.match(home, /community-home-example-button\.is-touch-pressed/);
+    assert.match(home, /community-home-example-button\.is-highlighted/);
 });
 
 test("all eight Community language resources include the dynamic composer and feed strings", () => {
