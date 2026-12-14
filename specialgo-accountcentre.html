@@ -86,11 +86,6 @@
       background: var(--surface);
       box-shadow: var(--shadow);
     }
-    .account-language-transition-text { opacity: 1; transition: opacity 180ms ease; }
-    .settings-shell.is-account-language-transition-out .account-language-transition-text { opacity: 0; }
-    @media (prefers-reduced-motion: reduce) {
-      .account-language-transition-text { transition-duration: .01ms; }
-    }
     .settings-shell.is-security-subpage { grid-template-columns: 224px minmax(0, 1fr); padding: clamp(22px, 3vw, 36px); }
     .settings-shell.is-security-subpage .settings-nav { display: none; }
     .security-subpage-header { display: flex; align-items: flex-start; gap: 8px; grid-column: 1; grid-row: 1; align-self: stretch; padding: 4px 22px 4px 18px; border-right: 1px solid var(--line); text-align: left; }

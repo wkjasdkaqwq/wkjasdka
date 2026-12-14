@@ -4,7 +4,6 @@
 
   function init(page = document) {
     const root = document.documentElement;
-    const accountSettingsShell = page.querySelector('#accountSettings');
     const languageSelect = page.querySelector('#languageSelect');
     const appearanceInputs = [...page.querySelectorAll('input[name="appearancePreference"]')];
     const languageSelectCard = page.querySelector('#languageSelectCard');
@@ -43,7 +42,6 @@
     const languageReorderAnimations = new WeakMap();
     const LANGUAGE_DRAG_HOLD_DELAY_MS = 200;
     const LANGUAGE_REORDER_ANIMATION_MS = 180;
-    const ACCOUNT_LANGUAGE_FADE_MS = 180;
     let languageDraft = 'en';
     let activeLanguageChoice = null;
     let languageInputIsPreview = false;
@@ -584,77 +582,12 @@
       return normalized;
     }
 
-    function wrapAccountLanguageText() {
-      if (!accountSettingsShell) return;
-      const walker = document.createTreeWalker(accountSettingsShell, 4);
-      const textNodes = [];
-      let node;
-      while ((node = walker.nextNode())) {
-        if (!node.nodeValue || !node.nodeValue.trim()) continue;
-        const parent = node.parentElement;
-        if (!parent || parent.closest('.account-language-transition-text,script,style,noscript,textarea,svg,[hidden],[aria-hidden="true"]')) continue;
-        textNodes.push(node);
-      }
-      textNodes.forEach(textNode => {
-        const wrapper = document.createElement('span');
-        wrapper.className = 'account-language-transition-text';
-        textNode.parentNode.replaceChild(wrapper, textNode);
-        wrapper.appendChild(textNode);
-      });
-    }
-
-    function unwrapAccountLanguageText() {
-      if (!accountSettingsShell) return;
-      accountSettingsShell.querySelectorAll('.account-language-transition-text').forEach(wrapper => {
-        wrapper.replaceWith(...wrapper.childNodes);
-      });
-    }
-
-    function waitForAccountLanguageFade() {
-      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      return new Promise(resolve => window.setTimeout(resolve, reducedMotion ? 0 : ACCOUNT_LANGUAGE_FADE_MS));
-    }
-
-    async function fadeOutAccountLanguageText() {
-      if (!accountSettingsShell) return false;
-      wrapAccountLanguageText();
-      accountSettingsShell.classList.add('is-account-language-transition-out');
-      await waitForAccountLanguageFade();
-      return true;
-    }
-
-    async function fadeInAccountLanguageText() {
-      if (!accountSettingsShell) return;
-      wrapAccountLanguageText();
-      await new Promise(resolve => {
-        if (typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
-        } else window.setTimeout(resolve, 0);
-      });
-      accountSettingsShell.classList.remove('is-account-language-transition-out');
-      await waitForAccountLanguageFade();
-      unwrapAccountLanguageText();
-    }
-
-    async function applyAccountLanguageLocale(locale, options) {
-      const shouldAnimate = Boolean(accountLanguagePreferencesLoaded && accountSettingsShell && locale !== SiteI18n.locale);
-      if (!shouldAnimate) return SiteI18n.setLocale(locale, options);
-      // Keep the current page visible until the new dictionary has downloaded.
-      await SiteI18n.loadLocale(locale, { autoText: true });
-      const fadedOut = await fadeOutAccountLanguageText();
-      try {
-        return await SiteI18n.setLocale(locale, options);
-      } finally {
-        if (fadedOut) await fadeInAccountLanguageText();
-      }
-    }
-
     async function applyAccountLanguagePreferences(preferences, focusLocale = '') {
       const normalized = renderAccountLanguagePreferences(preferences);
       const hasSavedPrimaryLocale = Boolean(preferences && preferences.primaryLocale);
       if (normalized && normalized.primaryLocale !== SiteI18n.locale) {
         try {
-          await applyAccountLanguageLocale(normalized.primaryLocale, { strictLocale: true, persist: hasSavedPrimaryLocale });
+          await SiteI18n.setLocale(normalized.primaryLocale, { strictLocale: true, persist: hasSavedPrimaryLocale });
         } catch (error) {
           console.warn('[account language preferences] Could not apply the account primary language.', error);
         }
@@ -1239,11 +1172,6 @@
         return;
       }
       if (saveOrder) {
-        const currentOrder = [...languageSelectedList.querySelectorAll('.language-selected-row')]
-          .map(row => row.dataset.locale);
-        const orderChanged = !Array.isArray(state.initialOrder) ||
-          state.initialOrder.length !== currentOrder.length ||
-          state.initialOrder.some((locale, index) => locale !== currentOrder[index]);
         let returnAnimation = null;
         if (content && dragTransform && dragTransform !== 'none') {
           const from = { transform: dragTransform, transformOrigin: dragOrigin };
@@ -1256,7 +1184,7 @@
         }
         finishLanguageDragClipping(returnAnimation, content);
         guardLanguageDragClick(pointerId, event);
-        if (orderChanged) void saveLanguagePreferenceOrder(state.row.dataset.locale);
+        void saveLanguagePreferenceOrder(state.row.dataset.locale);
       }
       else {
         if (accountLanguagePreferences) renderAccountLanguagePreferences(accountLanguagePreferences);
@@ -1292,8 +1220,6 @@
         startY: event.clientY,
         lastX: event.clientX,
         lastY: event.clientY,
-        initialOrder: [...languageSelectedList.querySelectorAll('.language-selected-row')]
-          .map(item => item.dataset.locale),
         active: false,
         cancelledByMovement: false,
         holdTimer: 0

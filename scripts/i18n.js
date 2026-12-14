@@ -216,7 +216,7 @@
   }
 
   // Load a locale for a scoped preview without changing or persisting the site locale.
-  async function loadLocale(locale, options) {
+  async function loadLocale(locale) {
     const selectedLocale = normalizeLocale(locale);
     const dictionary = await loadDictionary(selectedLocale);
     let defaultDictionary = dictionary;
@@ -227,26 +227,10 @@
         defaultDictionary = {};
       }
     }
-    const result = {
+    return {
       locale: selectedLocale,
       dictionaries: { [DEFAULT_LOCALE]: defaultDictionary, [selectedLocale]: dictionary }
     };
-    if (options && options.autoText === true && automaticTextEnabled) {
-      const automaticDictionary = await loadAutomaticDictionary(selectedLocale);
-      let defaultAutomaticDictionary = automaticDictionary;
-      if (selectedLocale !== DEFAULT_LOCALE) {
-        try {
-          defaultAutomaticDictionary = await loadAutomaticDictionary(DEFAULT_LOCALE);
-        } catch (_) {
-          defaultAutomaticDictionary = {};
-        }
-      }
-      result.automaticDictionaries = {
-        [DEFAULT_LOCALE]: defaultAutomaticDictionary,
-        [selectedLocale]: automaticDictionary
-      };
-    }
-    return result;
   }
 
   function getValue(dictionary, key) {

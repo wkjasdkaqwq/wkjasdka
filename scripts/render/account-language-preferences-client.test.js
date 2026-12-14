@@ -239,7 +239,7 @@ test("pointer release and abnormal interruption always clear the language drag s
     };
     const context = {
         languageDragState: state,
-        languageSelectedList: { classList: { remove() {} }, querySelectorAll() { return [{ dataset: { locale: "fr" } }]; } },
+        languageSelectedList: { classList: { remove() {} } },
         document: { documentElement: { classList: { remove() {} } } },
         window: { clearTimeout() {} },
         finishLanguageDragClipping() {},
@@ -373,16 +373,6 @@ test("the selected language follows the pointer both within and outside the list
     assert.deepEqual(drag.saved, [["fr", "en"]]);
 });
 
-test("a held language drag that leaves the order unchanged does not save or request a language change", () => {
-    const drag = createLanguageDragHarness();
-    drag.hold();
-    drag.documentListeners.pointermove({ pointerId: 17, clientX: 220, clientY: 15, preventDefault() {} });
-    assert.deepEqual(drag.order.slice(0, 2).map(item => item.dataset.locale), ["en", "fr"]);
-    drag.context.finish(17, true, { pointerId: 17, clientX: 220, clientY: 15 });
-    assert.deepEqual(drag.saved, []);
-    assert.equal(drag.context.languageDragState, null);
-});
-
 test("small pointer movement before hold preserves the original grab point and is cleaned on cancellation", () => {
     const drag = createLanguageDragHarness();
     drag.row.querySelector = () => ({ getBoundingClientRect() { return { left: 190, top: 2 }; } });
@@ -410,7 +400,7 @@ test("release animates the label back from its current transform using the same 
     };
     const context = {
         languageDragState: state,
-        languageSelectedList: { classList: { remove() {} }, querySelectorAll() { return [{ dataset: { locale: "fr" } }]; } },
+        languageSelectedList: { classList: { remove() {} } },
         document: { documentElement: { classList: { remove() {} } } },
         window: { clearTimeout() {}, getComputedStyle() { return { transform: "matrix(1, 0, 0, 1, 0, -10)", translate: "20px 30px", transformOrigin: "10px 8px" }; } },
         animateLanguageRowContent(item, keyframes) { frames.push({ item, keyframes }); },
@@ -902,69 +892,4 @@ test("appearance exposes exactly dark, light, and system and migrates a saved lo
     assert.match(clientSource, /preferenceSaved === false && savedLocalPreference/);
     assert.match(clientSource, /await saveAppearancePreference\(savedLocalPreference, savedLocalPreference\)/);
     assert.match(clientSource, /APPEARANCE_PREFERENCES_API_URL/);
-});
-
-test("account language text fades out only after dictionary preload and returns after applying the new locale", async () => {
-    const start = clientSource.indexOf("    async function applyAccountLanguageLocale(locale, options) {");
-    const end = clientSource.indexOf("\n    async function applyAccountLanguagePreferences", start);
-    assert.ok(start >= 0 && end > start);
-    const declaration = clientSource.slice(start, end);
-    const events = [];
-    const context = {
-        accountLanguagePreferencesLoaded: true,
-        accountSettingsShell: {},
-        SiteI18n: {
-            locale: "en",
-            async loadLocale(locale) { events.push(`load:${locale}`); },
-            async setLocale(locale, options) { events.push(`apply:${locale}`); return options; }
-        },
-        async fadeOutAccountLanguageText() { events.push("fade-out"); return true; },
-        async fadeInAccountLanguageText() { events.push("fade-in"); }
-    };
-    vm.runInNewContext(`${declaration}\nthis.run = applyAccountLanguageLocale;`, context);
-    const options = { strictLocale: true };
-    assert.deepEqual(await context.run("zh-CN", options), options);
-    assert.deepEqual(events, ["load:zh-CN", "fade-out", "apply:zh-CN", "fade-in"]);
-});
-
-test("a failed dictionary preload leaves visible text untouched and does not apply the locale", async () => {
-    const start = clientSource.indexOf("    async function applyAccountLanguageLocale(locale, options) {");
-    const end = clientSource.indexOf("\n    async function applyAccountLanguagePreferences", start);
-    const declaration = clientSource.slice(start, end);
-    const events = [];
-    const context = {
-        accountLanguagePreferencesLoaded: true,
-        accountSettingsShell: {},
-        SiteI18n: {
-            locale: "en",
-            async loadLocale(locale) { events.push(`load:${locale}`); throw new Error("dictionary unavailable"); },
-            async setLocale(locale) { events.push(`apply:${locale}`); }
-        },
-        async fadeOutAccountLanguageText() { events.push("fade-out"); return true; },
-        async fadeInAccountLanguageText() { events.push("fade-in"); }
-    };
-    vm.runInNewContext(`${declaration}\nthis.run = applyAccountLanguageLocale;`, context);
-    await assert.rejects(context.run("fr", {}), /dictionary unavailable/);
-    assert.deepEqual(events, ["load:fr"]);
-});
-
-test("initial account locale application bypasses the language transition", async () => {
-    const start = clientSource.indexOf("    async function applyAccountLanguageLocale(locale, options) {");
-    const end = clientSource.indexOf("\n    async function applyAccountLanguagePreferences", start);
-    const declaration = clientSource.slice(start, end);
-    const events = [];
-    const context = {
-        accountLanguagePreferencesLoaded: false,
-        accountSettingsShell: {},
-        SiteI18n: {
-            locale: "en",
-            async loadLocale() { events.push("load"); },
-            async setLocale(locale) { events.push(`apply:${locale}`); }
-        },
-        async fadeOutAccountLanguageText() { events.push("fade-out"); return true; },
-        async fadeInAccountLanguageText() { events.push("fade-in"); }
-    };
-    vm.runInNewContext(`${declaration}\nthis.run = applyAccountLanguageLocale;`, context);
-    await context.run("fr", {});
-    assert.deepEqual(events, ["apply:fr"]);
 });
