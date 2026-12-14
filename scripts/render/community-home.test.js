@@ -23,10 +23,10 @@ test("Community homepage retains language sync and the existing sign-in and regi
 });
 
 test("the registered homepage reads, refreshes, paginates, and publishes real posts", () => {
-    assert.match(home, /const postsUrl = '\/community-api\/community\/posts'/);
+    assert.match(home, /const postsUrl = '\/community-api\/posts'/);
     assert.match(home, /method: 'GET', credentials: 'include', cache: 'no-store'/);
     assert.match(home, /method: 'POST', credentials: 'include', cache: 'no-store'/);
-    assert.match(home, /community-api\/community\/posts/);
+    assert.match(home, /community-api\/posts/);
     assert.match(home, /id="refreshButton"/);
     assert.match(home, /id="olderButton"/);
     assert.match(home, /id="postForm"/);
