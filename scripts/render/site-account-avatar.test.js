@@ -55,7 +55,7 @@ test("the authenticated homepage loads and reveals the account avatar after the 
         });
     });
     await flush();
-    assert.equal(request.url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/profile");
+    assert.equal(request.url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1");
     assert.equal(request.options.credentials, "include");
     assert.equal(request.options.cache, "no-store");
     assert.equal(harness.avatar.hidden, true, "the image stays hidden until its source loads");

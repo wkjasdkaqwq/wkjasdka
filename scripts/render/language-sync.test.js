@@ -289,10 +289,10 @@ test("language sync exchange enforces Origin and PKCE, consumes codes once, and 
     assert.equal(replay.statusCode, 401);
 });
 
-test("the account avatar endpoint returns a signed URL only for an active linked session", async () => {
+test("preferences optionally includes a signed avatar URL only for an active linked session", async () => {
     const harness = createHarness();
-    const signedOut = await harness.call("GET", "/api/wkjasdka-language-sync/profile");
-    assert.deepEqual(signedOut.body, { success: true, connected: false, avatarUrl: null });
+    const signedOut = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", { query: { includeAvatar: "1" } });
+    assert.deepEqual(signedOut.body, { success: true, connected: false, primaryLocale: null, avatarUrl: null });
 
     const { credentials, fields } = await issueAuthorization(harness, makeAuthorization("avataruser"));
     const exchange = await harness.call("POST", "/api/wkjasdka-language-sync/exchange", {
@@ -302,26 +302,40 @@ test("the account avatar endpoint returns a signed URL only for an active linked
     const accessToken = exchange.cookies.find(cookie => cookie.name === ACCESS_COOKIE).value;
     harness.profiles.set("avataruser", { uid: 42, avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp" });
 
-    const profile = await harness.call("GET", "/api/wkjasdka-language-sync/profile", {
+    const profile = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
+        query: { includeAvatar: "1" },
         headers: { Cookie: `${ACCESS_COOKIE}=${accessToken}` }
     });
-    assert.deepEqual(profile.body, {
-        success: true,
-        connected: true,
-        avatarUrl: "https://avatar.example.test/42/123e4567-e89b-42d3-a456-426614174000.webp?signed=1"
-    });
+    assert.equal(profile.body.connected, true);
+    assert.equal(profile.body.avatarUrl, "https://avatar.example.test/42/123e4567-e89b-42d3-a456-426614174000.webp?signed=1");
     assert.equal(profile.headers["Cache-Control"], "no-store");
     assert.equal("username" in profile.body, false);
 
+    harness.profiles.delete("avataruser");
+    const noAvatar = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
+        query: { includeAvatar: "1" },
+        headers: { Cookie: `${ACCESS_COOKIE}=${accessToken}` }
+    });
+    assert.equal(noAvatar.body.connected, true);
+    assert.equal(noAvatar.body.avatarUrl, null);
+
+    harness.profiles.set("avataruser", { uid: 42, avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp" });
     const accessHeader = `${ACCESS_COOKIE}=${accessToken}`;
     const disconnected = await harness.call("DELETE", "/api/wkjasdka-language-sync", {
         headers: { Origin: ORIGIN, Cookie: accessHeader }
     });
     assert.equal(disconnected.body.connected, false);
-    const afterRevoke = await harness.call("GET", "/api/wkjasdka-language-sync/profile", {
+    const afterRevoke = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
+        query: { includeAvatar: "1" },
         headers: { Cookie: accessHeader }
     });
-    assert.deepEqual(afterRevoke.body, { success: true, connected: false, avatarUrl: null });
+    assert.deepEqual(afterRevoke.body, {
+        success: true,
+        connected: false,
+        primaryLocale: null,
+        appearancePreference: null,
+        avatarUrl: null
+    });
 });
 
 test("language sync rejects expired codes and invalid state, supports revocation, and ends with the source session", async () => {

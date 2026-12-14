@@ -4,7 +4,7 @@
   const avatar = document.getElementById('siteAccountAvatar');
   if (!avatar) return;
 
-  const PROFILE_URL = 'https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/profile';
+  const PROFILE_URL = 'https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1';
   const SESSION_SYNC_STORAGE_KEY = 'specialgo-auth-session-sync';
   let requestVersion = 0;
   let sessionSyncChannel = null;
