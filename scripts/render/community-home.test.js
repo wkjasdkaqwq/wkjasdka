@@ -44,7 +44,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
 
     assert.equal(homeLoaderMarkup, protectedLoaderMarkup);
     assert.equal(homeNavbar, protectedNavbar);
-    const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+    const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
@@ -96,6 +96,10 @@ test("the template keeps its registration scaffold while the homepage stays cont
 test("the content area follows the template's light and dark background colors", () => {
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
     assert.match(home, /html\.dark-mode #mainContent \{ background-color: #07121C; \}/);
+    assert.match(home, /html\.dark-mode,\s*html\.dark-mode body\s*\{ background: #07121C; \}/);
+    assert.match(template, /html\.dark-mode, html\.dark-mode body \{ background: #07121C; \}/);
+    assert.match(home, /background: #(?:fff|ffffff);/);
+    assert.match(template, /html, body \{ min-height: 100%; margin: 0; background: #ffffff; \}/);
     assert.match(home, /root\.classList\.toggle\('dark-mode', dark\)/);
     assert.match(home, /root\.classList\.toggle\('light-mode', !dark\)/);
 });
