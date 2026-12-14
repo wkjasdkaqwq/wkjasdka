@@ -69,6 +69,8 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
+    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 42px; height: 42px; margin-top: -3px;\s*\}/);
+    assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 38px; height: 38px; margin-top: -1px;\s*\}/);
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
