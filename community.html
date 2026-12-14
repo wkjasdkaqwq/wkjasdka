@@ -357,12 +357,21 @@
         .community-home-compose-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
         .community-home-compose-body { flex: 1 1 auto; min-width: 0; }
         .community-home-compose-avatar { margin-top: 3px; }
+        .community-home-button-secondary.community-home-compose-trigger { flex: 1 1 auto; justify-content: flex-start; width: 100%; min-width: 0; color: #82909a; font-weight: 500; text-align: left; }
         .community-home-avatar { display: inline-grid; flex: 0 0 auto; place-items: center; box-sizing: border-box; width: 38px; height: 38px; overflow: hidden; border: 1px solid rgba(70, 91, 107, .12); border-radius: 50%; background: #edf1f4; color: #526573; font-size: .92rem; font-weight: 650; }
         .community-home-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
         .community-home-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-        .community-home-textarea { display: block; box-sizing: border-box; width: 100%; min-height: 96px; padding: 13px 14px; border: 1px solid #d6dfe5; border-radius: 11px; outline: none; background: #fbfcfd; color: #26343e; font: inherit; font-size: .98rem; line-height: 1.55; resize: vertical; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+        .community-home-textarea { display: block; box-sizing: border-box; width: 100%; min-height: 150px; padding: 13px 14px; border: 1px solid #d6dfe5; border-radius: 11px; outline: none; background: #fbfcfd; color: #26343e; font: inherit; font-size: .98rem; line-height: 1.55; resize: vertical; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
         .community-home-textarea::placeholder { color: #8a98a2; opacity: 1; }
         .community-home-textarea:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230, 126, 34, .13); }
+        .community-home-dialog { box-sizing: border-box; width: min(560px, calc(100vw - 28px)); max-width: none; max-height: min(720px, calc(100dvh - 28px)); margin: auto; padding: 22px; overflow: auto; border: 1px solid #dce4e9; border-radius: 18px; background: #fff; color: #23313d; box-shadow: 0 20px 70px rgba(12, 31, 48, .24); }
+        .community-home-dialog[open] { animation: community-home-dialog-appear .18s ease-out both; }
+        .community-home-dialog::backdrop { background: rgba(7, 18, 28, .5); backdrop-filter: blur(2px); }
+        @keyframes community-home-dialog-appear { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .community-home-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+        .community-home-dialog-header h2 { margin: 0; color: inherit; font-size: 1.08rem; font-weight: 650; line-height: 1.35; }
+        .community-home-dialog-close { flex: 0 0 auto; }
+        .community-home-dialog-status { margin-top: 12px; }
         .community-home-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
         .community-home-counter { color: #7a8791; font-size: .82rem; font-variant-numeric: tabular-nums; }
         .community-home-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: #e67e22; color: #fff; font: inherit; font-size: .92rem; font-weight: 650; cursor: pointer; transition: background-color .16s ease, transform .16s ease, opacity .16s ease; -webkit-tap-highlight-color: transparent; }
@@ -391,9 +400,11 @@
         html.dark-mode .community-home-panel { border-color: #2a4051; background: #132a3b; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
         html.dark-mode .community-home-counter { color: #9dafbb; }
         html.dark-mode .community-home-avatar { border-color: #355064; background: #20394b; color: #d0dce4; }
+        html.dark-mode .community-home-button-secondary.community-home-compose-trigger { color: #a9b9c4; }
         html.dark-mode .community-home-textarea { border-color: #355064; background: #0e2434; color: #e4edf3; }
         html.dark-mode .community-home-textarea::placeholder { color: #91a4b1; }
         html.dark-mode .community-home-textarea:focus { border-color: #e99a50; background: #10283a; }
+        html.dark-mode .community-home-dialog { border-color: #2a4051; background: #132a3b; color: #e2eaf0; box-shadow: 0 20px 70px rgba(0, 0, 0, .42); }
         html.dark-mode .community-home-button-secondary { border-color: #3a5365; color: #d4e0e7; }
         html.dark-mode .community-home-button-secondary:hover:not(:disabled) { background: #20394b; }
         html.dark-mode .community-home-post { border-color: #2a4051; background: #102637; }
@@ -411,8 +422,13 @@
             .community-home-panel-heading h1, .community-home-panel-heading h2 { font-size: 1.02rem; }
             .community-home-compose-row { gap: 10px; }
             .community-home-compose-avatar { width: 34px; height: 34px; }
-            .community-home-textarea { min-height: 88px; padding: 11px 12px; }
+            .community-home-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 17px; border-radius: 15px; }
+            .community-home-dialog-header { gap: 8px; margin-bottom: 13px; }
+            .community-home-textarea { min-height: 132px; padding: 11px 12px; }
             .community-home-post { padding: 14px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .community-home-dialog[open] { animation: none; }
         }
         html.community-auth-pending #mainContent,
         html.community-auth-pending #navbar {
@@ -470,15 +486,23 @@
                 <div class="community-home-compose-row">
                     <span class="community-home-avatar community-home-compose-avatar" id="communityViewerAvatar" aria-hidden="true">•</span>
                     <div class="community-home-compose-body">
-                        <label class="community-home-sr-only" for="communityPostContent" data-i18n="communityPostPlaceholder">What would you like to share?</label>
-                        <textarea class="community-home-textarea" id="communityPostContent" rows="4" data-i18n-placeholder="communityPostPlaceholder" aria-describedby="communityPostCounter" required></textarea>
-                        <div class="community-home-composer-footer">
-                            <span class="community-home-counter" id="communityPostCounter" aria-live="polite">0 / 5,000</span>
-                            <button class="community-home-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post update</button>
-                        </div>
+                        <button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" data-i18n="communityPostPlaceholder">What would you like to share with the community?</button>
                         <p class="community-home-status" id="communityPostStatus" role="status" aria-live="polite" hidden><span id="communityPostStatusMessage"></span><a class="community-home-registration-link" id="communityPostRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>
                     </div>
                 </div>
+                <dialog class="community-home-dialog" id="communityPostDialog" role="dialog" aria-modal="true" aria-labelledby="communityPostDialogHeading">
+                    <div class="community-home-dialog-header">
+                        <h2 id="communityPostDialogHeading" data-i18n="communityShareHeading">Share an update</h2>
+                        <button class="community-home-button community-home-button-secondary community-home-dialog-close" id="communityComposeClose" type="button" data-i18n="cancel">Cancel</button>
+                    </div>
+                    <label class="community-home-sr-only" for="communityPostContent" data-i18n="communityPostPlaceholder">What would you like to share with the community?</label>
+                    <textarea class="community-home-textarea" id="communityPostContent" rows="5" data-i18n-placeholder="communityPostPlaceholder" aria-describedby="communityPostCounter" required></textarea>
+                    <div class="community-home-composer-footer">
+                        <span class="community-home-counter" id="communityPostCounter" aria-live="polite">0 / 5,000</span>
+                        <button class="community-home-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post update</button>
+                    </div>
+                    <p class="community-home-status community-home-dialog-status" id="communityPostDialogStatus" role="status" aria-live="polite" hidden></p>
+                </dialog>
             </form>
         </section>
         <section class="community-home-panel" aria-labelledby="communityFeedHeading">
@@ -492,7 +516,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261214-community-composer-row"></script>
+<script src="/scripts/community-home-feed.js?v=20261214-community-composer-dialog"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

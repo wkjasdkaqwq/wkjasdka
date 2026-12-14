@@ -6,11 +6,15 @@
     const pageSize = 20;
     const form = document.getElementById('communityPostForm');
     const textarea = document.getElementById('communityPostContent');
+    const composeTrigger = document.getElementById('communityComposeOpen');
+    const composerDialog = document.getElementById('communityPostDialog');
+    const composerCloseButton = document.getElementById('communityComposeClose');
     const submitButton = document.getElementById('communityPostSubmit');
     const counter = document.getElementById('communityPostCounter');
     const postStatus = document.getElementById('communityPostStatus');
     const postStatusMessage = document.getElementById('communityPostStatusMessage');
     const postRegistrationLink = document.getElementById('communityPostRegistrationLink');
+    const dialogStatus = document.getElementById('communityPostDialogStatus');
     const viewerAvatar = document.getElementById('communityViewerAvatar');
     const postsElement = document.getElementById('communityPosts');
     const postsStatus = document.getElementById('communityPostsStatus');
@@ -19,7 +23,7 @@
     const refreshButton = document.getElementById('communityPostsRefresh');
     const moreButton = document.getElementById('communityPostsMore');
 
-    if (!form || !textarea || !submitButton || !postsElement || !refreshButton || !moreButton) return;
+    if (!form || !textarea || !composeTrigger || !composerDialog || !composerCloseButton || !submitButton || !postsElement || !refreshButton || !moreButton) return;
 
     let posts = [];
     let nextCursor = null;
@@ -31,6 +35,7 @@
     let isPosting = false;
     let registrationRequired = false;
     let postStatusKey = null;
+    let dialogStatusKey = null;
     let postsStatusKey = null;
 
     const fallbackText = {
@@ -74,6 +79,13 @@
         if (postRegistrationLink) postRegistrationLink.hidden = postStatusKey !== 'communityRegistrationRequired';
     }
 
+    function setDialogStatus(key) {
+        dialogStatusKey = key || null;
+        if (!dialogStatus) return;
+        dialogStatus.hidden = !dialogStatusKey;
+        dialogStatus.textContent = dialogStatusKey ? translate(dialogStatusKey) : '';
+    }
+
     function setPostsStatus(key) {
         postsStatusKey = key || null;
         if (!postsStatus) return;
@@ -94,10 +106,16 @@
         if (counter) counter.textContent = translate('communityCharacterCount', { count: formattedCount });
         submitButton.textContent = translate(isPosting ? 'communityPostingAction' : 'communityPostAction');
         textarea.disabled = registrationRequired;
+        composeTrigger.disabled = registrationRequired;
         submitButton.disabled = registrationRequired || isPosting || !textarea.value.trim() || count > maxCharacters;
         textarea.setAttribute('aria-invalid', String(count > maxCharacters));
-        if (count > maxCharacters && !isPosting) setPostStatus('communityPostTooLong');
-        else if (postStatusKey === 'communityPostTooLong') setPostStatus(null);
+        if (count > maxCharacters && !isPosting) {
+            setPostStatus('communityPostTooLong');
+            setDialogStatus('communityPostTooLong');
+        } else if (postStatusKey === 'communityPostTooLong') {
+            setPostStatus(null);
+            setDialogStatus(null);
+        }
     }
 
     function safeAvatarUrl(value) {
@@ -327,6 +345,8 @@
             textarea.value = '';
             updateComposer();
             renderPosts();
+            setDialogStatus(null);
+            if (composerDialog.open) composerDialog.close('published');
             setPostStatus('communityPostPublishSuccess');
         } catch (error) {
             registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
@@ -334,8 +354,11 @@
                 textarea.disabled = true;
                 updateComposer();
                 setPostStatus('communityRegistrationRequired');
+                setDialogStatus('communityRegistrationRequired');
             } else {
-                setPostStatus(errorMessageKey(error, 'publish'));
+                const messageKey = errorMessageKey(error, 'publish');
+                setPostStatus(messageKey);
+                setDialogStatus(messageKey);
             }
         } finally {
             isPosting = false;
@@ -347,7 +370,24 @@
         if (!started) {
             started = true;
             form.addEventListener('submit', publishPost);
-            textarea.addEventListener('input', updateComposer);
+            composeTrigger.addEventListener('click', () => {
+                if (registrationRequired || isPosting || composerDialog.open) return;
+                setPostStatus(null);
+                setDialogStatus(null);
+                composerDialog.showModal();
+                textarea.focus({ preventScroll: true });
+            });
+            composerCloseButton.addEventListener('click', () => composerDialog.close('cancel'));
+            composerDialog.addEventListener('close', () => {
+                if (!composeTrigger.disabled) composeTrigger.focus({ preventScroll: true });
+            });
+            textarea.addEventListener('input', () => {
+                if (dialogStatusKey && dialogStatusKey !== 'communityPostTooLong') {
+                    if (postStatusKey === dialogStatusKey) setPostStatus(null);
+                    setDialogStatus(null);
+                }
+                updateComposer();
+            });
             refreshButton.addEventListener('click', () => loadPosts({ append: false }));
             moreButton.addEventListener('click', () => loadPosts({ append: true }));
             updateComposer();
@@ -357,6 +397,7 @@
 
         updateComposer();
         if (postStatusKey) setPostStatus(postStatusKey);
+        if (dialogStatusKey) setDialogStatus(dialogStatusKey);
         if (postsStatusKey) setPostsStatus(postsStatusKey);
         renderViewer();
         renderPosts();

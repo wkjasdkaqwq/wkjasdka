@@ -65,8 +65,12 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
-    assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityPostContent"'), "composer avatar should precede its input");
+    assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" data-i18n="communityPostPlaceholder">/);
+    assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex;[\s\S]*?gap: 12px/);
+    const composerDialog = extractBetween(home, '<dialog class="community-home-dialog" id="communityPostDialog"', '</dialog>');
+    assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
+    assert.match(composerDialog, /id="communityComposeClose"[^>]*data-i18n="cancel"/);
     assert.match(home, /id="communityPostContent"/);
     assert.match(home, /id="communityPostSubmit"/);
     assert.match(home, /id="communityPostsRefresh"/);
@@ -76,6 +80,10 @@ test("homepage provides a localized composer, refreshable feed, and load-more co
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /composerDialog\.showModal\(\)/);
+    assert.match(feedScript, /composerDialog\.close\('cancel'\)/);
+    assert.match(feedScript, /composerDialog\.addEventListener\('close'/);
+    assert.match(feedScript, /textarea\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
     assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
     assert.match(feedScript, /url\.searchParams\.set\('cursor', nextCursor\)/);
@@ -97,6 +105,7 @@ test("all eight Community language resources include the dynamic composer and fe
     const languageDirectory = path.join(root, "resource/language");
     const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
     const requiredKeys = [
+        "cancel",
         "communityShareHeading", "communityPostPlaceholder", "communityPostAction", "communityPostingAction",
         "communityFeedHeading", "communityRefreshAction", "communityRefreshingAction", "communityLoadMoreAction",
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
