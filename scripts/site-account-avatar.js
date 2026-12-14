@@ -1,0 +1,80 @@
+(function (window, document) {
+  'use strict';
+
+  const avatar = document.getElementById('siteAccountAvatar');
+  if (!avatar) return;
+
+  const PROFILE_URL = 'https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/profile';
+  const SESSION_SYNC_STORAGE_KEY = 'specialgo-auth-session-sync';
+  let requestVersion = 0;
+  let sessionSyncChannel = null;
+
+  function clearAvatar() {
+    requestVersion += 1;
+    avatar.hidden = true;
+    avatar.removeAttribute('src');
+  }
+
+  async function refreshAvatar() {
+    const version = ++requestVersion;
+    try {
+      if (window.WkjasdkaLanguageSync && window.WkjasdkaLanguageSync.ready) {
+        await window.WkjasdkaLanguageSync.ready;
+      }
+      if (version !== requestVersion) return;
+      const response = await window.fetch(PROFILE_URL, {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      if (version !== requestVersion) return;
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403 || response.status === 404) clearAvatar();
+        return;
+      }
+
+      const profile = await response.json();
+      if (version !== requestVersion) return;
+      if (!profile || profile.success !== true || profile.connected !== true
+        || typeof profile.avatarUrl !== 'string' || !profile.avatarUrl.trim()) {
+        clearAvatar();
+        return;
+      }
+
+      const imageUrl = new URL(profile.avatarUrl, window.location.href);
+      if (imageUrl.protocol !== 'https:') {
+        clearAvatar();
+        return;
+      }
+
+      avatar.onload = () => {
+        if (version === requestVersion) avatar.hidden = false;
+      };
+      avatar.onerror = () => {
+        if (version === requestVersion) clearAvatar();
+      };
+      avatar.src = imageUrl.href;
+    } catch (_) {
+      // Authentication and network failures are intentionally silent on the public site.
+    }
+  }
+
+  refreshAvatar();
+  window.addEventListener('pageshow', refreshAvatar);
+  window.addEventListener('focus', refreshAvatar);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') refreshAvatar();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === SESSION_SYNC_STORAGE_KEY) refreshAvatar();
+  });
+  if ('BroadcastChannel' in window) {
+    try {
+      sessionSyncChannel = new window.BroadcastChannel('specialgo-auth-session');
+      sessionSyncChannel.addEventListener('message', refreshAvatar);
+    } catch (_) {
+      sessionSyncChannel = null;
+    }
+  }
+})(window, document);

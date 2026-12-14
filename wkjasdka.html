@@ -44,6 +44,9 @@
     .navbar { position: fixed; top: 0; left: 0; width: 100%; background-color: #d7d7d7; height: 4.125rem; box-sizing: border-box; padding: 0; z-index: 9000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.4s ease-out; }
     .navbar.hidden { transform: translateY(-100%); }
     .navbar-container { width: 100%; height: 100%; margin: 0 auto; padding: 0; display: flex; justify-content: space-between; align-items: center; }
+    .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
+    .site-account-avatar[hidden] { display: none; }
+    .dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #0f1f2e; }
     .menu-btn { position: absolute; top: 0; bottom: 0; right: 0.625rem; width: 3.125rem; height: 3.125rem; margin: auto 0; padding: 0; border: 0; box-sizing: border-box; overflow: visible; display: block; background: transparent; color: inherit; cursor: pointer; transform: none; transform-origin: center center; z-index: 9001; }
     .menu-btn .line { position: absolute; display: block; left: 0.625rem; width: 1.875rem; height: 0.1875rem; box-sizing: border-box; background-color: #333; border-radius: 0.125rem; transform-origin: center center; }
     .menu-btn:not(.rotated) { transition: transform 0.35s ease-out; }
@@ -197,7 +200,7 @@
   </style>
 </head>
 <body>
-  <nav class="navbar" id="navbar"><button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" data-i18n-aria-label="menuToggle" aria-controls="sidebar" aria-expanded="false"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></button><div class="navbar-container"><div class="navbar-logo" id="logo">W.K.Jasdka</div><ul class="navbar-menu"></ul></div></nav>
+  <nav class="navbar" id="navbar"><img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden><button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" data-i18n-aria-label="menuToggle" aria-controls="sidebar" aria-expanded="false"><span class="line line1"></span><span class="line line2"></span><span class="line line3"></span></button><div class="navbar-container"><div class="navbar-logo" id="logo">W.K.Jasdka</div><ul class="navbar-menu"></ul></div></nav>
   <div class="sidebar" id="sidebar" role="navigation" aria-label="Site menu" data-i18n-aria-label="menuLabel">
     <ul class="sidebar-menu">
       <div class="sidebar-menu-main">
@@ -214,6 +217,7 @@
   <div class="content" id="mainContent"><h1><span class="mobile-welcome-hello" data-i18n="welcomeLead">Welcome to</span><span class="mobile-welcome-break"></span><span class="mobile-welcome-url" data-i18n="welcomeSite">the W.K.Jasdka Official Website!</span></h1><div class="cards-wrapper"><div class="card-container" id="cardContainer1"><div class="card-tooltip" id="cardTooltip1" data-i18n="cardOneTooltip">What is Liuyanlin.Wkjasdka.NET?</div><div class="card" id="infoCard1"><div class="card-front" data-i18n="cardOneFront">What is this?</div><div class="card-back" data-i18n="cardOneBack">This is the official website of W.K.Jasdka.</div></div></div><div class="card-container" id="cardContainer2"><div class="card-tooltip" id="cardTooltip2" data-i18n="cardTwoTooltip">What is Liuyanlin.Wkjasdka.NET used for?</div><div class="card" id="infoCard2"><div class="card-front" data-i18n="cardTwoFront">What is it for?</div><div class="card-back" data-i18n="cardTwoBack">This is used to retrieve completed development projects of W.K.Jasdka.</div></div></div></div><hr class="middle-line"><section class="projects-section"><h2 data-i18n="projectsHeading">Projects</h2><div class="projects-container"><div class="project-card"><div class="project-image-container"><img data-src="index/untitled.png" alt="Project image" class="project-image"></div><div class="project-content"><h3 data-i18n="projectTitle">Semi-rounded Corner</h3><p data-i18n="projectDescription">Project description coming soon.</p><a href="https://liuyanlin.wkjasdka.net/community.html" class="project-link"><span data-i18n="projectLink">View details</span> <i class="fas fa-arrow-right"></i></a></div></div></div></section><footer><p><span id="current-year">2025</span> <span data-i18n="copyrightNotice">Copyright © W.K.Jasdka. All rights reserved.</span></p></footer></div>
   <script src="./scripts/i18n.js?v=20261213-dynamic-html-lang-v2"></script>
   <script src="./scripts/language-sync.js?v=20261211-account-theme-no-storage-v1"></script>
+  <script src="./scripts/site-account-avatar.js?v=20261214-account-avatar-v2"></script>
   <script>
     (function(){const domain='https://wkjasdkaqwq.github.io/wkjasdka/';if(location.protocol==='file:')location.href=domain;})();
     window.siteI18nReady = Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null)

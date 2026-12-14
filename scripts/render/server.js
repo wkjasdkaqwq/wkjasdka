@@ -1282,7 +1282,7 @@ function ensureDatabaseInitialized() {
     return databaseInitialization;
 }
 
-registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized });
+registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getAvatarReadUrl });
 
 app.get("/", (req, res) => {
     res.json({

@@ -105,7 +105,7 @@ async function ensureLanguageSyncSchema(pool) {
     `);
 }
 
-function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
+function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getAvatarReadUrl }) {
     app.get("/api/sso/wkjasdka-language/authorize", async (req, res) => {
         setNoStore(res);
         const {
@@ -293,6 +293,54 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized }) {
         } catch (error) {
             console.error("Wkjasdka language preference sync read failed:", error.message);
             return res.status(503).json({ success: false, message: "Unable to load your account language right now." });
+        }
+    });
+
+    app.get("/api/wkjasdka-language-sync/profile", async (req, res) => {
+        setNoStore(res);
+        const accessToken = getRequestCookie(req, ACCESS_COOKIE);
+        if (!isToken(accessToken)) {
+            if (accessToken) clearAccessCookie(res);
+            return res.status(200).json({ success: true, connected: false, avatarUrl: null });
+        }
+
+        try {
+            await ensureDatabaseInitialized();
+            const connected = await pool.query(
+                `SELECT sync.username
+                 FROM account_language_sync_sessions sync
+                 JOIN login_sessions source ON source.token_hash = sync.source_session_hash
+                 WHERE sync.token_hash = $1
+                   AND sync.revoked_at IS NULL
+                   AND sync.expires_at > clock_timestamp()
+                   AND source.expires_at > clock_timestamp()
+                 LIMIT 1`,
+                [hash(accessToken)]
+            );
+            if (connected.rowCount !== 1) {
+                clearAccessCookie(res);
+                return res.status(200).json({ success: true, connected: false, avatarUrl: null });
+            }
+
+            const profileResult = await pool.query(
+                `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM account_profiles profile
+                 WHERE profile.username = $1
+                 LIMIT 1`,
+                [connected.rows[0].username]
+            );
+            if (profileResult.rowCount !== 1) {
+                return res.status(200).json({ success: true, connected: true, avatarUrl: null });
+            }
+
+            const profile = profileResult.rows[0];
+            const avatarUrl = profile.avatar_key && typeof getAvatarReadUrl === "function"
+                ? await getAvatarReadUrl(profile.avatar_key, profile.uid)
+                : null;
+            return res.status(200).json({ success: true, connected: true, avatarUrl });
+        } catch (error) {
+            console.error("Wkjasdka account avatar read failed:", error.message);
+            return res.status(503).json({ success: false, connected: false, avatarUrl: null });
         }
     });
 

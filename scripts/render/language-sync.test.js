@@ -22,6 +22,7 @@ function createHarness() {
     const syncSessions = new Map();
     const preferences = new Map();
     const appearancePreferences = new Map();
+    const profiles = new Map();
     const pool = {
         async query(sql, values = []) {
             if (sql.includes("FROM login_sessions sessions")) {
@@ -52,6 +53,10 @@ function createHarness() {
             if (sql.includes("FROM account_language_preferences")) {
                 const locale = preferences.get(values[0]);
                 return { rowCount: locale ? 1 : 0, rows: locale ? [{ primary_locale: locale }] : [] };
+            }
+            if (sql.includes("FROM account_profiles profile")) {
+                const profile = profiles.get(values[0]);
+                return { rowCount: profile ? 1 : 0, rows: profile ? [profile] : [] };
             }
             if (sql.includes("UPDATE account_language_sync_sessions")) {
                 const sync = syncSessions.get(values[0]);
@@ -112,7 +117,11 @@ function createHarness() {
         post(path, handler) { routes.set(`POST ${path}`, handler); },
         delete(path, handler) { routes.set(`DELETE ${path}`, handler); }
     };
-    registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized: async () => {} });
+    registerLanguageSyncRoutes(app, {
+        pool,
+        ensureDatabaseInitialized: async () => {},
+        async getAvatarReadUrl(key, uid) { return `https://avatar.example.test/${uid}/${key.split("/").at(-1)}?signed=1`; }
+    });
 
     async function call(method, path, { query = {}, headers = {}, body = {} } = {}) {
         const response = {
@@ -151,7 +160,7 @@ function createHarness() {
         return response;
     }
 
-    return { call, sourceSessions, syncSessions, preferences, appearancePreferences, codes };
+    return { call, sourceSessions, syncSessions, preferences, appearancePreferences, profiles, codes };
 }
 
 function makeAuthorization(username = "alice") {
@@ -278,6 +287,41 @@ test("language sync exchange enforces Origin and PKCE, consumes codes once, and 
         ...exchangeRequest(fields, credentials.verifier)
     });
     assert.equal(replay.statusCode, 401);
+});
+
+test("the account avatar endpoint returns a signed URL only for an active linked session", async () => {
+    const harness = createHarness();
+    const signedOut = await harness.call("GET", "/api/wkjasdka-language-sync/profile");
+    assert.deepEqual(signedOut.body, { success: true, connected: false, avatarUrl: null });
+
+    const { credentials, fields } = await issueAuthorization(harness, makeAuthorization("avataruser"));
+    const exchange = await harness.call("POST", "/api/wkjasdka-language-sync/exchange", {
+        ...exchangeRequest(fields, credentials.verifier)
+    });
+    assert.equal(exchange.statusCode, 201);
+    const accessToken = exchange.cookies.find(cookie => cookie.name === ACCESS_COOKIE).value;
+    harness.profiles.set("avataruser", { uid: 42, avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp" });
+
+    const profile = await harness.call("GET", "/api/wkjasdka-language-sync/profile", {
+        headers: { Cookie: `${ACCESS_COOKIE}=${accessToken}` }
+    });
+    assert.deepEqual(profile.body, {
+        success: true,
+        connected: true,
+        avatarUrl: "https://avatar.example.test/42/123e4567-e89b-42d3-a456-426614174000.webp?signed=1"
+    });
+    assert.equal(profile.headers["Cache-Control"], "no-store");
+    assert.equal("username" in profile.body, false);
+
+    const accessHeader = `${ACCESS_COOKIE}=${accessToken}`;
+    const disconnected = await harness.call("DELETE", "/api/wkjasdka-language-sync", {
+        headers: { Origin: ORIGIN, Cookie: accessHeader }
+    });
+    assert.equal(disconnected.body.connected, false);
+    const afterRevoke = await harness.call("GET", "/api/wkjasdka-language-sync/profile", {
+        headers: { Cookie: accessHeader }
+    });
+    assert.deepEqual(afterRevoke.body, { success: true, connected: false, avatarUrl: null });
 });
 
 test("language sync rejects expired codes and invalid state, supports revocation, and ends with the source session", async () => {
