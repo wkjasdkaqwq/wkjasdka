@@ -95,9 +95,12 @@ test("the template keeps its registration scaffold while the homepage stays cont
 
 test("the content area follows the template's light and dark background colors", () => {
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
-    assert.match(home, /html\.dark-mode #mainContent \{ background-color: #07121C; \}/);
+    assert.match(home, /html\.dark-mode #mainContent \{ background-color: #0C1F30; \}/);
     assert.match(home, /html\.dark-mode,\s*html\.dark-mode body\s*\{ background: #07121C; \}/);
     assert.match(template, /html\.dark-mode, html\.dark-mode body \{ background: #07121C; \}/);
+    assert.match(home, /html\.dark-mode \.loading-screen\.has-composite-alpha-mask \.loading-backdrop \{ background-color: #07121C; \}/);
+    assert.match(home, /html\.dark-mode \.loading-backdrop-cell, html\.dark-mode \.loading-backdrop-center \{ background-color: #07121C; \}/);
+    assert.match(home, /html\.dark-mode \.loading-logo-cover \{ background-color: #07121C; \}/);
     assert.match(home, /background: #(?:fff|ffffff);/);
     assert.match(template, /html, body \{ min-height: 100%; margin: 0; background: #ffffff; \}/);
     assert.match(home, /root\.classList\.toggle\('dark-mode', dark\)/);
