@@ -84,6 +84,13 @@ test("community-template.html is the same content-free loader and navbar shell",
     assert.doesNotMatch(template, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
 });
 
+test("the content area follows the template's light and dark background colors", () => {
+    assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
+    assert.match(home, /html\.dark-mode #mainContent \{ background-color: #07121C; \}/);
+    assert.match(home, /root\.classList\.toggle\('dark-mode', dark\)/);
+    assert.match(home, /root\.classList\.toggle\('light-mode', !dark\)/);
+});
+
 test("homepage carries the template's generic page metadata and theme/i18n bootstrap", () => {
     for (const page of [home, template]) {
         assert.match(page, /<meta name="theme-color" content="#ffffff">/);
