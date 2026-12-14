@@ -615,19 +615,9 @@
       return new Promise(resolve => window.setTimeout(resolve, reducedMotion ? 0 : ACCOUNT_LANGUAGE_FADE_MS));
     }
 
-    function waitForAccountLanguagePaint() {
-      return new Promise(resolve => {
-        if (typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
-        } else window.setTimeout(resolve, 16);
-      });
-    }
-
     async function fadeOutAccountLanguageText() {
       if (!accountSettingsShell) return false;
       wrapAccountLanguageText();
-      // Let the browser paint the wrappers at full opacity before changing them.
-      await waitForAccountLanguagePaint();
       accountSettingsShell.classList.add('is-account-language-transition-out');
       await waitForAccountLanguageFade();
       return true;
@@ -636,7 +626,11 @@
     async function fadeInAccountLanguageText() {
       if (!accountSettingsShell) return;
       wrapAccountLanguageText();
-      await waitForAccountLanguagePaint();
+      await new Promise(resolve => {
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+        } else window.setTimeout(resolve, 0);
+      });
       accountSettingsShell.classList.remove('is-account-language-transition-out');
       await waitForAccountLanguageFade();
       unwrapAccountLanguageText();

@@ -968,38 +968,3 @@ test("initial account locale application bypasses the language transition", asyn
     await context.run("fr", {});
     assert.deepEqual(events, ["apply:fr"]);
 });
-
-test("language text is painted at full opacity before the fade-out class is applied", async () => {
-    const start = clientSource.indexOf("    async function fadeOutAccountLanguageText() {");
-    const end = clientSource.indexOf("\n    async function fadeInAccountLanguageText", start);
-    const declaration = clientSource.slice(start, end);
-    const events = [];
-    const context = {
-        accountSettingsShell: { classList: { add() { events.push("hide"); } } },
-        wrapAccountLanguageText() { events.push("wrap"); },
-        async waitForAccountLanguagePaint() { events.push("paint"); },
-        async waitForAccountLanguageFade() { events.push("fade"); }
-    };
-    vm.runInNewContext(`${declaration}\nthis.run = fadeOutAccountLanguageText;`, context);
-    assert.equal(await context.run(), true);
-    assert.deepEqual(events, ["wrap", "paint", "hide", "fade"]);
-});
-
-test("the language transition paint barrier waits for two animation frames", async () => {
-    const start = clientSource.indexOf("    function waitForAccountLanguagePaint() {");
-    const end = clientSource.indexOf("\n    async function fadeOutAccountLanguageText", start);
-    const declaration = clientSource.slice(start, end);
-    const frames = [];
-    const events = [];
-    const context = {
-        window: { requestAnimationFrame(callback) { frames.push(callback); events.push("frame"); } }
-    };
-    vm.runInNewContext(`${declaration}\nthis.run = waitForAccountLanguagePaint;`, context);
-    const waiting = context.run();
-    assert.deepEqual(events, ["frame"]);
-    frames.shift()();
-    await Promise.resolve();
-    assert.deepEqual(events, ["frame", "frame"]);
-    frames.shift()();
-    await waiting;
-});
