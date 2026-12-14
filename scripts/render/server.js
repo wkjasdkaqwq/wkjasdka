@@ -70,6 +70,7 @@ const {
     getRequestCookie
 } = require("./community-sso");
 const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./language-sync");
+const { registerCommunityPostRoutes } = require("./community-posts");
 
 const app = express();
 const pool = new Pool({
@@ -947,6 +948,22 @@ async function initializeDatabase() {
         )
     `);
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_posts (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 5000),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_posts_feed_idx
+        ON community_posts (created_at DESC, id DESC)
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_posts_user_feed_idx
+        ON community_posts (username, created_at DESC, id DESC)
+    `);
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS app_migrations (
             migration_key TEXT PRIMARY KEY,
             applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -1283,6 +1300,12 @@ function ensureDatabaseInitialized() {
 }
 
 registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getAvatarReadUrl });
+registerCommunityPostRoutes(app, {
+    pool,
+    ensureDatabaseInitialized,
+    requireRegisteredCommunitySession,
+    getAvatarReadUrl
+});
 
 app.get("/", (req, res) => {
     res.json({

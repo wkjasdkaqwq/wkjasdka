@@ -9,6 +9,7 @@ const homepage = fs.readFileSync(path.resolve(__dirname, "../../wkjasdka.html"),
 const aboutPage = fs.readFileSync(path.resolve(__dirname, "../../about.html"), "utf8");
 const communityPage = fs.readFileSync(path.resolve(__dirname, "_protected/community.html"), "utf8");
 const publicCommunityPage = fs.readFileSync(path.resolve(__dirname, "../../community.html"), "utf8");
+const communityTemplatePage = fs.readFileSync(path.resolve(__dirname, "../../community-template.html"), "utf8");
 const resourceButtonPage = fs.readFileSync(path.resolve(__dirname, "../../resource/button.html"), "utf8");
 const resourceLoadingPage = fs.readFileSync(path.resolve(__dirname, "../../resource/loading animation.html"), "utf8");
 const dictionaryDirectory = path.resolve(__dirname, "../../resource/language");
@@ -194,6 +195,7 @@ test("about and Community pages use the shared watcher without starting a sign-i
     assert.match(aboutPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(communityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(communityTemplatePage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
@@ -272,7 +274,7 @@ test("all eight home dictionaries omit the removed account-language UI copy", ()
 
 
 test("Wkjasdka pages use account theme events and no legacy theme localStorage compatibility", () => {
-    for (const page of [homepage, aboutPage, communityPage, publicCommunityPage, resourceButtonPage, resourceLoadingPage]) {
+    for (const page of [homepage, aboutPage, communityPage, publicCommunityPage, communityTemplatePage, resourceButtonPage, resourceLoadingPage]) {
         assert.doesNotMatch(page, /wkjasdka-dark-mode/);
         assert.doesNotMatch(page, /event\.key === themeKey/);
         assert.match(page, /wkjasdka:theme-preference-change/);

@@ -66,9 +66,54 @@
     .community-registration-status.is-error { color: #c63f31; }
     html.dark-mode .community-registration-status { color: #aab8c2; }
     html.dark-mode .community-registration-status.is-error { color: #ff9387; }
+    .community-feed { width: min(100% - 32px, 760px); margin: 0 auto; padding: 28px 0 56px; }
+    .community-feed[hidden] { display: none; }
+    .community-feed-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .community-brand { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 760; letter-spacing: -.035em; }
+    .community-feed-header-right { display: flex; align-items: center; gap: 12px; }
+    .community-viewer-avatar, .community-post-avatar { display: grid; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 50%; background: #edf1f4; color: #65727d; }
+    .community-viewer-avatar { width: 40px; height: 40px; }
+    .community-viewer-avatar img, .community-post-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    html.dark-mode .community-viewer-avatar, html.dark-mode .community-post-avatar { background: #1d2c37; color: #aab8c2; }
+    .community-compose, .community-post { border: 1px solid #e1e6ea; border-radius: 20px; background: #fff; box-shadow: 0 6px 24px rgba(20, 32, 42, .045); }
+    html.dark-mode .community-compose, html.dark-mode .community-post { border-color: #263846; background: #101d27; box-shadow: 0 6px 24px rgba(0, 0, 0, .12); }
+    .community-compose { padding: 18px; }
+    .community-section-title { margin: 0 0 12px; font-size: 1rem; font-weight: 720; }
+    .community-compose textarea { display: block; width: 100%; min-height: 116px; resize: vertical; padding: 14px; border: 1px solid #d8dfe4; border-radius: 14px; outline: none; background: #f9fbfc; color: inherit; font: inherit; line-height: 1.55; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .community-compose textarea:focus { border-color: #ff8000; box-shadow: 0 0 0 3px rgba(255, 128, 0, .13); }
+    html.dark-mode .community-compose textarea { border-color: #334653; background: #0b1720; }
+    .community-compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .community-compose-status, .community-character-count { margin: 0; color: #68747d; font-size: .83rem; line-height: 1.4; }
+    .community-compose-status.is-error { color: #c63f31; }
+    html.dark-mode .community-compose-status, html.dark-mode .community-character-count { color: #aab8c2; }
+    .community-publish-button, .community-refresh-button, .community-older-button { min-height: 40px; padding: 0 17px; border: 0; border-radius: 999px; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; transition: transform .16s ease, opacity .16s ease, filter .16s ease; }
+    .community-publish-button { background: #ff8000; color: #fff; }
+    .community-publish-button:disabled, .community-refresh-button:disabled, .community-older-button:disabled { opacity: .58; cursor: wait; }
+    .community-publish-button:active:not(:disabled), .community-refresh-button:active:not(:disabled), .community-older-button:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+    .community-feed-section { margin-top: 28px; }
+    .community-feed-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .community-refresh-button, .community-older-button { border: 1px solid #dbe1e5; background: transparent; color: inherit; }
+    html.dark-mode .community-refresh-button, html.dark-mode .community-older-button { border-color: #334653; }
+    .community-post-list { display: grid; gap: 14px; }
+    .community-post { padding: 18px; }
+    .community-post-header { display: flex; align-items: center; gap: 11px; }
+    .community-post-avatar { width: 40px; height: 40px; }
+    .community-post-author { overflow-wrap: anywhere; font-size: .93rem; font-weight: 720; }
+    .community-post-time { display: block; margin-top: 3px; color: #71808a; font-size: .79rem; }
+    html.dark-mode .community-post-time { color: #9eabb5; }
+    .community-post-content { margin: 14px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: .97rem; line-height: 1.65; }
+    .community-empty, .community-feed-status { margin: 0; padding: 28px 12px; color: #68747d; text-align: center; line-height: 1.55; }
+    html.dark-mode .community-empty, html.dark-mode .community-feed-status { color: #aab8c2; }
+    .community-older-wrap { display: flex; justify-content: center; margin-top: 18px; }
+    .community-older-wrap[hidden], .community-empty[hidden] { display: none; }
     @media (max-width: 480px) {
       .community-message-panel { padding: 16px; }
       .community-message-card { border-radius: 20px; }
+      .community-feed { width: min(100% - 24px, 760px); padding-top: 18px; }
+      .community-compose, .community-post { padding: 15px; border-radius: 17px; }
+      .community-compose-footer { align-items: flex-end; }
+      .community-compose-status { flex: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
       .community-session-loader, .loading-progress-fill, .community-primary-button { transition: none; }
@@ -98,6 +143,41 @@
     </section>
   </main>
 
+  <main class="community-feed" id="communityFeed" hidden>
+    <header class="community-feed-header">
+      <h1 class="community-brand" id="feedTitle">Community</h1>
+      <div class="community-feed-header-right">
+        <span class="community-viewer-avatar" id="viewerAvatar" aria-label="Your profile photo"></span>
+      </div>
+    </header>
+    <section class="community-compose" aria-labelledby="composeHeading">
+      <h2 class="community-section-title" id="composeHeading">Share an update</h2>
+      <form id="postForm">
+        <label class="visually-hidden" for="postContent" id="postLabel">Write your update</label>
+        <textarea id="postContent" name="content" maxlength="10000" required></textarea>
+        <div class="community-compose-footer">
+          <p class="community-compose-status" id="composeStatus" role="status" aria-live="polite"></p>
+          <div style="display:flex;align-items:center;gap:12px;flex:0 0 auto">
+            <span class="community-character-count" id="characterCount">0 / 5000</span>
+            <button class="community-publish-button" id="publishButton" type="submit">Publish</button>
+          </div>
+        </div>
+      </form>
+    </section>
+    <section class="community-feed-section" aria-labelledby="feedSectionTitle">
+      <div class="community-feed-tools">
+        <h2 class="community-section-title" id="feedSectionTitle" style="margin:0">Latest updates</h2>
+        <button class="community-refresh-button" id="refreshButton" type="button">Refresh</button>
+      </div>
+      <p class="community-feed-status" id="feedStatus" role="status" aria-live="polite" hidden></p>
+      <p class="community-empty" id="emptyState" hidden>There are no updates yet. Be the first to post.</p>
+      <div class="community-post-list" id="postList" aria-live="polite"></div>
+      <div class="community-older-wrap" id="olderWrap" hidden>
+        <button class="community-older-button" id="olderButton" type="button">Load older updates</button>
+      </div>
+    </section>
+  </main>
+
   <main class="community-message-panel" id="communityErrorPanel" hidden>
     <section class="community-message-card" aria-labelledby="communityErrorTitle">
       <p class="community-eyebrow" data-i18n="brand">SpecialGo Community</p>
@@ -110,7 +190,7 @@
   <script>
     (async function () {
       const sessionUrl = '/community-api/session';
-      const pageUrl = '/community-api/community-page';
+      const postsUrl = '/community-api/community/posts';
       const registerUrl = '/community-api/register';
       const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
       const loaderShell = document.getElementById('communitySessionLoader');
@@ -123,6 +203,19 @@
       const errorPanel = document.getElementById('communityErrorPanel');
       const errorMessage = document.getElementById('communityErrorMessage');
       const retryButton = document.getElementById('communityRetryButton');
+      const communityFeed = document.getElementById('communityFeed');
+      const viewerAvatar = document.getElementById('viewerAvatar');
+      const postForm = document.getElementById('postForm');
+      const postContent = document.getElementById('postContent');
+      const characterCount = document.getElementById('characterCount');
+      const composeStatus = document.getElementById('composeStatus');
+      const publishButton = document.getElementById('publishButton');
+      const refreshButton = document.getElementById('refreshButton');
+      const olderButton = document.getElementById('olderButton');
+      const olderWrap = document.getElementById('olderWrap');
+      const postList = document.getElementById('postList');
+      const emptyState = document.getElementById('emptyState');
+      const feedStatus = document.getElementById('feedStatus');
       const translations = {
         en: {
           title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Register for Community',
@@ -231,6 +324,22 @@
         } catch (_) {}
       }
       const copy = translations[locale] || translations.en;
+      const feedTranslations = {
+        en: { compose: 'Share an update', write: 'Write your update', publish: 'Publish', latest: 'Latest updates', refresh: 'Refresh', older: 'Load older updates', empty: 'There are no updates yet. Be the first to post.', loading: 'Loading updates…', loadingMore: 'Loading…', publishing: 'Publishing…', published: 'Your update was published.', loadError: 'Updates could not be loaded. Please try again.', publishError: 'Your update could not be published. Please try again.', count: value => `${value} / 5000` },
+        'zh-CN': { compose: '发布动态', write: '写下你的动态', publish: '发布', latest: '最新动态', refresh: '刷新', older: '加载更早动态', empty: '还没有动态，来发布第一条吧。', loading: '正在加载动态…', loadingMore: '正在加载…', publishing: '正在发布…', published: '动态已发布。', loadError: '无法加载动态，请重试。', publishError: '无法发布动态，请重试。', count: value => `${value} / 5000` },
+        'zh-HK': { compose: '分享動態', write: '寫下你的動態', publish: '發布', latest: '最新動態', refresh: '重新整理', older: '載入較早的動態', empty: '目前還沒有動態，來發布第一則吧。', loading: '正在載入動態…', loadingMore: '正在載入…', publishing: '正在發布…', published: '動態已發布。', loadError: '無法載入動態，請重試。', publishError: '無法發布動態，請重試。', count: value => `${value} / 5000` },
+        'zh-TW': { compose: '分享動態', write: '寫下你的動態', publish: '發布', latest: '最新動態', refresh: '重新整理', older: '載入較早的動態', empty: '目前還沒有動態，來發布第一則吧。', loading: '正在載入動態…', loadingMore: '正在載入…', publishing: '正在發布…', published: '動態已發布。', loadError: '無法載入動態，請重試。', publishError: '無法發布動態，請重試。', count: value => `${value} / 5000` },
+        'zh-MO': { compose: '分享動態', write: '寫下你的動態', publish: '發布', latest: '最新動態', refresh: '重新整理', older: '載入較早的動態', empty: '目前還沒有動態，來發布第一則吧。', loading: '正在載入動態…', loadingMore: '正在載入…', publishing: '正在發布…', published: '動態已發布。', loadError: '無法載入動態，請重試。', publishError: '無法發布動態，請重試。', count: value => `${value} / 5000` }
+      };
+      const feedCopy = feedTranslations[locale] || feedTranslations.en;
+      document.getElementById('composeHeading').textContent = feedCopy.compose;
+      document.getElementById('postLabel').textContent = feedCopy.write;
+      postContent.placeholder = feedCopy.write;
+      publishButton.textContent = feedCopy.publish;
+      document.getElementById('feedSectionTitle').textContent = feedCopy.latest;
+      refreshButton.textContent = feedCopy.refresh;
+      olderButton.textContent = feedCopy.older;
+      emptyState.textContent = feedCopy.empty;
       document.documentElement.lang = locale === 'en' ? 'en-GB' : locale;
       document.title = copy.title;
       const progressLabels = {
@@ -251,6 +360,9 @@
       let authProgress = 0;
       let authProgressTimer = 0;
       let registrationInProgress = false;
+      let nextCursor = null;
+      let feedIsLoading = false;
+      let publishInProgress = false;
 
       function redirectToSso() {
         window.location.replace(ssoStartUrl.href);
@@ -293,6 +405,7 @@
 
       function showError(message) {
         registrationPanel.hidden = true;
+        communityFeed.hidden = true;
         errorPanel.hidden = false;
         errorMessage.textContent = message;
         fadeLoader();
@@ -302,89 +415,145 @@
         return response.json().catch(() => ({}));
       }
 
-      async function loadProtectedCommunityPage() {
-        loaderShell.classList.remove('is-fading');
-        setProgress(5);
-        const response = await fetch(pageUrl, {
-          method: 'GET',
-          credentials: 'include',
-          cache: 'no-store'
-        });
-        if (response.status === 401) {
-          redirectToSso();
-          return;
+      function showAvatar(target, avatarUrl, fallbackName, altText) {
+        target.replaceChildren();
+        if (typeof avatarUrl === 'string' && /^https:\/\//i.test(avatarUrl)) {
+          const image = document.createElement('img');
+          image.src = avatarUrl;
+          image.alt = altText;
+          image.loading = 'lazy';
+          image.referrerPolicy = 'no-referrer';
+          target.appendChild(image);
+        } else {
+          target.textContent = String(fallbackName || '?').trim().slice(0, 1).toUpperCase() || '?';
+          target.setAttribute('aria-label', altText);
         }
-        if (response.status === 403) {
-          const result = await parseJson(response);
-          if (result.registrationRequired === true) {
-            showRegistration(result.username);
-            return;
-          }
-          throw new Error(result.message || 'The server did not authorize this session.');
-        }
-        if (!response.ok) {
-          const result = await parseJson(response);
-          throw new Error(result.message || 'The server did not authorize this session.');
-        }
-        const html = await response.text();
-        if (!html.includes('<html') || !html.includes('id="mainContent"')) {
-          throw new Error('The protected Community page response was invalid.');
-        }
-        stopAuthProgress();
-        setProgress(5);
-
-        const protectedDocument = new DOMParser().parseFromString(html, 'text/html');
-        const baseTarget = document.createElement('base');
-        baseTarget.target = '_top';
-        protectedDocument.head.prepend(baseTarget);
-
-        const communityFrame = document.createElement('iframe');
-        communityFrame.title = 'Community';
-        communityFrame.setAttribute('aria-label', 'Community');
-        communityFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1;visibility:hidden;background:transparent';
-
-        let transferComplete = false;
-        let progressMonitor = 0;
-        let fallbackTimer = 0;
-
-        function finishTransfer() {
-          if (transferComplete) return;
-          transferComplete = true;
-          window.clearInterval(progressMonitor);
-          window.clearTimeout(fallbackTimer);
-          communityFrame.style.visibility = 'visible';
-          loaderShell.classList.add('is-fading');
-        }
-
-        function syncProtectedProgress() {
-          let protectedPage;
-          try { protectedPage = communityFrame.contentDocument; } catch (_) { return; }
-          if (!protectedPage) return;
-
-          const protectedProgress = protectedPage.getElementById('loadingProgress');
-          const protectedFill = protectedPage.getElementById('loadingProgressFill');
-          if (protectedFill && protectedFill.style.width) {
-            fill.style.width = protectedFill.style.width;
-            const value = protectedProgress?.getAttribute('aria-valuenow');
-            if (value !== null && value !== undefined) progress.setAttribute('aria-valuenow', value);
-          }
-
-          const protectedLoader = protectedPage.getElementById('loadingScreen');
-          const protectedError = protectedPage.getElementById('loadingError');
-          if (protectedError && !protectedError.hidden) {
-            finishTransfer();
-            return;
-          }
-          if (protectedLoader?.classList.contains('loading-ready')) finishTransfer();
-        }
-
-        communityFrame.addEventListener('load', syncProtectedProgress);
-        document.body.appendChild(communityFrame);
-        communityFrame.srcdoc = `<!doctype html>\n${protectedDocument.documentElement.outerHTML}`;
-        progressMonitor = window.setInterval(syncProtectedProgress, 60);
-        fallbackTimer = window.setTimeout(finishTransfer, 30000);
-        syncProtectedProgress();
       }
+
+      function renderPost(post) {
+        const article = document.createElement('article');
+        article.className = 'community-post';
+        const header = document.createElement('header');
+        header.className = 'community-post-header';
+        const avatar = document.createElement('span');
+        avatar.className = 'community-post-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        showAvatar(avatar, post.avatarUrl, post.author || post.username, '');
+        const identityBlock = document.createElement('div');
+        const author = document.createElement('div');
+        author.className = 'community-post-author';
+        author.textContent = String(post.author || post.username || 'Community member');
+        const time = document.createElement('time');
+        time.className = 'community-post-time';
+        const date = new Date(post.createdAt);
+        if (Number.isFinite(date.getTime())) {
+          time.dateTime = date.toISOString();
+          try { time.textContent = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date); }
+          catch (_) { time.textContent = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date); }
+        }
+        identityBlock.append(author, time);
+        header.append(avatar, identityBlock);
+        const content = document.createElement('p');
+        content.className = 'community-post-content';
+        content.textContent = String(post.content || '');
+        article.append(header, content);
+        return article;
+      }
+
+      function updateEmptyState() {
+        emptyState.hidden = postList.childElementCount > 0 || feedIsLoading;
+      }
+
+      async function loadFeed({ reset = false, initial = false } = {}) {
+        if (feedIsLoading) return;
+        feedIsLoading = true;
+        refreshButton.disabled = true;
+        olderButton.disabled = true;
+        feedStatus.hidden = false;
+        feedStatus.textContent = reset ? feedCopy.loading : feedCopy.loadingMore;
+        emptyState.hidden = true;
+        try {
+          const query = new URLSearchParams({ limit: '20' });
+          if (!reset && nextCursor) query.set('cursor', nextCursor);
+          const response = await fetch(`${postsUrl}?${query.toString()}`, { method: 'GET', credentials: 'include', cache: 'no-store' });
+          if (response.status === 401) { redirectToSso(); return; }
+          if (response.status === 403) {
+            const access = await parseJson(response);
+            if (access.registrationRequired === true) { showRegistration(access.username); return; }
+          }
+          const result = await parseJson(response);
+          if (!response.ok || result.success !== true || !Array.isArray(result.posts)) throw new Error(feedCopy.loadError);
+          if (reset) postList.replaceChildren();
+          for (const post of result.posts) postList.appendChild(renderPost(post));
+          nextCursor = typeof result.nextCursor === 'string' ? result.nextCursor : null;
+          olderWrap.hidden = !nextCursor;
+          if (result.viewer) showAvatar(viewerAvatar, result.viewer.avatarUrl, result.viewer.username, 'Your profile photo');
+          communityFeed.hidden = false;
+          feedStatus.hidden = true;
+          updateEmptyState();
+          fadeLoader();
+        } catch (error) {
+          feedStatus.textContent = feedCopy.loadError;
+          feedStatus.hidden = false;
+          if (initial) throw error;
+        } finally {
+          feedIsLoading = false;
+          refreshButton.disabled = false;
+          olderButton.disabled = false;
+          updateEmptyState();
+        }
+      }
+
+      function updateCharacterCount() {
+        const length = Array.from(postContent.value).length;
+        characterCount.textContent = feedCopy.count(length);
+        publishButton.disabled = publishInProgress || length > 5000;
+      }
+
+      async function publishPost(event) {
+        event.preventDefault();
+        if (publishInProgress) return;
+        const content = postContent.value.trim();
+        if (!content || Array.from(content).length > 5000) return;
+        publishInProgress = true;
+        publishButton.disabled = true;
+        publishButton.textContent = feedCopy.publishing;
+        composeStatus.textContent = '';
+        composeStatus.classList.remove('is-error');
+        try {
+          const response = await fetch(postsUrl, {
+            method: 'POST', credentials: 'include', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content })
+          });
+          if (response.status === 401) { redirectToSso(); return; }
+          const result = await parseJson(response);
+          if (!response.ok || result.success !== true || !result.post) {
+            composeStatus.textContent = response.status === 429 && result.message ? result.message : feedCopy.publishError;
+            composeStatus.classList.add('is-error');
+            return;
+          }
+          postContent.value = '';
+          updateCharacterCount();
+          postList.prepend(renderPost(result.post));
+          emptyState.hidden = true;
+          composeStatus.textContent = feedCopy.published;
+          composeStatus.classList.remove('is-error');
+        } catch (_) {
+          composeStatus.textContent = feedCopy.publishError;
+          composeStatus.classList.add('is-error');
+        } finally {
+          publishInProgress = false;
+          publishButton.disabled = Array.from(postContent.value).length > 5000;
+          publishButton.textContent = feedCopy.publish;
+        }
+      }
+
+      postContent.addEventListener('input', updateCharacterCount);
+      postForm.addEventListener('submit', publishPost);
+      refreshButton.addEventListener('click', () => loadFeed({ reset: true }));
+      olderButton.addEventListener('click', () => loadFeed({ reset: false }));
+      updateCharacterCount();
 
       async function checkCommunityState() {
         startAuthProgress();
@@ -413,7 +582,7 @@
             return;
           }
           registrationPanel.hidden = true;
-          await loadProtectedCommunityPage();
+          await loadFeed({ reset: true, initial: true });
         } catch (error) {
           showError(error instanceof Error ? error.message : 'Please try again in a moment.');
         }
@@ -445,7 +614,7 @@
             throw new Error(copy.registerError);
           }
           registrationPanel.hidden = true;
-          await loadProtectedCommunityPage();
+          await loadFeed({ reset: true, initial: true });
         } catch (error) {
           registrationStatus.textContent = copy.registerError;
           registrationStatus.className = 'community-registration-status is-error';

@@ -1,0 +1,190 @@
+const COMMUNITY_POSTS_PATH = "/api/community/posts";
+const COMMUNITY_POST_MAX_LENGTH = 5000;
+const COMMUNITY_POST_DEFAULT_PAGE_SIZE = 20;
+const COMMUNITY_POST_MAX_PAGE_SIZE = 50;
+const COMMUNITY_POST_RATE_LIMIT = 5;
+const COMMUNITY_POST_RATE_WINDOW_SQL = "INTERVAL '10 minutes'";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function jsonError(res, status, message) {
+    return res.status(status).json({ success: false, message });
+}
+
+function parsePageSize(value) {
+    if (value === undefined) return COMMUNITY_POST_DEFAULT_PAGE_SIZE;
+    if (typeof value !== "string" || !/^\d{1,2}$/.test(value)) return null;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= COMMUNITY_POST_MAX_PAGE_SIZE
+        ? parsed
+        : null;
+}
+
+function parseCursor(value) {
+    if (value === undefined) return null;
+    if (typeof value !== "string" || value.length < 1 || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) {
+        return undefined;
+    }
+    try {
+        const decoded = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+        if (!decoded || typeof decoded !== "object" || typeof decoded.createdAt !== "string"
+            || !Number.isFinite(Date.parse(decoded.createdAt)) || typeof decoded.id !== "string"
+            || !UUID_PATTERN.test(decoded.id)) return undefined;
+        return { createdAt: new Date(decoded.createdAt).toISOString(), id: decoded.id };
+    } catch (_) {
+        return undefined;
+    }
+}
+
+function encodeCursor(row) {
+    return Buffer.from(JSON.stringify({
+        createdAt: new Date(row.created_at).toISOString(),
+        id: row.id
+    }), "utf8").toString("base64url");
+}
+
+function normalizeContent(value) {
+    if (typeof value !== "string") return null;
+    const content = value.replace(/\r\n?/g, "\n").trim();
+    if (!content || Array.from(content).length > COMMUNITY_POST_MAX_LENGTH) return null;
+    return content;
+}
+
+async function avatarUrlFor(row, getAvatarReadUrl, cache) {
+    if (!row?.avatar_key || row.uid === null || row.uid === undefined || typeof getAvatarReadUrl !== "function") return null;
+    const cacheKey = `${row.uid}:${row.avatar_key}`;
+    if (!cache.has(cacheKey)) {
+        cache.set(cacheKey, Promise.resolve()
+            .then(() => getAvatarReadUrl(row.avatar_key, row.uid))
+            .catch(error => {
+                console.warn("Community avatar URL could not be generated:", error.message);
+                return null;
+            }));
+    }
+    return cache.get(cacheKey);
+}
+
+function mapPost(row, avatarUrl) {
+    return {
+        id: row.id,
+        username: row.username,
+        author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : row.username,
+        content: row.content,
+        createdAt: new Date(row.created_at).toISOString(),
+        avatarUrl
+    };
+}
+
+function registerCommunityPostRoutes(app, {
+    pool,
+    ensureDatabaseInitialized,
+    requireRegisteredCommunitySession,
+    getAvatarReadUrl
+}) {
+    if (!app || !pool || typeof ensureDatabaseInitialized !== "function"
+        || typeof requireRegisteredCommunitySession !== "function") {
+        throw new TypeError("Community post routes require the application, database, initializer, and session guard.");
+    }
+
+    app.get(COMMUNITY_POSTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const limit = parsePageSize(req.query?.limit);
+        if (limit === null) return jsonError(res, 400, `Choose a page size between 1 and ${COMMUNITY_POST_MAX_PAGE_SIZE}.`);
+        const cursor = parseCursor(req.query?.cursor);
+        if (cursor === undefined) return jsonError(res, 400, "The feed cursor is invalid.");
+
+        try {
+            await ensureDatabaseInitialized();
+            const result = await pool.query(
+                `SELECT post.id, post.username, post.content, post.created_at,
+                        profile.uid, profile.nickname,
+                        to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM community_posts post
+                 LEFT JOIN account_profiles profile ON profile.username = post.username
+                 WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))
+                 ORDER BY post.created_at DESC, post.id DESC
+                 LIMIT $3`,
+                [cursor?.createdAt || null, cursor?.id || null, limit + 1]
+            );
+            const hasMore = result.rows.length > limit;
+            const rows = result.rows.slice(0, limit);
+            const avatarCache = new Map();
+            const posts = await Promise.all(rows.map(async row => mapPost(row, await avatarUrlFor(row, getAvatarReadUrl, avatarCache))));
+            const viewerProfile = await pool.query(
+                `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM account_profiles profile
+                 WHERE profile.username = $1
+                 LIMIT 1`,
+                [req.communitySession.username]
+            );
+            const viewerAvatarUrl = await avatarUrlFor(viewerProfile.rows[0], getAvatarReadUrl, avatarCache);
+            return res.status(200).json({
+                success: true,
+                viewer: { username: req.communitySession.username, avatarUrl: viewerAvatarUrl },
+                posts,
+                nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]) : null
+            });
+        } catch (error) {
+            console.error("Community feed could not be loaded:", error.message);
+            return jsonError(res, 503, "The Community feed is temporarily unavailable. Please try again.");
+        }
+    });
+
+    app.post(COMMUNITY_POSTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const content = normalizeContent(req.body?.content);
+        if (content === null) {
+            return jsonError(res, 400, `Write a post with 1 to ${COMMUNITY_POST_MAX_LENGTH} characters.`);
+        }
+
+        try {
+            await ensureDatabaseInitialized();
+            const recentPosts = await pool.query(
+                `SELECT COUNT(*)::int AS post_count
+                 FROM community_posts
+                 WHERE username = $1 AND created_at > NOW() - ${COMMUNITY_POST_RATE_WINDOW_SQL}`,
+                [req.communitySession.username]
+            );
+            if (recentPosts.rows[0]?.post_count >= COMMUNITY_POST_RATE_LIMIT) {
+                return res.status(429).set("Retry-After", "600").json({
+                    success: false,
+                    message: "You have posted several updates recently. Please try again later."
+                });
+            }
+
+            const result = await pool.query(
+                `INSERT INTO community_posts (username, content)
+                 VALUES ($1, $2)
+                 RETURNING id, username, content, created_at`,
+                [req.communitySession.username, content]
+            );
+            const profileResult = await pool.query(
+                `SELECT profile.uid, profile.nickname,
+                        to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM account_profiles profile
+                 WHERE profile.username = $1
+                 LIMIT 1`,
+                [req.communitySession.username]
+            );
+            const profile = profileResult.rows[0] || {};
+            const row = { ...result.rows[0], uid: profile.uid, nickname: profile.nickname, avatar_key: profile.avatar_key };
+            const avatarUrl = await avatarUrlFor(row, getAvatarReadUrl, new Map());
+            return res.status(201).json({ success: true, post: mapPost(row, avatarUrl) });
+        } catch (error) {
+            console.error("Community post could not be published:", error.message);
+            return jsonError(res, 503, "Your post could not be published right now. Please try again.");
+        }
+    });
+}
+
+module.exports = {
+    COMMUNITY_POST_DEFAULT_PAGE_SIZE,
+    COMMUNITY_POST_MAX_LENGTH,
+    COMMUNITY_POST_MAX_PAGE_SIZE,
+    COMMUNITY_POST_RATE_LIMIT,
+    COMMUNITY_POSTS_PATH,
+    encodeCursor,
+    normalizeContent,
+    parseCursor,
+    parsePageSize,
+    registerCommunityPostRoutes
+};

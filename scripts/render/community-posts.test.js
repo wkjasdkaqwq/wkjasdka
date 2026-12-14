@@ -1,0 +1,181 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+    COMMUNITY_POST_MAX_LENGTH,
+    COMMUNITY_POSTS_PATH,
+    encodeCursor,
+    normalizeContent,
+    parseCursor,
+    parsePageSize,
+    registerCommunityPostRoutes
+} = require("./community-posts");
+
+const USER = "alice";
+const UUID_A = "123e4567-e89b-42d3-a456-426614174000";
+const UUID_B = "123e4567-e89b-42d3-a456-426614174001";
+
+function createHarness(pool, options = {}) {
+    const routes = new Map();
+    const guard = options.guard || ((_req, _res, next) => next());
+    const app = {
+        get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+    };
+    const getAvatarReadUrl = options.getAvatarReadUrl || (async (key, uid) => `https://avatar.test/${uid}/${key}?signed=1`);
+    registerCommunityPostRoutes(app, {
+        pool,
+        ensureDatabaseInitialized: async () => {},
+        requireRegisteredCommunitySession: guard,
+        getAvatarReadUrl
+    });
+
+    async function call(method, { query = {}, body = {}, username = USER } = {}) {
+        const response = {
+            statusCode: 200,
+            headers: {},
+            body: undefined,
+            set(name, value) { this.headers[name] = value; return this; },
+            status(code) { this.statusCode = code; return this; },
+            json(value) { this.body = value; return this; }
+        };
+        const request = { method, path: COMMUNITY_POSTS_PATH, query, body, communitySession: { username } };
+        const handlers = routes.get(`${method} ${COMMUNITY_POSTS_PATH}`);
+        assert.ok(handlers, `Missing ${method} route`);
+        const handler = handlers[handlers.length - 1];
+        await new Promise((resolve, reject) => {
+            try {
+                handlers[0](request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject));
+            } catch (error) { reject(error); }
+        });
+        return response;
+    }
+
+    return { call, routes };
+}
+
+function postRow(id, username, content, createdAt, avatarKey = null, uid = null, nickname = null) {
+    return { id, username, content, created_at: createdAt, avatar_key: avatarKey, uid, nickname };
+}
+
+test("post content is normalized and limited by Unicode characters", () => {
+    assert.equal(normalizeContent("  hello\r\ncommunity  "), "hello\ncommunity");
+    assert.equal(normalizeContent(" \n\t "), null);
+    assert.equal(normalizeContent("x".repeat(COMMUNITY_POST_MAX_LENGTH + 1)), null);
+    assert.equal(normalizeContent("界".repeat(COMMUNITY_POST_MAX_LENGTH)).length, COMMUNITY_POST_MAX_LENGTH);
+    assert.equal(normalizeContent(12), null);
+});
+
+test("feed limits and cursors reject malformed values and round-trip valid cursors", () => {
+    assert.equal(parsePageSize(undefined), 20);
+    assert.equal(parsePageSize("50"), 50);
+    assert.equal(parsePageSize("0"), null);
+    assert.equal(parsePageSize("51"), null);
+    assert.equal(parsePageSize("abc"), null);
+    assert.equal(parseCursor("bad"), undefined);
+    assert.equal(parseCursor("@@"), undefined);
+    const row = postRow(UUID_A, USER, "hello", "2026-12-01T12:00:00.000Z");
+    assert.deepEqual(parseCursor(encodeCursor(row)), { createdAt: "2026-12-01T12:00:00.000Z", id: UUID_A });
+});
+
+test("feed reads recent posts, returns an opaque next cursor, and signs author and viewer avatars", async () => {
+    const queries = [];
+    const pool = {
+        async query(sql, values) {
+            queries.push({ sql, values });
+            if (sql.includes("FROM community_posts post")) {
+                return { rowCount: 2, rows: [
+                    postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"),
+                    postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B")
+                ] };
+            }
+            if (sql.includes("FROM account_profiles profile")) {
+                return { rowCount: 1, rows: [{ uid: 1, avatar_key: "avatars/1/a.webp" }] };
+            }
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    };
+    let signCount = 0;
+    const harness = createHarness(pool, { getAvatarReadUrl: async () => { signCount += 1; return "https://avatar.test/a.webp?signed=1"; } });
+    const response = await harness.call("GET", { query: { limit: "1" } });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.viewer.username, USER);
+    assert.equal(response.body.viewer.avatarUrl, "https://avatar.test/a.webp?signed=1");
+    assert.equal(response.body.posts.length, 1);
+    assert.equal(response.body.posts[0].author, "Alice A");
+    assert.equal(response.body.posts[0].content, "latest");
+    assert.equal(response.body.posts[0].avatarUrl, "https://avatar.test/a.webp?signed=1");
+    assert.ok(response.body.nextCursor);
+    assert.equal(signCount, 1, "the same account avatar is signed once within one feed response");
+    assert.match(queries[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);
+    assert.deepEqual(queries[0].values, [null, null, 2]);
+});
+
+test("feed rejects invalid cursors before querying the database", async () => {
+    let queryCount = 0;
+    const harness = createHarness({ async query() { queryCount += 1; return { rows: [] }; } });
+    const response = await harness.call("GET", { query: { cursor: "not-a-cursor" } });
+    assert.equal(response.statusCode, 400);
+    assert.equal(queryCount, 0);
+});
+
+test("publishing stores normalized text for the authenticated Community account", async () => {
+    const statements = [];
+    const pool = {
+        async query(sql, values) {
+            statements.push({ sql, values });
+            if (sql.includes("COUNT(*)")) return { rows: [{ post_count: 0 }] };
+            if (sql.includes("INSERT INTO community_posts")) {
+                return { rowCount: 1, rows: [postRow(UUID_A, USER, values[1], "2026-12-02T12:00:00.000Z")] };
+            }
+            if (sql.includes("FROM account_profiles profile")) {
+                return { rowCount: 1, rows: [{ uid: 1, nickname: "Alice A", avatar_key: "avatars/1/a.webp" }] };
+            }
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    };
+    let guarded = false;
+    const harness = createHarness(pool, { guard(_req, _res, next) { guarded = true; next(); } });
+    const response = await harness.call("POST", { body: { content: "  Hello\r\nworld  " } });
+    assert.equal(guarded, true);
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.success, true);
+    assert.deepEqual(statements[1].values, [USER, "Hello\nworld"]);
+    assert.equal(response.body.post.author, "Alice A");
+    assert.equal(response.body.post.content, "Hello\nworld");
+    assert.equal(response.body.post.avatarUrl, "https://avatar.test/1/avatars/1/a.webp?signed=1");
+});
+
+test("publishing rejects empty and oversized content and enforces the account rate limit", async () => {
+    let insertCount = 0;
+    const pool = {
+        async query(sql) {
+            if (sql.includes("COUNT(*)")) return { rows: [{ post_count: 5 }] };
+            if (sql.includes("INSERT INTO community_posts")) { insertCount += 1; return { rows: [] }; }
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    };
+    const harness = createHarness(pool);
+    const empty = await harness.call("POST", { body: { content: " \n " } });
+    const long = await harness.call("POST", { body: { content: "x".repeat(COMMUNITY_POST_MAX_LENGTH + 1) } });
+    assert.equal(empty.statusCode, 400);
+    assert.equal(long.statusCode, 400);
+    assert.equal(insertCount, 0);
+    const limited = await harness.call("POST", { body: { content: "rate-limited" } });
+    assert.equal(limited.statusCode, 429);
+    assert.equal(limited.headers["Retry-After"], "600");
+    assert.equal(insertCount, 0);
+});
+
+test("post routes are mounted behind the registered Community session guard", () => {
+    const guard = () => {};
+    const routes = new Map();
+    const app = {
+        get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+    };
+    registerCommunityPostRoutes(app, { pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard });
+    assert.equal(routes.get(`GET ${COMMUNITY_POSTS_PATH}`)[0], guard);
+    assert.equal(routes.get(`POST ${COMMUNITY_POSTS_PATH}`)[0], guard);
+});
