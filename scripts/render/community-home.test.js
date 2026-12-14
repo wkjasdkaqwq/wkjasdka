@@ -68,6 +68,16 @@ test("homepage keeps only an empty loader target and navbar, with no posts or co
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
 });
 
+test("homepage carries the template's generic page metadata and theme/i18n bootstrap", () => {
+    for (const page of [home, template]) {
+        assert.match(page, /<meta name="theme-color" content="#ffffff">/);
+        assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
+        assert.match(page, /scripts\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
+    }
+    assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
+    assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
+});
+
 test("Community entry routes normalize .html to the extensionless /community path", () => {
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
