@@ -402,10 +402,101 @@
         const button = document.getElementById('menuBtn');
         const panel = document.getElementById('menuPanel');
         const anchor = button.closest('.menu-anchor');
-        const close = () => { panel.classList.remove('open'); button.setAttribute('aria-expanded', 'false'); };
-        button.addEventListener('click', event => { event.stopPropagation(); const open = panel.classList.toggle('open'); button.setAttribute('aria-expanded', String(open)); });
+        let mobileMenuDrag = null;
+        let suppressNextMenuClick = false;
+        let suppressMenuClickTimer = null;
+        let menuTouchStartY = 0;
+        const close = () => {
+            panel.classList.remove('open', 'dragging');
+            panel.style.removeProperty('transform');
+            button.setAttribute('aria-expanded', 'false');
+        };
+        panel.addEventListener('touchstart', event => {
+            if (event.touches.length === 1) menuTouchStartY = event.touches[0].clientY;
+        }, { passive: true });
+        panel.addEventListener('touchmove', event => {
+            if (!panel.classList.contains('open') || event.touches.length !== 1) return;
+            const deltaY = menuTouchStartY - event.touches[0].clientY;
+            const atTop = panel.scrollTop <= 0;
+            const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1;
+            const cannotScroll = panel.scrollHeight <= panel.clientHeight;
+            if (cannotScroll || (deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) event.preventDefault();
+        }, { passive: false });
+        function clampMenuDragOffset(offset, height) {
+            return Math.min(height, Math.max(0, offset));
+        }
+        function updateMobileMenuDrag(start, touch) {
+            const deltaY = touch.clientY - start.y;
+            start.offset = clampMenuDragOffset(-deltaY, start.height);
+            panel.style.transform = `translateY(${-start.offset}px)`;
+        }
+        function finishMobileMenuDrag(event) {
+            if (!mobileMenuDrag) return;
+            const start = mobileMenuDrag;
+            mobileMenuDrag = null;
+            if (!start.dragging) return;
+            const touch = event.changedTouches && event.changedTouches[0];
+            if (touch) updateMobileMenuDrag(start, touch);
+            const shouldOpen = start.offset < start.height * .5;
+            panel.classList.toggle('open', shouldOpen);
+            button.setAttribute('aria-expanded', String(shouldOpen));
+            panel.classList.remove('dragging');
+            panel.style.removeProperty('transform');
+            suppressNextMenuClick = true;
+            if (suppressMenuClickTimer !== null) window.clearTimeout(suppressMenuClickTimer);
+            suppressMenuClickTimer = window.setTimeout(() => {
+                suppressNextMenuClick = false;
+                suppressMenuClickTimer = null;
+            }, 400);
+        }
+        document.addEventListener('touchstart', event => {
+            if (window.innerWidth > 600 || event.touches.length !== 1) return;
+            if (!panel.classList.contains('open') || !panel.contains(event.target)) return;
+            mobileMenuDrag = {
+                x: event.touches[0].clientX,
+                y: event.touches[0].clientY,
+                height: Math.max(1, panel.getBoundingClientRect().height),
+                offset: 0,
+                dragging: false
+            };
+        }, { passive: true });
+        document.addEventListener('touchmove', event => {
+            if (!mobileMenuDrag || window.innerWidth > 600 || event.touches.length !== 1) return;
+            const start = mobileMenuDrag;
+            const touch = event.touches[0];
+            const deltaX = touch.clientX - start.x;
+            const deltaY = touch.clientY - start.y;
+            if (!start.dragging) {
+                if (Math.abs(deltaY) < 6) return;
+                if (Math.abs(deltaX) > Math.abs(deltaY) * 1.15 || deltaY >= 0) {
+                    mobileMenuDrag = null;
+                    return;
+                }
+                start.dragging = true;
+                panel.classList.add('open', 'dragging');
+                button.setAttribute('aria-expanded', 'true');
+            }
+            event.preventDefault();
+            updateMobileMenuDrag(start, touch);
+        }, { passive: false });
+        document.addEventListener('touchend', finishMobileMenuDrag, { passive: true });
+        document.addEventListener('touchcancel', finishMobileMenuDrag, { passive: true });
+        button.addEventListener('click', event => {
+            event.stopPropagation();
+            if (suppressNextMenuClick) {
+                suppressNextMenuClick = false;
+                return;
+            }
+            const open = panel.classList.toggle('open');
+            button.setAttribute('aria-expanded', String(open));
+        });
         document.addEventListener('click', event => { if (!anchor.contains(event.target)) close(); }, true);
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && panel.classList.contains('open')) { close(); button.focus(); } });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && panel.classList.contains('open')) {
+                close();
+                button.focus();
+            }
+        });
     })();
 </script>
 <script>

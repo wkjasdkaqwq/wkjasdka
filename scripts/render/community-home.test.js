@@ -72,6 +72,17 @@ test("homepage keeps only an empty loader target and navbar, with no posts or co
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
 });
 
+test("mobile homepage menu follows an upward swipe in real time and closes by drag distance", () => {
+    assert.match(home, /document\.addEventListener\('touchstart'[\s\S]*?window\.innerWidth > 600[\s\S]*?panel\.contains\(event\.target\)/);
+    assert.match(home, /document\.addEventListener\('touchmove',[\s\S]*?Math\.abs\(deltaY\) < 6[\s\S]*?deltaY >= 0/);
+    assert.match(home, /event\.preventDefault\(\);\s*updateMobileMenuDrag\(start, touch\)/);
+    assert.match(home, /panel\.style\.transform = `translateY\(\$\{-start\.offset\}px\)`/);
+    assert.match(home, /const shouldOpen = start\.offset < start\.height \* \.5/);
+    assert.match(home, /panel\.classList\.toggle\('open', shouldOpen\)/);
+    assert.match(home, /button\.setAttribute\('aria-expanded', String\(shouldOpen\)\)/);
+    assert.match(home, /panel\.classList\.remove\('dragging'\)/);
+});
+
 test("clicking the homepage logo replays the reverse zoom and logo fade before reloading", () => {
     assert.match(home, /@keyframes community-loader-zoom-reverse/);
     assert.match(home, /@keyframes community-loader-logo-reverse/);
