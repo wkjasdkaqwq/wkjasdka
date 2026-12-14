@@ -426,3 +426,12 @@ test("auth, account, homepage, About and Community pages gate their first render
     assert.match(about, /loadingImagesReady, initialContentReady, window\.siteI18nReady/);
     assert.match(community, /await Promise\.resolve\(window\.WkjasdkaLanguageSync/);
 });
+
+test("loadLocale optionally waits for the selected and fallback automatic-text dictionaries", async () => {
+    const { i18n } = await createI18n();
+    await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: "en", autoText: true });
+    const loaded = await i18n.loadLocale("zh-CN", { autoText: true });
+    assert.ok(loaded.automaticDictionaries.en);
+    assert.ok(loaded.automaticDictionaries["zh-CN"]);
+    assert.equal(typeof loaded.automaticDictionaries["zh-CN"].settings.__autoText, "object");
+});
