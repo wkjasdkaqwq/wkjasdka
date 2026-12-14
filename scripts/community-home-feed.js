@@ -5,6 +5,7 @@
     const maxCharacters = 5000;
     const pageSize = 20;
     const form = document.getElementById('communityPostForm');
+    const mainContent = document.getElementById('mainContent');
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
     const composerModal = document.getElementById('communityPostDialog');
@@ -36,7 +37,7 @@
     let isPosting = false;
     let registrationRequired = false;
     let composerReturnFocus = null;
-    let composerPreviousBodyOverflow = '';
+    let composerScrollLockState = null;
     let postStatusKey = null;
     let dialogStatusKey = null;
     let postsStatusKey = null;
@@ -100,13 +101,26 @@
     function openComposer() {
         if (registrationRequired || isPosting || composerModal.classList.contains('open')) return;
         composerReturnFocus = document.activeElement;
-        composerPreviousBodyOverflow = document.body.style.overflow;
+        composerScrollLockState = {
+            documentOverflow: document.documentElement.style.overflow,
+            bodyOverflow: document.body.style.overflow,
+            mainContentOverflowY: mainContent ? mainContent.style.overflowY : '',
+            mainContentOverscrollBehaviorY: mainContent ? mainContent.style.overscrollBehaviorY : '',
+            windowScrollX: window.scrollX || 0,
+            windowScrollY: window.scrollY || 0,
+            mainContentScrollTop: mainContent ? mainContent.scrollTop : null
+        };
         setPostStatus(null);
         setDialogStatus(null);
         composerModal.classList.add('open');
         composerModal.setAttribute('aria-hidden', 'false');
         composeTrigger.setAttribute('aria-expanded', 'true');
+        document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
+        if (mainContent) {
+            mainContent.style.overflowY = 'hidden';
+            mainContent.style.overscrollBehaviorY = 'none';
+        }
         textarea.focus({ preventScroll: true });
     }
 
@@ -115,7 +129,20 @@
         composerModal.classList.remove('open');
         composerModal.setAttribute('aria-hidden', 'true');
         composeTrigger.setAttribute('aria-expanded', 'false');
-        document.body.style.overflow = composerPreviousBodyOverflow;
+        const scrollLockState = composerScrollLockState;
+        composerScrollLockState = null;
+        if (scrollLockState) {
+            document.documentElement.style.overflow = scrollLockState.documentOverflow;
+            document.body.style.overflow = scrollLockState.bodyOverflow;
+            if (mainContent) {
+                mainContent.style.overflowY = scrollLockState.mainContentOverflowY;
+                mainContent.style.overscrollBehaviorY = scrollLockState.mainContentOverscrollBehaviorY;
+                if (scrollLockState.mainContentScrollTop !== null) {
+                    mainContent.scrollTop = scrollLockState.mainContentScrollTop;
+                }
+            }
+            window.scrollTo(scrollLockState.windowScrollX, scrollLockState.windowScrollY);
+        }
         if (restoreFocus && composerReturnFocus && composerReturnFocus.isConnected) {
             composerReturnFocus.focus({ preventScroll: true });
         }
