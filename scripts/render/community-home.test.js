@@ -87,6 +87,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
+    assert.match(composerDialog, /id="communityPostDialogStatus" role="status" aria-live="polite" hidden/);
     assert.match(composerDialog, /class="language-header"/);
     assert.match(composerDialog, /class="language-close" id="communityComposeClose"[^>]*data-i18n-aria-label="cancel">&times;<\/button>/);
     assert.match(composerDialog, /<button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit"/);
@@ -105,7 +106,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-short-label-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-modal-error-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -114,6 +115,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /submitButton\.textContent = translate\(isPosting \?/);
     assert.match(feedScript, /submitButton\.classList\.toggle\('is-posting', isPosting\)/);
     assert.match(feedScript, /submitButton\.disabled = registrationRequired \|\| isPosting/);
+    const publishHandler = feedScript.slice(feedScript.indexOf('async function publishPost('), feedScript.indexOf('function bindExampleButtonFeedback('));
+    const publishFailure = publishHandler.match(/} catch \(error\) \{([\s\S]*?)\} finally \{/);
+    assert.ok(publishFailure, "publish handler should have an error path");
+    assert.match(publishHandler, /setDialogStatus\(null\)/);
+    assert.match(publishHandler, /if \(composerModal\.classList\.contains\('open'\)\) closeComposer\(\)/);
+    assert.match(publishFailure[1], /setDialogStatus\('communityRegistrationRequired'\)/);
+    assert.match(publishFailure[1], /setDialogStatus\(messageKey\)/);
+    assert.doesNotMatch(publishFailure[1], /closeComposer\(|setPostStatus\(/);
     assert.match(feedScript, /method: 'DELETE'/);
     assert.match(feedScript, /currentViewer\.username === post\.username/);
     assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);

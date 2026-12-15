@@ -479,6 +479,7 @@
 
         isPosting = true;
         setPostStatus(null);
+        setDialogStatus(null);
         updateComposer();
         try {
             const response = await fetch(endpoint, {
@@ -510,11 +511,9 @@
             if (registrationRequired) {
                 textarea.disabled = true;
                 updateComposer();
-                setPostStatus('communityRegistrationRequired');
                 setDialogStatus('communityRegistrationRequired');
             } else {
                 const messageKey = errorMessageKey(error, 'publish');
-                setPostStatus(messageKey);
                 setDialogStatus(messageKey);
             }
         } finally {
