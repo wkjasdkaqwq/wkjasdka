@@ -95,6 +95,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post<\/button>/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.is-posting:disabled \{[^}]*background-color: #b5bbc0;[^}]*opacity: 1;/);
+    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 9501; \}/);
+    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: fixed; \}/);
     assert.match(buttonExample, /border: 2px solid #FFB380/);
     assert.match(buttonExample, /background-color: #FFDAB9/);
     assert.match(buttonExample, /color: #E67E22/);
@@ -107,7 +109,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-modal-error-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-dialog-backdrop-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -116,6 +118,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /submitButton\.textContent = translate\(isPosting \?/);
     assert.match(feedScript, /submitButton\.classList\.toggle\('is-posting', isPosting\)/);
     assert.match(feedScript, /submitButton\.disabled = registrationRequired \|\| isPosting/);
+    assert.match(feedScript, /backdropPressStartedInInputMode = event\.target === composerModal && document\.activeElement === textarea/);
+    assert.match(feedScript, /const inputWasActive = backdropPressStartedInInputMode \|\| document\.activeElement === textarea/);
+    assert.match(feedScript, /if \(inputWasActive\) \{\s*textarea\.blur\(\);\s*return;\s*\}\s*closeComposer\(\)/);
     const publishHandler = feedScript.slice(feedScript.indexOf('async function publishPost('), feedScript.indexOf('function bindExampleButtonFeedback('));
     const publishFailure = publishHandler.match(/} catch \(error\) \{([\s\S]*?)\} finally \{/);
     assert.ok(publishFailure, "publish handler should have an error path");
@@ -142,12 +147,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);
+    assert.match(feedScript, /document\.documentElement\.classList\.add\('community-post-dialog-open'\)/);
     assert.match(feedScript, /document\.documentElement\.style\.overflow = 'hidden'/);
     assert.match(feedScript, /document\.body\.style\.overflow = 'hidden'/);
     assert.match(feedScript, /mainContent\.style\.overflowY = 'hidden'/);
     assert.match(feedScript, /mainContent\.style\.overscrollBehaviorY = 'none'/);
     assert.match(feedScript, /composerModal\.classList\.remove\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'true'\)/);
+    assert.match(feedScript, /document\.documentElement\.classList\.remove\('community-post-dialog-open'\)/);
     assert.match(feedScript, /mainContent\.scrollTop = scrollLockState\.mainContentScrollTop/);
     assert.match(feedScript, /window\.scrollTo\(scrollLockState\.windowScrollX, scrollLockState\.windowScrollY\)/);
     assert.match(feedScript, /composerModal\.addEventListener\('click'/);

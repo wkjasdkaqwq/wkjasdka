@@ -36,6 +36,7 @@
     let registrationRequired = false;
     let composerReturnFocus = null;
     let composerScrollLockState = null;
+    let backdropPressStartedInInputMode = false;
     let postStatusKey = null;
     let dialogStatusKey = null;
     let postsStatusKey = null;
@@ -115,8 +116,10 @@
         };
         setPostStatus(null);
         setDialogStatus(null);
+        backdropPressStartedInInputMode = false;
         composerModal.classList.add('open');
         composerModal.setAttribute('aria-hidden', 'false');
+        document.documentElement.classList.add('community-post-dialog-open');
         composeTrigger.setAttribute('aria-expanded', 'true');
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
@@ -131,6 +134,8 @@
         if (!composerModal.classList.contains('open')) return;
         composerModal.classList.remove('open');
         composerModal.setAttribute('aria-hidden', 'true');
+        document.documentElement.classList.remove('community-post-dialog-open');
+        backdropPressStartedInInputMode = false;
         composeTrigger.setAttribute('aria-expanded', 'false');
         const scrollLockState = composerScrollLockState;
         composerScrollLockState = null;
@@ -553,8 +558,24 @@
         form.addEventListener('submit', publishPost);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
+        composerModal.addEventListener('pointerdown', event => {
+            backdropPressStartedInInputMode = event.target === composerModal && document.activeElement === textarea;
+        }, true);
+        composerModal.addEventListener('pointercancel', () => {
+            backdropPressStartedInInputMode = false;
+        });
         composerModal.addEventListener('click', event => {
-            if (event.target === composerModal) closeComposer();
+            if (event.target !== composerModal) {
+                backdropPressStartedInInputMode = false;
+                return;
+            }
+            const inputWasActive = backdropPressStartedInInputMode || document.activeElement === textarea;
+            backdropPressStartedInInputMode = false;
+            if (inputWasActive) {
+                textarea.blur();
+                return;
+            }
+            closeComposer();
         });
         document.addEventListener('keydown', handleComposerKeydown);
         document.addEventListener('click', event => {

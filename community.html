@@ -469,6 +469,10 @@
             .community-home-textarea { min-height: 132px; padding: 11px 12px; }
             .community-home-post { padding: 14px; }
         }
+        html.community-post-dialog-open #mainContent { position: relative; z-index: 9501; }
+        @media (max-width: 600px) {
+            html.community-post-dialog-open #mainContent { position: fixed; }
+        }
         html.community-auth-pending #mainContent,
         html.community-auth-pending #navbar {
             visibility: hidden !important;
@@ -553,7 +557,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-modal-error-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-dialog-backdrop-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
