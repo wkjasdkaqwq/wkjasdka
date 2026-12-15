@@ -20,6 +20,7 @@ function createHarness(pool, options = {}) {
     const app = {
         get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
         post(path, ...handlers) { routes.set(`POST ${path}`, handlers); },
+        patch(path, ...handlers) { routes.set(`PATCH ${path}`, handlers); },
         delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers); }
     };
     const getAvatarReadUrl = options.getAvatarReadUrl || (async (key, uid) => `https://avatar.test/${uid}/${key}?signed=1`);
@@ -31,7 +32,7 @@ function createHarness(pool, options = {}) {
     });
 
     async function call(method, { query = {}, body = {}, username = USER, postId } = {}) {
-        const routePath = method === "DELETE" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
+        const routePath = method === "DELETE" || method === "PATCH" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
         const response = {
             statusCode: 200,
             headers: {},
@@ -86,8 +87,8 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
             queries.push({ sql, values });
             if (sql.includes("FROM community_posts post")) {
                 return { rowCount: 2, rows: [
-                    postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"),
-                    postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B")
+                    { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), is_hidden: true },
+                    { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
             if (sql.includes("FROM account_profiles profile")) {
@@ -112,7 +113,9 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.ok(response.body.nextCursor);
     assert.equal(signCount, 1, "the same account avatar is signed once within one feed response");
     assert.match(queries[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);
-    assert.deepEqual(queries[0].values, [null, null, 2]);
+    assert.match(queries[0].sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
+    assert.deepEqual(queries[0].values, [null, null, 2, USER]);
+    assert.equal(response.body.posts[0].isHidden, true);
 });
 
 test("feed rejects invalid cursors before querying the database", async () => {
@@ -157,6 +160,45 @@ test("an account cannot delete another user's post", async () => {
     const response = await harness.call("DELETE", { postId: UUID_A, username: "bob" });
     assert.equal(response.statusCode, 404);
     assert.deepEqual(statement.values, [UUID_A, "bob"]);
+    assert.match(statement.sql, /WHERE id = \$1 AND username = \$2/);
+});
+
+test("a post visibility change validates its id and boolean before querying the database", async () => {
+    let queryCount = 0;
+    const harness = createHarness({ async query() { queryCount += 1; return { rowCount: 0, rows: [] }; } });
+    const invalidId = await harness.call("PATCH", { postId: "not-a-uuid", body: { isHidden: true } });
+    const invalidState = await harness.call("PATCH", { postId: UUID_A, body: { isHidden: "true" } });
+    assert.equal(invalidId.statusCode, 400);
+    assert.equal(invalidState.statusCode, 400);
+    assert.equal(queryCount, 0);
+});
+
+test("a registered account can hide and unhide its own post", async () => {
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            return { rowCount: 1, rows: [{ id: UUID_A, is_hidden: values[2] }] };
+        }
+    });
+    const hidden = await harness.call("PATCH", { postId: UUID_A, username: USER, body: { isHidden: true } });
+    const visible = await harness.call("PATCH", { postId: UUID_A, username: USER, body: { isHidden: false } });
+    assert.equal(hidden.statusCode, 200);
+    assert.deepEqual(hidden.body, { success: true, id: UUID_A, isHidden: true });
+    assert.equal(visible.body.isHidden, false);
+    assert.match(statements[0].sql, /UPDATE community_posts[\s\S]*SET is_hidden = \$3[\s\S]*WHERE id = \$1 AND username = \$2/);
+    assert.deepEqual(statements[0].values, [UUID_A, USER, true]);
+    assert.deepEqual(statements[1].values, [UUID_A, USER, false]);
+});
+
+test("an account cannot change another user's post visibility", async () => {
+    let statement;
+    const harness = createHarness({
+        async query(sql, values) { statement = { sql, values }; return { rowCount: 0, rows: [] }; }
+    });
+    const response = await harness.call("PATCH", { postId: UUID_A, username: "bob", body: { isHidden: true } });
+    assert.equal(response.statusCode, 404);
+    assert.deepEqual(statement.values, [UUID_A, "bob", true]);
     assert.match(statement.sql, /WHERE id = \$1 AND username = \$2/);
 });
 
@@ -214,10 +256,12 @@ test("post routes are mounted behind the registered Community session guard", ()
     const app = {
         get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
         post(path, ...handlers) { routes.set(`POST ${path}`, handlers); },
+        patch(path, ...handlers) { routes.set(`PATCH ${path}`, handlers); },
         delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers); }
     };
     registerCommunityPostRoutes(app, { pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard });
     assert.equal(routes.get(`GET ${COMMUNITY_POSTS_PATH}`)[0], guard);
     assert.equal(routes.get(`POST ${COMMUNITY_POSTS_PATH}`)[0], guard);
+    assert.equal(routes.get(`PATCH ${COMMUNITY_POSTS_PATH}/:postId`)[0], guard);
     assert.equal(routes.get(`DELETE ${COMMUNITY_POSTS_PATH}/:postId`)[0], guard);
 });

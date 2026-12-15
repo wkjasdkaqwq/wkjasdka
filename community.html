@@ -425,9 +425,14 @@
         .community-home-post-menu[hidden] { display: none; }
         .community-home-post-menu.is-visible { opacity: 1; visibility: visible; transform: translate(0,-50%) scale(1); transition: opacity .14s ease, transform .14s ease, visibility 0s; pointer-events: auto; }
         .community-home-post-menu::before { content: ''; position: absolute; top: 50%; right: -6px; width: 10px; height: 10px; border-top: 1px solid rgba(255,153,102,.65); border-right: 1px solid rgba(255,153,102,.65); background: #fff7f0; transform: translateY(-50%) rotate(45deg); }
-        .community-home-post-menu-item { display: block; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #a34141; font: inherit; font-size: .86rem; font-weight: 550; text-align: left; cursor: pointer; }
+        .community-home-post-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #9b4f1c; font: inherit; font-size: .86rem; font-weight: 550; text-align: left; cursor: pointer; }
         .community-home-post-menu-item:hover:not(:disabled) { background: #fff0ef; color: #8e2929; }
         .community-home-post-menu-item:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 1px; }
+        .community-home-post-menu-icon { display: inline-block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
+        .community-home-post-visibility-icon { -webkit-mask-image: url('/resource/icon/bootstrap-icons/eye-slash.svg'); mask-image: url('/resource/icon/bootstrap-icons/eye-slash.svg'); }
+        .community-home-post-visibility-icon.is-unhidden { -webkit-mask-image: url('/resource/icon/bootstrap-icons/eye.svg'); mask-image: url('/resource/icon/bootstrap-icons/eye.svg'); }
+        .community-home-post-delete-icon { -webkit-mask-image: url('/resource/icon/bootstrap-icons/trash3.svg'); mask-image: url('/resource/icon/bootstrap-icons/trash3.svg'); }
+        .community-home-post-delete { color: #a34141; }
         .community-home-post-delete:disabled { opacity: .55; cursor: wait; }
         .community-home-post-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
         .community-home-post-author { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #283641; font-size: .96rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -561,7 +566,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-tooltip-menu-fade-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-visibility-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
@@ -951,7 +956,7 @@
             }
 
             function loadI18nScript() {
-                const source = new URL('./scripts/i18n.js?v=20261215-community-language-pack-v1', document.baseURI).href;
+                const source = new URL('./scripts/i18n.js?v=20261215-community-hide-post-v1', document.baseURI).href;
                 function injectScript(scriptSource, blobUrl) {
                     return new Promise((resolve, reject) => {
                         const script = document.createElement('script');

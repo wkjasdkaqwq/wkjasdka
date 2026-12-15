@@ -70,6 +70,7 @@ function mapPost(row, avatarUrl) {
         author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : row.username,
         content: row.content,
         createdAt: new Date(row.created_at).toISOString(),
+        isHidden: row.is_hidden === true,
         avatarUrl
     };
 }
@@ -95,15 +96,16 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT post.id, post.username, post.content, post.created_at,
+                `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
                         profile.uid, profile.nickname,
                         to_jsonb(profile)->>'avatar_key' AS avatar_key
                  FROM community_posts post
                  LEFT JOIN account_profiles profile ON profile.username = post.username
                  WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))
+                   AND (post.is_hidden = FALSE OR post.username = $4)
                  ORDER BY post.created_at DESC, post.id DESC
                  LIMIT $3`,
-                [cursor?.createdAt || null, cursor?.id || null, limit + 1]
+                [cursor?.createdAt || null, cursor?.id || null, limit + 1, req.communitySession.username]
             );
             const hasMore = result.rows.length > limit;
             const rows = result.rows.slice(0, limit);
@@ -149,6 +151,33 @@ function registerCommunityPostRoutes(app, {
         } catch (error) {
             console.error("Community post could not be deleted:", error.message);
             return jsonError(res, 503, "The post could not be deleted right now. Please try again.");
+        }
+    });
+
+    app.patch(`${COMMUNITY_POSTS_PATH}/:postId`, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const postId = req.params?.postId;
+        if (typeof postId !== "string" || !UUID_PATTERN.test(postId)) {
+            return jsonError(res, 400, "The post id is invalid.");
+        }
+        if (typeof req.body?.isHidden !== "boolean") {
+            return jsonError(res, 400, "The hidden state must be a boolean.");
+        }
+
+        try {
+            await ensureDatabaseInitialized();
+            const result = await pool.query(
+                `UPDATE community_posts
+                 SET is_hidden = $3
+                 WHERE id = $1 AND username = $2
+                 RETURNING id, is_hidden`,
+                [postId, req.communitySession.username, req.body.isHidden]
+            );
+            if (!result.rowCount) return jsonError(res, 404, "The post was not found.");
+            return res.status(200).json({ success: true, id: result.rows[0].id, isHidden: result.rows[0].is_hidden === true });
+        } catch (error) {
+            console.error("Community post visibility could not be changed:", error.message);
+            return jsonError(res, 503, "The post visibility could not be changed right now. Please try again.");
         }
     });
 

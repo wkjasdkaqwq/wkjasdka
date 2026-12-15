@@ -56,6 +56,9 @@
         communityPostPublishError: 'Your update could not be published. Please try again.',
         communityPostPublishSuccess: 'Your update has been published.',
         communityPostOptions: 'More options',
+        communityHidePost: 'Hide',
+        communityUnhidePost: 'Unhide',
+        communityPostVisibilityError: 'This update’s visibility could not be changed. Please try again.',
         communityDeletePost: 'Delete',
         communityDeleteConfirm: 'Delete this update? This action cannot be undone.',
         communityDeletePostSuccess: 'Your update has been deleted.',
@@ -338,16 +341,42 @@
             menu.setAttribute('role', 'menu');
             menu.setAttribute('aria-label', translate('communityPostOptions'));
             menu.hidden = true;
+
+            const visibilityButton = document.createElement('button');
+            visibilityButton.className = 'community-home-post-menu-item community-home-post-visibility-toggle';
+            visibilityButton.type = 'button';
+            visibilityButton.setAttribute('role', 'menuitem');
+            const visibilityIcon = document.createElement('span');
+            visibilityIcon.className = 'community-home-post-menu-icon community-home-post-visibility-icon';
+            visibilityIcon.setAttribute('aria-hidden', 'true');
+            const visibilityLabel = document.createElement('span');
+            function syncVisibilityAction() {
+                const isHidden = post.isHidden === true;
+                visibilityIcon.classList.toggle('is-unhidden', isHidden);
+                visibilityLabel.textContent = translate(isHidden ? 'communityUnhidePost' : 'communityHidePost');
+            }
+            visibilityButton.append(visibilityIcon, visibilityLabel);
+            syncVisibilityAction();
+            visibilityButton.addEventListener('click', () => {
+                closeOpenPostMenus(true);
+                void setPostVisibility(post, visibilityButton, syncVisibilityAction);
+            });
+
             const deleteButton = document.createElement('button');
             deleteButton.className = 'community-home-post-menu-item community-home-post-delete';
             deleteButton.type = 'button';
             deleteButton.setAttribute('role', 'menuitem');
-            deleteButton.textContent = translate('communityDeletePost');
+            const deleteIcon = document.createElement('span');
+            deleteIcon.className = 'community-home-post-menu-icon community-home-post-delete-icon';
+            deleteIcon.setAttribute('aria-hidden', 'true');
+            const deleteLabel = document.createElement('span');
+            deleteLabel.textContent = translate('communityDeletePost');
+            deleteButton.append(deleteIcon, deleteLabel);
             deleteButton.addEventListener('click', () => {
                 closeOpenPostMenus(true);
                 void deletePost(post, deleteButton);
             });
-            menu.append(deleteButton);
+            menu.append(visibilityButton, deleteButton);
             menuToggle.addEventListener('click', () => {
                 const shouldOpen = menuToggle.getAttribute('aria-expanded') !== 'true';
                 closeOpenPostMenus();
@@ -361,7 +390,7 @@
                     if (!menu.hidden && menuToggle.getAttribute('aria-expanded') === 'true') menu.classList.add('is-visible');
                 });
                 menuToggle.setAttribute('aria-expanded', 'true');
-                deleteButton.focus({ preventScroll: true });
+                visibilityButton.focus({ preventScroll: true });
             });
             actions.append(menuToggle, menu);
             header.append(actions);
@@ -409,7 +438,34 @@
         if (error && error.status === 429) return 'communityPostRateLimit';
         if (error && error.status === 400 && action === 'publish') return 'communityPostTooLong';
         if (action === 'delete') return 'communityDeletePostError';
+        if (action === 'visibility') return 'communityPostVisibilityError';
         return action === 'load' ? 'communityFeedLoadError' : 'communityPostPublishError';
+    }
+
+    async function setPostVisibility(post, button, syncVisibilityAction) {
+        if (!currentViewer || currentViewer.username !== post.username || !post.id) return;
+
+        const nextIsHidden = post.isHidden !== true;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(`${endpoint}/${encodeURIComponent(post.id)}`, {
+                method: 'PATCH',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isHidden: nextIsHidden })
+            });
+            const result = await readResponse(response);
+            if (typeof result.isHidden !== 'boolean') throw new Error('Community visibility response is invalid');
+            post.isHidden = result.isHidden;
+            syncVisibilityAction();
+        } catch (error) {
+            setPostsStatus(errorMessageKey(error, 'visibility'));
+        } finally {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+        }
     }
 
     async function deletePost(post, button) {

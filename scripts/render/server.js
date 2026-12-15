@@ -952,8 +952,13 @@ async function initializeDatabase() {
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
             content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 5000),
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            is_hidden BOOLEAN NOT NULL DEFAULT FALSE
         )
+    `);
+    await pool.query(`
+        ALTER TABLE community_posts
+        ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT FALSE
     `);
     await pool.query(`
         CREATE INDEX IF NOT EXISTS community_posts_feed_idx
