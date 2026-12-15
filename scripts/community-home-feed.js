@@ -40,6 +40,7 @@
     let postStatusKey = null;
     let dialogStatusKey = null;
     let postsStatusKey = null;
+    const postMenuCloseTimers = new WeakMap();
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -258,13 +259,26 @@
     function closeOpenPostMenus(restoreFocus = false) {
         for (const menu of document.querySelectorAll('.community-home-post-menu')) {
             if (menu.hidden) continue;
-            menu.hidden = true;
-            menu.classList.remove('is-visible');
             const toggle = menu.parentElement && menu.parentElement.querySelector('.community-home-post-menu-toggle');
+            const shouldClose = menu.classList.contains('is-visible')
+                || (toggle && toggle.getAttribute('aria-expanded') === 'true');
+            if (!shouldClose) {
+                if (restoreFocus && toggle) toggle.focus({ preventScroll: true });
+                continue;
+            }
+            menu.classList.remove('is-visible');
+            menu.inert = true;
             if (toggle) {
                 toggle.setAttribute('aria-expanded', 'false');
                 if (restoreFocus) toggle.focus({ preventScroll: true });
             }
+            const pendingClose = postMenuCloseTimers.get(menu);
+            if (pendingClose !== undefined) window.clearTimeout(pendingClose);
+            const closeTimer = window.setTimeout(() => {
+                if (!menu.classList.contains('is-visible')) menu.hidden = true;
+                postMenuCloseTimers.delete(menu);
+            }, 160);
+            postMenuCloseTimers.set(menu, closeTimer);
         }
     }
 
@@ -335,12 +349,16 @@
             });
             menu.append(deleteButton);
             menuToggle.addEventListener('click', () => {
-                const shouldOpen = menu.hidden;
+                const shouldOpen = menuToggle.getAttribute('aria-expanded') !== 'true';
                 closeOpenPostMenus();
                 if (!shouldOpen) return;
+                const pendingClose = postMenuCloseTimers.get(menu);
+                if (pendingClose !== undefined) window.clearTimeout(pendingClose);
+                postMenuCloseTimers.delete(menu);
                 menu.hidden = false;
+                menu.inert = false;
                 window.requestAnimationFrame(() => {
-                    if (!menu.hidden) menu.classList.add('is-visible');
+                    if (!menu.hidden && menuToggle.getAttribute('aria-expanded') === 'true') menu.classList.add('is-visible');
                 });
                 menuToggle.setAttribute('aria-expanded', 'true');
                 deleteButton.focus({ preventScroll: true });

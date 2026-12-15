@@ -79,6 +79,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
     assert.match(home, /\.community-home-post-menu \{[^}]*top: 50%; right: calc\(100% \+ 9px\);[^}]*background: #fff7f0;/);
+    assert.match(home, /\.community-home-post-menu \{[^}]*transition: opacity \.14s ease, transform \.14s ease, visibility 0s linear \.14s;/);
+    assert.match(home, /\.community-home-post-menu\.is-visible \{[^}]*transition: opacity \.14s ease, transform \.14s ease, visibility 0s;/);
     assert.match(home, /\.community-home-post-menu::before \{[^}]*right: -6px;[^}]*border-top: 1px solid rgba\(255,153,102,\.65\);[^}]*border-right: 1px solid rgba\(255,153,102,\.65\);/);
     assert.match(home, /\.community-home-post-menu\.is-visible \{[^}]*visibility: visible;[^}]*pointer-events: auto;/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu::before \{ border-color: rgba\(255,153,102,\.7\); background: #2d211c; \}/);
@@ -115,7 +117,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-tooltip-menu-press-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-tooltip-menu-fade-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -147,7 +149,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menu\.append\(deleteButton\)/);
     assert.match(feedScript, /menu\.classList\.add\('is-visible'\)/);
     assert.match(feedScript, /menu\.classList\.remove\('is-visible'\)/);
-    assert.match(feedScript, /window\.requestAnimationFrame\(\(\) => \{\s*if \(!menu\.hidden\) menu\.classList\.add\('is-visible'\);\s*\}\)/);
+    const closePostMenus = feedScript.slice(feedScript.indexOf('function closeOpenPostMenus('), feedScript.indexOf('function createPostCard('));
+    assert.ok(closePostMenus.indexOf("menu.classList.remove('is-visible')") < closePostMenus.indexOf("menu.hidden = true"), "post menu should become hidden only after its exit transition");
+    assert.match(closePostMenus, /window\.setTimeout\(\(\) => \{\s*if \(!menu\.classList\.contains\('is-visible'\)\) menu\.hidden = true;[\s\S]*?\}, 160\)/);
+    assert.match(feedScript, /const postMenuCloseTimers = new WeakMap\(\)/);
+    assert.match(feedScript, /menu\.inert = true/);
+    assert.match(feedScript, /menu\.inert = false/);
+    assert.match(feedScript, /window\.requestAnimationFrame\(\(\) => \{\s*if \(!menu\.hidden && menuToggle\.getAttribute\('aria-expanded'\) === 'true'\) menu\.classList\.add\('is-visible'\);\s*\}\)/);
     assert.match(feedScript, /document\.addEventListener\('click', event => \{[\s\S]*closeOpenPostMenus\(\)/);
     assert.match(feedScript, /closeOpenPostMenus\(true\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
