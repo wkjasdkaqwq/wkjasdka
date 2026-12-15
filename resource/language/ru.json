@@ -181,6 +181,8 @@
     "communityCharacterCount": "{count} / 5 000",
     "communityUpdatesLabel": "Обновления сообщества",
     "communityHidePost": "Скрыть",
+    "communityHideConfirmHeading": "Скрыть эту публикацию?",
+    "communityHideConfirmDescription": "После скрытия эту публикацию будете видеть только вы. Вы сможете в любой момент снова сделать её видимой.",
     "communityUnhidePost": "Отменить скрытие",
     "communityPostVisibilityError": "Не удалось изменить видимость этой публикации. Попробуйте ещё раз.",
     "communityDeletePost": "Удалить",

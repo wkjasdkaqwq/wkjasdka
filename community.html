@@ -440,6 +440,9 @@
         .community-home-post time { color: #83909a; font-size: .79rem; }
         .community-home-post-content { margin: 14px 0 0; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
         .community-home-status { margin: 12px 0 0; color: #9b4e15; font-size: .88rem; line-height: 1.45; }
+        .community-home-hide-confirm-description { margin: 0; color: #475762; font-size: .94rem; line-height: 1.55; }
+        .community-home-hide-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .community-home-hide-confirm-actions .community-home-button { min-width: 82px; }
         .community-home-feed-status { margin: 0 0 12px; color: #72808a; font-size: .9rem; line-height: 1.45; }
         .community-home-registration-link { margin-inline-start: 6px; color: #b85e13; font-weight: 650; text-underline-offset: 2px; }
         .community-home-empty { padding: 24px 16px; border: 1px dashed #d5dee4; border-radius: 13px; color: #788690; text-align: center; }
@@ -467,6 +470,7 @@
         html.dark-mode .community-home-post time, html.dark-mode .community-home-post-username, html.dark-mode .community-home-feed-status { color: #9dafbb; }
         html.dark-mode .community-home-post-content { color: #d1dde5; }
         html.dark-mode .community-home-status { color: #f0ad70; }
+        html.dark-mode .community-home-hide-confirm-description { color: #c4d1d9; }
         html.dark-mode .community-home-registration-link { color: #ffb56f; }
         html.dark-mode .community-home-empty { border-color: #385064; color: #a2b2bd; }
         html.dark-mode .community-home-empty h3 { color: #d2dee6; }
@@ -558,6 +562,20 @@
                     </form>
                 </section>
             </div>
+            <div class="language-modal community-home-post-modal" id="communityHideConfirmDialog" aria-hidden="true">
+                <section class="language-dialog community-home-post-dialog community-home-hide-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="communityHideConfirmHeading">
+                    <header class="language-header">
+                        <h2 id="communityHideConfirmHeading" data-i18n="communityHideConfirmHeading">Hide this update?</h2>
+                        <button class="language-close" id="communityHideConfirmClose" type="button" aria-label="Cancel" data-i18n-aria-label="cancel">&times;</button>
+                    </header>
+                    <p class="community-home-hide-confirm-description" data-i18n="communityHideConfirmDescription">Only you will be able to see this update. You can unhide it at any time.</p>
+                    <div class="community-home-hide-confirm-actions">
+                        <button class="community-home-button community-home-button-secondary" id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel</button>
+                        <button class="community-home-button community-home-example-button" id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide</button>
+                    </div>
+                    <p class="community-home-status community-home-dialog-status" id="communityHideConfirmStatus" role="status" aria-live="polite" hidden></p>
+                </section>
+            </div>
         </section>
         <hr class="community-home-divider" aria-hidden="true">
         <section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">
@@ -566,7 +584,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-visibility-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-hide-confirm-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
@@ -956,7 +974,7 @@
             }
 
             function loadI18nScript() {
-                const source = new URL('./scripts/i18n.js?v=20261215-community-hide-post-v1', document.baseURI).href;
+                const source = new URL('./scripts/i18n.js?v=20261215-community-hide-confirm-v1', document.baseURI).href;
                 function injectScript(scriptSource, blobUrl) {
                     return new Promise((resolve, reject) => {
                         const script = document.createElement('script');

@@ -51,7 +51,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1)/g, "scripts/i18n.js?v=<language-pack-version>")
+        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1)/g, "scripts/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -98,6 +98,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.6rem; font-weight: 350;[^}]*\}/);
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
+    assert.match(home, /<div class="language-modal community-home-post-modal" id="communityHideConfirmDialog" aria-hidden="true">/);
+    assert.match(home, /id="communityHideConfirmHeading" data-i18n="communityHideConfirmHeading"/);
+    assert.match(home, /id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide<\/button>/);
+    assert.match(home, /id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
+    assert.match(home, /\.community-home-hide-confirm-actions \{ display: flex; justify-content: flex-end;/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
@@ -122,7 +127,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-visibility-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-hide-confirm-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -155,6 +160,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
     assert.match(feedScript, /menu\.append\(visibilityButton, deleteButton\)/);
     assert.match(feedScript, /visibilityLabel\.textContent = translate\(isHidden \? 'communityUnhidePost' : 'communityHidePost'\)/);
+    assert.match(feedScript, /openVisibilityConfirmation\(post, syncVisibilityAction, menuToggle\)/);
+    assert.match(feedScript, /setPostVisibility\(post, true, visibilityConfirmationSubmitButton, syncVisibilityAction\)/);
+    assert.match(feedScript, /function openVisibilityConfirmation\(post, syncVisibilityAction, returnFocus\)/);
+    assert.match(feedScript, /handleVisibilityConfirmationKeydown/);
     assert.match(feedScript, /deleteIcon\.className = 'community-home-post-menu-icon community-home-post-delete-icon'/);
     assert.match(feedScript, /menu\.classList\.add\('is-visible'\)/);
     assert.match(feedScript, /menu\.classList\.remove\('is-visible'\)/);
@@ -238,7 +247,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirm",
-        "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityPostVisibilityError"
+        "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityPostVisibilityError"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",
@@ -311,7 +320,7 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
         assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
         assert.match(page, /scripts\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
     }
-    assert.match(home, /scripts\/i18n\.js\?v=20261215-community-hide-post-v1/);
+    assert.match(home, /scripts\/i18n\.js\?v=20261215-community-hide-confirm-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });

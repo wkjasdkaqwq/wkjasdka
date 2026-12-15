@@ -181,6 +181,8 @@
     "communityCharacterCount": "{count} / 5,000",
     "communityUpdatesLabel": "Community updates",
     "communityHidePost": "Hide",
+    "communityHideConfirmHeading": "Hide this update?",
+    "communityHideConfirmDescription": "Only you will be able to see this update. You can unhide it at any time.",
     "communityUnhidePost": "Unhide",
     "communityPostVisibilityError": "This update’s visibility could not be changed. Please try again.",
     "communityDeletePost": "Delete",

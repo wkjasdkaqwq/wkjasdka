@@ -181,6 +181,8 @@
     "communityCharacterCount": "{count} / 5,000",
     "communityUpdatesLabel": "Community 動態",
     "communityHidePost": "隱藏",
+    "communityHideConfirmHeading": "隱藏這則動態？",
+    "communityHideConfirmDescription": "隱藏後，其他人將無法看到這則動態，只有你自己可以看到。你可以隨時取消隱藏。",
     "communityUnhidePost": "取消隱藏",
     "communityPostVisibilityError": "無法更改這則動態的可見範圍，請重試。",
     "communityDeletePost": "刪除",

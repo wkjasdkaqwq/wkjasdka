@@ -11,6 +11,11 @@
     const composerModal = document.getElementById('communityPostDialog');
     const composerDialog = composerModal && composerModal.querySelector('.language-dialog');
     const composerCloseButton = document.getElementById('communityComposeClose');
+    const visibilityConfirmationModal = document.getElementById('communityHideConfirmDialog');
+    const visibilityConfirmationCloseButton = document.getElementById('communityHideConfirmClose');
+    const visibilityConfirmationCancelButton = document.getElementById('communityHideConfirmCancel');
+    const visibilityConfirmationSubmitButton = document.getElementById('communityHideConfirmSubmit');
+    const visibilityConfirmationStatus = document.getElementById('communityHideConfirmStatus');
     const submitButton = document.getElementById('communityPostSubmit');
     const counter = document.getElementById('communityPostCounter');
     const postStatus = document.getElementById('communityPostStatus');
@@ -23,7 +28,7 @@
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !submitButton || !postsElement) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !submitButton || !postsElement) return;
 
     let posts = [];
     let nextCursor = null;
@@ -36,6 +41,11 @@
     let registrationRequired = false;
     let composerReturnFocus = null;
     let composerScrollLockState = null;
+    let visibilityConfirmationReturnFocus = null;
+    let visibilityConfirmationScrollLockState = null;
+    let pendingVisibilityConfirmation = null;
+    let visibilityConfirmationStatusKey = null;
+    let isChangingVisibility = false;
     let backdropPressStartedInInputMode = false;
     let postStatusKey = null;
     let dialogStatusKey = null;
@@ -58,6 +68,8 @@
         communityPostOptions: 'More options',
         communityHidePost: 'Hide',
         communityUnhidePost: 'Unhide',
+        communityHideConfirmHeading: 'Hide this update?',
+        communityHideConfirmDescription: 'Only you will be able to see this update. You can unhide it at any time.',
         communityPostVisibilityError: 'This update’s visibility could not be changed. Please try again.',
         communityDeletePost: 'Delete',
         communityDeleteConfirm: 'Delete this update? This action cannot be undone.',
@@ -179,6 +191,98 @@
             event.preventDefault();
             first.focus();
         }
+    }
+
+    function setVisibilityConfirmationStatus(key) {
+        visibilityConfirmationStatusKey = key || null;
+        if (!visibilityConfirmationStatus) return;
+        visibilityConfirmationStatus.hidden = !visibilityConfirmationStatusKey;
+        visibilityConfirmationStatus.textContent = visibilityConfirmationStatusKey ? translate(visibilityConfirmationStatusKey) : '';
+    }
+
+    function openVisibilityConfirmation(post, syncVisibilityAction, returnFocus) {
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open')) return;
+        pendingVisibilityConfirmation = { post, syncVisibilityAction };
+        visibilityConfirmationReturnFocus = returnFocus || document.activeElement;
+        visibilityConfirmationScrollLockState = {
+            documentOverflow: document.documentElement.style.overflow,
+            bodyOverflow: document.body.style.overflow,
+            mainContentOverflowY: mainContent ? mainContent.style.overflowY : '',
+            mainContentOverscrollBehaviorY: mainContent ? mainContent.style.overscrollBehaviorY : '',
+            windowScrollX: window.scrollX || 0,
+            windowScrollY: window.scrollY || 0,
+            mainContentScrollTop: mainContent ? mainContent.scrollTop : null
+        };
+        setVisibilityConfirmationStatus(null);
+        visibilityConfirmationModal.classList.add('open');
+        visibilityConfirmationModal.setAttribute('aria-hidden', 'false');
+        document.documentElement.classList.add('community-post-dialog-open');
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        if (mainContent) {
+            mainContent.style.overflowY = 'hidden';
+            mainContent.style.overscrollBehaviorY = 'none';
+        }
+        visibilityConfirmationSubmitButton.focus({ preventScroll: true });
+    }
+
+    function closeVisibilityConfirmation(restoreFocus = true) {
+        if (!visibilityConfirmationModal.classList.contains('open')) return;
+        visibilityConfirmationModal.classList.remove('open');
+        visibilityConfirmationModal.setAttribute('aria-hidden', 'true');
+        if (!composerModal.classList.contains('open')) document.documentElement.classList.remove('community-post-dialog-open');
+        const scrollLockState = visibilityConfirmationScrollLockState;
+        visibilityConfirmationScrollLockState = null;
+        if (scrollLockState) {
+            document.documentElement.style.overflow = scrollLockState.documentOverflow;
+            document.body.style.overflow = scrollLockState.bodyOverflow;
+            if (mainContent) {
+                mainContent.style.overflowY = scrollLockState.mainContentOverflowY;
+                mainContent.style.overscrollBehaviorY = scrollLockState.mainContentOverscrollBehaviorY;
+                if (scrollLockState.mainContentScrollTop !== null) mainContent.scrollTop = scrollLockState.mainContentScrollTop;
+            }
+            window.scrollTo(scrollLockState.windowScrollX, scrollLockState.windowScrollY);
+        }
+        if (restoreFocus && visibilityConfirmationReturnFocus && visibilityConfirmationReturnFocus.isConnected) {
+            visibilityConfirmationReturnFocus.focus({ preventScroll: true });
+        }
+        visibilityConfirmationReturnFocus = null;
+        pendingVisibilityConfirmation = null;
+        setVisibilityConfirmationStatus(null);
+    }
+
+    function handleVisibilityConfirmationKeydown(event) {
+        if (!visibilityConfirmationModal.classList.contains('open') || event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            if (!isChangingVisibility) closeVisibilityConfirmation();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusable = [...visibilityConfirmationModal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (first && event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (first && !event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    async function confirmHidePost() {
+        if (!pendingVisibilityConfirmation || isChangingVisibility) return;
+        isChangingVisibility = true;
+        visibilityConfirmationCloseButton.disabled = true;
+        visibilityConfirmationCancelButton.disabled = true;
+        setVisibilityConfirmationStatus(null);
+        const { post, syncVisibilityAction } = pendingVisibilityConfirmation;
+        const updated = await setPostVisibility(post, true, visibilityConfirmationSubmitButton, syncVisibilityAction);
+        isChangingVisibility = false;
+        visibilityConfirmationCloseButton.disabled = false;
+        visibilityConfirmationCancelButton.disabled = false;
+        if (updated) closeVisibilityConfirmation();
     }
 
     function characterCount(value) {
@@ -359,7 +463,11 @@
             syncVisibilityAction();
             visibilityButton.addEventListener('click', () => {
                 closeOpenPostMenus(true);
-                void setPostVisibility(post, visibilityButton, syncVisibilityAction);
+                if (post.isHidden === true) {
+                    void setPostVisibility(post, false, visibilityButton, syncVisibilityAction);
+                } else {
+                    openVisibilityConfirmation(post, syncVisibilityAction, menuToggle);
+                }
             });
 
             const deleteButton = document.createElement('button');
@@ -442,10 +550,11 @@
         return action === 'load' ? 'communityFeedLoadError' : 'communityPostPublishError';
     }
 
-    async function setPostVisibility(post, button, syncVisibilityAction) {
-        if (!currentViewer || currentViewer.username !== post.username || !post.id) return;
-
-        const nextIsHidden = post.isHidden !== true;
+    async function setPostVisibility(post, nextIsHidden, button, syncVisibilityAction) {
+        if (!currentViewer || currentViewer.username !== post.username || !post.id) {
+            if (nextIsHidden && visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus('communityPostVisibilityError');
+            return false;
+        }
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         try {
@@ -460,8 +569,13 @@
             if (typeof result.isHidden !== 'boolean') throw new Error('Community visibility response is invalid');
             post.isHidden = result.isHidden;
             syncVisibilityAction();
+            setPostsStatus(null);
+            return true;
         } catch (error) {
-            setPostsStatus(errorMessageKey(error, 'visibility'));
+            const messageKey = errorMessageKey(error, 'visibility');
+            if (nextIsHidden && visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus(messageKey);
+            else setPostsStatus(messageKey);
+            return false;
         } finally {
             button.disabled = false;
             button.removeAttribute('aria-busy');
@@ -655,7 +769,18 @@
             }
             closeComposer();
         });
+        visibilityConfirmationCloseButton.addEventListener('click', () => {
+            if (!isChangingVisibility) closeVisibilityConfirmation();
+        });
+        visibilityConfirmationCancelButton.addEventListener('click', () => {
+            if (!isChangingVisibility) closeVisibilityConfirmation();
+        });
+        visibilityConfirmationSubmitButton.addEventListener('click', confirmHidePost);
+        visibilityConfirmationModal.addEventListener('click', event => {
+            if (event.target === visibilityConfirmationModal && !isChangingVisibility) closeVisibilityConfirmation();
+        });
         document.addEventListener('keydown', handleComposerKeydown);
+        document.addEventListener('keydown', handleVisibilityConfirmationKeydown);
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-actions')) return;
@@ -690,6 +815,7 @@
         if (postStatusKey) setPostStatus(postStatusKey);
         if (dialogStatusKey) setDialogStatus(dialogStatusKey);
         if (postsStatusKey) setPostsStatus(postsStatusKey);
+        if (visibilityConfirmationStatusKey) setVisibilityConfirmationStatus(visibilityConfirmationStatusKey);
         renderViewer();
         renderPosts();
     }

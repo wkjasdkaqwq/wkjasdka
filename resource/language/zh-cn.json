@@ -181,6 +181,8 @@
     "communityCharacterCount": "{count} / 5,000",
     "communityUpdatesLabel": "Community 动态",
     "communityHidePost": "隐藏",
+    "communityHideConfirmHeading": "隐藏这条动态？",
+    "communityHideConfirmDescription": "隐藏后，其他人将无法看到这条动态，只有你自己可以看到。你可以随时取消隐藏。",
     "communityUnhidePost": "取消隐藏",
     "communityPostVisibilityError": "无法更改这条动态的可见范围，请重试。",
     "communityDeletePost": "删除",

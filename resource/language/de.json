@@ -181,6 +181,8 @@
     "communityCharacterCount": "{count} / 5.000",
     "communityUpdatesLabel": "Community-Updates",
     "communityHidePost": "Ausblenden",
+    "communityHideConfirmHeading": "Diesen Beitrag ausblenden?",
+    "communityHideConfirmDescription": "Nach dem Ausblenden kannst nur du diesen Beitrag sehen. Du kannst ihn jederzeit wieder einblenden.",
     "communityUnhidePost": "Einblenden",
     "communityPostVisibilityError": "Die Sichtbarkeit dieses Beitrags konnte nicht geändert werden. Bitte versuche es erneut.",
     "communityDeletePost": "Löschen",
