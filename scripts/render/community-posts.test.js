@@ -104,6 +104,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.body.viewer.avatarUrl, "https://avatar.test/a.webp?signed=1");
     assert.equal(response.body.posts.length, 1);
     assert.equal(response.body.posts[0].author, "Alice A");
+    assert.equal(response.body.posts[0].username, "alice");
     assert.equal(response.body.posts[0].content, "latest");
     assert.equal(response.body.posts[0].avatarUrl, "https://avatar.test/a.webp?signed=1");
     assert.ok(response.body.nextCursor);

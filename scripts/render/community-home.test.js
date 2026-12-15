@@ -72,6 +72,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px;\s*\}/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
+    assert.match(home, /\.community-home-post-name-row \{ display: flex; align-items: baseline; gap: 6px; min-width: 0; \}/);
+    assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.48rem; font-weight: 350;[^}]*\}/);
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
@@ -93,11 +95,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-feed-unframed-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-author-handle-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
     assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /className = 'community-home-post-name-row'/);
+    assert.match(feedScript, /const username = typeof post\.username === 'string'/);
+    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
+    assert.match(feedScript, /meta\.append\(nameRow, time\)/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);
     assert.match(feedScript, /document\.documentElement\.style\.overflow = 'hidden'/);

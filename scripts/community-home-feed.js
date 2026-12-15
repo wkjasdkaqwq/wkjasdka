@@ -256,18 +256,28 @@
         const authorName = typeof post.author === 'string' && post.author.trim()
             ? post.author.trim()
             : (typeof post.username === 'string' && post.username.trim() ? post.username.trim() : translate('communityMember'));
+        const username = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
         setAvatar(avatar, authorName, post.avatarUrl);
 
         const meta = document.createElement('div');
         meta.className = 'community-home-post-meta';
+        const nameRow = document.createElement('div');
+        nameRow.className = 'community-home-post-name-row';
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
+        nameRow.append(author);
+        if (username) {
+            const usernameHandle = document.createElement('span');
+            usernameHandle.className = 'community-home-post-username';
+            usernameHandle.textContent = `@${username}`;
+            nameRow.append(usernameHandle);
+        }
         const time = document.createElement('time');
         const date = new Date(post.createdAt);
         if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
         time.textContent = formatDate(post.createdAt);
-        meta.append(author, time);
+        meta.append(nameRow, time);
         header.append(avatar, meta);
 
         const content = document.createElement('p');
