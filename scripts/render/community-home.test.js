@@ -78,7 +78,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
-    assert.match(home, /\.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #ffebd6; \}/);
+    assert.match(home, /\.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #ffebd6; border-radius: 999px; \}/);
     assert.match(home, /\.community-home-post-menu-item:active:not\(:disabled\) \{ background: #ffe0b8; border-radius: 999px; transform: translate\(2px, 2px\); \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #3a2a1e; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu-item:active:not\(:disabled\) \{ background: #4a3221; \}/);
@@ -118,6 +118,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-hide-confirm-dialog > \.community-home-hide-confirm-description \{ padding-top: 8px; \}/);
     assert.match(home, /\.community-home-hide-confirm-dialog > \.community-home-hide-confirm-actions \{ padding-bottom: 15px; \}/);
     assert.match(home, /\.community-home-confirm-cancel \{[^}]*border: 0;[^}]*background: transparent;/);
+    assert.match(home, /\.community-home-confirm-cancel:hover:not\(:disabled\) \{ color: #bd5c0d; \}/);
+    assert.doesNotMatch(home, /\.community-home-confirm-cancel:hover:not\(:disabled\) \{[^}]*text-decoration:\s*underline/);
     assert.match(home, /\.community-home-confirm-cancel:focus-visible \{ outline: 2px solid/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
