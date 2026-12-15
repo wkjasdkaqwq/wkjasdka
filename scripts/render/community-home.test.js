@@ -83,7 +83,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-post-content \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
-    assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 12px; width: 12px; height: 12px; \}/);
+    assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 10px; width: 10px; height: 10px; \}/);
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 16px; background: #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-footer-divider \{ background: #2a4051; \}/);
     for (const [className, filename] of [
