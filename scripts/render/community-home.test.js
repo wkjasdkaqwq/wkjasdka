@@ -74,6 +74,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; border: 0; background: transparent; \}/);
     assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); background: #dce3e8; content: '';/);
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
+    assert.match(home, /\.community-home-posts \{ display: grid; gap: 16px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
     assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 5px; border-bottom: 1px solid #e3e8ec; \}/);
