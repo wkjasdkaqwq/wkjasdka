@@ -75,6 +75,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); background: #dce3e8; content: '';/);
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
     assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
+    assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
+    assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 12px; border-bottom: 1px solid #e3e8ec; \}/);
+    assert.match(home, /html\.dark-mode \.community-home-post-header \{ border-bottom-color: #2a4051; \}/);
+    assert.match(home, /\.community-home-post-content \{ margin: 12px 0 0;/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
@@ -208,6 +212,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /document\.addEventListener\('click', event => \{[\s\S]*closeOpenPostMenus\(\)/);
     assert.match(feedScript, /closeOpenPostMenus\(true\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
+    assert.match(feedScript, /meta\.append\(nameRow, time\);\s*header\.append\(avatar, meta\);/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
