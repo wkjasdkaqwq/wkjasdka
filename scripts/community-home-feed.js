@@ -16,6 +16,11 @@
     const visibilityConfirmationCancelButton = document.getElementById('communityHideConfirmCancel');
     const visibilityConfirmationSubmitButton = document.getElementById('communityHideConfirmSubmit');
     const visibilityConfirmationStatus = document.getElementById('communityHideConfirmStatus');
+    const deleteConfirmationModal = document.getElementById('communityDeleteConfirmDialog');
+    const deleteConfirmationCloseButton = document.getElementById('communityDeleteConfirmClose');
+    const deleteConfirmationCancelButton = document.getElementById('communityDeleteConfirmCancel');
+    const deleteConfirmationSubmitButton = document.getElementById('communityDeleteConfirmSubmit');
+    const deleteConfirmationStatus = document.getElementById('communityDeleteConfirmStatus');
     const submitButton = document.getElementById('communityPostSubmit');
     const counter = document.getElementById('communityPostCounter');
     const postStatus = document.getElementById('communityPostStatus');
@@ -28,7 +33,7 @@
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !submitButton || !postsElement) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement) return;
 
     let posts = [];
     let nextCursor = null;
@@ -46,6 +51,11 @@
     let pendingVisibilityConfirmation = null;
     let visibilityConfirmationStatusKey = null;
     let isChangingVisibility = false;
+    let deleteConfirmationReturnFocus = null;
+    let deleteConfirmationScrollLockState = null;
+    let pendingDeleteConfirmation = null;
+    let deleteConfirmationStatusKey = null;
+    let isDeletingPost = false;
     let backdropPressStartedInInputMode = false;
     let postStatusKey = null;
     let dialogStatusKey = null;
@@ -201,7 +211,7 @@
     }
 
     function openVisibilityConfirmation(post, syncVisibilityAction, returnFocus) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open')) return;
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
         pendingVisibilityConfirmation = { post, syncVisibilityAction };
         visibilityConfirmationReturnFocus = returnFocus || document.activeElement;
         visibilityConfirmationScrollLockState = {
@@ -230,7 +240,7 @@
         if (!visibilityConfirmationModal.classList.contains('open')) return;
         visibilityConfirmationModal.classList.remove('open');
         visibilityConfirmationModal.setAttribute('aria-hidden', 'true');
-        if (!composerModal.classList.contains('open')) document.documentElement.classList.remove('community-post-dialog-open');
+        if (!composerModal.classList.contains('open') && !deleteConfirmationModal.classList.contains('open')) document.documentElement.classList.remove('community-post-dialog-open');
         const scrollLockState = visibilityConfirmationScrollLockState;
         visibilityConfirmationScrollLockState = null;
         if (scrollLockState) {
@@ -283,6 +293,110 @@
         visibilityConfirmationCloseButton.disabled = false;
         visibilityConfirmationCancelButton.disabled = false;
         if (updated) closeVisibilityConfirmation();
+    }
+
+    function setDeleteConfirmationStatus(key) {
+        deleteConfirmationStatusKey = key || null;
+        if (!deleteConfirmationStatus) return;
+        deleteConfirmationStatus.hidden = !deleteConfirmationStatusKey;
+        deleteConfirmationStatus.textContent = deleteConfirmationStatusKey ? translate(deleteConfirmationStatusKey) : '';
+    }
+
+    function openDeleteConfirmation(post, returnFocus) {
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
+        pendingDeleteConfirmation = post;
+        deleteConfirmationReturnFocus = returnFocus || document.activeElement;
+        deleteConfirmationScrollLockState = {
+            documentOverflow: document.documentElement.style.overflow,
+            bodyOverflow: document.body.style.overflow,
+            mainContentOverflowY: mainContent ? mainContent.style.overflowY : '',
+            mainContentOverscrollBehaviorY: mainContent ? mainContent.style.overscrollBehaviorY : '',
+            windowScrollX: window.scrollX || 0,
+            windowScrollY: window.scrollY || 0,
+            mainContentScrollTop: mainContent ? mainContent.scrollTop : null
+        };
+        setDeleteConfirmationStatus(null);
+        deleteConfirmationModal.classList.add('open');
+        deleteConfirmationModal.setAttribute('aria-hidden', 'false');
+        document.documentElement.classList.add('community-post-dialog-open');
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        if (mainContent) {
+            mainContent.style.overflowY = 'hidden';
+            mainContent.style.overscrollBehaviorY = 'none';
+        }
+        deleteConfirmationSubmitButton.focus({ preventScroll: true });
+    }
+
+    function closeDeleteConfirmation(restoreFocus = true) {
+        if (!deleteConfirmationModal.classList.contains('open')) return;
+        deleteConfirmationModal.classList.remove('open');
+        deleteConfirmationModal.setAttribute('aria-hidden', 'true');
+        if (!composerModal.classList.contains('open') && !visibilityConfirmationModal.classList.contains('open')) {
+            document.documentElement.classList.remove('community-post-dialog-open');
+        }
+        const scrollLockState = deleteConfirmationScrollLockState;
+        deleteConfirmationScrollLockState = null;
+        if (scrollLockState) {
+            document.documentElement.style.overflow = scrollLockState.documentOverflow;
+            document.body.style.overflow = scrollLockState.bodyOverflow;
+            if (mainContent) {
+                mainContent.style.overflowY = scrollLockState.mainContentOverflowY;
+                mainContent.style.overscrollBehaviorY = scrollLockState.mainContentOverscrollBehaviorY;
+                if (scrollLockState.mainContentScrollTop !== null) mainContent.scrollTop = scrollLockState.mainContentScrollTop;
+            }
+            window.scrollTo(scrollLockState.windowScrollX, scrollLockState.windowScrollY);
+        }
+        if (restoreFocus) {
+            const target = deleteConfirmationReturnFocus && deleteConfirmationReturnFocus.isConnected
+                ? deleteConfirmationReturnFocus
+                : composeTrigger;
+            target?.focus({ preventScroll: true });
+        }
+        deleteConfirmationReturnFocus = null;
+        pendingDeleteConfirmation = null;
+        setDeleteConfirmationStatus(null);
+    }
+
+    function handleDeleteConfirmationKeydown(event) {
+        if (!deleteConfirmationModal.classList.contains('open') || event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            if (!isDeletingPost) closeDeleteConfirmation();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusable = [...deleteConfirmationModal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (first && event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (first && !event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+
+    async function confirmDeletePost() {
+        if (!pendingDeleteConfirmation || isDeletingPost) return;
+        isDeletingPost = true;
+        deleteConfirmationCloseButton.disabled = true;
+        deleteConfirmationCancelButton.disabled = true;
+        deleteConfirmationSubmitButton.disabled = true;
+        deleteConfirmationSubmitButton.setAttribute('aria-busy', 'true');
+        setDeleteConfirmationStatus(null);
+        let deleted = false;
+        try {
+            deleted = await deletePost(pendingDeleteConfirmation);
+        } finally {
+            isDeletingPost = false;
+            deleteConfirmationCloseButton.disabled = false;
+            deleteConfirmationCancelButton.disabled = false;
+            deleteConfirmationSubmitButton.disabled = false;
+            deleteConfirmationSubmitButton.removeAttribute('aria-busy');
+        }
+        if (deleted) closeDeleteConfirmation();
     }
 
     function characterCount(value) {
@@ -481,8 +595,8 @@
             deleteLabel.textContent = translate('communityDeletePost');
             deleteButton.append(deleteIcon, deleteLabel);
             deleteButton.addEventListener('click', () => {
-                closeOpenPostMenus(true);
-                void deletePost(post, deleteButton);
+                closeOpenPostMenus();
+                openDeleteConfirmation(post, menuToggle);
             });
             menu.append(visibilityButton, deleteButton);
             menuToggle.addEventListener('click', () => {
@@ -582,12 +696,11 @@
         }
     }
 
-    async function deletePost(post, button) {
-        if (!currentViewer || currentViewer.username !== post.username || !post.id) return;
-        if (!window.confirm(translate('communityDeleteConfirm'))) return;
-
-        button.disabled = true;
-        button.setAttribute('aria-busy', 'true');
+    async function deletePost(post) {
+        if (!currentViewer || currentViewer.username !== post.username || !post.id) {
+            setDeleteConfirmationStatus('communityDeletePostError');
+            return false;
+        }
         try {
             const response = await fetch(`${endpoint}/${encodeURIComponent(post.id)}`, {
                 method: 'DELETE',
@@ -600,10 +713,10 @@
             locallyPublishedPosts.delete(post.id);
             setPostsStatus(null);
             renderPosts();
+            return true;
         } catch (error) {
-            button.disabled = false;
-            button.removeAttribute('aria-busy');
-            setPostsStatus(errorMessageKey(error, 'delete'));
+            setDeleteConfirmationStatus(errorMessageKey(error, 'delete'));
+            return false;
         }
     }
 
@@ -779,8 +892,19 @@
         visibilityConfirmationModal.addEventListener('click', event => {
             if (event.target === visibilityConfirmationModal && !isChangingVisibility) closeVisibilityConfirmation();
         });
+        deleteConfirmationCloseButton.addEventListener('click', () => {
+            if (!isDeletingPost) closeDeleteConfirmation();
+        });
+        deleteConfirmationCancelButton.addEventListener('click', () => {
+            if (!isDeletingPost) closeDeleteConfirmation();
+        });
+        deleteConfirmationSubmitButton.addEventListener('click', confirmDeletePost);
+        deleteConfirmationModal.addEventListener('click', event => {
+            if (event.target === deleteConfirmationModal && !isDeletingPost) closeDeleteConfirmation();
+        });
         document.addEventListener('keydown', handleComposerKeydown);
         document.addEventListener('keydown', handleVisibilityConfirmationKeydown);
+        document.addEventListener('keydown', handleDeleteConfirmationKeydown);
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-actions')) return;
@@ -816,6 +940,7 @@
         if (dialogStatusKey) setDialogStatus(dialogStatusKey);
         if (postsStatusKey) setPostsStatus(postsStatusKey);
         if (visibilityConfirmationStatusKey) setVisibilityConfirmationStatus(visibilityConfirmationStatusKey);
+        if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
         renderPosts();
     }

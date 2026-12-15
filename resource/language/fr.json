@@ -186,7 +186,8 @@
     "communityUnhidePost": "Afficher",
     "communityPostVisibilityError": "Impossible de modifier la visibilité de cette publication. Veuillez réessayer.",
     "communityDeletePost": "Supprimer",
-    "communityDeleteConfirm": "Supprimer cette publication ? Cette action est irréversible.",
+    "communityDeleteConfirmHeading": "Supprimer cette publication ?",
+    "communityDeleteConfirm": "Cette action est irréversible.",
     "communityDeletePostSuccess": "Votre publication a été supprimée.",
     "communityDeletePostError": "Impossible de supprimer cette publication. Veuillez réessayer.",
     "communityPostOptions": "Plus d’options"

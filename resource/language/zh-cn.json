@@ -186,7 +186,8 @@
     "communityUnhidePost": "取消隐藏",
     "communityPostVisibilityError": "无法更改这条动态的可见范围，请重试。",
     "communityDeletePost": "删除",
-    "communityDeleteConfirm": "确定删除这条动态吗？此操作无法撤销。",
+    "communityDeleteConfirmHeading": "删除这条动态？",
+    "communityDeleteConfirm": "删除后无法撤销。",
     "communityDeletePostSuccess": "已删除这条动态。",
     "communityDeletePostError": "删除动态失败，请重试。",
     "communityPostOptions": "更多选项"

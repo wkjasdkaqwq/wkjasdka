@@ -51,7 +51,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1)/g, "scripts/i18n.js?v=<language-pack-version>")
+        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1)/g, "scripts/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -104,6 +104,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityHideConfirmDialog" aria-hidden="true">/);
+    assert.match(home, /<div class="language-modal community-home-post-modal" id="communityDeleteConfirmDialog" aria-hidden="true">/);
+    assert.match(home, /id="communityDeleteConfirmHeading" data-i18n="communityDeleteConfirmHeading"/);
+    assert.match(home, /id="communityDeleteConfirmDescription" data-i18n="communityDeleteConfirm"/);
+    assert.match(home, /id="communityDeleteConfirmSubmit" type="button" data-i18n="communityDeletePost">Delete<\/button>/);
+    assert.match(home, /id="communityDeleteConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
     assert.match(home, /id="communityHideConfirmHeading" data-i18n="communityHideConfirmHeading"/);
     assert.match(home, /id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide<\/button>/);
     assert.match(home, /id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
@@ -132,7 +137,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-hide-confirm-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-delete-confirm-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -156,7 +161,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(publishFailure[1], /closeComposer\(|setPostStatus\(/);
     assert.match(feedScript, /method: 'DELETE'/);
     assert.match(feedScript, /currentViewer\.username === post\.username/);
-    assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);
+    assert.doesNotMatch(feedScript, /window\.confirm\s*\(/);
+    assert.match(feedScript, /openDeleteConfirmation\(post, menuToggle\)/);
+    assert.match(feedScript, /async function confirmDeletePost\(\)/);
+    assert.match(feedScript, /deleteConfirmationCancelButton\.addEventListener\('click', \(\) => \{\s*if \(!isDeletingPost\) closeDeleteConfirmation\(\);\s*\}\)/);
+    assert.match(feedScript, /deleted = await deletePost\(pendingDeleteConfirmation\)/);
+    assert.match(feedScript, /setDeleteConfirmationStatus\(errorMessageKey\(error, 'delete'\)\)/);
     assert.match(feedScript, /encodeURIComponent\(post\.id\)/);
     assert.match(feedScript, /posts = posts\.filter\(item => item\.id !== post\.id\)/);
     assert.doesNotMatch(feedScript, /setPostStatus\('communityPostPublishSuccess'\)/);
@@ -251,7 +261,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityPostVisibilityError"
     ];
     const expectedPostLabels = {
@@ -325,7 +335,7 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
         assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
         assert.match(page, /scripts\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
     }
-    assert.match(home, /scripts\/i18n\.js\?v=20261215-community-hide-confirm-v1/);
+    assert.match(home, /scripts\/i18n\.js\?v=20261215-community-delete-confirm-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });

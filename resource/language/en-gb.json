@@ -186,7 +186,8 @@
     "communityUnhidePost": "Unhide",
     "communityPostVisibilityError": "This update’s visibility could not be changed. Please try again.",
     "communityDeletePost": "Delete",
-    "communityDeleteConfirm": "Delete this update? This action cannot be undone.",
+    "communityDeleteConfirmHeading": "Delete this update?",
+    "communityDeleteConfirm": "This action cannot be undone.",
     "communityDeletePostSuccess": "Your update has been deleted.",
     "communityDeletePostError": "This update could not be deleted. Please try again.",
     "communityPostOptions": "More options"
