@@ -447,7 +447,15 @@
         .community-home-hide-confirm-dialog > .community-home-hide-confirm-description,
         .community-home-hide-confirm-dialog > .community-home-hide-confirm-actions,
         .community-home-hide-confirm-dialog > .community-home-dialog-status { padding-inline: 1.35rem; }
+        .community-home-hide-confirm-dialog > .community-home-hide-confirm-description { padding-top: 8px; }
         .community-home-hide-confirm-dialog > .community-home-hide-confirm-actions { padding-bottom: 15px; }
+        .community-home-confirm-cancel { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #687782; font: inherit; font-size: .9rem; font-weight: 550; cursor: pointer; transition: color .16s ease, transform .16s ease; -webkit-tap-highlight-color: transparent; }
+        .community-home-confirm-cancel:hover:not(:disabled) { color: #bd5c0d; text-decoration: underline; text-underline-offset: 3px; }
+        .community-home-confirm-cancel:active:not(:disabled) { transform: translateY(1px); }
+        .community-home-confirm-cancel:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .community-home-confirm-cancel:disabled { opacity: .52; cursor: not-allowed; }
+        html.dark-mode .community-home-confirm-cancel { color: #c6d0d7; }
+        html.dark-mode .community-home-confirm-cancel:hover:not(:disabled) { color: #ffcf97; }
         .community-home-feed-status { margin: 0 0 12px; color: #72808a; font-size: .9rem; line-height: 1.45; }
         .community-home-registration-link { margin-inline-start: 6px; color: #b85e13; font-weight: 650; text-underline-offset: 2px; }
         .community-home-empty { padding: 24px 16px; border: 1px dashed #d5dee4; border-radius: 13px; color: #788690; text-align: center; }
@@ -576,7 +584,7 @@
                     </header>
                     <p class="community-home-hide-confirm-description" data-i18n="communityHideConfirmDescription">Only you will be able to see this update. You can unhide it at any time.</p>
                     <div class="community-home-hide-confirm-actions">
-                        <button class="community-home-button community-home-button-secondary" id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel</button>
+                        <button class="community-home-confirm-cancel" id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel</button>
                         <button class="community-home-button community-home-example-button" id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide</button>
                     </div>
                     <p class="community-home-status community-home-dialog-status" id="communityHideConfirmStatus" role="status" aria-live="polite" hidden></p>
@@ -590,7 +598,7 @@
                     </header>
                     <p class="community-home-hide-confirm-description" id="communityDeleteConfirmDescription" data-i18n="communityDeleteConfirm">This action cannot be undone.</p>
                     <div class="community-home-hide-confirm-actions">
-                        <button class="community-home-button community-home-button-secondary" id="communityDeleteConfirmCancel" type="button" data-i18n="cancel">Cancel</button>
+                        <button class="community-home-confirm-cancel" id="communityDeleteConfirmCancel" type="button" data-i18n="cancel">Cancel</button>
                         <button class="community-home-button community-home-example-button" id="communityDeleteConfirmSubmit" type="button" data-i18n="communityDeletePost">Delete</button>
                     </div>
                     <p class="community-home-status community-home-dialog-status" id="communityDeleteConfirmStatus" role="status" aria-live="polite" hidden></p>
