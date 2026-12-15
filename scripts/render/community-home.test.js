@@ -79,7 +79,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
     assert.match(home, /\.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #ffebd6; \}/);
-    assert.match(home, /\.community-home-post-menu-item:active:not\(:disabled\) \{ background: #ffe0b8; transform: translate\(2px, 2px\); \}/);
+    assert.match(home, /\.community-home-post-menu-item:active:not\(:disabled\) \{ background: #ffe0b8; border-radius: 999px; transform: translate\(2px, 2px\); \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #3a2a1e; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu-item:active:not\(:disabled\) \{ background: #4a3221; \}/);
     assert.match(home, /\.community-home-post-menu \{[^}]*top: 50%; right: calc\(100% \+ 9px\);[^}]*background: #fff7f0;/);
