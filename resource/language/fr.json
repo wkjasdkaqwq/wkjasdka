@@ -184,6 +184,8 @@
     "communityHideConfirmHeading": "Masquer cette publication ?",
     "communityHideConfirmDescription": "Une fois masquée, cette publication ne sera visible que par vous. Vous pourrez la réafficher à tout moment.",
     "communityUnhidePost": "Afficher",
+    "communityUnhideConfirmHeading": "Réafficher cette publication ?",
+    "communityUnhideConfirmDescription": "Cette publication sera de nouveau visible par la communauté.",
     "communityPostVisibilityError": "Impossible de modifier la visibilité de cette publication. Veuillez réessayer.",
     "communityDeletePost": "Supprimer",
     "communityDeleteConfirmHeading": "Supprimer cette publication ?",

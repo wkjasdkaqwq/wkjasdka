@@ -184,6 +184,8 @@
     "communityHideConfirmHeading": "隐藏这条动态？",
     "communityHideConfirmDescription": "隐藏后，其他人将无法看到这条动态，只有你自己可以看到。你可以随时取消隐藏。",
     "communityUnhidePost": "取消隐藏",
+    "communityUnhideConfirmHeading": "要取消隐藏这条动态吗？",
+    "communityUnhideConfirmDescription": "取消隐藏后，其他人也可以再次看到这条动态。",
     "communityPostVisibilityError": "无法更改这条动态的可见范围，请重试。",
     "communityDeletePost": "删除",
     "communityDeleteConfirmHeading": "删除这条动态？",

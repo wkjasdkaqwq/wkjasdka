@@ -110,6 +110,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityDeleteConfirmSubmit" type="button" data-i18n="communityDeletePost">Delete<\/button>/);
     assert.match(home, /<button class="community-home-confirm-cancel" id="communityDeleteConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
     assert.match(home, /id="communityHideConfirmHeading" data-i18n="communityHideConfirmHeading"/);
+    assert.match(home, /aria-labelledby="communityHideConfirmHeading" aria-describedby="communityHideConfirmDescription"/);
+    assert.match(home, /id="communityHideConfirmDescription" data-i18n="communityHideConfirmDescription"/);
     assert.match(home, /id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide<\/button>/);
     assert.match(home, /<button class="community-home-confirm-cancel" id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
     assert.match(home, /\.community-home-hide-confirm-actions \{ display: flex; justify-content: flex-end;/);
@@ -183,9 +185,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
     assert.match(feedScript, /menu\.append\(visibilityButton, deleteButton\)/);
     assert.match(feedScript, /visibilityLabel\.textContent = translate\(isHidden \? 'communityUnhidePost' : 'communityHidePost'\)/);
-    assert.match(feedScript, /openVisibilityConfirmation\(post, syncVisibilityAction, menuToggle\)/);
-    assert.match(feedScript, /setPostVisibility\(post, true, visibilityConfirmationSubmitButton, syncVisibilityAction\)/);
-    assert.match(feedScript, /function openVisibilityConfirmation\(post, syncVisibilityAction, returnFocus\)/);
+    assert.match(feedScript, /openVisibilityConfirmation\(post, post\.isHidden !== true, syncVisibilityAction, menuToggle\)/);
+    assert.match(feedScript, /setPostVisibility\(post, nextIsHidden, visibilityConfirmationSubmitButton, syncVisibilityAction\)/);
+    assert.match(feedScript, /function openVisibilityConfirmation\(post, nextIsHidden, syncVisibilityAction, returnFocus\)/);
+    assert.match(feedScript, /function confirmVisibilityChange\(\)/);
+    assert.match(feedScript, /const headingKey = nextIsHidden \? 'communityHideConfirmHeading' : 'communityUnhideConfirmHeading'/);
+    assert.match(feedScript, /const descriptionKey = nextIsHidden \? 'communityHideConfirmDescription' : 'communityUnhideConfirmDescription'/);
+    assert.match(feedScript, /const submitKey = nextIsHidden \? 'communityHidePost' : 'communityUnhidePost'/);
+    const visibilityMenuHandler = feedScript.slice(feedScript.indexOf("visibilityButton.addEventListener('click'"), feedScript.indexOf("const deleteButton = document.createElement('button')", feedScript.indexOf("visibilityButton.addEventListener('click'")));
+    assert.doesNotMatch(visibilityMenuHandler, /setPostVisibility\(/);
     assert.match(feedScript, /handleVisibilityConfirmationKeydown/);
     assert.match(feedScript, /deleteIcon\.className = 'community-home-post-menu-icon community-home-post-delete-icon'/);
     assert.match(feedScript, /menu\.classList\.add\('is-visible'\)/);
@@ -270,7 +278,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
-        "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityPostVisibilityError"
+        "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",

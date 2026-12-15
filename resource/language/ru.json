@@ -184,6 +184,8 @@
     "communityHideConfirmHeading": "Скрыть эту публикацию?",
     "communityHideConfirmDescription": "После скрытия эту публикацию будете видеть только вы. Вы сможете в любой момент снова сделать её видимой.",
     "communityUnhidePost": "Отменить скрытие",
+    "communityUnhideConfirmHeading": "Снова показать эту публикацию?",
+    "communityUnhideConfirmDescription": "Эта публикация снова станет видна сообществу.",
     "communityPostVisibilityError": "Не удалось изменить видимость этой публикации. Попробуйте ещё раз.",
     "communityDeletePost": "Удалить",
     "communityDeleteConfirmHeading": "Удалить эту публикацию?",

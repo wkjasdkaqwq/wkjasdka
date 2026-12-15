@@ -12,6 +12,8 @@
     const composerDialog = composerModal && composerModal.querySelector('.language-dialog');
     const composerCloseButton = document.getElementById('communityComposeClose');
     const visibilityConfirmationModal = document.getElementById('communityHideConfirmDialog');
+    const visibilityConfirmationHeading = document.getElementById('communityHideConfirmHeading');
+    const visibilityConfirmationDescription = document.getElementById('communityHideConfirmDescription');
     const visibilityConfirmationCloseButton = document.getElementById('communityHideConfirmClose');
     const visibilityConfirmationCancelButton = document.getElementById('communityHideConfirmCancel');
     const visibilityConfirmationSubmitButton = document.getElementById('communityHideConfirmSubmit');
@@ -33,7 +35,7 @@
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement) return;
 
     let posts = [];
     let nextCursor = null;
@@ -80,6 +82,8 @@
         communityUnhidePost: 'Unhide',
         communityHideConfirmHeading: 'Hide this update?',
         communityHideConfirmDescription: 'Only you will be able to see this update. You can unhide it at any time.',
+        communityUnhideConfirmHeading: 'Make this update visible again?',
+        communityUnhideConfirmDescription: 'This update will be visible to the community again.',
         communityPostVisibilityError: 'This update’s visibility could not be changed. Please try again.',
         communityDeletePost: 'Delete',
         communityDeleteConfirm: 'Delete this update? This action cannot be undone.',
@@ -210,9 +214,18 @@
         visibilityConfirmationStatus.textContent = visibilityConfirmationStatusKey ? translate(visibilityConfirmationStatusKey) : '';
     }
 
-    function openVisibilityConfirmation(post, syncVisibilityAction, returnFocus) {
+    function openVisibilityConfirmation(post, nextIsHidden, syncVisibilityAction, returnFocus) {
         if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
-        pendingVisibilityConfirmation = { post, syncVisibilityAction };
+        pendingVisibilityConfirmation = { post, nextIsHidden, syncVisibilityAction };
+        const headingKey = nextIsHidden ? 'communityHideConfirmHeading' : 'communityUnhideConfirmHeading';
+        const descriptionKey = nextIsHidden ? 'communityHideConfirmDescription' : 'communityUnhideConfirmDescription';
+        const submitKey = nextIsHidden ? 'communityHidePost' : 'communityUnhidePost';
+        visibilityConfirmationHeading.dataset.i18n = headingKey;
+        visibilityConfirmationHeading.textContent = translate(headingKey);
+        visibilityConfirmationDescription.dataset.i18n = descriptionKey;
+        visibilityConfirmationDescription.textContent = translate(descriptionKey);
+        visibilityConfirmationSubmitButton.dataset.i18n = submitKey;
+        visibilityConfirmationSubmitButton.textContent = translate(submitKey);
         visibilityConfirmationReturnFocus = returnFocus || document.activeElement;
         visibilityConfirmationScrollLockState = {
             documentOverflow: document.documentElement.style.overflow,
@@ -281,14 +294,14 @@
         }
     }
 
-    async function confirmHidePost() {
+    async function confirmVisibilityChange() {
         if (!pendingVisibilityConfirmation || isChangingVisibility) return;
         isChangingVisibility = true;
         visibilityConfirmationCloseButton.disabled = true;
         visibilityConfirmationCancelButton.disabled = true;
         setVisibilityConfirmationStatus(null);
-        const { post, syncVisibilityAction } = pendingVisibilityConfirmation;
-        const updated = await setPostVisibility(post, true, visibilityConfirmationSubmitButton, syncVisibilityAction);
+        const { post, nextIsHidden, syncVisibilityAction } = pendingVisibilityConfirmation;
+        const updated = await setPostVisibility(post, nextIsHidden, visibilityConfirmationSubmitButton, syncVisibilityAction);
         isChangingVisibility = false;
         visibilityConfirmationCloseButton.disabled = false;
         visibilityConfirmationCancelButton.disabled = false;
@@ -577,11 +590,7 @@
             syncVisibilityAction();
             visibilityButton.addEventListener('click', () => {
                 closeOpenPostMenus(true);
-                if (post.isHidden === true) {
-                    void setPostVisibility(post, false, visibilityButton, syncVisibilityAction);
-                } else {
-                    openVisibilityConfirmation(post, syncVisibilityAction, menuToggle);
-                }
+                openVisibilityConfirmation(post, post.isHidden !== true, syncVisibilityAction, menuToggle);
             });
 
             const deleteButton = document.createElement('button');
@@ -666,7 +675,7 @@
 
     async function setPostVisibility(post, nextIsHidden, button, syncVisibilityAction) {
         if (!currentViewer || currentViewer.username !== post.username || !post.id) {
-            if (nextIsHidden && visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus('communityPostVisibilityError');
+            if (visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus('communityPostVisibilityError');
             return false;
         }
         button.disabled = true;
@@ -687,7 +696,7 @@
             return true;
         } catch (error) {
             const messageKey = errorMessageKey(error, 'visibility');
-            if (nextIsHidden && visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus(messageKey);
+            if (visibilityConfirmationModal.classList.contains('open')) setVisibilityConfirmationStatus(messageKey);
             else setPostsStatus(messageKey);
             return false;
         } finally {
@@ -888,7 +897,7 @@
         visibilityConfirmationCancelButton.addEventListener('click', () => {
             if (!isChangingVisibility) closeVisibilityConfirmation();
         });
-        visibilityConfirmationSubmitButton.addEventListener('click', confirmHidePost);
+        visibilityConfirmationSubmitButton.addEventListener('click', confirmVisibilityChange);
         visibilityConfirmationModal.addEventListener('click', event => {
             if (event.target === visibilityConfirmationModal && !isChangingVisibility) closeVisibilityConfirmation();
         });

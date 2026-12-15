@@ -184,6 +184,8 @@
     "communityHideConfirmHeading": "隱藏這則動態？",
     "communityHideConfirmDescription": "隱藏後，其他人將無法看到這則動態，只有你自己可以看到。你可以隨時取消隱藏。",
     "communityUnhidePost": "取消隱藏",
+    "communityUnhideConfirmHeading": "要取消隱藏這則動態嗎？",
+    "communityUnhideConfirmDescription": "取消隱藏後，其他人也可以再次看到這則動態。",
     "communityPostVisibilityError": "無法更改這則動態的可見範圍，請重試。",
     "communityDeletePost": "刪除",
     "communityDeleteConfirmHeading": "刪除這則動態？",

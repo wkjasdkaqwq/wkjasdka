@@ -184,6 +184,8 @@
     "communityHideConfirmHeading": "Hide this update?",
     "communityHideConfirmDescription": "Only you will be able to see this update. You can unhide it at any time.",
     "communityUnhidePost": "Unhide",
+    "communityUnhideConfirmHeading": "Show this update again?",
+    "communityUnhideConfirmDescription": "This update will be visible to the community again.",
     "communityPostVisibilityError": "This update’s visibility could not be changed. Please try again.",
     "communityDeletePost": "Delete",
     "communityDeleteConfirmHeading": "Delete this update?",
