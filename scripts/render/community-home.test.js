@@ -87,6 +87,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-visibility-icon \{[^}]*eye-slash\.svg/);
     assert.match(home, /\.community-home-post-visibility-icon\.is-unhidden \{[^}]*eye\.svg/);
     assert.match(home, /\.community-home-post-delete-icon \{[^}]*trash3\.svg/);
+    assert.doesNotMatch(home, /\.community-home-post-delete \{[^}]*color:/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/bootstrap-icons/trash3.svg"), "utf8"), /class="bi bi-trash3"/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu::before \{ border-color: rgba\(255,153,102,\.7\); background: #2d211c; \}/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
