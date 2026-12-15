@@ -533,11 +533,6 @@
             ['communityPostComment', 'comment'],
             ['communityPostShare', 'share']
         ];
-        const secondaryIcons = [
-            ['communityPostViews', 'views'],
-            ['communityPostLastEdited', 'edited'],
-            ['communityPostPublished', 'published']
-        ];
         function appendIcon(group, [labelKey, iconName]) {
             const icon = document.createElement('span');
             icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
@@ -546,7 +541,12 @@
             group.append(icon);
         }
         primaryIcons.forEach(item => appendIcon(primaryGroup, item));
-        secondaryIcons.forEach(item => appendIcon(secondaryGroup, item));
+        appendIcon(secondaryGroup, ['communityPostViews', 'views']);
+        const metadataStack = document.createElement('div');
+        metadataStack.className = 'community-home-post-footer-meta-stack';
+        appendIcon(metadataStack, ['communityPostPublished', 'published']);
+        appendIcon(metadataStack, ['communityPostLastEdited', 'edited']);
+        secondaryGroup.append(metadataStack);
         const divider = document.createElement('span');
         divider.className = 'community-home-post-footer-divider';
         divider.setAttribute('aria-hidden', 'true');

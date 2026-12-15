@@ -82,6 +82,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec;/);
     assert.match(home, /html\.dark-mode \.community-home-post-content \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px;/);
+    assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
+    assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 12px; width: 12px; height: 12px; \}/);
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 16px; background: #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-footer-divider \{ background: #2a4051; \}/);
     for (const [className, filename] of [
@@ -243,13 +245,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
     assert.match(feedScript, /function createPostFooter\(\)/);
-    const footerIconOrder = ["communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished"];
+    const footerIconOrder = ["communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostPublished", "communityPostLastEdited"];
     let previousFooterKeyIndex = -1;
     for (const key of footerIconOrder) {
         const keyIndex = feedScript.indexOf(`['${key}',`);
         assert.ok(keyIndex > previousFooterKeyIndex, `${key} should be in the requested left-to-right order`);
         previousFooterKeyIndex = keyIndex;
     }
+    assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*appendIcon\(metadataStack, \['communityPostPublished', 'published'\]\)[\s\S]*appendIcon\(metadataStack, \['communityPostLastEdited', 'edited'\]\)/);
+    assert.match(feedScript, /secondaryGroup\.append\(metadataStack\)/);
     assert.match(feedScript, /footer\.append\(primaryGroup, divider, secondaryGroup\)/);
     assert.match(feedScript, /article\.append\(header, content, createPostFooter\(\)\)/);
     assert.match(feedScript, /icon\.setAttribute\('aria-label', translate\(labelKey\)\)/);
