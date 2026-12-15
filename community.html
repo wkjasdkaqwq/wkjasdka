@@ -416,8 +416,9 @@
         .community-home-post-header { display: flex; align-items: center; gap: 11px; min-width: 0; }
         .community-home-post-meta { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
         .community-home-post-actions { position: relative; flex: 0 0 auto; align-self: center; }
-        .community-home-post-menu-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #657680; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        .community-home-post-menu-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #657680; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, background-color .12s ease; }
         .community-home-post-menu-toggle:hover { background: #f0f3f5; }
+        .community-home-post-menu-toggle:active { transform: translate(2px, 2px); }
         .community-home-post-menu-toggle:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-post-menu-toggle img { display: block; width: 16px; height: 16px; }
         .community-home-post-menu { position: absolute; z-index: 10; top: 50%; right: calc(100% + 9px); box-sizing: border-box; width: max-content; min-width: 92px; max-width: min(180px, calc(100vw - 80px)); padding: 5px; border: 1px solid rgba(255,153,102,.65); border-radius: 9px; background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba(70,42,20,.2); opacity: 0; visibility: hidden; transform: translate(4px,-50%) scale(.96); transform-origin: right center; transition: opacity .14s ease, transform .14s ease, visibility .14s; pointer-events: none; }
@@ -560,7 +561,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-tooltip-menu-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-tooltip-menu-press-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
