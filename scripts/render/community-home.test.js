@@ -141,7 +141,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-confirm-cancel:focus-visible \{ outline: 2px solid/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
-    assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
+    assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostSubmit"/);
+    assert.doesNotMatch(composerDialog, /communityPostCounter|community-home-counter|aria-describedby="communityPostCounter"/);
+    assert.match(home, /\.community-home-composer-footer \{ display: flex; align-items: center; justify-content: flex-end;/);
     assert.match(composerDialog, /id="communityPostDialogStatus" role="status" aria-live="polite" hidden/);
     assert.match(composerDialog, /class="language-header"/);
     assert.match(composerDialog, /class="language-close" id="communityComposeClose"[^>]*data-i18n-aria-label="cancel">&times;<\/button>/);
@@ -173,7 +175,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /submitButton\.textContent = translate\('communityPostAction'\)/);
     assert.doesNotMatch(feedScript, /submitButton\.textContent = translate\(isPosting \?/);
     assert.match(feedScript, /submitButton\.classList\.toggle\('is-posting', isPosting\)/);
-    assert.match(feedScript, /submitButton\.disabled = registrationRequired \|\| isPosting/);
+    assert.match(feedScript, /submitButton\.disabled = registrationRequired \|\| isPosting \|\| !textarea\.value\.trim\(\) \|\| count > maxCharacters/);
+    assert.match(feedScript, /textarea\.setAttribute\('aria-invalid', String\(count > maxCharacters\)\)/);
     assert.match(feedScript, /backdropPressStartedInInputMode = event\.target === composerModal && document\.activeElement === textarea/);
     assert.match(feedScript, /const inputWasActive = backdropPressStartedInInputMode \|\| document\.activeElement === textarea/);
     assert.match(feedScript, /if \(inputWasActive\) \{\s*textarea\.blur\(\);\s*return;\s*\}\s*closeComposer\(\)/);

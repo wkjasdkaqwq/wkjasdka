@@ -24,7 +24,6 @@
     const deleteConfirmationSubmitButton = document.getElementById('communityDeleteConfirmSubmit');
     const deleteConfirmationStatus = document.getElementById('communityDeleteConfirmStatus');
     const submitButton = document.getElementById('communityPostSubmit');
-    const counter = document.getElementById('communityPostCounter');
     const postStatus = document.getElementById('communityPostStatus');
     const postStatusMessage = document.getElementById('communityPostStatusMessage');
     const postRegistrationLink = document.getElementById('communityPostRegistrationLink');
@@ -426,10 +425,6 @@
 
     function updateComposer() {
         const count = characterCount(textarea.value);
-        const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
-        let formattedCount = String(count);
-        try { formattedCount = new Intl.NumberFormat(locale).format(count); } catch (_) {}
-        if (counter) counter.textContent = translate('communityCharacterCount', { count: formattedCount });
         submitButton.textContent = translate('communityPostAction');
         submitButton.classList.toggle('is-posting', isPosting);
         textarea.disabled = registrationRequired;

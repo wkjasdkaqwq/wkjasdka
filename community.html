@@ -366,8 +366,7 @@
         .community-home-textarea:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230, 126, 34, .13); }
         .community-home-post-dialog { box-sizing: border-box; height: auto; min-height: 0; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-x: hidden; overflow-y: auto; }
         .community-home-dialog-status { margin-top: 12px; }
-        .community-home-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
-        .community-home-counter { color: #7a8791; font-size: .82rem; font-variant-numeric: tabular-nums; }
+        .community-home-composer-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 10px; }
         .community-home-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: #e67e22; color: #fff; font: inherit; font-size: .92rem; font-weight: 650; cursor: pointer; transition: background-color .16s ease, transform .16s ease, opacity .16s ease; -webkit-tap-highlight-color: transparent; }
         .community-home-button:hover:not(:disabled) { background: #d96f16; }
         .community-home-button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
@@ -475,7 +474,6 @@
         .community-home-empty p { margin: 7px 0 0; font-size: .88rem; line-height: 1.5; }
         html.dark-mode .community-home-page { color: #e2eaf0; }
         html.dark-mode .community-home-divider::before { background: #2a4051; }
-        html.dark-mode .community-home-counter { color: #9dafbb; }
         html.dark-mode .community-home-avatar { border-color: #355064; background: #20394b; color: #d0dce4; }
         html.dark-mode .community-home-button-secondary.community-home-compose-trigger { color: #a9b9c4; }
         html.dark-mode .community-home-textarea { border-color: #355064; background: #0e2434; color: #e4edf3; }
@@ -582,9 +580,8 @@
                     </header>
                     <form class="language-form community-home-post-form" id="communityPostForm" novalidate>
                         <label class="community-home-sr-only" for="communityPostContent" data-i18n="communityPostPlaceholder">What would you like to share with the community?</label>
-                        <textarea class="community-home-textarea" id="communityPostContent" rows="5" data-i18n-placeholder="communityPostPlaceholder" aria-describedby="communityPostCounter" required></textarea>
+                        <textarea class="community-home-textarea" id="communityPostContent" rows="5" data-i18n-placeholder="communityPostPlaceholder" required></textarea>
                         <div class="community-home-composer-footer">
-                            <span class="community-home-counter" id="communityPostCounter" aria-live="polite">0 / 5,000</span>
                             <button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post</button>
                         </div>
                         <p class="community-home-status community-home-dialog-status" id="communityPostDialogStatus" role="status" aria-live="polite" hidden></p>
