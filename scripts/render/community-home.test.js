@@ -140,11 +140,16 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /\.community-home-confirm-cancel:hover:not\(:disabled\) \{[^}]*text-decoration:\s*underline/);
     assert.match(home, /\.community-home-confirm-cancel:focus-visible \{ outline: 2px solid/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
+    const composerModal = home.slice(home.indexOf('id="communityPostDialog"'), home.indexOf('id="communityHideConfirmDialog"'));
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostSubmit"/);
     assert.doesNotMatch(composerDialog, /communityPostCounter|community-home-counter|aria-describedby="communityPostCounter"/);
-    assert.match(composerDialog, /<div class="community-home-composer-tools" aria-hidden="true">\s*<img src="\/resource\/icon\/bootstrap-icons\/image\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/eye\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/geo-alt\.svg" alt="">\s*<\/div>/);
-    assert.match(home, /\.community-home-composer-tools \{[^}]*height: 38px;[^}]*margin-top: 24px;[^}]*border-radius: 999px;/);
+    const composerCardEnd = composerModal.indexOf('</section>');
+    const composerToolsStart = composerModal.indexOf('<div class="community-home-composer-tools"');
+    assert.ok(composerCardEnd >= 0 && composerToolsStart > composerCardEnd, 'composer tools should sit outside and below the share dialog card');
+    assert.match(composerModal, /<div class="community-home-composer-tools" aria-hidden="true">\s*<img src="\/resource\/icon\/bootstrap-icons\/image\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/eye\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/geo-alt\.svg" alt="">\s*<\/div>/);
+    assert.match(home, /\.community-home-post-modal \{[^}]*gap: 24px;[^}]*overflow-y: auto;/);
+    assert.match(home, /\.community-home-composer-tools \{[^}]*width: min\(440px, 100%\);[^}]*height: 38px;[^}]*border-radius: 999px;/);
     assert.match(home, /\.community-home-composer-footer \{ display: flex; align-items: center; justify-content: flex-end;/);
     assert.match(composerDialog, /id="communityPostDialogStatus" role="status" aria-live="polite" hidden/);
     assert.match(composerDialog, /class="language-header"/);
