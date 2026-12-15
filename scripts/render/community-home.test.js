@@ -76,9 +76,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
     assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
-    assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 12px; border-bottom: 1px solid #e3e8ec; \}/);
+    assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 5px; border-bottom: 1px solid #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-header \{ border-bottom-color: #2a4051; \}/);
-    assert.match(home, /\.community-home-post-content \{ margin: 12px 0 0;/);
+    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0;/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
