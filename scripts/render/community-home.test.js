@@ -113,7 +113,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityHideConfirmSubmit" type="button" data-i18n="communityHidePost">Hide<\/button>/);
     assert.match(home, /id="communityHideConfirmCancel" type="button" data-i18n="cancel">Cancel<\/button>/);
     assert.match(home, /\.community-home-hide-confirm-actions \{ display: flex; justify-content: flex-end;/);
+    assert.match(home, /\.community-home-hide-confirm-dialog \{ height: auto; \}/);
     assert.match(home, /\.community-home-hide-confirm-dialog > \.community-home-hide-confirm-description,\s*\.community-home-hide-confirm-dialog > \.community-home-hide-confirm-actions,\s*\.community-home-hide-confirm-dialog > \.community-home-dialog-status \{ padding-inline: 1\.35rem; \}/);
+    assert.match(home, /\.community-home-hide-confirm-dialog > \.community-home-hide-confirm-actions \{ padding-bottom: 15px; \}/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
     assert.match(composerDialog, /role="dialog" aria-modal="true"/);
     assert.match(composerDialog, /id="communityPostContent"[\s\S]*id="communityPostCounter"[\s\S]*id="communityPostSubmit"/);
