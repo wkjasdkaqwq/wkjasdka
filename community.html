@@ -373,6 +373,7 @@
         .community-home-button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
         .community-home-button:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
         .community-home-button:disabled { opacity: .52; cursor: not-allowed; }
+        .community-home-button.community-home-example-button.is-posting:disabled { background-color: #b5bbc0; border-color: #aeb5ba; color: #fff; box-shadow: none; opacity: 1; transform: none; cursor: not-allowed; }
         .community-home-button-secondary { min-height: 36px; padding: 0 13px; border-color: #dce3e8; background: transparent; color: #465661; font-size: .86rem; }
         .community-home-button-secondary:hover:not(:disabled) { background: #f1f4f6; }
         .community-home-button.community-home-button-secondary.community-home-compose-trigger { transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), border-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
@@ -538,7 +539,7 @@
                         <textarea class="community-home-textarea" id="communityPostContent" rows="5" data-i18n-placeholder="communityPostPlaceholder" aria-describedby="communityPostCounter" required></textarea>
                         <div class="community-home-composer-footer">
                             <span class="community-home-counter" id="communityPostCounter" aria-live="polite">0 / 5,000</span>
-                            <button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post update</button>
+                            <button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post</button>
                         </div>
                         <p class="community-home-status community-home-dialog-status" id="communityPostDialogStatus" role="status" aria-live="polite" hidden></p>
                     </form>
@@ -552,7 +553,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-menu-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-short-label-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

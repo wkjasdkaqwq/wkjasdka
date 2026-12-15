@@ -42,7 +42,7 @@
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
-        communityPostAction: 'Post update',
+        communityPostAction: 'Post',
         communityPostingAction: 'Posting…',
         communityRefreshAction: 'Refresh',
         communityRefreshingAction: 'Refreshing…',
@@ -182,7 +182,8 @@
         let formattedCount = String(count);
         try { formattedCount = new Intl.NumberFormat(locale).format(count); } catch (_) {}
         if (counter) counter.textContent = translate('communityCharacterCount', { count: formattedCount });
-        submitButton.textContent = translate(isPosting ? 'communityPostingAction' : 'communityPostAction');
+        submitButton.textContent = translate('communityPostAction');
+        submitButton.classList.toggle('is-posting', isPosting);
         textarea.disabled = registrationRequired;
         composeTrigger.disabled = registrationRequired;
         submitButton.disabled = registrationRequired || isPosting || !textarea.value.trim() || count > maxCharacters;

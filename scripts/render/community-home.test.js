@@ -90,7 +90,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(composerDialog, /class="language-header"/);
     assert.match(composerDialog, /class="language-close" id="communityComposeClose"[^>]*data-i18n-aria-label="cancel">&times;<\/button>/);
     assert.match(composerDialog, /<button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit"/);
+    assert.match(home, /id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post<\/button>/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
+    assert.match(home, /\.community-home-button\.community-home-example-button\.is-posting:disabled \{[^}]*background-color: #b5bbc0;[^}]*opacity: 1;/);
     assert.match(buttonExample, /border: 2px solid #FFB380/);
     assert.match(buttonExample, /background-color: #FFDAB9/);
     assert.match(buttonExample, /color: #E67E22/);
@@ -103,11 +105,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-menu-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-short-label-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
     assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /submitButton\.textContent = translate\('communityPostAction'\)/);
+    assert.doesNotMatch(feedScript, /submitButton\.textContent = translate\(isPosting \?/);
+    assert.match(feedScript, /submitButton\.classList\.toggle\('is-posting', isPosting\)/);
+    assert.match(feedScript, /submitButton\.disabled = registrationRequired \|\| isPosting/);
     assert.match(feedScript, /method: 'DELETE'/);
     assert.match(feedScript, /currentViewer\.username === post\.username/);
     assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);
@@ -191,10 +197,21 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError"
     ];
+    const expectedPostLabels = {
+        "de.json": "Veröffentlichen",
+        "en-gb.json": "Post",
+        "fr.json": "Publier",
+        "ru.json": "Опубликовать",
+        "zh-cn.json": "发布",
+        "zh-hk.json": "發布",
+        "zh-mo.json": "發佈",
+        "zh-tw.json": "發布"
+    };
     assert.equal(locales.length, 8);
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
+        assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
     }
 });
 
