@@ -76,6 +76,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
     assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
+    assert.match(home, /\.community-home-post-menu \{[^}]*top: 50%; right: calc\(100% \+ 9px\);[^}]*background: #fff7f0;/);
+    assert.match(home, /\.community-home-post-menu::before \{[^}]*right: -6px;[^}]*border-top: 1px solid rgba\(255,153,102,\.65\);[^}]*border-right: 1px solid rgba\(255,153,102,\.65\);/);
+    assert.match(home, /\.community-home-post-menu\.is-visible \{[^}]*visibility: visible;[^}]*pointer-events: auto;/);
+    assert.match(home, /html\.dark-mode \.community-home-post-menu::before \{ border-color: rgba\(255,153,102,\.7\); background: #2d211c; \}/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
@@ -109,7 +113,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-dialog-backdrop-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-tooltip-menu-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -139,6 +143,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
     assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
     assert.match(feedScript, /menu\.append\(deleteButton\)/);
+    assert.match(feedScript, /menu\.classList\.add\('is-visible'\)/);
+    assert.match(feedScript, /menu\.classList\.remove\('is-visible'\)/);
+    assert.match(feedScript, /window\.requestAnimationFrame\(\(\) => \{\s*if \(!menu\.hidden\) menu\.classList\.add\('is-visible'\);\s*\}\)/);
     assert.match(feedScript, /document\.addEventListener\('click', event => \{[\s\S]*closeOpenPostMenus\(\)/);
     assert.match(feedScript, /closeOpenPostMenus\(true\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);

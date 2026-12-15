@@ -420,8 +420,10 @@
         .community-home-post-menu-toggle:hover { background: #f0f3f5; }
         .community-home-post-menu-toggle:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-post-menu-toggle img { display: block; width: 16px; height: 16px; }
-        .community-home-post-menu { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; min-width: 138px; padding: 5px; border: 1px solid #dce3e8; border-radius: 10px; background: #fff; box-shadow: 0 8px 22px rgba(35,49,61,.14); }
+        .community-home-post-menu { position: absolute; z-index: 10; top: 50%; right: calc(100% + 9px); box-sizing: border-box; width: max-content; min-width: 92px; max-width: min(180px, calc(100vw - 80px)); padding: 5px; border: 1px solid rgba(255,153,102,.65); border-radius: 9px; background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba(70,42,20,.2); opacity: 0; visibility: hidden; transform: translate(4px,-50%) scale(.96); transform-origin: right center; transition: opacity .14s ease, transform .14s ease, visibility .14s; pointer-events: none; }
         .community-home-post-menu[hidden] { display: none; }
+        .community-home-post-menu.is-visible { opacity: 1; visibility: visible; transform: translate(0,-50%) scale(1); pointer-events: auto; }
+        .community-home-post-menu::before { content: ''; position: absolute; top: 50%; right: -6px; width: 10px; height: 10px; border-top: 1px solid rgba(255,153,102,.65); border-right: 1px solid rgba(255,153,102,.65); background: #fff7f0; transform: translateY(-50%) rotate(45deg); }
         .community-home-post-menu-item { display: block; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #a34141; font: inherit; font-size: .86rem; font-weight: 550; text-align: left; cursor: pointer; }
         .community-home-post-menu-item:hover:not(:disabled) { background: #fff0ef; color: #8e2929; }
         .community-home-post-menu-item:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 1px; }
@@ -451,7 +453,8 @@
         html.dark-mode .community-home-post-menu-toggle { color: #bbc9d2; }
         html.dark-mode .community-home-post-menu-toggle img { filter: invert(.82); }
         html.dark-mode .community-home-post-menu-toggle:hover { background: #20394b; }
-        html.dark-mode .community-home-post-menu { border-color: #355064; background: #102637; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+        html.dark-mode .community-home-post-menu { border-color: rgba(255,153,102,.7); background: #2d211c; color: #ffd1ad; box-shadow: 0 5px 16px rgba(0,0,0,.38); }
+        html.dark-mode .community-home-post-menu::before { border-color: rgba(255,153,102,.7); background: #2d211c; }
         html.dark-mode .community-home-post-menu-item { color: #f0aaa4; }
         html.dark-mode .community-home-post-menu-item:hover:not(:disabled) { background: #3b2930; color: #ffc3bd; }
         html.dark-mode .community-home-post-author { color: #e2eaf0; }
@@ -557,7 +560,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-dialog-backdrop-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-tooltip-menu-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

@@ -259,6 +259,7 @@
         for (const menu of document.querySelectorAll('.community-home-post-menu')) {
             if (menu.hidden) continue;
             menu.hidden = true;
+            menu.classList.remove('is-visible');
             const toggle = menu.parentElement && menu.parentElement.querySelector('.community-home-post-menu-toggle');
             if (toggle) {
                 toggle.setAttribute('aria-expanded', 'false');
@@ -338,6 +339,9 @@
                 closeOpenPostMenus();
                 if (!shouldOpen) return;
                 menu.hidden = false;
+                window.requestAnimationFrame(() => {
+                    if (!menu.hidden) menu.classList.add('is-visible');
+                });
                 menuToggle.setAttribute('aria-expanded', 'true');
                 deleteButton.focus({ preventScroll: true });
             });
