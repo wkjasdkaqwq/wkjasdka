@@ -85,7 +85,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 16px; background: #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-footer-divider \{ background: #2a4051; \}/);
     for (const [className, filename] of [
-        ["like", "hand-thumbs-up"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
+        ["like", "hand-thumbs-up"], ["dislike", "hand-thumbs-down"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
         ["views", "bar-chart-steps"], ["edited", "pencil"], ["published", "file-earmark-text"]
     ]) {
         assert.match(home, new RegExp(`community-home-post-footer-icon-${className} \\{[^}]*${filename}\\.svg`));
@@ -229,7 +229,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
     assert.match(feedScript, /function createPostFooter\(\)/);
-    const footerIconOrder = ["communityPostLike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished"];
+    const footerIconOrder = ["communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished"];
     let previousFooterKeyIndex = -1;
     for (const key of footerIconOrder) {
         const keyIndex = feedScript.indexOf(`['${key}',`);
@@ -305,7 +305,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError"
     ];
     const expectedPostLabels = {

@@ -96,6 +96,7 @@
         communityPostingAs: 'Posting as {author}',
         communityUpdatesLabel: 'Community updates',
         communityPostLike: 'Like',
+        communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
         communityPostComment: 'Comment',
         communityPostShare: 'Share',
@@ -532,6 +533,7 @@
         secondaryGroup.className = 'community-home-post-footer-group';
         const primaryIcons = [
             ['communityPostLike', 'like'],
+            ['communityPostDislike', 'dislike'],
             ['communityPostSave', 'save'],
             ['communityPostComment', 'comment'],
             ['communityPostShare', 'share']
