@@ -179,7 +179,11 @@
     "communitySessionExpired": "Your session has expired. Please sign in again.",
     "communityPostingAs": "Posting as {author}",
     "communityCharacterCount": "{count} / 5,000",
-    "communityUpdatesLabel": "Community updates"
+    "communityUpdatesLabel": "Community updates",
+    "communityDeletePost": "Delete",
+    "communityDeleteConfirm": "Delete this update? This action cannot be undone.",
+    "communityDeletePostSuccess": "Your update has been deleted.",
+    "communityDeletePostError": "This update could not be deleted. Please try again."
   },
   "home": {
     "documentTitle": "W.K.Jasdka Official Website",

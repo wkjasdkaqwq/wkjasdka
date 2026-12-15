@@ -179,7 +179,11 @@
     "communitySessionExpired": "登入工作階段已過期，請重新登入。",
     "communityPostingAs": "以 {author} 的身份發佈",
     "communityCharacterCount": "{count} / 5,000",
-    "communityUpdatesLabel": "Community 動態"
+    "communityUpdatesLabel": "Community 動態",
+    "communityDeletePost": "刪除",
+    "communityDeleteConfirm": "確定要刪除這則動態嗎？此操作無法復原。",
+    "communityDeletePostSuccess": "已刪除這則動態。",
+    "communityDeletePostError": "無法刪除這則動態，請重試。"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",

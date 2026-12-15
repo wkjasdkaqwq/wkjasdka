@@ -68,8 +68,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
-    assert.match(home, /\.community-home-divider \{ width: 100%; height: 1px; margin: 0; border: 0; background: #dce3e8; \}/);
+    assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);
+    assert.match(home, /\.community-home-divider \{ position: relative; left: 50%; width: 100vw; height: 1px; margin: 0; border: 0; transform: translateX\(-50%\); background: #dce3e8; \}/);
     assert.match(home, /html\.dark-mode \.community-home-divider \{ background: #2a4051; \}/);
+    assert.match(home, /\.community-home-post-delete \{[^}]*\}/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
@@ -98,11 +100,16 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-author-handle-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-delete-own-only-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
     assert.match(feedScript, /method: 'POST'/);
+    assert.match(feedScript, /method: 'DELETE'/);
+    assert.match(feedScript, /currentViewer\.username === post\.username/);
+    assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);
+    assert.match(feedScript, /encodeURIComponent\(post\.id\)/);
+    assert.match(feedScript, /posts = posts\.filter\(item => item\.id !== post\.id\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
@@ -171,7 +178,8 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel"
+        "communityCharacterCount", "communityUpdatesLabel", "communityDeletePost", "communityDeleteConfirm",
+        "communityDeletePostSuccess", "communityDeletePostError"
     ];
     assert.equal(locales.length, 8);
     for (const locale of locales) {

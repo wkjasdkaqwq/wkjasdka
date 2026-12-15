@@ -179,7 +179,11 @@
     "communitySessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
     "communityPostingAs": "Publication de {author}",
     "communityCharacterCount": "{count} / 5 000",
-    "communityUpdatesLabel": "Actualités de la communauté"
+    "communityUpdatesLabel": "Actualités de la communauté",
+    "communityDeletePost": "Supprimer",
+    "communityDeleteConfirm": "Supprimer cette publication ? Cette action est irréversible.",
+    "communityDeletePostSuccess": "Votre publication a été supprimée.",
+    "communityDeletePostError": "Impossible de supprimer cette publication. Veuillez réessayer."
   },
   "home": {
     "documentTitle": "Site officiel de W.K.Jasdka",

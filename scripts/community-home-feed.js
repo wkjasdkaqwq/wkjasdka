@@ -53,6 +53,10 @@
         communityFeedLoadError: 'Updates could not be loaded. Please try again.',
         communityPostPublishError: 'Your update could not be published. Please try again.',
         communityPostPublishSuccess: 'Your update has been published.',
+        communityDeletePost: 'Delete',
+        communityDeleteConfirm: 'Delete this update? This action cannot be undone.',
+        communityDeletePostSuccess: 'Your update has been deleted.',
+        communityDeletePostError: 'This update could not be deleted. Please try again.',
         communityPostRateLimit: 'You have posted several updates recently. Please try again later.',
         communityPostTooLong: 'Please keep your update to 5,000 characters or fewer.',
         communityRegistrationRequired: 'Complete Community registration before viewing or sharing updates.',
@@ -280,6 +284,16 @@
         meta.append(nameRow, time);
         header.append(avatar, meta);
 
+        if (currentViewer && currentViewer.username === post.username && typeof post.id === 'string' && post.id) {
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'community-home-post-delete';
+            deleteButton.type = 'button';
+            deleteButton.textContent = translate('communityDeletePost');
+            deleteButton.setAttribute('aria-label', translate('communityDeletePost'));
+            deleteButton.addEventListener('click', () => { void deletePost(post, deleteButton); });
+            header.append(deleteButton);
+        }
+
         const content = document.createElement('p');
         content.className = 'community-home-post-content';
         content.textContent = typeof post.content === 'string' ? post.content : '';
@@ -321,7 +335,33 @@
         if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
         if (error && error.status === 429) return 'communityPostRateLimit';
         if (error && error.status === 400 && action === 'publish') return 'communityPostTooLong';
+        if (action === 'delete') return 'communityDeletePostError';
         return action === 'load' ? 'communityFeedLoadError' : 'communityPostPublishError';
+    }
+
+    async function deletePost(post, button) {
+        if (!currentViewer || currentViewer.username !== post.username || !post.id) return;
+        if (!window.confirm(translate('communityDeleteConfirm'))) return;
+
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(`${endpoint}/${encodeURIComponent(post.id)}`, {
+                method: 'DELETE',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json' }
+            });
+            await readResponse(response);
+            posts = posts.filter(item => item.id !== post.id);
+            locallyPublishedPosts.delete(post.id);
+            setPostsStatus('communityDeletePostSuccess');
+            renderPosts();
+        } catch (error) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            setPostsStatus(errorMessageKey(error, 'delete'));
+        }
     }
 
     async function loadPosts(options) {

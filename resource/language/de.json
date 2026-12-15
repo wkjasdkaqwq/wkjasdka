@@ -179,7 +179,11 @@
     "communitySessionExpired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
     "communityPostingAs": "Beitrag von {author}",
     "communityCharacterCount": "{count} / 5.000",
-    "communityUpdatesLabel": "Community-Updates"
+    "communityUpdatesLabel": "Community-Updates",
+    "communityDeletePost": "Löschen",
+    "communityDeleteConfirm": "Diesen Beitrag löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "communityDeletePostSuccess": "Dein Beitrag wurde gelöscht.",
+    "communityDeletePostError": "Dieser Beitrag konnte nicht gelöscht werden. Bitte versuche es erneut."
   },
   "home": {
     "documentTitle": "Offizielle Website von W.K.Jasdka",

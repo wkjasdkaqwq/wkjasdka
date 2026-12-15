@@ -129,6 +129,29 @@ function registerCommunityPostRoutes(app, {
         }
     });
 
+    app.delete(`${COMMUNITY_POSTS_PATH}/:postId`, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const postId = req.params?.postId;
+        if (typeof postId !== "string" || !UUID_PATTERN.test(postId)) {
+            return jsonError(res, 400, "The post id is invalid.");
+        }
+
+        try {
+            await ensureDatabaseInitialized();
+            const result = await pool.query(
+                `DELETE FROM community_posts
+                 WHERE id = $1 AND username = $2
+                 RETURNING id`,
+                [postId, req.communitySession.username]
+            );
+            if (!result.rowCount) return jsonError(res, 404, "The post was not found.");
+            return res.status(200).json({ success: true, id: result.rows[0].id });
+        } catch (error) {
+            console.error("Community post could not be deleted:", error.message);
+            return jsonError(res, 503, "The post could not be deleted right now. Please try again.");
+        }
+    });
+
     app.post(COMMUNITY_POSTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
         res.set("Cache-Control", "no-store");
         const content = normalizeContent(req.body?.content);

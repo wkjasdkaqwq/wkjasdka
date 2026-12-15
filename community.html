@@ -349,10 +349,10 @@
     <style>
         #mainContent { background-color: #f5f7f9; transition: background-color .25s ease; }
         html.dark-mode #mainContent { background-color: #0C1F30; }
-        #mainContent { justify-content: center; }
+        #mainContent { justify-content: center; overflow-x: hidden; }
         .community-home-page { display: grid; gap: 18px; box-sizing: border-box; width: min(100%, 760px); margin: 0 auto; padding-bottom: 24px; color: #23313d; }
         .community-home-composer { box-sizing: border-box; width: 100%; }
-        .community-home-divider { width: 100%; height: 1px; margin: 0; border: 0; background: #dce3e8; }
+        .community-home-divider { position: relative; left: 50%; width: 100vw; height: 1px; margin: 0; border: 0; transform: translateX(-50%); background: #dce3e8; }
         .community-home-compose-row { display: flex; align-items: center; gap: 12px; width: 100%; }
         .community-home-compose-body { flex: 1 1 auto; min-width: 0; }
         .community-home-button-secondary.community-home-compose-trigger { flex: 1 1 auto; justify-content: flex-start; width: 100%; min-width: 0; color: #82909a; font-weight: 500; text-align: left; }
@@ -412,7 +412,11 @@
         .community-home-posts { display: grid; gap: 12px; }
         .community-home-post { min-width: 0; padding: 17px; border: 1px solid #e3e8ec; border-radius: 13px; background: #fff; }
         .community-home-post-header { display: flex; align-items: center; gap: 11px; min-width: 0; }
-        .community-home-post-meta { display: grid; gap: 3px; min-width: 0; }
+        .community-home-post-meta { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
+        .community-home-post-delete { flex: 0 0 auto; min-height: 30px; padding: 0 9px; border: 0; border-radius: 999px; background: transparent; color: #a34141; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+        .community-home-post-delete:hover:not(:disabled) { background: #fff0ef; color: #8e2929; }
+        .community-home-post-delete:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
+        .community-home-post-delete:disabled { opacity: .55; cursor: wait; }
         .community-home-post-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
         .community-home-post-author { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #283641; font-size: .96rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
         .community-home-post-username { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #83909a; font-size: .48rem; font-weight: 350; text-overflow: ellipsis; white-space: nowrap; }
@@ -435,6 +439,8 @@
         html.dark-mode .community-home-button-secondary { border-color: #3a5365; color: #d4e0e7; }
         html.dark-mode .community-home-button-secondary:hover:not(:disabled) { background: #20394b; }
         html.dark-mode .community-home-post { border-color: #2a4051; background: #102637; }
+        html.dark-mode .community-home-post-delete { color: #f0aaa4; }
+        html.dark-mode .community-home-post-delete:hover:not(:disabled) { background: #3b2930; color: #ffc3bd; }
         html.dark-mode .community-home-post-author { color: #e2eaf0; }
         html.dark-mode .community-home-post time, html.dark-mode .community-home-post-username, html.dark-mode .community-home-feed-status { color: #9dafbb; }
         html.dark-mode .community-home-post-content { color: #d1dde5; }
@@ -534,7 +540,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-post-author-handle-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-delete-own-only-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

@@ -19,7 +19,8 @@ function createHarness(pool, options = {}) {
     const guard = options.guard || ((_req, _res, next) => next());
     const app = {
         get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
-        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); },
+        delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers); }
     };
     const getAvatarReadUrl = options.getAvatarReadUrl || (async (key, uid) => `https://avatar.test/${uid}/${key}?signed=1`);
     registerCommunityPostRoutes(app, {
@@ -29,7 +30,8 @@ function createHarness(pool, options = {}) {
         getAvatarReadUrl
     });
 
-    async function call(method, { query = {}, body = {}, username = USER } = {}) {
+    async function call(method, { query = {}, body = {}, username = USER, postId } = {}) {
+        const routePath = method === "DELETE" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
         const response = {
             statusCode: 200,
             headers: {},
@@ -38,8 +40,8 @@ function createHarness(pool, options = {}) {
             status(code) { this.statusCode = code; return this; },
             json(value) { this.body = value; return this; }
         };
-        const request = { method, path: COMMUNITY_POSTS_PATH, query, body, communitySession: { username } };
-        const handlers = routes.get(`${method} ${COMMUNITY_POSTS_PATH}`);
+        const request = { method, path: routePath, params: { postId }, query, body, communitySession: { username } };
+        const handlers = routes.get(`${method} ${routePath}`);
         assert.ok(handlers, `Missing ${method} route`);
         const handler = handlers[handlers.length - 1];
         await new Promise((resolve, reject) => {
@@ -121,6 +123,43 @@ test("feed rejects invalid cursors before querying the database", async () => {
     assert.equal(queryCount, 0);
 });
 
+test("deleting a post validates its id before querying the database", async () => {
+    let queryCount = 0;
+    const harness = createHarness({ async query() { queryCount += 1; return { rowCount: 0, rows: [] }; } });
+    const response = await harness.call("DELETE", { postId: "not-a-uuid" });
+    assert.equal(response.statusCode, 400);
+    assert.equal(queryCount, 0);
+});
+
+test("a registered account can delete its own post", async () => {
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            return { rowCount: 1, rows: [{ id: UUID_A }] };
+        }
+    });
+    const response = await harness.call("DELETE", { postId: UUID_A, username: USER });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, { success: true, id: UUID_A });
+    assert.match(statements[0].sql, /DELETE FROM community_posts[\s\S]*WHERE id = \$1 AND username = \$2/);
+    assert.deepEqual(statements[0].values, [UUID_A, USER]);
+});
+
+test("an account cannot delete another user's post", async () => {
+    let statement;
+    const harness = createHarness({
+        async query(sql, values) {
+            statement = { sql, values };
+            return { rowCount: 0, rows: [] };
+        }
+    });
+    const response = await harness.call("DELETE", { postId: UUID_A, username: "bob" });
+    assert.equal(response.statusCode, 404);
+    assert.deepEqual(statement.values, [UUID_A, "bob"]);
+    assert.match(statement.sql, /WHERE id = \$1 AND username = \$2/);
+});
+
 test("publishing stores normalized text for the authenticated Community account", async () => {
     const statements = [];
     const pool = {
@@ -174,9 +213,11 @@ test("post routes are mounted behind the registered Community session guard", ()
     const routes = new Map();
     const app = {
         get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
-        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); },
+        delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers); }
     };
     registerCommunityPostRoutes(app, { pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard });
     assert.equal(routes.get(`GET ${COMMUNITY_POSTS_PATH}`)[0], guard);
     assert.equal(routes.get(`POST ${COMMUNITY_POSTS_PATH}`)[0], guard);
+    assert.equal(routes.get(`DELETE ${COMMUNITY_POSTS_PATH}/:postId`)[0], guard);
 });
