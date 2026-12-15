@@ -9,7 +9,7 @@ const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const template = fs.readFileSync(path.join(root, "community-template.html"), "utf8");
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
 const emptyCopy = fs.readFileSync(path.join(root, "resource/liuyanlin-community-empty.html"), "utf8");
-const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed.js"), "utf8");
+const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed-footer.js"), "utf8");
 const languagePickerStyles = fs.readFileSync(path.join(root, "styles/language-picker.css"), "utf8");
 const buttonExample = fs.readFileSync(path.join(root, "resource/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
@@ -163,7 +163,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-footer-icons-v1/);
+    assert.match(home, /scripts\/community-home-feed-footer\.js/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -402,5 +402,5 @@ test("all homepage inline JavaScript parses successfully", () => {
     for (const [index, script] of inlineScripts.entries()) {
         assert.doesNotThrow(() => new vm.Script(script, { filename: `community.html:inline-${index + 1}` }));
     }
-    assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed.js" }));
+    assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
 });
