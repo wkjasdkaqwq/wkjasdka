@@ -200,7 +200,10 @@
     "communityPostViews": "浏览量",
     "communityPostLastEdited": "上次修改",
     "communityPostPublished": "发布时间",
-    "communityPostDislike": "踩"
+    "communityPostDislike": "踩",
+    "communityNavHome": "主页",
+    "communityNavFeed": "动态",
+    "communityNavSaved": "收藏"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方网站",

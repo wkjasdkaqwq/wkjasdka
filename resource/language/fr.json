@@ -200,7 +200,10 @@
     "communityPostViews": "Vues",
     "communityPostLastEdited": "Modifié en dernier",
     "communityPostPublished": "Publié",
-    "communityPostDislike": "Je n’aime pas"
+    "communityPostDislike": "Je n’aime pas",
+    "communityNavHome": "Accueil",
+    "communityNavFeed": "Fil",
+    "communityNavSaved": "Enregistrés"
   },
   "home": {
     "documentTitle": "Site officiel de W.K.Jasdka",

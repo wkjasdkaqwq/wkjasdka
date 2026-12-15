@@ -200,7 +200,10 @@
     "communityPostViews": "瀏覽量",
     "communityPostLastEdited": "上次修改",
     "communityPostPublished": "發佈時間",
-    "communityPostDislike": "踩"
+    "communityPostDislike": "踩",
+    "communityNavHome": "首頁",
+    "communityNavFeed": "動態",
+    "communityNavSaved": "收藏"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",

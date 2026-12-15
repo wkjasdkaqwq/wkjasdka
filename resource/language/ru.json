@@ -200,7 +200,10 @@
     "communityPostViews": "Просмотры",
     "communityPostLastEdited": "Последнее изменение",
     "communityPostPublished": "Опубликовано",
-    "communityPostDislike": "Не нравится"
+    "communityPostDislike": "Не нравится",
+    "communityNavHome": "Главная",
+    "communityNavFeed": "Лента",
+    "communityNavSaved": "Сохранённое"
   },
   "home": {
     "documentTitle": "Официальный сайт W.K.Jasdka",

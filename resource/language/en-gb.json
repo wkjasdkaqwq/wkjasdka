@@ -200,7 +200,10 @@
     "communityPostViews": "Views",
     "communityPostLastEdited": "Last edited",
     "communityPostPublished": "Published",
-    "communityPostDislike": "Dislike"
+    "communityPostDislike": "Dislike",
+    "communityNavHome": "Home",
+    "communityNavFeed": "Feed",
+    "communityNavSaved": "Saved"
   },
   "home": {
     "documentTitle": "W.K.Jasdka Official Website",
