@@ -183,7 +183,8 @@
     "communityDeletePost": "Удалить",
     "communityDeleteConfirm": "Удалить эту публикацию? Это действие нельзя отменить.",
     "communityDeletePostSuccess": "Ваша публикация удалена.",
-    "communityDeletePostError": "Не удалось удалить эту публикацию. Попробуйте ещё раз."
+    "communityDeletePostError": "Не удалось удалить эту публикацию. Попробуйте ещё раз.",
+    "communityPostOptions": "Другие действия"
   },
   "home": {
     "documentTitle": "Официальный сайт W.K.Jasdka",

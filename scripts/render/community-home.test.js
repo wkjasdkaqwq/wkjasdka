@@ -69,16 +69,19 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
     assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);
-    assert.match(home, /\.community-home-divider \{ position: relative; left: 50%; width: 100vw; height: 1px; margin: 0; border: 0; transform: translateX\(-50%\); background: #dce3e8; \}/);
-    assert.match(home, /html\.dark-mode \.community-home-divider \{ background: #2a4051; \}/);
-    assert.match(home, /\.community-home-post-delete \{[^}]*\}/);
+    assert.match(home, /\.community-home-page \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*min-width: 0;/);
+    assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; border: 0; background: transparent; \}/);
+    assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); background: #dce3e8; content: '';/);
+    assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
+    assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
+    assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px;\s*\}/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
     assert.match(home, /\.community-home-post-name-row \{ display: flex; align-items: baseline; gap: 6px; min-width: 0; \}/);
-    assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.48rem; font-weight: 350;[^}]*\}/);
+    assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.6rem; font-weight: 350;[^}]*\}/);
     assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     const composerDialog = extractBetween(home, '<section class="language-dialog community-home-post-dialog"', '</section>');
@@ -100,7 +103,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-delete-own-only-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-menu-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -110,6 +113,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);
     assert.match(feedScript, /encodeURIComponent\(post\.id\)/);
     assert.match(feedScript, /posts = posts\.filter\(item => item\.id !== post\.id\)/);
+    assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
+    assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
+    assert.match(feedScript, /menu\.append\(deleteButton\)/);
+    assert.match(feedScript, /document\.addEventListener\('click', event => \{[\s\S]*closeOpenPostMenus\(\)/);
+    assert.match(feedScript, /closeOpenPostMenus\(true\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
@@ -178,7 +186,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityDeletePost", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError"
     ];
     assert.equal(locales.length, 8);

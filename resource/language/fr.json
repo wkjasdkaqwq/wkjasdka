@@ -183,7 +183,8 @@
     "communityDeletePost": "Supprimer",
     "communityDeleteConfirm": "Supprimer cette publication ? Cette action est irréversible.",
     "communityDeletePostSuccess": "Votre publication a été supprimée.",
-    "communityDeletePostError": "Impossible de supprimer cette publication. Veuillez réessayer."
+    "communityDeletePostError": "Impossible de supprimer cette publication. Veuillez réessayer.",
+    "communityPostOptions": "Plus d’options"
   },
   "home": {
     "documentTitle": "Site officiel de W.K.Jasdka",

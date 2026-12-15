@@ -53,6 +53,7 @@
         communityFeedLoadError: 'Updates could not be loaded. Please try again.',
         communityPostPublishError: 'Your update could not be published. Please try again.',
         communityPostPublishSuccess: 'Your update has been published.',
+        communityPostOptions: 'More options',
         communityDeletePost: 'Delete',
         communityDeleteConfirm: 'Delete this update? This action cannot be undone.',
         communityDeletePostSuccess: 'Your update has been deleted.',
@@ -248,6 +249,18 @@
         }
     }
 
+    function closeOpenPostMenus(restoreFocus = false) {
+        for (const menu of document.querySelectorAll('.community-home-post-menu')) {
+            if (menu.hidden) continue;
+            menu.hidden = true;
+            const toggle = menu.parentElement && menu.parentElement.querySelector('.community-home-post-menu-toggle');
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) toggle.focus({ preventScroll: true });
+            }
+        }
+    }
+
     function createPostCard(post) {
         const article = document.createElement('article');
         article.className = 'community-home-post';
@@ -285,13 +298,45 @@
         header.append(avatar, meta);
 
         if (currentViewer && currentViewer.username === post.username && typeof post.id === 'string' && post.id) {
+            const actions = document.createElement('div');
+            actions.className = 'community-home-post-actions';
+            const menuToggle = document.createElement('button');
+            menuToggle.className = 'community-home-post-menu-toggle';
+            menuToggle.type = 'button';
+            menuToggle.setAttribute('aria-label', translate('communityPostOptions'));
+            menuToggle.setAttribute('aria-haspopup', 'menu');
+            menuToggle.setAttribute('aria-expanded', 'false');
+            const menuIcon = document.createElement('img');
+            menuIcon.src = '/resource/icon/bootstrap-icons/three-dots-vertical.svg';
+            menuIcon.alt = '';
+            menuIcon.setAttribute('aria-hidden', 'true');
+            menuToggle.append(menuIcon);
+
+            const menu = document.createElement('div');
+            menu.className = 'community-home-post-menu';
+            menu.setAttribute('role', 'menu');
+            menu.setAttribute('aria-label', translate('communityPostOptions'));
+            menu.hidden = true;
             const deleteButton = document.createElement('button');
-            deleteButton.className = 'community-home-post-delete';
+            deleteButton.className = 'community-home-post-menu-item community-home-post-delete';
             deleteButton.type = 'button';
+            deleteButton.setAttribute('role', 'menuitem');
             deleteButton.textContent = translate('communityDeletePost');
-            deleteButton.setAttribute('aria-label', translate('communityDeletePost'));
-            deleteButton.addEventListener('click', () => { void deletePost(post, deleteButton); });
-            header.append(deleteButton);
+            deleteButton.addEventListener('click', () => {
+                closeOpenPostMenus(true);
+                void deletePost(post, deleteButton);
+            });
+            menu.append(deleteButton);
+            menuToggle.addEventListener('click', () => {
+                const shouldOpen = menu.hidden;
+                closeOpenPostMenus();
+                if (!shouldOpen) return;
+                menu.hidden = false;
+                menuToggle.setAttribute('aria-expanded', 'true');
+                deleteButton.focus({ preventScroll: true });
+            });
+            actions.append(menuToggle, menu);
+            header.append(actions);
         }
 
         const content = document.createElement('p');
@@ -513,6 +558,16 @@
             if (event.target === composerModal) closeComposer();
         });
         document.addEventListener('keydown', handleComposerKeydown);
+        document.addEventListener('click', event => {
+            const target = event.target;
+            if (target instanceof Element && target.closest('.community-home-post-actions')) return;
+            closeOpenPostMenus();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !document.querySelector('.community-home-post-menu:not([hidden])')) return;
+            closeOpenPostMenus(true);
+            event.preventDefault();
+        });
         textarea.addEventListener('input', () => {
             if (dialogStatusKey && dialogStatusKey !== 'communityPostTooLong') {
                 if (postStatusKey === dialogStatusKey) setPostStatus(null);

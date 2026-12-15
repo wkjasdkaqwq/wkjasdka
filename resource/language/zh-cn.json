@@ -183,7 +183,8 @@
     "communityDeletePost": "删除",
     "communityDeleteConfirm": "确定删除这条动态吗？此操作无法撤销。",
     "communityDeletePostSuccess": "已删除这条动态。",
-    "communityDeletePostError": "删除动态失败，请重试。"
+    "communityDeletePostError": "删除动态失败，请重试。",
+    "communityPostOptions": "更多选项"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方网站",

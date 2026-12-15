@@ -183,7 +183,8 @@
     "communityDeletePost": "刪除",
     "communityDeleteConfirm": "確定要刪除這則動態嗎？此操作無法復原。",
     "communityDeletePostSuccess": "已刪除這則動態。",
-    "communityDeletePostError": "無法刪除這則動態，請重試。"
+    "communityDeletePostError": "無法刪除這則動態，請重試。",
+    "communityPostOptions": "更多選項"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",
