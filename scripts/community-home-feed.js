@@ -95,6 +95,13 @@
         communitySessionExpired: 'Your session has expired. Please sign in again.',
         communityPostingAs: 'Posting as {author}',
         communityUpdatesLabel: 'Community updates',
+        communityPostLike: 'Like',
+        communityPostSave: 'Save',
+        communityPostComment: 'Comment',
+        communityPostShare: 'Share',
+        communityPostViews: 'Views',
+        communityPostLastEdited: 'Last edited',
+        communityPostPublished: 'Published',
         communityMember: 'Community member'
     };
 
@@ -516,6 +523,40 @@
         }
     }
 
+    function createPostFooter() {
+        const footer = document.createElement('div');
+        footer.className = 'community-home-post-footer';
+        const primaryGroup = document.createElement('div');
+        primaryGroup.className = 'community-home-post-footer-group';
+        const secondaryGroup = document.createElement('div');
+        secondaryGroup.className = 'community-home-post-footer-group';
+        const primaryIcons = [
+            ['communityPostLike', 'like'],
+            ['communityPostSave', 'save'],
+            ['communityPostComment', 'comment'],
+            ['communityPostShare', 'share']
+        ];
+        const secondaryIcons = [
+            ['communityPostViews', 'views'],
+            ['communityPostLastEdited', 'edited'],
+            ['communityPostPublished', 'published']
+        ];
+        function appendIcon(group, [labelKey, iconName]) {
+            const icon = document.createElement('span');
+            icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
+            icon.setAttribute('role', 'img');
+            icon.setAttribute('aria-label', translate(labelKey));
+            group.append(icon);
+        }
+        primaryIcons.forEach(item => appendIcon(primaryGroup, item));
+        secondaryIcons.forEach(item => appendIcon(secondaryGroup, item));
+        const divider = document.createElement('span');
+        divider.className = 'community-home-post-footer-divider';
+        divider.setAttribute('aria-hidden', 'true');
+        footer.append(primaryGroup, divider, secondaryGroup);
+        return footer;
+    }
+
     function createPostCard(post) {
         const article = document.createElement('article');
         article.className = 'community-home-post';
@@ -630,7 +671,7 @@
         const content = document.createElement('p');
         content.className = 'community-home-post-content';
         content.textContent = typeof post.content === 'string' ? post.content : '';
-        article.append(header, content);
+        article.append(header, content, createPostFooter());
         return article;
     }
 

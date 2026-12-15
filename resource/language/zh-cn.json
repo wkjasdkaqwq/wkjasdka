@@ -192,7 +192,14 @@
     "communityDeleteConfirm": "删除后无法撤销。",
     "communityDeletePostSuccess": "已删除这条动态。",
     "communityDeletePostError": "删除动态失败，请重试。",
-    "communityPostOptions": "更多选项"
+    "communityPostOptions": "更多选项",
+    "communityPostLike": "喜欢",
+    "communityPostSave": "收藏",
+    "communityPostComment": "评论",
+    "communityPostShare": "分享",
+    "communityPostViews": "浏览量",
+    "communityPostLastEdited": "上次修改",
+    "communityPostPublished": "发布时间"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方网站",

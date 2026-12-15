@@ -439,6 +439,17 @@
         .community-home-post-username { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #83909a; font-size: .6rem; font-weight: 350; text-overflow: ellipsis; white-space: nowrap; }
         .community-home-post time { color: #83909a; font-size: .79rem; }
         .community-home-post-content { margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .community-home-post-footer { display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px; color: #83909a; }
+        .community-home-post-footer-group { display: flex; align-items: center; gap: 12px; }
+        .community-home-post-footer-icon { display: inline-block; flex: 0 0 16px; width: 16px; height: 16px; background-color: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
+        .community-home-post-footer-icon-like { -webkit-mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-up.svg'); mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-up.svg'); }
+        .community-home-post-footer-icon-save { -webkit-mask-image: url('/resource/icon/bootstrap-icons/star.svg'); mask-image: url('/resource/icon/bootstrap-icons/star.svg'); }
+        .community-home-post-footer-icon-comment { -webkit-mask-image: url('/resource/icon/bootstrap-icons/chat-dots.svg'); mask-image: url('/resource/icon/bootstrap-icons/chat-dots.svg'); }
+        .community-home-post-footer-icon-share { -webkit-mask-image: url('/resource/icon/bootstrap-icons/share.svg'); mask-image: url('/resource/icon/bootstrap-icons/share.svg'); }
+        .community-home-post-footer-icon-views { -webkit-mask-image: url('/resource/icon/bootstrap-icons/bar-chart-steps.svg'); mask-image: url('/resource/icon/bootstrap-icons/bar-chart-steps.svg'); }
+        .community-home-post-footer-icon-edited { -webkit-mask-image: url('/resource/icon/bootstrap-icons/pencil.svg'); mask-image: url('/resource/icon/bootstrap-icons/pencil.svg'); }
+        .community-home-post-footer-icon-published { -webkit-mask-image: url('/resource/icon/bootstrap-icons/file-earmark-text.svg'); mask-image: url('/resource/icon/bootstrap-icons/file-earmark-text.svg'); }
+        .community-home-post-footer-divider { flex: 0 0 1px; align-self: stretch; min-height: 16px; background: #e3e8ec; }
         .community-home-status { margin: 12px 0 0; color: #9b4e15; font-size: .88rem; line-height: 1.45; }
         .community-home-hide-confirm-description { margin: 0; color: #475762; font-size: .94rem; line-height: 1.55; }
         .community-home-hide-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
@@ -484,6 +495,8 @@
         html.dark-mode .community-home-post time, html.dark-mode .community-home-post-username, html.dark-mode .community-home-feed-status { color: #9dafbb; }
         html.dark-mode .community-home-post-content { border-bottom-color: #2a4051; }
         html.dark-mode .community-home-post-content { color: #d1dde5; }
+        html.dark-mode .community-home-post-footer { color: #9dafbb; }
+        html.dark-mode .community-home-post-footer-divider { background: #2a4051; }
         html.dark-mode .community-home-status { color: #f0ad70; }
         html.dark-mode .community-home-hide-confirm-description { color: #c4d1d9; }
         html.dark-mode .community-home-registration-link { color: #ffb56f; }
@@ -613,7 +626,7 @@
         </section>
     </div>
 </main>
-<script src="/scripts/community-home-feed.js?v=20261215-community-delete-confirm-v1"></script>
+<script src="/scripts/community-home-feed.js?v=20261215-community-post-footer-icons-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

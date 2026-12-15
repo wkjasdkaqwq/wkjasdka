@@ -192,7 +192,14 @@
     "communityDeleteConfirm": "刪除後無法復原。",
     "communityDeletePostSuccess": "已刪除這則動態。",
     "communityDeletePostError": "無法刪除這則動態，請重試。",
-    "communityPostOptions": "更多選項"
+    "communityPostOptions": "更多選項",
+    "communityPostLike": "讚好",
+    "communityPostSave": "收藏",
+    "communityPostComment": "留言",
+    "communityPostShare": "分享",
+    "communityPostViews": "瀏覽量",
+    "communityPostLastEdited": "上次修改",
+    "communityPostPublished": "發佈時間"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",

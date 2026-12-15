@@ -192,7 +192,14 @@
     "communityDeleteConfirm": "This action cannot be undone.",
     "communityDeletePostSuccess": "Your update has been deleted.",
     "communityDeletePostError": "This update could not be deleted. Please try again.",
-    "communityPostOptions": "More options"
+    "communityPostOptions": "More options",
+    "communityPostLike": "Like",
+    "communityPostSave": "Save",
+    "communityPostComment": "Comment",
+    "communityPostShare": "Share",
+    "communityPostViews": "Views",
+    "communityPostLastEdited": "Last edited",
+    "communityPostPublished": "Published"
   },
   "home": {
     "documentTitle": "W.K.Jasdka Official Website",

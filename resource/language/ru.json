@@ -192,7 +192,14 @@
     "communityDeleteConfirm": "Это действие нельзя отменить.",
     "communityDeletePostSuccess": "Ваша публикация удалена.",
     "communityDeletePostError": "Не удалось удалить эту публикацию. Попробуйте ещё раз.",
-    "communityPostOptions": "Другие действия"
+    "communityPostOptions": "Другие действия",
+    "communityPostLike": "Нравится",
+    "communityPostSave": "Сохранить",
+    "communityPostComment": "Комментировать",
+    "communityPostShare": "Поделиться",
+    "communityPostViews": "Просмотры",
+    "communityPostLastEdited": "Последнее изменение",
+    "communityPostPublished": "Опубликовано"
   },
   "home": {
     "documentTitle": "Официальный сайт W.K.Jasdka",

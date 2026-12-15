@@ -81,6 +81,16 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-post-header \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec;/);
     assert.match(home, /html\.dark-mode \.community-home-post-content \{ border-bottom-color: #2a4051; \}/);
+    assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px;/);
+    assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 16px; background: #e3e8ec; \}/);
+    assert.match(home, /html\.dark-mode \.community-home-post-footer-divider \{ background: #2a4051; \}/);
+    for (const [className, filename] of [
+        ["like", "hand-thumbs-up"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
+        ["views", "bar-chart-steps"], ["edited", "pencil"], ["published", "file-earmark-text"]
+    ]) {
+        assert.match(home, new RegExp(`community-home-post-footer-icon-${className} \\{[^}]*${filename}\\.svg`));
+        assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${filename}.svg`), "utf8"), /<svg/);
+    }
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
@@ -153,7 +163,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
-    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-delete-confirm-v1/);
+    assert.match(home, /scripts\/community-home-feed\.js\?v=20261215-community-post-footer-icons-v1/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -218,6 +228,17 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
+    assert.match(feedScript, /function createPostFooter\(\)/);
+    const footerIconOrder = ["communityPostLike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished"];
+    let previousFooterKeyIndex = -1;
+    for (const key of footerIconOrder) {
+        const keyIndex = feedScript.indexOf(`['${key}',`);
+        assert.ok(keyIndex > previousFooterKeyIndex, `${key} should be in the requested left-to-right order`);
+        previousFooterKeyIndex = keyIndex;
+    }
+    assert.match(feedScript, /footer\.append\(primaryGroup, divider, secondaryGroup\)/);
+    assert.match(feedScript, /article\.append\(header, content, createPostFooter\(\)\)/);
+    assert.match(feedScript, /icon\.setAttribute\('aria-label', translate\(labelKey\)\)/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);
     assert.match(feedScript, /document\.documentElement\.classList\.add\('community-post-dialog-open'\)/);
@@ -284,7 +305,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError"
     ];
     const expectedPostLabels = {
