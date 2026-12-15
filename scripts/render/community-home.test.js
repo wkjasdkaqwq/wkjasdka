@@ -113,6 +113,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /window\.confirm\(translate\('communityDeleteConfirm'\)\)/);
     assert.match(feedScript, /encodeURIComponent\(post\.id\)/);
     assert.match(feedScript, /posts = posts\.filter\(item => item\.id !== post\.id\)/);
+    assert.doesNotMatch(feedScript, /setPostStatus\('communityPostPublishSuccess'\)/);
+    assert.doesNotMatch(feedScript, /setPostsStatus\('communityDeletePostSuccess'\)/);
     assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
     assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
     assert.match(feedScript, /menu\.append\(deleteButton\)/);

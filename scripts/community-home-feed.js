@@ -400,7 +400,7 @@
             await readResponse(response);
             posts = posts.filter(item => item.id !== post.id);
             locallyPublishedPosts.delete(post.id);
-            setPostsStatus('communityDeletePostSuccess');
+            setPostsStatus(null);
             renderPosts();
         } catch (error) {
             button.disabled = false;
@@ -504,7 +504,6 @@
             renderPosts();
             setDialogStatus(null);
             if (composerModal.classList.contains('open')) closeComposer();
-            setPostStatus('communityPostPublishSuccess');
         } catch (error) {
             registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
             if (registrationRequired) {
