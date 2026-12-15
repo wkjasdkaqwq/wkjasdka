@@ -365,7 +365,8 @@
         .community-home-textarea::placeholder { color: #8a98a2; opacity: 1; }
         .community-home-textarea:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230, 126, 34, .13); }
         .community-home-post-modal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; overflow-y: auto; }
-        .community-home-composer-tools { display: flex; flex: 0 0 43px; align-items: center; gap: 18px; box-sizing: border-box; width: min(440px, 100%); height: 43px; margin: 0; padding: 0 14px; border: 1px solid #d6dfe5; border-radius: 999px; background: #fbfcfd; color: #667782; }
+        .community-home-composer-tools { display: flex; flex: 0 0 43px; align-items: center; gap: 18px; box-sizing: border-box; width: min(440px, 100%); height: 43px; margin: 0; padding: 0 14px; border: 1px solid #d6dfe5; border-radius: 999px; background: #fbfcfd; color: #667782; transform: translateY(-18px) scale(.985); transform-origin: center; transition: transform .2s ease; }
+        .community-home-post-modal.open .community-home-composer-tools { transform: translateY(calc(-30px - var(--language-dialog-lift, 0px))) scale(1); }
         .community-home-composer-tools img { display: block; flex: 0 0 23px; width: 23px; height: 23px; object-fit: contain; }
         .community-home-post-dialog { box-sizing: border-box; height: auto; min-height: 0; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-x: hidden; overflow-y: auto; }
         .community-home-dialog-status { margin-top: 12px; }
@@ -517,6 +518,9 @@
         html.community-post-dialog-open #mainContent { position: relative; z-index: 9501; }
         @media (max-width: 600px) {
             html.community-post-dialog-open #mainContent { position: fixed; }
+        }
+        @media (max-height: 420px) {
+            .community-home-post-modal.open .community-home-composer-tools { transform: translateY(calc(-8px - var(--language-dialog-lift, 0px))) scale(1); }
         }
         html.community-auth-pending #mainContent,
         html.community-auth-pending #navbar {

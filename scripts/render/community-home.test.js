@@ -151,6 +151,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-modal \{[^}]*gap: 16px;[^}]*overflow-y: auto;/);
     assert.match(home, /\.community-home-composer-tools \{[^}]*width: min\(440px, 100%\);[^}]*height: 43px;[^}]*border-radius: 999px;/);
     assert.match(home, /\.community-home-composer-tools img \{[^}]*width: 23px; height: 23px;/);
+    assert.match(home, /\.community-home-composer-tools \{[^}]*transform: translateY\(-18px\) scale\(\.985\);[^}]*transition: transform \.2s ease;/);
+    assert.match(home, /\.community-home-post-modal\.open \.community-home-composer-tools \{ transform: translateY\(calc\(-30px - var\(--language-dialog-lift, 0px\)\)\) scale\(1\); \}/);
+    assert.match(home, /@media \(max-height: 420px\) \{\s*\.community-home-post-modal\.open \.community-home-composer-tools \{ transform: translateY\(calc\(-8px - var\(--language-dialog-lift, 0px\)\)\) scale\(1\); \}/);
     assert.match(home, /\.community-home-composer-footer \{ display: flex; align-items: center; justify-content: flex-end;/);
     assert.match(composerDialog, /id="communityPostDialogStatus" role="status" aria-live="polite" hidden/);
     assert.match(composerDialog, /class="language-header"/);
