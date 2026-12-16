@@ -39,9 +39,14 @@
     const commentsDialogCount = document.getElementById('communityCommentsCount');
     const commentsCloseButton = document.getElementById('communityCommentsClose');
     const commentsPanel = document.getElementById('communityCommentsPanel');
+    const postDetailView = document.getElementById('communityPostDetail');
+    const postDetailStatus = document.getElementById('communityPostDetailStatus');
+    const postDetailContent = document.getElementById('communityPostDetailContent');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel || !postDetailView || !postDetailStatus || !postDetailContent) return;
 
+    const requestedPostId = new URL(window.location.href).searchParams.get('post');
+    const initialDetailPostId = typeof requestedPostId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedPostId) ? requestedPostId.toLowerCase() : null;
     let posts = [];
     let nextCursor = null;
     let currentViewer = null;
@@ -76,6 +81,8 @@
     let activeCommentsPost = null;
     let commentsDialogReturnFocus = null;
     let commentsDialogScrollLockState = null;
+    let activeDetailPostId = initialDetailPostId;
+    let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -140,6 +147,14 @@
                 ? String(replacements[name])
                 : '';
         });
+    }
+
+    if (initialDetailPostId) {
+        document.documentElement.classList.add('community-post-detail-mode');
+        postDetailView.hidden = false;
+        postDetailView.setAttribute('aria-busy', 'true');
+        postDetailStatus.hidden = false;
+        postDetailStatus.textContent = translate('communityLoadingPosts');
     }
 
     function setPostStatus(key) {
@@ -567,7 +582,7 @@
     }
 
     function postCardFor(postId) {
-        return Array.from(postsElement.querySelectorAll('.community-home-post'))
+        return [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')]
             .find(card => card.dataset.postId === postId) || null;
     }
 
@@ -767,7 +782,7 @@
                 }
             }
         }, { threshold: [0.5] });
-        for (const card of postsElement.querySelectorAll('.community-home-post')) postViewObserver.observe(card);
+        for (const card of [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')]) postViewObserver.observe(card);
     }
 
     function renderCommentsPanel(post, panel) {
@@ -1226,8 +1241,15 @@
             header.append(actions);
         }
 
-        const content = document.createElement('p');
+        const content = document.createElement(post.id ? 'a' : 'p');
         content.className = 'community-home-post-content';
+        if (post.id) {
+            content.classList.add('community-home-post-open');
+            const detailUrl = new URL(window.location.href);
+            detailUrl.searchParams.set('post', post.id);
+            detailUrl.hash = '';
+            content.href = `${detailUrl.pathname}${detailUrl.search}`;
+        }
         content.textContent = typeof post.content === 'string' ? post.content : '';
         const actionStatus = document.createElement('p');
         actionStatus.className = 'community-home-post-action-status';
@@ -1245,6 +1267,27 @@
         for (const timer of pendingViewTimers.values()) window.clearTimeout(timer);
         pendingViewTimers.clear();
         postsElement.replaceChildren();
+        postDetailContent.replaceChildren();
+        const detailPost = activeDetailPostId ? posts.find(post => post.id === activeDetailPostId) : null;
+        const detailMode = Boolean(activeDetailPostId);
+        document.documentElement.classList.toggle('community-post-detail-mode', detailMode);
+        postDetailView.hidden = !detailMode;
+        postDetailView.setAttribute('aria-busy', String(detailMode && !detailPost));
+        if (detailMode) {
+            if (detailPost) {
+                postDetailStatus.hidden = true;
+                postDetailStatus.textContent = '';
+                postDetailContent.append(createPostCard(detailPost));
+            } else {
+                postDetailStatus.hidden = false;
+                postDetailStatus.textContent = translate(postDetailStatusKey || 'communityLoadingPosts');
+            }
+            postsElement.setAttribute('aria-busy', String(isLoading));
+            observePostViews();
+            return;
+        }
+        postDetailStatus.hidden = true;
+        postDetailStatus.textContent = '';
         if (!posts.length && hasLoaded) {
             const empty = document.createElement('div');
             empty.className = 'community-home-empty';
@@ -1338,6 +1381,13 @@
             locallyPublishedPosts.delete(post.id);
             interactionStates.delete(post.id);
             requestedViewPostIds.delete(post.id);
+            if (activeDetailPostId === post.id) {
+                activeDetailPostId = null;
+                postDetailStatusKey = null;
+                const returnUrl = new URL(window.location.href);
+                returnUrl.searchParams.delete('post');
+                window.history.replaceState(window.history.state, '', `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`);
+            }
             setPostsStatus(null);
             renderPosts();
             return true;
@@ -1407,25 +1457,26 @@
 
     async function loadSharedPostFromUrl() {
         if (sharedPostHandled) return;
-        const sharedPostId = new URL(window.location.href).searchParams.get('post');
-        if (!sharedPostId || !/^[0-9a-f-]{36}$/i.test(sharedPostId)) return;
+        const requestedPostId = new URL(window.location.href).searchParams.get('post');
+        if (!requestedPostId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedPostId)) return;
+        const sharedPostId = requestedPostId.toLowerCase();
         sharedPostHandled = true;
         let post = posts.find(item => item.id === sharedPostId);
-        if (!post) {
-            try {
+        try {
+            if (!post) {
                 const data = await requestPostAction({ id: sharedPostId }, '', 'GET');
-                if (!data.post || typeof data.post !== 'object') return;
+                if (!data.post || typeof data.post !== 'object') throw new Error('Community post response is invalid');
                 post = data.post;
-                posts = [post, ...posts.filter(item => item.id !== post.id)];
-                renderPosts();
-            } catch (_) {
-                return;
             }
+            posts = [post, ...posts.filter(item => item.id !== post.id)];
+            activeDetailPostId = sharedPostId;
+            postDetailStatusKey = null;
+        } catch (error) {
+            activeDetailPostId = sharedPostId;
+            postDetailStatusKey = errorMessageKey(error, 'load');
         }
-        window.requestAnimationFrame(() => {
-            const card = postCardFor(sharedPostId);
-            if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
+        renderPosts();
+        window.requestAnimationFrame(() => document.getElementById('communityPostDetailBack')?.focus({ preventScroll: true }));
     }
 
     async function publishPost(event) {

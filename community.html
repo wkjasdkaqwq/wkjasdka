@@ -442,6 +442,16 @@
         .community-home-post-username { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #83909a; font-size: .6rem; font-weight: 350; text-overflow: ellipsis; white-space: nowrap; }
         .community-home-post time { color: #83909a; font-size: .79rem; }
         .community-home-post-content { margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .community-home-post-open { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+        .community-home-post-open:hover { text-decoration: none; }
+        .community-home-post-open:focus-visible { border-radius: 2px; outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .community-home-post-detail { display: grid; gap: 14px; min-width: 0; width: 100%; }
+        .community-home-post-detail[hidden] { display: none !important; }
+        .community-home-post-detail-back { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 4px 0; color: #b45c17; font-size: .9rem; font-weight: 600; text-decoration: none; }
+        .community-home-post-detail-back:hover { color: #8d4815; }
+        .community-home-post-detail-back:focus-visible { border-radius: 3px; outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .community-home-post-detail-back-arrow { font-size: 1.2rem; line-height: 1; }
+        .community-home-post-detail-status { margin: 0; color: #72808a; font-size: .9rem; line-height: 1.45; }
         .community-home-post-footer { display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px; color: #83909a; }
         .community-home-post-footer-group { display: flex; align-items: center; gap: 12px; }
         .community-home-post-footer-meta-stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -537,6 +547,9 @@
         html.dark-mode .community-home-post time, html.dark-mode .community-home-post-username, html.dark-mode .community-home-feed-status { color: #9dafbb; }
         html.dark-mode .community-home-post-content { border-bottom-color: #2a4051; }
         html.dark-mode .community-home-post-content { color: #d1dde5; }
+        html.dark-mode .community-home-post-detail-back { color: #ffc08a; }
+        html.dark-mode .community-home-post-detail-back:hover { color: #ffdab9; }
+        html.dark-mode .community-home-post-detail-status { color: #9dafbb; }
         html.dark-mode .community-home-post-footer { color: #9dafbb; }
         html.dark-mode .community-home-post-action:hover:not(:disabled) { background: transparent; }
         html.dark-mode .community-home-post-action:active:not(:disabled) { background: transparent; }
@@ -561,6 +574,10 @@
         html.dark-mode .community-home-registration-link { color: #ffb56f; }
         html.dark-mode .community-home-empty { border-color: #385064; color: #a2b2bd; }
         html.dark-mode .community-home-empty h3 { color: #d2dee6; }
+        html.community-post-detail-mode .community-home-composer > .community-home-compose-row,
+        html.community-post-detail-mode .community-home-divider,
+        html.community-post-detail-mode .community-home-feed { display: none !important; }
+        html.community-post-detail-mode #communityComposeHeading { display: none; }
         @media (max-width: 600px) {
             .community-home-page { gap: 14px; padding-bottom: max(104px, calc(88px + env(safe-area-inset-bottom))); }
             .community-home-compose-row { gap: 10px; }
@@ -798,6 +815,15 @@
                 <div class="community-home-comments-panel" id="communityCommentsPanel" role="region" aria-labelledby="communityCommentsDialogHeading"></div>
             </section>
         </div>
+        <section class="community-home-post-detail" id="communityPostDetail" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false" hidden>
+            <h1 class="community-home-sr-only" data-i18n="communityUpdatesLabel">Community updates</h1>
+            <a class="community-home-post-detail-back" id="communityPostDetailBack" href="/community">
+                <span class="community-home-post-detail-back-arrow" aria-hidden="true">←</span>
+                <span data-i18n="communityNavUpdates">Updates</span>
+            </a>
+            <p class="community-home-post-detail-status" id="communityPostDetailStatus" role="status" aria-live="polite" hidden></p>
+            <div class="community-home-post-detail-content" id="communityPostDetailContent"></div>
+        </section>
         <hr class="community-home-divider" aria-hidden="true">
         <section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">
             <p class="community-home-feed-status" id="communityPostsStatus" role="status" aria-live="polite" hidden><span id="communityPostsStatusMessage"></span><a class="community-home-registration-link" id="communityPostsRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>

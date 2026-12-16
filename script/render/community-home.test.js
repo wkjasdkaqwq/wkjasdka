@@ -198,6 +198,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityPostContent"/);
     assert.match(home, /id="communityPostSubmit"/);
     assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
+    assert.match(home, /<section class="community-home-post-detail" id="communityPostDetail"[^>]*hidden>/);
+    assert.match(home, /id="communityPostDetailBack" href="\/community"/);
+    assert.match(home, /id="communityPostDetailContent"/);
+    assert.match(home, /html\.community-post-detail-mode \.community-home-feed \{ display: none !important; \}/);
     assert.doesNotMatch(home, /id="communityFeedHeading"|id="communityPostsRefresh"|id="communityPostsMore"|data-i18n="communityRefreshAction"|data-i18n="communityLoadMoreAction"/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
@@ -336,6 +340,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
     assert.match(feedScript, /window\.location\.origin}\/community\.html/);
     assert.match(feedScript, /content\.textContent = typeof post\.content === 'string' \? post\.content : ''/);
+    assert.match(feedScript, /content\.href = `\$\{detailUrl\.pathname\}\$\{detailUrl\.search\}`/);
+    assert.match(feedScript, /detailUrl\.searchParams\.set\('post', post\.id\)/);
+    assert.match(feedScript, /document\.createElement\(post\.id \? 'a' : 'p'\)/);
+    assert.match(feedScript, /requestPostAction\(\{ id: sharedPostId \}, '', 'GET'\)/);
+    assert.match(feedScript, /postDetailContent\.append\(createPostCard\(detailPost\)\)/);
+    assert.match(feedScript, /activeDetailPostId = sharedPostId;[\s\S]*?renderPosts\(\)/);
     assert.doesNotMatch(feedScript, /\.innerHTML\s*=/);
     assert.match(home, /community-auth-pending #mainContent/);
     assert.doesNotMatch(home, /communityI18nText|communityI18nApply|communityRelativeTime|syncCommunityDescriptionToggle|main-project-lower-divider/);
