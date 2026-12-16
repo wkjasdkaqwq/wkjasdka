@@ -44,8 +44,7 @@ function createClient({
     preferences = { success: true, connected: false, primaryLocale: null, appearancePreference: null },
     exchangeStatus = 201,
     preferenceStatus = 200,
-    autoConnect = true,
-    skippedReturnFlag = false
+    autoConnect = true
 } = {}) {
   let currentUrl = new URL(url);
   const assigned = [];
@@ -90,7 +89,6 @@ function createClient({
             }
     }
   };
-  if (skippedReturnFlag) window.__wkjasdkaLanguageSyncSkippedReturn = true;
   const document = {
     currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false" } },
     hidden: false,
@@ -137,14 +135,6 @@ test("a signed-out return marker is removed and prevents another authorization r
     assert.equal(result.primaryLocale, null);
     assert.deepEqual(client.window.location.assigned, []);
     assert.equal(client.window.location.href, "https://liuyanlin.wkjasdka.net/");
-});
-
-test("an inline-cleared signed-out marker still prevents another authorization redirect", async () => {
-    const client = createClient({ skippedReturnFlag: true });
-    const result = await client.ready;
-    assert.equal(result.connected, false);
-    assert.deepEqual(client.window.location.assigned, []);
-    assert.equal(client.window.__wkjasdkaLanguageSyncSkippedReturn, undefined);
 });
 
 test("automatic sync remains available on a later independent page visit", async () => {
@@ -203,23 +193,10 @@ test("the home page loads language-sync in the head to clear callback URL data e
     assert.doesNotMatch(body, /<script src="\.\/scripts\/language-sync\.js\?v=/);
 });
 
-test("the home page removes the signed-out marker inline before loading external resources", () => {
+test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    const inlineScript = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-        .map(match => match[1])
-        .find(script => script.includes("wkjasdka_language_sync"));
-    assert.ok(inlineScript, "homepage must include an inline early-cleanup script");
-
-    let replacedUrl = null;
-    const window = {
-        location: { href: "https://liuyanlin.wkjasdka.net/?wkjasdka_language_sync=skipped" },
-        history: { state: null, replaceState(_state, _title, url) { replacedUrl = url; } }
-    };
-    vm.runInNewContext(inlineScript, { window, URL });
-    assert.equal(replacedUrl, "/");
-    assert.equal(window.__wkjasdkaLanguageSyncSkippedReturn, true);
-    assert.ok(head.indexOf(inlineScript) < head.indexOf("./scripts/language-sync.js"));
-    assert.match(head, /language-sync\.js\?v=20261216-language-callback-cleanup-v2/);
+    assert.match(head, /language-sync\.js\?v=20261216-language-marker-cache-bust-v3/);
+    assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
 });
 
 test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {

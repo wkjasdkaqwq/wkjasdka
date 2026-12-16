@@ -135,8 +135,7 @@
   });
 
   const ready = (async () => {
-    const signedOutReturn = window.__wkjasdkaLanguageSyncSkippedReturn === true || clearSignedOutReturnMarker();
-    delete window.__wkjasdkaLanguageSyncSkippedReturn;
+    const signedOutReturn = clearSignedOutReturnMarker();
     const callbackReceived = await exchangeAuthorization();
     let preferencesLoaded = false;
     try {

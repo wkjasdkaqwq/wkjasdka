@@ -2,15 +2,6 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8">
-  <script>
-    (() => {
-      const url = new URL(window.location.href);
-      if (url.searchParams.get('wkjasdka_language_sync') !== 'skipped') return;
-      window.__wkjasdkaLanguageSyncSkippedReturn = true;
-      url.searchParams.delete('wkjasdka_language_sync');
-      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-    })();
-  </script>
   <title data-i18n="documentTitle">W.K.Jasdka Welcomes you!</title>
   <link rel="icon" href="index/echo logo.png" type="image/x-icon">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
@@ -39,7 +30,7 @@
       }
     })();
   </script>
-  <script src="./scripts/language-sync.js?v=20261216-language-callback-cleanup-v2"></script>
+  <script src="./scripts/language-sync.js?v=20261216-language-marker-cache-bust-v3"></script>
   <style>
 ::selection {
   background: #E67E22;
