@@ -44,7 +44,8 @@ function createClient({
     preferences = { success: true, connected: false, primaryLocale: null, appearancePreference: null },
     exchangeStatus = 201,
     preferenceStatus = 200,
-    autoConnect = true
+    autoConnect = true,
+    skippedReturnFlag = false
 } = {}) {
   let currentUrl = new URL(url);
   const assigned = [];
@@ -87,8 +88,9 @@ function createClient({
             replaceState(_state, _title, target) {
                 currentUrl = new URL(target, currentUrl);
             }
-        }
+    }
   };
+  if (skippedReturnFlag) window.__wkjasdkaLanguageSyncSkippedReturn = true;
   const document = {
     currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false" } },
     hidden: false,
@@ -135,6 +137,14 @@ test("a signed-out return marker is removed and prevents another authorization r
     assert.equal(result.primaryLocale, null);
     assert.deepEqual(client.window.location.assigned, []);
     assert.equal(client.window.location.href, "https://liuyanlin.wkjasdka.net/");
+});
+
+test("an inline-cleared signed-out marker still prevents another authorization redirect", async () => {
+    const client = createClient({ skippedReturnFlag: true });
+    const result = await client.ready;
+    assert.equal(result.connected, false);
+    assert.deepEqual(client.window.location.assigned, []);
+    assert.equal(client.window.__wkjasdkaLanguageSyncSkippedReturn, undefined);
 });
 
 test("automatic sync remains available on a later independent page visit", async () => {
@@ -207,6 +217,7 @@ test("the home page removes the signed-out marker inline before loading external
     };
     vm.runInNewContext(inlineScript, { window, URL });
     assert.equal(replacedUrl, "/");
+    assert.equal(window.__wkjasdkaLanguageSyncSkippedReturn, true);
     assert.ok(head.indexOf(inlineScript) < head.indexOf("./scripts/language-sync.js"));
     assert.match(head, /language-sync\.js\?v=20261216-language-callback-cleanup-v2/);
 });

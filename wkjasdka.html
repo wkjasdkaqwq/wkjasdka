@@ -6,6 +6,7 @@
     (() => {
       const url = new URL(window.location.href);
       if (url.searchParams.get('wkjasdka_language_sync') !== 'skipped') return;
+      window.__wkjasdkaLanguageSyncSkippedReturn = true;
       url.searchParams.delete('wkjasdka_language_sync');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     })();
