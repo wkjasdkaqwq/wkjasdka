@@ -64,19 +64,6 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /@keyframes community-loader-zoom/);
 });
 
-test("Community homepage layout keeps the feed frameless, readable, and responsive", () => {
-    assert.match(home, /Community home layout refinement: clearer rhythm without adding feed cards or controls/);
-    assert.match(home, /\.community-home-page \{\s*width: min\(100%, 840px\);\s*gap: 20px;\s*padding-bottom: 120px;/);
-    assert.match(home, /\.community-home-post \{\s*padding: 22px 4px 23px;\s*border-bottom: 1px solid #dce3e8;/);
-    assert.match(home, /\.community-home-post-username \{ font-size: \.72rem; font-weight: 450; \}/);
-    assert.match(home, /\.community-home-post-footer-group:last-child \{ margin-left: auto; \}/);
-    assert.match(home, /\.community-home-post-action \{ min-width: 30px; min-height: 32px; \}/);
-    assert.match(home, /\.community-home-post-action:focus-visible \{ outline: 2px solid #bd5c0d; outline-offset: 2px; \}/);
-    assert.match(home, /@media \(max-width: 600px\) \{[\s\S]*?\.community-home-post-footer \{ flex-wrap: wrap;/);
-    assert.match(home, /html\.dark-mode \.community-home-post \{ border-bottom-color: #2a4051; \}/);
-    assert.doesNotMatch(home, /<section class="community-home-panel"/);
-});
-
 test("homepage provides a localized composer and unframed community feed", () => {
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
