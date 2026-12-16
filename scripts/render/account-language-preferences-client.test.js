@@ -115,7 +115,7 @@ test("language reorder long-press threshold is 200ms in generated and initial bu
     assert.doesNotMatch(clientSource, /Hold for 0\.5 seconds/);
     assert.match(pageSource, /Hold for 0\.2 seconds to reorder English/);
     assert.match(pageSource, /account-language-preferences\.js\?v=20261213-custom-frequency-picker-v1/);
-    assert.match(pageSource, /language-picker\.css\?v=20261212-language-pointer-focus-guard-v1/);
+    assert.match(pageSource, /href="\/scripts\/language-picker\.css\?v=20261212-language-pointer-focus-guard-v1/);
     assert.doesNotMatch(pageSource, /Hold for 0\.5 seconds/);
 });
 

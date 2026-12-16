@@ -129,7 +129,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
     assert.match(home, /\.community-home-post-name-row \{ display: flex; align-items: baseline; gap: 6px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.6rem; font-weight: 350;[^}]*\}/);
-    assert.match(home, /<link rel="stylesheet" href="\.\/scripts\/language-picker\.css\?v=/);
+    assert.match(home, /<link rel="stylesheet" href="\/scripts\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityHideConfirmDialog" aria-hidden="true">/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityDeleteConfirmDialog" aria-hidden="true">/);
