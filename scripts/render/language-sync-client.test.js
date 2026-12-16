@@ -186,6 +186,13 @@ test("About subdomain reads account language from the main-site API with credent
     assert.deepEqual(client.window.location.assigned, []);
 });
 
+test("the home page loads language-sync in the head to clear callback URL data early", () => {
+    const head = homepage.slice(0, homepage.indexOf("</head>"));
+    const body = homepage.slice(homepage.indexOf("<body"));
+    assert.match(head, /<script src="\.\/scripts\/language-sync\.js\?v=/);
+    assert.doesNotMatch(body, /<script src="\.\/scripts\/language-sync\.js\?v=/);
+});
+
 test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {
     const aboutClient = createClient({ autoConnect: false });
     await aboutClient.ready;
