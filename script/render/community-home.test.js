@@ -28,6 +28,8 @@ test("Community homepage retains the existing session validation and sign-in red
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
     assert.match(home, /window\.communityAuthReady = validateSession\(\)/);
     assert.match(home, /window\.communityAuthReady\.catch\(redirectToSso\)/);
+    assert.match(home, /await window\.communityAuthReady;\s*authenticationPassed = true;/);
+    assert.match(home, /catch \(failure\) \{\s*if \(!authenticationPassed\) return;\s*logoAlpha = null;/);
 });
 
 test("homepage loader markup, navbar markup, and loader styles are copied verbatim from protected Community", () => {

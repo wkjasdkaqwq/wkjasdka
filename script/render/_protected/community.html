@@ -7055,10 +7055,12 @@
             }
 
             async function start() {
+                let authenticationPassed = false;
                 try {
                     // Keep the loader at its authentication boundary until the
                     // protected page has passed its client-side session check.
                     await window.communityAuthReady;
+                    authenticationPassed = true;
 
                     // Phase one: load the community logo and footer in order;
                     // only reveal them once both have decoded.
@@ -7120,6 +7122,7 @@
                     loading.style.display = 'none';
                     window.dispatchEvent(new Event('community-loading-complete'));
                 } catch (failure) {
+                    if (!authenticationPassed) return;
                     logoAlpha = null;
                     console.error('[community] Page loading failed.', failure);
                     main.setAttribute('inert', '');
