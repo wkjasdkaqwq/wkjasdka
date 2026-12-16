@@ -108,7 +108,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*width: 32px; height: 32px/);
     assert.match(home, /\.community-home-post-menu-toggle \{[^}]*transition: transform \.12s ease, background-color \.12s ease;/);
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
+    assert.match(home, /\.community-home-post-action:hover:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /\.community-home-post-action:active:not\(:disabled\) \{ background: transparent; transform: translateY\(1px\) scale\(\.96\); \}/);
+    assert.match(home, /html\.dark-mode \.community-home-post-action:hover:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-action:active:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /\.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #ffebd6; border-radius: 999px; \}/);
     assert.match(home, /\.community-home-post-menu-item:active:not\(:disabled\) \{ background: #ffe0b8; border-radius: 999px; transform: translate\(2px, 2px\); \}/);
