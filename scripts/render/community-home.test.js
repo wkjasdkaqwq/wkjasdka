@@ -6,12 +6,12 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
 const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
-const template = fs.readFileSync(path.join(root, "community-template.html"), "utf8");
+const template = fs.readFileSync(path.join(root, "resource/template/community-template.html"), "utf8");
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
-const emptyCopy = fs.readFileSync(path.join(root, "resource/liuyanlin-community-empty.html"), "utf8");
+const emptyCopy = fs.readFileSync(path.join(root, "resource/template/liuyanlin-community-empty.html"), "utf8");
 const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed-footer.js"), "utf8");
 const languagePickerStyles = fs.readFileSync(path.join(root, "styles/language-picker.css"), "utf8");
-const buttonExample = fs.readFileSync(path.join(root, "resource/button.html"), "utf8");
+const buttonExample = fs.readFileSync(path.join(root, "resource/template/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
 function extractBetween(source, startMarker, endMarker) {

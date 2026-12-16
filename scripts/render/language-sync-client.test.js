@@ -9,9 +9,9 @@ const homepage = fs.readFileSync(path.resolve(__dirname, "../../wkjasdka.html"),
 const aboutPage = fs.readFileSync(path.resolve(__dirname, "../../about.html"), "utf8");
 const communityPage = fs.readFileSync(path.resolve(__dirname, "_protected/community.html"), "utf8");
 const publicCommunityPage = fs.readFileSync(path.resolve(__dirname, "../../community.html"), "utf8");
-const communityTemplatePage = fs.readFileSync(path.resolve(__dirname, "../../community-template.html"), "utf8");
-const resourceButtonPage = fs.readFileSync(path.resolve(__dirname, "../../resource/button.html"), "utf8");
-const resourceLoadingPage = fs.readFileSync(path.resolve(__dirname, "../../resource/loading animation.html"), "utf8");
+const communityTemplatePage = fs.readFileSync(path.resolve(__dirname, "../../resource/template/community-template.html"), "utf8");
+const resourceButtonPage = fs.readFileSync(path.resolve(__dirname, "../../resource/template/button.html"), "utf8");
+const resourceLoadingPage = fs.readFileSync(path.resolve(__dirname, "../../resource/template/loading animation.html"), "utf8");
 const dictionaryDirectory = path.resolve(__dirname, "../../resource/language");
 const REMOVED_UI_KEYS = [
     "accountLanguageSyncButton",
