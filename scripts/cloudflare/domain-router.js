@@ -59,6 +59,12 @@ export default {
     if (incoming.hostname === MAIN_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
+      if (incoming.pathname.startsWith("/index/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/resource/${incoming.pathname.slice("/index/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
+
       if (
         incoming.pathname === "/specialgo-accountcentre.html" &&
         request.headers.get(SPECIALGO_PROXY_HEADER) !== "1"
@@ -352,6 +358,12 @@ export default {
 
     if (incoming.hostname === SPECIALGO_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+
+      if (incoming.pathname.startsWith("/index/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/resource/${incoming.pathname.slice("/index/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
 
       if (incoming.pathname === "/api/sso/community/authorize") {
         if (request.method !== "GET") {
