@@ -324,7 +324,7 @@ export default {
         "/scripts/loading-animation.js",
         "/scripts/account-language-preferences.js",
         "/scripts/account-accessibility-shortcuts.js",
-        "/styles/language-picker.css",
+        "/scripts/language-picker.css",
       ]);
       const isAccountAsset = accountAssetPaths.has(incoming.pathname) ||
         incoming.pathname.startsWith("/resource/language/");

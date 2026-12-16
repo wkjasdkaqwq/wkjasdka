@@ -10,7 +10,7 @@ const template = fs.readFileSync(path.join(root, "resource/template/community-te
 const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
 const emptyCopy = fs.readFileSync(path.join(root, "resource/template/liuyanlin-community-empty.html"), "utf8");
 const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed-footer.js"), "utf8");
-const languagePickerStyles = fs.readFileSync(path.join(root, "styles/language-picker.css"), "utf8");
+const languagePickerStyles = fs.readFileSync(path.join(root, "scripts/language-picker.css"), "utf8");
 const buttonExample = fs.readFileSync(path.join(root, "resource/template/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
@@ -129,7 +129,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
     assert.match(home, /\.community-home-post-name-row \{ display: flex; align-items: baseline; gap: 6px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post-username \{[^}]*font-size: \.6rem; font-weight: 350;[^}]*\}/);
-    assert.match(home, /<link rel="stylesheet" href="\.\/styles\/language-picker\.css\?v=/);
+    assert.match(home, /<link rel="stylesheet" href="\.\/scripts\/language-picker\.css\?v=/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityPostDialog" aria-hidden="true">/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityHideConfirmDialog" aria-hidden="true">/);
     assert.match(home, /<div class="language-modal community-home-post-modal" id="communityDeleteConfirmDialog" aria-hidden="true">/);

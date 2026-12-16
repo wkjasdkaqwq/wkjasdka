@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const clientPath = path.resolve(__dirname, "../account-language-preferences.js");
 const pagePath = path.resolve(__dirname, "../../specialgo-accountcentre.html");
-const stylesPath = path.resolve(__dirname, "../../styles/language-picker.css");
+const stylesPath = path.resolve(__dirname, "../../scripts/language-picker.css");
 const clientSource = fs.readFileSync(clientPath, "utf8");
 const pageSource = fs.readFileSync(pagePath, "utf8");
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
