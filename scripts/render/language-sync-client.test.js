@@ -193,6 +193,24 @@ test("the home page loads language-sync in the head to clear callback URL data e
     assert.doesNotMatch(body, /<script src="\.\/scripts\/language-sync\.js\?v=/);
 });
 
+test("the home page removes the signed-out marker inline before loading external resources", () => {
+    const head = homepage.slice(0, homepage.indexOf("</head>"));
+    const inlineScript = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .map(match => match[1])
+        .find(script => script.includes("wkjasdka_language_sync"));
+    assert.ok(inlineScript, "homepage must include an inline early-cleanup script");
+
+    let replacedUrl = null;
+    const window = {
+        location: { href: "https://liuyanlin.wkjasdka.net/?wkjasdka_language_sync=skipped" },
+        history: { state: null, replaceState(_state, _title, url) { replacedUrl = url; } }
+    };
+    vm.runInNewContext(inlineScript, { window, URL });
+    assert.equal(replacedUrl, "/");
+    assert.ok(head.indexOf(inlineScript) < head.indexOf("./scripts/language-sync.js"));
+    assert.match(head, /language-sync\.js\?v=20261216-language-callback-cleanup-v2/);
+});
+
 test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {
     const aboutClient = createClient({ autoConnect: false });
     await aboutClient.ready;
