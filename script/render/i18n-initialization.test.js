@@ -266,7 +266,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /scripts\/i18n\.js\?v=20261213-frequency-localization-v5/);
+    assert.match(html, /script\/i18n\.js\?v=20261213-frequency-localization-v5/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {

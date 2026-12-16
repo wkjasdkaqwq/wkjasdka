@@ -189,8 +189,8 @@ test("About subdomain reads account language from the main-site API with credent
 test("the home page loads language-sync in the head to clear callback URL data early", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
     const body = homepage.slice(homepage.indexOf("<body"));
-    assert.match(head, /<script src="\.\/scripts\/language-sync\.js\?v=/);
-    assert.doesNotMatch(body, /<script src="\.\/scripts\/language-sync\.js\?v=/);
+    assert.match(head, /<script src="\.\/script\/language-sync\.js\?v=/);
+    assert.doesNotMatch(body, /<script src="\.\/script\/language-sync\.js\?v=/);
 });
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
@@ -204,13 +204,13 @@ test("about and Community pages use the shared watcher without starting a sign-i
     await aboutClient.ready;
     assert.deepEqual(aboutClient.window.location.assigned, []);
 
-    assert.match(homepage, /scripts\/language-sync\.js\?v=[^" ]+/);
-    assert.match(aboutPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(communityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(publicCommunityPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(communityTemplatePage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(resourceButtonPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(resourceLoadingPage, /scripts\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(homepage, /script\/language-sync\.js\?v=[^" ]+/);
+    assert.match(aboutPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(communityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(publicCommunityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(communityTemplatePage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(resourceButtonPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(resourceLoadingPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
@@ -271,7 +271,7 @@ test("homepage contains no account-language button, status, hint, or related UI 
     ]) {
         assert.equal(homepage.includes(removedText), false, `homepage still contains ${removedText}`);
     }
-    assert.match(homepage, /scripts\/language-sync\.js\?v=/);
+    assert.match(homepage, /script\/language-sync\.js\?v=/);
 });
 
 test("all eight home dictionaries omit the removed account-language UI copy", () => {

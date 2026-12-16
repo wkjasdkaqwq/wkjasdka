@@ -116,9 +116,9 @@ test("homepage, About, and Community place a silent avatar slot before the menu 
         const navbar = source.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)?.[0] || "";
         assert.match(navbar, /<img[^>]*class="site-account-avatar"[^>]*id="siteAccountAvatar"[^>]*aria-hidden="true"[^>]*hidden>/, `${name} has a hidden avatar slot`);
         assert.match(navbar, /site-account-avatar[\s\S]*?<button[^>]*class="menu-btn"/, `${name} places avatar before the menu button`);
-        assert.match(source, /scripts\/site-account-avatar\.js\?v=/, `${name} loads the shared avatar client`);
+        assert.match(source, /script\/site-account-avatar\.js\?v=/, `${name} loads the shared avatar client`);
     }
-    assert.match(communityPageSource, /scripts\/site-account-avatar\.js\?v=[^" ]+" defer/, "Community runs the avatar client after parsing the navigation");
+    assert.match(communityPageSource, /script\/site-account-avatar\.js\?v=[^" ]+" defer/, "Community runs the avatar client after parsing the navigation");
 });
 
 test("avatar lookup waits for the account language authorization handoff to finish", async () => {
