@@ -584,6 +584,88 @@
             visibility: hidden !important;
         }
     </style>
+    <style>
+        /* Community home layout refinement: clearer rhythm without adding feed cards or controls. */
+        #mainContent {
+            background-image: radial-gradient(ellipse at 50% -18%, rgba(255, 255, 255, .92), rgba(245, 247, 249, 0) 66%);
+        }
+        html.dark-mode #mainContent {
+            background-image: radial-gradient(ellipse at 50% -18%, rgba(38, 64, 82, .44), rgba(12, 31, 48, 0) 68%);
+        }
+        .community-home-page {
+            width: min(100%, 840px);
+            gap: 20px;
+            padding-bottom: 120px;
+        }
+        .community-home-composer { padding: 7px 0 16px; }
+        .community-home-compose-row { gap: 15px; }
+        .community-home-compose-avatar { box-shadow: 0 3px 10px rgba(37, 58, 73, .12); }
+        .community-home-button-secondary.community-home-compose-trigger {
+            min-height: 50px;
+            padding-inline: 19px;
+            letter-spacing: -.01em;
+        }
+        .community-home-posts { gap: 0; }
+        .community-home-post {
+            padding: 22px 4px 23px;
+            border-bottom: 1px solid #dce3e8;
+        }
+        .community-home-post:first-child { padding-top: 7px; }
+        .community-home-post:last-child { border-bottom-color: transparent; }
+        .community-home-post-header { padding-bottom: 0; border-bottom: 0; }
+        .community-home-post-meta { gap: 4px; }
+        .community-home-post-author { font-size: 1rem; letter-spacing: -.01em; }
+        .community-home-post-username { font-size: .72rem; font-weight: 450; }
+        .community-home-post time { font-size: .78rem; }
+        .community-home-post-content {
+            max-width: 74ch;
+            margin: 12px 0 0;
+            padding-bottom: 0;
+            border-bottom: 0;
+            font-size: .98rem;
+            line-height: 1.7;
+        }
+        .community-home-post-footer { gap: 12px; margin-top: 15px; }
+        .community-home-post-footer-group { gap: 9px; }
+        .community-home-post-footer-group:last-child { margin-left: auto; }
+        .community-home-post-action { min-width: 30px; min-height: 32px; }
+        .community-home-post-action-count { font-size: .73rem; }
+        .community-home-comments-panel {
+            margin-top: 11px;
+            border: 1px solid #e1e7eb;
+            box-shadow: 0 5px 16px rgba(40, 58, 70, .045);
+        }
+        html.dark-mode .community-home-compose-avatar { box-shadow: 0 3px 12px rgba(0, 0, 0, .24); }
+        html.dark-mode .community-home-post { border-bottom-color: #2a4051; }
+        html.dark-mode .community-home-post:last-child { border-bottom-color: transparent; }
+        html.dark-mode .community-home-comments-panel {
+            border-color: #2a4051;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .16);
+        }
+        @media (min-width: 900px) {
+            #mainContent { padding-right: 28px; padding-left: 28px; }
+            .community-home-page { width: min(100%, 840px); }
+        }
+        @media (max-width: 600px) {
+            .community-home-page {
+                gap: 14px;
+                padding-bottom: max(120px, calc(100px + env(safe-area-inset-bottom)));
+            }
+            .community-home-composer { padding: 4px 0 13px; }
+            .community-home-compose-row { gap: 11px; }
+            .community-home-compose-avatar { width: 46px; height: 46px; }
+            .community-home-button-secondary.community-home-compose-trigger { min-height: 48px; padding-inline: 16px; }
+            .community-home-post { padding: 19px 0 20px; }
+            .community-home-post:first-child { padding-top: 4px; }
+            .community-home-post-content { margin-top: 10px; font-size: .95rem; line-height: 1.66; }
+            .community-home-post-footer { flex-wrap: wrap; gap: 6px 9px; margin-top: 12px; }
+            .community-home-post-footer-group { gap: 5px; }
+            .community-home-post-action { min-width: 28px; min-height: 30px; padding-inline: 2px; }
+            .community-home-post-action-count { font-size: .68rem; }
+            .community-home-post-footer-divider { min-height: 17px; }
+            .community-home-comments-panel { padding: 10px; }
+        }
+    </style>
 </head>
 <body>
 <nav class="navbar" id="navbar" aria-label="Site header" inert>
