@@ -11,8 +11,8 @@ const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'specialgo-accountcentre.html'), 'utf8')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   .replace(/<link\b[^>]*>/gi, '');
-const css = fs.readFileSync(path.join(root, 'scripts/language-picker.css'), 'utf8');
-const client = fs.readFileSync(path.join(root, 'scripts/account-language-preferences.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'script/language-picker.css'), 'utf8');
+const client = fs.readFileSync(path.join(root, 'script/account-language-preferences.js'), 'utf8');
 
 async function runBrowserChecks(engine, executablePath, webkit) {
   const playwright = require('playwright-core');

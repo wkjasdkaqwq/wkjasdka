@@ -16,7 +16,7 @@ test("moved site, registration, and template pages use resource-root asset paths
         "about.html",
         "community.html",
         "specialgo-community-register.html",
-        "scripts/render/_protected/community.html",
+        "script/render/_protected/community.html",
         "resource/template/liuyanlin-community-empty.html",
     ];
     for (const relativePath of pages) {

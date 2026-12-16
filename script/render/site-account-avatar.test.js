@@ -5,10 +5,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
-const scriptSource = fs.readFileSync(path.join(root, "scripts/site-account-avatar.js"), "utf8");
+const scriptSource = fs.readFileSync(path.join(root, "script/site-account-avatar.js"), "utf8");
 const pageSource = fs.readFileSync(path.join(root, "wkjasdka.html"), "utf8");
 const aboutPageSource = fs.readFileSync(path.join(root, "about.html"), "utf8");
-const communityPageSource = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
+const communityPageSource = fs.readFileSync(path.join(root, "script/render/_protected/community.html"), "utf8");
 
 function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true })) {
     const listeners = {};

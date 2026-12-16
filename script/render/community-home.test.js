@@ -7,10 +7,10 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "../..");
 const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const template = fs.readFileSync(path.join(root, "resource/template/community-template.html"), "utf8");
-const protectedCommunity = fs.readFileSync(path.join(root, "scripts/render/_protected/community.html"), "utf8");
+const protectedCommunity = fs.readFileSync(path.join(root, "script/render/_protected/community.html"), "utf8");
 const emptyCopy = fs.readFileSync(path.join(root, "resource/template/liuyanlin-community-empty.html"), "utf8");
-const feedScript = fs.readFileSync(path.join(root, "scripts/community-home-feed-footer.js"), "utf8");
-const languagePickerStyles = fs.readFileSync(path.join(root, "scripts/language-picker.css"), "utf8");
+const feedScript = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
+const languagePickerStyles = fs.readFileSync(path.join(root, "script/language-picker.css"), "utf8");
 const buttonExample = fs.readFileSync(path.join(root, "resource/template/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
@@ -51,7 +51,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1)/g, "scripts/i18n.js?v=<language-pack-version>")
+        .replace(/scripts\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1)/g, "script/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")

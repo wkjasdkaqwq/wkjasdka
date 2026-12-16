@@ -56,7 +56,7 @@ async function createI18n({
         gateAttributes
     };
     const document = {
-        currentScript: { dataset: {}, src: "https://liuyanlin.wkjasdka.net/scripts/i18n.js?v=test" },
+        currentScript: { dataset: {}, src: "https://liuyanlin.wkjasdka.net/script/i18n.js?v=test" },
         baseURI: "https://liuyanlin.wkjasdka.net/",
         readyState: "complete",
         documentElement,

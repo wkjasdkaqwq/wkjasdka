@@ -44,6 +44,29 @@ test("language sync start only accepts GET", async () => {
     assert.equal(response.headers.get("allow"), "GET");
 });
 
+test("legacy /scripts asset URLs redirect permanently to /script on supported hosts", async () => {
+    const worker = await loadWorker();
+    const hosts = [
+        "liuyanlin.wkjasdka.net",
+        "about.wkjasdka.net",
+        "account.specialgo.net",
+        "connect.specialgo.net",
+        "specialgo.net",
+    ];
+
+    for (const hostname of hosts) {
+        const response = await worker.fetch(new Request(
+            `https://${hostname}/scripts/language-sync.js?source=legacy`
+        ));
+        assert.equal(response.status, 308, hostname);
+        assert.equal(
+            response.headers.get("location"),
+            `https://${hostname}/script/language-sync.js?source=legacy`,
+            hostname
+        );
+    }
+});
+
 test("Accessibility refreshes serve the account page and load its shortcut script", async t => {
     const worker = await loadWorker();
     const proxiedRequests = [];
@@ -59,16 +82,16 @@ test("Accessibility refreshes serve the account page and load its shortcut scrip
     assert.equal(new URL(proxiedRequests[0].url).searchParams.get("source"), "refresh");
     assert.equal(proxiedRequests[0].headers.get("x-specialgo-origin-proxy"), "1");
 
-    const assetResponse = await worker.fetch(new Request("https://account.specialgo.net/scripts/account-accessibility-shortcuts.js?v=test"));
+    const assetResponse = await worker.fetch(new Request("https://account.specialgo.net/script/account-accessibility-shortcuts.js?v=test"));
     assert.equal(assetResponse.status, 200);
-    assert.equal(new URL(proxiedRequests[1].url).pathname, "/scripts/account-accessibility-shortcuts.js");
+    assert.equal(new URL(proxiedRequests[1].url).pathname, "/script/account-accessibility-shortcuts.js");
     assert.equal(new URL(proxiedRequests[1].url).searchParams.get("v"), "test");
     assert.equal(proxiedRequests[1].headers.get("x-specialgo-origin-proxy"), "1");
 
-    const stylesheetResponse = await worker.fetch(new Request("https://account.specialgo.net/scripts/language-picker.css?v=test"));
+    const stylesheetResponse = await worker.fetch(new Request("https://account.specialgo.net/script/language-picker.css?v=test"));
     assert.equal(stylesheetResponse.status, 200);
     assert.equal(new URL(proxiedRequests[2].url).hostname, "liuyanlin.wkjasdka.net");
-    assert.equal(new URL(proxiedRequests[2].url).pathname, "/scripts/language-picker.css");
+    assert.equal(new URL(proxiedRequests[2].url).pathname, "/script/language-picker.css");
     assert.equal(new URL(proxiedRequests[2].url).searchParams.get("v"), "test");
 
     const oldStylesheetResponse = await worker.fetch(new Request("https://account.specialgo.net/styles/language-picker.css"));
@@ -96,9 +119,9 @@ test("SpecialGo auth pages can load language scripts and on-demand user-page dic
     });
 
     const paths = [
-        "/scripts/i18n.js",
-        "/scripts/language-sync.js",
-        "/scripts/auth-page-i18n.js",
+        "/script/i18n.js",
+        "/script/language-sync.js",
+        "/script/auth-page-i18n.js",
         "/resource/language/user-pages/zh-cn.json",
     ];
     for (const path of paths) {
@@ -125,9 +148,9 @@ test("Community authorization pages can load their language scripts and locale d
     });
 
     const paths = [
-        "/scripts/i18n.js",
-        "/scripts/language-sync.js",
-        "/scripts/auth-page-i18n.js",
+        "/script/i18n.js",
+        "/script/language-sync.js",
+        "/script/auth-page-i18n.js",
         "/resource/language/user-pages/zh-cn.json",
     ];
     for (const path of paths) {

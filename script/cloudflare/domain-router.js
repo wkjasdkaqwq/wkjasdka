@@ -59,6 +59,12 @@ export default {
     if (incoming.hostname === MAIN_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
+      if (incoming.pathname.startsWith("/scripts/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/script/${incoming.pathname.slice("/scripts/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
+
       if (incoming.pathname.startsWith("/index/")) {
         const destination = new URL(incoming.href);
         destination.pathname = `/resource/${incoming.pathname.slice("/index/".length)}`;
@@ -180,6 +186,12 @@ export default {
     if (incoming.hostname === ABOUT_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
 
+      if (incoming.pathname.startsWith("/scripts/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/script/${incoming.pathname.slice("/scripts/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
+
       const upstream = new URL(incoming.href);
       upstream.hostname = MAIN_HOST;
       upstream.port = "";
@@ -189,6 +201,12 @@ export default {
 
     if (incoming.hostname === CONNECT_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+
+      if (incoming.pathname.startsWith("/scripts/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/script/${incoming.pathname.slice("/scripts/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
 
       if (incoming.pathname === "/community/sso/start") {
         if (request.method !== "GET") {
@@ -247,9 +265,9 @@ export default {
         });
       }
       const connectAssetPath = incoming.pathname.startsWith("/resource/") || new Set([
-        "/scripts/i18n.js",
-        "/scripts/language-sync.js",
-        "/scripts/auth-page-i18n.js",
+        "/script/i18n.js",
+        "/script/language-sync.js",
+        "/script/auth-page-i18n.js",
       ]).has(incoming.pathname);
       if (connectAssetPath) {
         const upstream = new URL(incoming.href);
@@ -294,6 +312,11 @@ export default {
 
     if (incoming.hostname === ACCOUNT_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+      if (incoming.pathname.startsWith("/scripts/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/script/${incoming.pathname.slice("/scripts/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", {
           status: 405,
@@ -326,11 +349,11 @@ export default {
         "/security/recovery-code",
       ]);
       const accountAssetPaths = new Set([
-        "/scripts/i18n.js",
-        "/scripts/loading-animation.js",
-        "/scripts/account-language-preferences.js",
-        "/scripts/account-accessibility-shortcuts.js",
-        "/scripts/language-picker.css",
+        "/script/i18n.js",
+        "/script/loading-animation.js",
+        "/script/account-language-preferences.js",
+        "/script/account-accessibility-shortcuts.js",
+        "/script/language-picker.css",
       ]);
       const isAccountAsset = accountAssetPaths.has(incoming.pathname) ||
         incoming.pathname.startsWith("/resource/language/");
@@ -358,6 +381,12 @@ export default {
 
     if (incoming.hostname === SPECIALGO_HOST) {
       if (incoming.protocol !== "https:") return redirectToHttps(incoming);
+
+      if (incoming.pathname.startsWith("/scripts/")) {
+        const destination = new URL(incoming.href);
+        destination.pathname = `/script/${incoming.pathname.slice("/scripts/".length)}`;
+        return Response.redirect(destination.toString(), 308);
+      }
 
       if (incoming.pathname.startsWith("/index/")) {
         const destination = new URL(incoming.href);
@@ -447,10 +476,10 @@ export default {
       const assetPath =
         incoming.pathname.startsWith("/index/") ||
         incoming.pathname.startsWith("/resource/") ||
-        incoming.pathname === "/scripts/i18n.js" ||
-        incoming.pathname === "/scripts/language-sync.js" ||
-        incoming.pathname === "/scripts/auth-page-i18n.js" ||
-        incoming.pathname === "/scripts/registration-country-picker.js";
+        incoming.pathname === "/script/i18n.js" ||
+        incoming.pathname === "/script/language-sync.js" ||
+        incoming.pathname === "/script/auth-page-i18n.js" ||
+        incoming.pathname === "/script/registration-country-picker.js";
       const upstreamPath = pagePaths[incoming.pathname] ||
         (SPECIALGO_PAGES.has(incoming.pathname) || assetPath ? incoming.pathname : null);
 
