@@ -33,8 +33,14 @@
     const postsStatus = document.getElementById('communityPostsStatus');
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
+    const commentsModal = document.getElementById('communityCommentsDialog');
+    const commentsDialog = commentsModal && commentsModal.querySelector('.community-home-comments-dialog');
+    const commentsDialogHeading = document.getElementById('communityCommentsDialogHeading');
+    const commentsDialogCount = document.getElementById('communityCommentsCount');
+    const commentsCloseButton = document.getElementById('communityCommentsClose');
+    const commentsPanel = document.getElementById('communityCommentsPanel');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel) return;
 
     let posts = [];
     let nextCursor = null;
@@ -67,6 +73,9 @@
     const pendingViewTimers = new Map();
     let postViewObserver = null;
     let sharedPostHandled = false;
+    let activeCommentsPost = null;
+    let commentsDialogReturnFocus = null;
+    let commentsDialogScrollLockState = null;
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -157,7 +166,7 @@
     }
 
     function openComposer() {
-        if (registrationRequired || isPosting || composerModal.classList.contains('open')) return;
+        if (registrationRequired || isPosting || composerModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
         composerReturnFocus = document.activeElement;
         composerScrollLockState = {
             documentOverflow: document.documentElement.style.overflow,
@@ -239,7 +248,7 @@
     }
 
     function openVisibilityConfirmation(post, nextIsHidden, syncVisibilityAction, returnFocus) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
         pendingVisibilityConfirmation = { post, nextIsHidden, syncVisibilityAction };
         const headingKey = nextIsHidden ? 'communityHideConfirmHeading' : 'communityUnhideConfirmHeading';
         const descriptionKey = nextIsHidden ? 'communityHideConfirmDescription' : 'communityUnhideConfirmDescription';
@@ -340,7 +349,7 @@
     }
 
     function openDeleteConfirmation(post, returnFocus) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
         pendingDeleteConfirmation = post;
         deleteConfirmationReturnFocus = returnFocus || document.activeElement;
         deleteConfirmationScrollLockState = {
@@ -595,7 +604,8 @@
                 button.classList.toggle('is-selected', post.isSaved === true);
                 button.disabled = state.bookmarkPending;
             } else if (action === 'comment') {
-                button.setAttribute('aria-expanded', String(state.commentsOpen));
+                button.setAttribute('aria-expanded', String(Boolean(commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id)));
+                button.setAttribute('aria-controls', commentsPanel.id);
                 button.disabled = false;
             } else {
                 button.disabled = state.sharing;
@@ -762,15 +772,11 @@
 
     function renderCommentsPanel(post, panel) {
         const state = interactionState(post);
-        panel.hidden = !state.commentsOpen;
+        if (!state.commentsOpen || !activeCommentsPost || activeCommentsPost.id !== post.id) return;
         panel.replaceChildren();
-        if (!state.commentsOpen) return;
         panel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
-
-        const heading = document.createElement('h4');
-        heading.className = 'community-home-comments-heading';
-        heading.textContent = `${translate('communityPostCommentsHeading')} (${formattedCount(post.commentCount)})`;
-        panel.append(heading);
+        commentsDialogHeading.textContent = translate('communityPostCommentsHeading');
+        commentsDialogCount.textContent = formattedCount(post.commentCount);
 
         if (state.commentsHasMore) {
             const recentOnly = document.createElement('p');
@@ -779,9 +785,52 @@
             panel.append(recentOnly);
         }
 
+        const form = document.createElement('form');
+        form.className = 'community-home-comment-form';
+        const avatar = document.createElement('div');
+        avatar.className = 'community-home-comment-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        setAvatar(avatar, currentViewer && currentViewer.username, currentViewer && currentViewer.avatarUrl);
+        const composerBody = document.createElement('div');
+        composerBody.className = 'community-home-comment-composer-body';
+        const textarea = document.createElement('textarea');
+        textarea.className = 'community-home-comment-input';
+        textarea.rows = 3;
+        textarea.placeholder = translate('communityPostCommentPlaceholder');
+        textarea.setAttribute('aria-label', translate('communityPostCommentPlaceholder'));
+        textarea.value = state.commentDraft;
+        textarea.disabled = state.commentsPosting;
+        const composerFooter = document.createElement('div');
+        composerFooter.className = 'community-home-comment-composer-footer';
+        const submit = document.createElement('button');
+        submit.type = 'submit';
+        submit.className = 'community-home-comment-submit';
+        submit.disabled = state.commentsPosting || !state.commentDraft.trim();
+        const submitLabel = translate(state.commentsPosting ? 'communityPostCommentPosting' : 'communityPostCommentSubmit');
+        submit.setAttribute('aria-label', submitLabel);
+        submit.title = submitLabel;
+        const submitIcon = document.createElement('span');
+        submitIcon.className = 'community-home-comment-send-icon';
+        submitIcon.setAttribute('aria-hidden', 'true');
+        const submitText = document.createElement('span');
+        submitText.className = 'community-home-sr-only';
+        submitText.textContent = submitLabel;
+        submit.append(submitIcon, submitText);
+        textarea.addEventListener('input', () => {
+            state.commentDraft = textarea.value;
+            submit.disabled = state.commentsPosting || !textarea.value.trim();
+        });
+        composerFooter.append(submit);
+        composerBody.append(textarea, composerFooter);
+        form.append(avatar, composerBody);
+        form.addEventListener('submit', event => submitPostComment(event, post, panel));
+        panel.append(form);
+
         const list = document.createElement('div');
         list.className = 'community-home-comments-list';
         list.setAttribute('aria-live', 'polite');
+        list.setAttribute('role', 'feed');
+        list.setAttribute('aria-label', translate('communityPostCommentsHeading'));
         if (state.commentsLoading) {
             const loading = document.createElement('p');
             loading.className = 'community-home-comments-empty';
@@ -795,19 +844,29 @@
         } else {
             for (const comment of state.comments) {
                 const item = document.createElement('article');
-                item.className = 'community-home-comment';
+                item.className = 'community-home-comment community-comment-card';
+                const commentAvatar = document.createElement('div');
+                commentAvatar.className = 'community-home-comment-avatar';
+                commentAvatar.setAttribute('aria-hidden', 'true');
+                setAvatar(commentAvatar, comment.username || comment.author, comment.avatarUrl);
+                const commentContent = document.createElement('div');
+                commentContent.className = 'community-home-comment-content';
                 const meta = document.createElement('div');
                 meta.className = 'community-home-comment-meta';
                 const author = document.createElement('strong');
                 author.textContent = comment.author || comment.username || translate('communityMember');
+                author.className = 'community-home-comment-author';
                 const time = document.createElement('time');
+                time.className = 'community-home-comment-time';
                 const createdAt = new Date(comment.createdAt);
                 if (Number.isFinite(createdAt.getTime())) time.dateTime = createdAt.toISOString();
                 time.textContent = formatDate(comment.createdAt);
                 meta.append(author, time);
                 const content = document.createElement('p');
+                content.className = 'community-home-comment-body';
                 content.textContent = comment.content || '';
-                item.append(meta, content);
+                commentContent.append(meta, content);
+                item.append(commentAvatar, commentContent);
                 list.append(item);
             }
         }
@@ -828,25 +887,6 @@
                 panel.append(retry);
             }
         }
-
-        const form = document.createElement('form');
-        form.className = 'community-home-comment-form';
-        const textarea = document.createElement('textarea');
-        textarea.className = 'community-home-comment-input';
-        textarea.rows = 2;
-        textarea.placeholder = translate('communityPostCommentPlaceholder');
-        textarea.setAttribute('aria-label', translate('communityPostCommentPlaceholder'));
-        textarea.value = state.commentDraft;
-        textarea.addEventListener('input', () => { state.commentDraft = textarea.value; });
-        textarea.disabled = state.commentsPosting;
-        const submit = document.createElement('button');
-        submit.type = 'submit';
-        submit.className = 'community-home-comment-submit';
-        submit.disabled = state.commentsPosting;
-        submit.textContent = translate(state.commentsPosting ? 'communityPostCommentPosting' : 'communityPostCommentSubmit');
-        form.append(textarea, submit);
-        form.addEventListener('submit', event => submitPostComment(event, post, panel));
-        panel.append(form);
     }
 
     async function loadPostComments(post, panel) {
@@ -902,16 +942,105 @@
             syncPostFooter(post, postCardFor(post.id));
             renderCommentsPanel(post, panel);
             const nextInput = panel.querySelector('.community-home-comment-input');
-            if (nextInput && !state.commentsStatusKey) nextInput.focus({ preventScroll: true });
+            if (nextInput && !state.commentsStatusKey && commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id) {
+                nextInput.focus({ preventScroll: true });
+            }
         }
     }
 
     function togglePostComments(post, button, panel) {
+        if (commentsModal.classList.contains('open')) {
+            if (activeCommentsPost && activeCommentsPost.id === post.id) {
+                closePostComments();
+                return;
+            }
+            closePostComments(false);
+        }
+        openPostComments(post, button, commentsPanel);
+    }
+
+    function openPostComments(post, button, panel) {
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
         const state = interactionState(post);
-        state.commentsOpen = !state.commentsOpen;
-        button.setAttribute('aria-expanded', String(state.commentsOpen));
+        activeCommentsPost = post;
+        commentsDialogReturnFocus = button;
+        commentsDialogScrollLockState = {
+            documentOverflow: document.documentElement.style.overflow,
+            bodyOverflow: document.body.style.overflow,
+            mainContentOverflowY: mainContent ? mainContent.style.overflowY : '',
+            mainContentOverscrollBehaviorY: mainContent ? mainContent.style.overscrollBehaviorY : '',
+            windowScrollX: window.scrollX || 0,
+            windowScrollY: window.scrollY || 0,
+            mainContentScrollTop: mainContent ? mainContent.scrollTop : null
+        };
+        state.commentsOpen = true;
+        commentsModal.classList.add('open');
+        commentsModal.setAttribute('aria-hidden', 'false');
+        commentsModal.inert = false;
+        document.documentElement.classList.add('community-post-dialog-open');
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        if (mainContent) {
+            mainContent.style.overflowY = 'hidden';
+            mainContent.style.overscrollBehaviorY = 'none';
+        }
+        syncPostFooter(post, postCardFor(post.id));
         renderCommentsPanel(post, panel);
-        if (state.commentsOpen && !state.commentsLoaded && !state.commentsLoading) loadPostComments(post, panel);
+        if (!state.commentsLoaded && !state.commentsLoading) loadPostComments(post, panel);
+        window.requestAnimationFrame(() => {
+            if (commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id) {
+                commentsPanel.querySelector('.community-home-comment-input')?.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    function closePostComments(restoreFocus = true) {
+        if (!commentsModal.classList.contains('open')) return;
+        const post = activeCommentsPost;
+        const returnFocus = commentsDialogReturnFocus;
+        if (post) interactionState(post).commentsOpen = false;
+        commentsModal.classList.remove('open');
+        commentsModal.setAttribute('aria-hidden', 'true');
+        commentsModal.inert = true;
+        const scrollLockState = commentsDialogScrollLockState;
+        commentsDialogScrollLockState = null;
+        if (scrollLockState) {
+            document.documentElement.style.overflow = scrollLockState.documentOverflow;
+            document.body.style.overflow = scrollLockState.bodyOverflow;
+            if (mainContent) {
+                mainContent.style.overflowY = scrollLockState.mainContentOverflowY;
+                mainContent.style.overscrollBehaviorY = scrollLockState.mainContentOverscrollBehaviorY;
+                if (scrollLockState.mainContentScrollTop !== null) mainContent.scrollTop = scrollLockState.mainContentScrollTop;
+            }
+            window.scrollTo(scrollLockState.windowScrollX, scrollLockState.windowScrollY);
+        }
+        if (!document.querySelector('.community-home-post-modal.open')) {
+            document.documentElement.classList.remove('community-post-dialog-open');
+        }
+        activeCommentsPost = null;
+        commentsDialogReturnFocus = null;
+        if (post) syncPostFooter(post, postCardFor(post.id));
+        if (restoreFocus && returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
+    }
+
+    function handleCommentsDialogKeydown(event) {
+        if (!commentsModal.classList.contains('open') || event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closePostComments();
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusable = [...commentsModal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (first && event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (first && !event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
     }
 
     function createPostFooter(post, article, commentsPanel) {
@@ -1105,18 +1234,13 @@
         actionStatus.setAttribute('role', 'status');
         actionStatus.setAttribute('aria-live', 'polite');
         actionStatus.hidden = true;
-        const commentsPanel = document.createElement('section');
-        commentsPanel.className = 'community-home-comments-panel';
-        commentsPanel.id = `community-post-comments-${post.id}`;
-        commentsPanel.hidden = true;
-        commentsPanel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
-        article.append(header, content, createPostFooter(post, article, commentsPanel), actionStatus, commentsPanel);
+        article.append(header, content, createPostFooter(post, article, commentsPanel), actionStatus);
         syncPostFooter(post, article);
-        renderCommentsPanel(post, commentsPanel);
         return article;
     }
 
     function renderPosts() {
+        if (commentsModal.classList.contains('open')) closePostComments(false);
         if (postViewObserver) postViewObserver.disconnect();
         for (const timer of pendingViewTimers.values()) window.clearTimeout(timer);
         pendingViewTimers.clear();
@@ -1389,6 +1513,10 @@
         form.addEventListener('submit', publishPost);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
+        commentsCloseButton.addEventListener('click', () => closePostComments());
+        commentsModal.addEventListener('click', event => {
+            if (event.target === commentsModal) closePostComments();
+        });
         composerModal.addEventListener('pointerdown', event => {
             backdropPressStartedInInputMode = event.target === composerModal && document.activeElement === textarea;
         }, true);
@@ -1431,6 +1559,7 @@
         document.addEventListener('keydown', handleComposerKeydown);
         document.addEventListener('keydown', handleVisibilityConfirmationKeydown);
         document.addEventListener('keydown', handleDeleteConfirmationKeydown);
+        document.addEventListener('keydown', handleCommentsDialogKeydown);
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-actions')) return;
