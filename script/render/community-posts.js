@@ -71,7 +71,13 @@ function mapPost(row, avatarUrl) {
         content: row.content,
         createdAt: new Date(row.created_at).toISOString(),
         isHidden: row.is_hidden === true,
-        avatarUrl
+        avatarUrl,
+        likeCount: Number(row.like_count) || 0,
+        dislikeCount: Number(row.dislike_count) || 0,
+        commentCount: Number(row.comment_count) || 0,
+        viewCount: Number(row.view_count) || 0,
+        viewerReaction: row.viewer_reaction === "like" || row.viewer_reaction === "dislike" ? row.viewer_reaction : null,
+        isSaved: row.is_saved === true
     };
 }
 
@@ -98,7 +104,13 @@ function registerCommunityPostRoutes(app, {
             const result = await pool.query(
                 `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
                         profile.uid, profile.nickname,
-                        to_jsonb(profile)->>'avatar_key' AS avatar_key
+                        to_jsonb(profile)->>'avatar_key' AS avatar_key,
+                        (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'like') AS like_count,
+                        (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'dislike') AS dislike_count,
+                        (SELECT COUNT(*) FROM community_post_comments WHERE post_id = post.id) AS comment_count,
+                        (SELECT COUNT(*) FROM community_post_views WHERE post_id = post.id) AS view_count,
+                        (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $4 LIMIT 1) AS viewer_reaction,
+                        EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $4) AS is_saved
                  FROM community_posts post
                  LEFT JOIN account_profiles profile ON profile.username = post.username
                  WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))

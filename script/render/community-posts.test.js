@@ -87,7 +87,8 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
             queries.push({ sql, values });
             if (sql.includes("FROM community_posts post")) {
                 return { rowCount: 2, rows: [
-                    { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), is_hidden: true },
+                    { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), is_hidden: true,
+                        like_count: "7", dislike_count: "2", comment_count: "4", view_count: "19", viewer_reaction: "like", is_saved: true },
                     { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
@@ -110,6 +111,12 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.body.posts[0].username, "alice");
     assert.equal(response.body.posts[0].content, "latest");
     assert.equal(response.body.posts[0].avatarUrl, "https://avatar.test/a.webp?signed=1");
+    assert.equal(response.body.posts[0].likeCount, 7);
+    assert.equal(response.body.posts[0].dislikeCount, 2);
+    assert.equal(response.body.posts[0].commentCount, 4);
+    assert.equal(response.body.posts[0].viewCount, 19);
+    assert.equal(response.body.posts[0].viewerReaction, "like");
+    assert.equal(response.body.posts[0].isSaved, true);
     assert.ok(response.body.nextCursor);
     assert.equal(signCount, 1, "the same account avatar is signed once within one feed response");
     assert.match(queries[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);

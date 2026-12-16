@@ -254,18 +254,27 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
-    assert.match(feedScript, /function createPostFooter\(\)/);
-    const footerIconOrder = ["communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostPublished", "communityPostLastEdited"];
-    let previousFooterKeyIndex = -1;
-    for (const key of footerIconOrder) {
-        const keyIndex = feedScript.indexOf(`['${key}',`);
-        assert.ok(keyIndex > previousFooterKeyIndex, `${key} should be in the requested left-to-right order`);
-        previousFooterKeyIndex = keyIndex;
-    }
-    assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*appendIcon\(metadataStack, \['communityPostPublished', 'published'\]\)[\s\S]*appendIcon\(metadataStack, \['communityPostLastEdited', 'edited'\]\)/);
+    assert.match(feedScript, /function createPostFooter\(post, article, commentsPanel\)/);
+    assert.match(feedScript, /const primaryIcons = \[\s*\['communityPostLike', 'like'\],\s*\['communityPostDislike', 'dislike'\],\s*\['communityPostSave', 'save'\],\s*\['communityPostComment', 'comment'\],\s*\['communityPostShare', 'share'\]/);
+    assert.match(feedScript, /button\.className = `community-home-post-action community-home-post-action-\$\{action\}`/);
+    assert.match(feedScript, /button\.dataset\.postAction = action/);
+    assert.match(feedScript, /button\.setAttribute\('aria-pressed', String\(active\)\)/);
+    assert.match(feedScript, /async function setPostReaction\(post, reaction\)/);
+    assert.match(feedScript, /async function togglePostBookmark\(post\)/);
+    assert.match(feedScript, /function togglePostComments\(post, button, panel\)/);
+    assert.match(feedScript, /async function sharePost\(post\)/);
+    assert.match(feedScript, /navigator\.share\(/);
+    assert.match(feedScript, /function observePostViews\(\)/);
+    assert.match(feedScript, /}, 800\)/);
+    assert.match(feedScript, /Array\.from\(content\)\.length > 2000/);
+    assert.doesNotMatch(feedScript, /textarea\.maxLength = 2000/);
+    assert.match(feedScript, /textarea\.value = state\.commentDraft/);
+    assert.match(feedScript, /state\.commentDraft = ''/);
+    assert.match(feedScript, /metric\.setAttribute\('aria-label', `\$\{translate\('communityPostViews'\)\} \(\$\{formattedCount\(post\.viewCount\)\}\)`\)/);
+    assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*\['communityPostPublished', 'published'\][\s\S]*\['communityPostLastEdited', 'edited'\]/);
     assert.match(feedScript, /secondaryGroup\.append\(metadataStack\)/);
     assert.match(feedScript, /footer\.append\(primaryGroup, divider, secondaryGroup\)/);
-    assert.match(feedScript, /article\.append\(header, content, createPostFooter\(\)\)/);
+    assert.match(feedScript, /article\.append\(header, content, createPostFooter\(post, article, commentsPanel\), actionStatus, commentsPanel\)/);
     assert.match(feedScript, /icon\.setAttribute\('aria-label', translate\(labelKey\)\)/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
     assert.match(feedScript, /composerModal\.setAttribute\('aria-hidden', 'false'\)/);
@@ -334,6 +343,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsLoading", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityNavFriends", "communityNavGroups"
     ];

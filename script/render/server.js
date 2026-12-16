@@ -71,6 +71,7 @@ const {
 } = require("./community-sso");
 const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./language-sync");
 const { registerCommunityPostRoutes } = require("./community-posts");
+const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
 
 const app = express();
 const pool = new Pool({
@@ -969,6 +970,57 @@ async function initializeDatabase() {
         ON community_posts (username, created_at DESC, id DESC)
     `);
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_post_reactions (
+            post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            reaction TEXT NOT NULL CHECK (reaction IN ('like', 'dislike')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (post_id, username)
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_post_reactions_post_reaction_idx
+        ON community_post_reactions (post_id, reaction)
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_post_bookmarks (
+            post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (post_id, username)
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_post_bookmarks_user_created_idx
+        ON community_post_bookmarks (username, created_at DESC)
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_post_views (
+            post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (post_id, username)
+        )
+    `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_post_comments (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            post_id UUID NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 2000),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_post_comments_post_created_idx
+        ON community_post_comments (post_id, created_at, id)
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_post_comments_user_created_idx
+        ON community_post_comments (username, created_at DESC)
+    `);
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS app_migrations (
             migration_key TEXT PRIMARY KEY,
             applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -1306,6 +1358,12 @@ function ensureDatabaseInitialized() {
 
 registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getAvatarReadUrl });
 registerCommunityPostRoutes(app, {
+    pool,
+    ensureDatabaseInitialized,
+    requireRegisteredCommunitySession,
+    getAvatarReadUrl
+});
+registerCommunityPostInteractionRoutes(app, {
     pool,
     ensureDatabaseInitialized,
     requireRegisteredCommunitySession,

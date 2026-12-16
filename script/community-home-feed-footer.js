@@ -62,6 +62,11 @@
     let dialogStatusKey = null;
     let postsStatusKey = null;
     const postMenuCloseTimers = new WeakMap();
+    const interactionStates = new Map();
+    const requestedViewPostIds = new Set();
+    const pendingViewTimers = new Map();
+    let postViewObserver = null;
+    let sharedPostHandled = false;
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -102,6 +107,18 @@
         communityPostViews: 'Views',
         communityPostLastEdited: 'Last edited',
         communityPostPublished: 'Published',
+        communityPostActionError: 'This action could not be saved. Please try again.',
+        communityPostCommentsHeading: 'Comments',
+        communityPostNoComments: 'No comments yet. Start the conversation.',
+        communityPostCommentPlaceholder: 'Write a comment…',
+        communityPostCommentSubmit: 'Comment',
+        communityPostCommentPosting: 'Posting…',
+        communityPostCommentLoadError: 'Comments could not be loaded. Please try again.',
+        communityPostCommentPublishError: 'Your comment could not be published. Please try again.',
+        communityPostCommentRateLimit: 'You have posted several comments recently. Please try again later.',
+        communityPostCommentTooLong: 'Please keep your comment to 2,000 characters or fewer.',
+        communityPostShareCopied: 'Link copied.',
+        communityPostShareError: 'The link could not be shared or copied.',
         communityMember: 'Community member'
     };
 
@@ -519,7 +536,385 @@
         }
     }
 
-    function createPostFooter() {
+    function interactionState(post) {
+        if (!post || !post.id) return {};
+        if (!interactionStates.has(post.id)) {
+            interactionStates.set(post.id, {
+                reactionPending: false,
+                bookmarkPending: false,
+                sharing: false,
+                actionStatusKey: null,
+                commentsOpen: false,
+                commentsLoaded: false,
+                commentsLoading: false,
+                commentsPosting: false,
+                comments: [],
+                commentsHasMore: false,
+                commentsStatusKey: null,
+                commentDraft: ''
+            });
+        }
+        return interactionStates.get(post.id);
+    }
+
+    function postCardFor(postId) {
+        return Array.from(postsElement.querySelectorAll('.community-home-post'))
+            .find(card => card.dataset.postId === postId) || null;
+    }
+
+    function formattedCount(value) {
+        const count = Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : 0;
+        const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
+        try { return count.toLocaleString(locale); } catch (_) { return String(count); }
+    }
+
+    function syncPostFooter(post, article) {
+        if (!article) return;
+        const state = interactionState(post);
+        const labels = {
+            like: ['communityPostLike', post.likeCount],
+            dislike: ['communityPostDislike', post.dislikeCount],
+            save: ['communityPostSave', null],
+            comment: ['communityPostComment', post.commentCount],
+            share: ['communityPostShare', null]
+        };
+        for (const [action, [labelKey, value]] of Object.entries(labels)) {
+            const button = article.querySelector(`[data-post-action="${action}"]`);
+            if (!button) continue;
+            const count = value === null ? null : formattedCount(value);
+            button.setAttribute('aria-label', count === null ? translate(labelKey) : `${translate(labelKey)} (${count})`);
+            const countElement = button.querySelector('.community-home-post-action-count');
+            if (countElement && count !== null) countElement.textContent = count;
+            if (action === 'like' || action === 'dislike') {
+                const active = post.viewerReaction === action;
+                button.setAttribute('aria-pressed', String(active));
+                button.classList.toggle('is-selected', active);
+                button.disabled = state.reactionPending;
+            } else if (action === 'save') {
+                button.setAttribute('aria-pressed', String(post.isSaved === true));
+                button.classList.toggle('is-selected', post.isSaved === true);
+                button.disabled = state.bookmarkPending;
+            } else if (action === 'comment') {
+                button.setAttribute('aria-expanded', String(state.commentsOpen));
+                button.disabled = false;
+            } else {
+                button.disabled = state.sharing;
+            }
+            button.setAttribute('aria-busy', String(
+                (action === 'like' || action === 'dislike') && state.reactionPending
+                || action === 'save' && state.bookmarkPending
+                || action === 'share' && state.sharing
+            ));
+        }
+        const views = article.querySelector('.community-home-post-view-count');
+        if (views) {
+            views.textContent = formattedCount(post.viewCount);
+            const metric = article.querySelector('.community-home-post-view-metric');
+            if (metric) metric.setAttribute('aria-label', `${translate('communityPostViews')} (${formattedCount(post.viewCount)})`);
+        }
+        const status = article.querySelector('.community-home-post-action-status');
+        if (status) {
+            status.hidden = !state.actionStatusKey;
+            status.textContent = state.actionStatusKey ? translate(state.actionStatusKey) : '';
+            status.classList.toggle('is-success', state.actionStatusKey === 'communityPostShareCopied');
+        }
+    }
+
+    function applyInteractionStats(post, data) {
+        for (const key of ['likeCount', 'dislikeCount', 'commentCount', 'viewCount']) {
+            if (Number.isSafeInteger(Number(data[key])) && Number(data[key]) >= 0) post[key] = Number(data[key]);
+        }
+        if (data.viewerReaction === null || data.viewerReaction === 'like' || data.viewerReaction === 'dislike') {
+            post.viewerReaction = data.viewerReaction;
+        }
+        if (typeof data.isSaved === 'boolean') post.isSaved = data.isSaved;
+    }
+
+    async function requestPostAction(post, path, method, body) {
+        const response = await fetch(`${endpoint}/${encodeURIComponent(post.id)}${path}`, {
+            method,
+            credentials: 'include',
+            cache: 'no-store',
+            headers: body === undefined
+                ? { Accept: 'application/json' }
+                : { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        return readResponse(response);
+    }
+
+    async function setPostReaction(post, reaction) {
+        const state = interactionState(post);
+        if (state.reactionPending || !currentViewer || !post.id) return;
+        state.reactionPending = true;
+        state.actionStatusKey = null;
+        syncPostFooter(post, postCardFor(post.id));
+        try {
+            const nextReaction = post.viewerReaction === reaction ? null : reaction;
+            const data = await requestPostAction(post, '/reaction', 'PUT', { reaction: nextReaction });
+            applyInteractionStats(post, data);
+        } catch (error) {
+            state.actionStatusKey = postInteractionErrorKey(error, 'communityPostActionError');
+        } finally {
+            state.reactionPending = false;
+            syncPostFooter(post, postCardFor(post.id));
+        }
+    }
+
+    async function togglePostBookmark(post) {
+        const state = interactionState(post);
+        if (state.bookmarkPending || !currentViewer || !post.id) return;
+        state.bookmarkPending = true;
+        state.actionStatusKey = null;
+        syncPostFooter(post, postCardFor(post.id));
+        try {
+            const data = await requestPostAction(post, '/bookmark', 'PUT', { saved: post.isSaved !== true });
+            applyInteractionStats(post, data);
+        } catch (error) {
+            state.actionStatusKey = postInteractionErrorKey(error, 'communityPostActionError');
+        } finally {
+            state.bookmarkPending = false;
+            syncPostFooter(post, postCardFor(post.id));
+        }
+    }
+
+    async function copyText(value) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(value);
+            return;
+        }
+        const input = document.createElement('textarea');
+        input.value = value;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.append(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Clipboard is unavailable');
+    }
+
+    async function sharePost(post) {
+        const state = interactionState(post);
+        if (state.sharing || !post.id) return;
+        state.sharing = true;
+        state.actionStatusKey = null;
+        syncPostFooter(post, postCardFor(post.id));
+        const shareUrl = new URL('/community', window.location.origin);
+        shareUrl.searchParams.set('post', post.id);
+        try {
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ title: post.author || translate('communityUpdatesLabel'), text: post.content || '', url: shareUrl.href });
+                    return;
+                } catch (error) {
+                    if (error && error.name === 'AbortError') return;
+                }
+            }
+            await copyText(shareUrl.href);
+            state.actionStatusKey = 'communityPostShareCopied';
+        } catch (_) {
+            state.actionStatusKey = 'communityPostShareError';
+        } finally {
+            state.sharing = false;
+            syncPostFooter(post, postCardFor(post.id));
+        }
+    }
+
+    async function recordPostView(post) {
+        if (!post.id || requestedViewPostIds.has(post.id) || !currentViewer || currentViewer.username === post.username) return;
+        requestedViewPostIds.add(post.id);
+        try {
+            const data = await requestPostAction(post, '/views', 'POST');
+            if (Number.isSafeInteger(Number(data.viewCount)) && Number(data.viewCount) >= 0) post.viewCount = Number(data.viewCount);
+            syncPostFooter(post, postCardFor(post.id));
+        } catch (_) {
+            requestedViewPostIds.delete(post.id);
+        }
+    }
+
+    function observePostViews() {
+        if (postViewObserver) postViewObserver.disconnect();
+        for (const timer of pendingViewTimers.values()) window.clearTimeout(timer);
+        pendingViewTimers.clear();
+        if (typeof window.IntersectionObserver !== 'function' || !currentViewer) return;
+        postViewObserver = new window.IntersectionObserver(entries => {
+            for (const entry of entries) {
+                const card = entry.target;
+                const post = posts.find(item => item.id === card.dataset.postId);
+                if (entry.isIntersecting && entry.intersectionRatio >= 0.5 && document.visibilityState === 'visible' && post) {
+                    if (pendingViewTimers.has(card)) continue;
+                    const timer = window.setTimeout(() => {
+                        pendingViewTimers.delete(card);
+                        if (card.isConnected && document.visibilityState === 'visible') recordPostView(post);
+                    }, 800);
+                    pendingViewTimers.set(card, timer);
+                } else {
+                    const timer = pendingViewTimers.get(card);
+                    if (timer !== undefined) window.clearTimeout(timer);
+                    pendingViewTimers.delete(card);
+                }
+            }
+        }, { threshold: [0.5] });
+        for (const card of postsElement.querySelectorAll('.community-home-post')) postViewObserver.observe(card);
+    }
+
+    function renderCommentsPanel(post, panel) {
+        const state = interactionState(post);
+        panel.hidden = !state.commentsOpen;
+        panel.replaceChildren();
+        if (!state.commentsOpen) return;
+        panel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
+
+        const heading = document.createElement('h4');
+        heading.className = 'community-home-comments-heading';
+        heading.textContent = `${translate('communityPostCommentsHeading')} (${formattedCount(post.commentCount)})`;
+        panel.append(heading);
+
+        if (state.commentsHasMore) {
+            const recentOnly = document.createElement('p');
+            recentOnly.className = 'community-home-comments-recent-only';
+            recentOnly.textContent = translate('communityPostCommentsRecentOnly');
+            panel.append(recentOnly);
+        }
+
+        const list = document.createElement('div');
+        list.className = 'community-home-comments-list';
+        list.setAttribute('aria-live', 'polite');
+        if (state.commentsLoading) {
+            const loading = document.createElement('p');
+            loading.className = 'community-home-comments-empty';
+            loading.textContent = translate('communityPostCommentsLoading');
+            list.append(loading);
+        } else if (state.commentsLoaded && !state.comments.length) {
+            const empty = document.createElement('p');
+            empty.className = 'community-home-comments-empty';
+            empty.textContent = translate('communityPostNoComments');
+            list.append(empty);
+        } else {
+            for (const comment of state.comments) {
+                const item = document.createElement('article');
+                item.className = 'community-home-comment';
+                const meta = document.createElement('div');
+                meta.className = 'community-home-comment-meta';
+                const author = document.createElement('strong');
+                author.textContent = comment.author || comment.username || translate('communityMember');
+                const time = document.createElement('time');
+                const createdAt = new Date(comment.createdAt);
+                if (Number.isFinite(createdAt.getTime())) time.dateTime = createdAt.toISOString();
+                time.textContent = formatDate(comment.createdAt);
+                meta.append(author, time);
+                const content = document.createElement('p');
+                content.textContent = comment.content || '';
+                item.append(meta, content);
+                list.append(item);
+            }
+        }
+        panel.append(list);
+
+        if (state.commentsStatusKey) {
+            const status = document.createElement('p');
+            status.className = 'community-home-comments-status';
+            status.setAttribute('role', 'status');
+            status.textContent = translate(state.commentsStatusKey);
+            panel.append(status);
+            if (state.commentsStatusKey === 'communityPostCommentLoadError') {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'community-home-comments-retry';
+                retry.textContent = translate('communityPostRetryComments');
+                retry.addEventListener('click', () => loadPostComments(post, panel));
+                panel.append(retry);
+            }
+        }
+
+        const form = document.createElement('form');
+        form.className = 'community-home-comment-form';
+        const textarea = document.createElement('textarea');
+        textarea.className = 'community-home-comment-input';
+        textarea.rows = 2;
+        textarea.placeholder = translate('communityPostCommentPlaceholder');
+        textarea.setAttribute('aria-label', translate('communityPostCommentPlaceholder'));
+        textarea.value = state.commentDraft;
+        textarea.addEventListener('input', () => { state.commentDraft = textarea.value; });
+        textarea.disabled = state.commentsPosting;
+        const submit = document.createElement('button');
+        submit.type = 'submit';
+        submit.className = 'community-home-comment-submit';
+        submit.disabled = state.commentsPosting;
+        submit.textContent = translate(state.commentsPosting ? 'communityPostCommentPosting' : 'communityPostCommentSubmit');
+        form.append(textarea, submit);
+        form.addEventListener('submit', event => submitPostComment(event, post, panel));
+        panel.append(form);
+    }
+
+    async function loadPostComments(post, panel) {
+        const state = interactionState(post);
+        if (state.commentsLoading) return;
+        state.commentsLoading = true;
+        state.commentsStatusKey = null;
+        renderCommentsPanel(post, panel);
+        try {
+            const data = await requestPostAction(post, '/comments', 'GET');
+            state.comments = Array.isArray(data.comments) ? data.comments : [];
+            state.commentsHasMore = data.hasMore === true;
+            state.commentsLoaded = true;
+            if (Number.isSafeInteger(Number(data.commentCount))) post.commentCount = Number(data.commentCount);
+        } catch (error) {
+            state.commentsStatusKey = postInteractionErrorKey(error, 'communityPostCommentLoadError');
+        } finally {
+            state.commentsLoading = false;
+            syncPostFooter(post, postCardFor(post.id));
+            renderCommentsPanel(post, panel);
+        }
+    }
+
+    async function submitPostComment(event, post, panel) {
+        event.preventDefault();
+        const state = interactionState(post);
+        const form = event.currentTarget;
+        const textarea = form.querySelector('textarea');
+        const content = textarea ? textarea.value.trim() : '';
+        if (!content || state.commentsPosting || Array.from(content).length > 2000) {
+            if (Array.from(content).length > 2000) state.commentsStatusKey = 'communityPostCommentTooLong';
+            renderCommentsPanel(post, panel);
+            return;
+        }
+        state.commentsPosting = true;
+        state.commentsStatusKey = null;
+        renderCommentsPanel(post, panel);
+        try {
+            const data = await requestPostAction(post, '/comments', 'POST', { content });
+            if (!data.comment || typeof data.comment !== 'object') throw new Error('Invalid comment response');
+            state.comments.push(data.comment);
+            state.commentsLoaded = true;
+            state.commentDraft = '';
+            if (Number.isSafeInteger(Number(data.commentCount))) post.commentCount = Number(data.commentCount);
+        } catch (error) {
+            state.commentsStatusKey = error && error.status === 429
+                ? 'communityPostCommentRateLimit'
+                : error && error.status === 400
+                    ? 'communityPostCommentTooLong'
+                    : postInteractionErrorKey(error, 'communityPostCommentPublishError');
+        } finally {
+            state.commentsPosting = false;
+            syncPostFooter(post, postCardFor(post.id));
+            renderCommentsPanel(post, panel);
+            const nextInput = panel.querySelector('.community-home-comment-input');
+            if (nextInput && !state.commentsStatusKey) nextInput.focus({ preventScroll: true });
+        }
+    }
+
+    function togglePostComments(post, button, panel) {
+        const state = interactionState(post);
+        state.commentsOpen = !state.commentsOpen;
+        button.setAttribute('aria-expanded', String(state.commentsOpen));
+        renderCommentsPanel(post, panel);
+        if (state.commentsOpen && !state.commentsLoaded && !state.commentsLoading) loadPostComments(post, panel);
+    }
+
+    function createPostFooter(post, article, commentsPanel) {
         const footer = document.createElement('div');
         footer.className = 'community-home-post-footer';
         const primaryGroup = document.createElement('div');
@@ -534,29 +929,66 @@
             ['communityPostShare', 'share']
         ];
         function appendIcon(group, [labelKey, iconName]) {
+            const action = iconName;
+            const button = document.createElement('button');
+            button.className = `community-home-post-action community-home-post-action-${action}`;
+            button.type = 'button';
+            button.dataset.postAction = action;
+            if (action === 'comment' && commentsPanel.id) button.setAttribute('aria-controls', commentsPanel.id);
+            const icon = document.createElement('span');
+            icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
+            icon.setAttribute('aria-hidden', 'true');
+            button.append(icon);
+            if (action === 'like' || action === 'dislike' || action === 'comment') {
+                const count = document.createElement('span');
+                count.className = 'community-home-post-action-count';
+                count.textContent = formattedCount(post[`${action === 'comment' ? 'comment' : action}Count`]);
+                button.append(count);
+            }
+            button.addEventListener('click', () => {
+                if (action === 'like' || action === 'dislike') setPostReaction(post, action);
+                else if (action === 'save') togglePostBookmark(post);
+                else if (action === 'comment') togglePostComments(post, button, commentsPanel);
+                else if (action === 'share') sharePost(post);
+            });
+            group.append(button);
+        }
+        primaryIcons.forEach(item => appendIcon(primaryGroup, item));
+        const views = document.createElement('span');
+        views.className = 'community-home-post-view-metric';
+        views.setAttribute('role', 'img');
+        views.setAttribute('aria-label', `${translate('communityPostViews')} (${formattedCount(post.viewCount)})`);
+        const viewsIcon = document.createElement('span');
+        viewsIcon.className = 'community-home-post-footer-icon community-home-post-footer-icon-views';
+        viewsIcon.setAttribute('aria-hidden', 'true');
+        const viewCount = document.createElement('span');
+        viewCount.className = 'community-home-post-action-count community-home-post-view-count';
+        viewCount.textContent = formattedCount(post.viewCount);
+        views.append(viewsIcon, viewCount);
+        secondaryGroup.append(views);
+        const metadataStack = document.createElement('div');
+        metadataStack.className = 'community-home-post-footer-meta-stack';
+        for (const [labelKey, iconName] of [['communityPostPublished', 'published'], ['communityPostLastEdited', 'edited']]) {
             const icon = document.createElement('span');
             icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
             icon.setAttribute('role', 'img');
             icon.setAttribute('aria-label', translate(labelKey));
-            group.append(icon);
+            metadataStack.append(icon);
         }
-        primaryIcons.forEach(item => appendIcon(primaryGroup, item));
-        appendIcon(secondaryGroup, ['communityPostViews', 'views']);
-        const metadataStack = document.createElement('div');
-        metadataStack.className = 'community-home-post-footer-meta-stack';
-        appendIcon(metadataStack, ['communityPostPublished', 'published']);
-        appendIcon(metadataStack, ['communityPostLastEdited', 'edited']);
         secondaryGroup.append(metadataStack);
         const divider = document.createElement('span');
         divider.className = 'community-home-post-footer-divider';
         divider.setAttribute('aria-hidden', 'true');
         footer.append(primaryGroup, divider, secondaryGroup);
+        syncPostFooter(post, article);
         return footer;
     }
 
     function createPostCard(post) {
         const article = document.createElement('article');
         article.className = 'community-home-post';
+        article.id = `community-post-${post.id}`;
+        article.dataset.postId = typeof post.id === 'string' ? post.id : '';
 
         const header = document.createElement('header');
         header.className = 'community-home-post-header';
@@ -668,11 +1100,26 @@
         const content = document.createElement('p');
         content.className = 'community-home-post-content';
         content.textContent = typeof post.content === 'string' ? post.content : '';
-        article.append(header, content, createPostFooter());
+        const actionStatus = document.createElement('p');
+        actionStatus.className = 'community-home-post-action-status';
+        actionStatus.setAttribute('role', 'status');
+        actionStatus.setAttribute('aria-live', 'polite');
+        actionStatus.hidden = true;
+        const commentsPanel = document.createElement('section');
+        commentsPanel.className = 'community-home-comments-panel';
+        commentsPanel.id = `community-post-comments-${post.id}`;
+        commentsPanel.hidden = true;
+        commentsPanel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
+        article.append(header, content, createPostFooter(post, article, commentsPanel), actionStatus, commentsPanel);
+        syncPostFooter(post, article);
+        renderCommentsPanel(post, commentsPanel);
         return article;
     }
 
     function renderPosts() {
+        if (postViewObserver) postViewObserver.disconnect();
+        for (const timer of pendingViewTimers.values()) window.clearTimeout(timer);
+        pendingViewTimers.clear();
         postsElement.replaceChildren();
         if (!posts.length && hasLoaded) {
             const empty = document.createElement('div');
@@ -687,6 +1134,7 @@
             for (const post of posts) postsElement.append(createPostCard(post));
         }
         postsElement.setAttribute('aria-busy', String(isLoading));
+        observePostViews();
     }
 
     async function readResponse(response) {
@@ -699,6 +1147,12 @@
             throw error;
         }
         return data;
+    }
+
+    function postInteractionErrorKey(error, fallback) {
+        if (error && error.status === 401) return 'communitySessionExpired';
+        if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
+        return fallback;
     }
 
     function errorMessageKey(error, action) {
@@ -758,6 +1212,8 @@
             await readResponse(response);
             posts = posts.filter(item => item.id !== post.id);
             locallyPublishedPosts.delete(post.id);
+            interactionStates.delete(post.id);
+            requestedViewPostIds.delete(post.id);
             setPostsStatus(null);
             renderPosts();
             return true;
@@ -823,6 +1279,29 @@
             isLoading = false;
             postsElement.setAttribute('aria-busy', 'false');
         }
+    }
+
+    async function loadSharedPostFromUrl() {
+        if (sharedPostHandled) return;
+        const sharedPostId = new URL(window.location.href).searchParams.get('post');
+        if (!sharedPostId || !/^[0-9a-f-]{36}$/i.test(sharedPostId)) return;
+        sharedPostHandled = true;
+        let post = posts.find(item => item.id === sharedPostId);
+        if (!post) {
+            try {
+                const data = await requestPostAction({ id: sharedPostId }, '', 'GET');
+                if (!data.post || typeof data.post !== 'object') return;
+                post = data.post;
+                posts = [post, ...posts.filter(item => item.id !== post.id)];
+                renderPosts();
+            } catch (_) {
+                return;
+            }
+        }
+        window.requestAnimationFrame(() => {
+            const card = postCardFor(sharedPostId);
+            if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
     }
 
     async function publishPost(event) {
@@ -978,7 +1457,7 @@
         if (!started) {
             started = true;
             updateComposer();
-            loadPosts({ append: false });
+            loadPosts({ append: false }).then(loadSharedPostFromUrl);
             return;
         }
 
