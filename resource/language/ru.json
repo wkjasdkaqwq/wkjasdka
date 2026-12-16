@@ -201,9 +201,9 @@
     "communityPostLastEdited": "Последнее изменение",
     "communityPostPublished": "Опубликовано",
     "communityPostDislike": "Не нравится",
-    "communityNavHome": "Главная",
-    "communityNavFeed": "Лента",
-    "communityNavSaved": "Сохранённое"
+    "communityNavUpdates": "Лента",
+    "communityNavFriends": "Друзья",
+    "communityNavGroups": "Группы"
   },
   "home": {
     "documentTitle": "Официальный сайт W.K.Jasdka",

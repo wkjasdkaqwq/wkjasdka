@@ -201,9 +201,9 @@
     "communityPostLastEdited": "Zuletzt bearbeitet",
     "communityPostPublished": "Veröffentlicht",
     "communityPostDislike": "Gefällt mir nicht",
-    "communityNavHome": "Startseite",
-    "communityNavFeed": "Feed",
-    "communityNavSaved": "Gespeichert"
+    "communityNavUpdates": "Aktuelles",
+    "communityNavFriends": "Freunde",
+    "communityNavGroups": "Gruppen"
   },
   "home": {
     "documentTitle": "Offizielle Website von W.K.Jasdka",

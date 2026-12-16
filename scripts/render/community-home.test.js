@@ -87,11 +87,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 9px; width: 9px; height: 9px; \}/);
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 20px; background: #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-footer-divider \{ background: #2a4051; \}/);
-    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/wkjasdka\.html"[\s\S]*data-i18n="communityNavHome"[\s\S]*href="\/community#communityPosts" aria-current="page"[\s\S]*data-i18n="communityNavFeed"[\s\S]*href="\/community\?tab=saved"[\s\S]*data-i18n="communityNavSaved"[\s\S]*<\/nav>/);
+    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/community#communityPosts" aria-current="page"[\s\S]*house-fill\.svg[\s\S]*data-i18n="communityNavUpdates"[\s\S]*href="\/community\?tab=friends"[\s\S]*person-workspace\.svg[\s\S]*data-i18n="communityNavFriends"[\s\S]*href="\/community\?tab=groups"[\s\S]*fontawesome\/users\.svg[\s\S]*data-i18n="communityNavGroups"[\s\S]*<\/nav>/);
     assert.match(home, /\.community-home-page \{[^}]*padding-bottom: 104px;/);
     assert.match(home, /\.community-home-bottom-nav \{ position: fixed;[^}]*bottom: 0;[^}]*env\(safe-area-inset-bottom/);
+    assert.match(home, /\.community-home-bottom-nav \{[^}]*background: #fff;/);
+    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 43px;/);
+    assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: #0c1f30;/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]/);
-    for (const icon of ["house-door", "people", "bookmark"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
+    for (const icon of ["house-fill", "person-workspace"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
+    assert.match(fs.readFileSync(path.join(root, "resource/icon/fontawesome/users.svg"), "utf8"), /<svg/);
     for (const [className, filename] of [
         ["like", "hand-thumbs-up"], ["dislike", "hand-thumbs-down"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
         ["views", "bar-chart-steps"], ["edited", "pencil"], ["published", "file-earmark-text"]
@@ -331,7 +335,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
-        "communityNavHome", "communityNavFeed", "communityNavSaved"
+        "communityNavUpdates", "communityNavFriends", "communityNavGroups"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",

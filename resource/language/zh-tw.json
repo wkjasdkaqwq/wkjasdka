@@ -201,9 +201,9 @@
     "communityPostLastEdited": "上次編輯",
     "communityPostPublished": "發佈時間",
     "communityPostDislike": "倒讚",
-    "communityNavHome": "首頁",
-    "communityNavFeed": "動態",
-    "communityNavSaved": "收藏"
+    "communityNavUpdates": "動態",
+    "communityNavFriends": "好友",
+    "communityNavGroups": "小組"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",
