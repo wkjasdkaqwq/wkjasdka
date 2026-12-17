@@ -13,6 +13,9 @@ const feedScript = fs.readFileSync(path.join(root, "script/community-home-feed-f
 const languagePickerStyles = fs.readFileSync(path.join(root, "script/language-picker.css"), "utf8");
 const buttonExample = fs.readFileSync(path.join(root, "resource/template/button.html"), "utf8");
 const inlineScripts = [...home.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
+const semiRoundedCornerInlineScripts = [...semiRoundedCorner.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+    .map(match => match[1])
+    .filter(script => script.trim());
 
 function extractBetween(source, startMarker, endMarker) {
     const start = source.indexOf(startMarker);
@@ -483,20 +486,36 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
 
-test("the restored semi-rounded-corner resource page is directly accessible without Community authentication", () => {
-    assert.match(semiRoundedCorner, /data-i18n="documentTitle">Liuyanlin Community — Semi-rounded Corners<\/title>/);
+test("the supplied semi-rounded-corner detail page is directly accessible without Community authentication", () => {
+    assert.match(semiRoundedCorner, /Semi-rounded Corner on Liuyanlin Community/);
+    assert.match(semiRoundedCorner, /<h1 class="main-project-title">Semi-rounded Corner<\/h1>/);
     assert.match(semiRoundedCorner, /<main id="mainContent" inert aria-busy="true">/);
-    assert.doesNotMatch(semiRoundedCorner, /community-api\/session|communityAuthReady|community-auth-pending|specialgo\.html\?next=%2Fcommunity|community-api\/register|community-api\/community-page/);
+    assert.doesNotMatch(semiRoundedCorner, /community-api\/session|communityAuthReady|community-auth-pending|specialgo|community\/sso\/start|community-api\/register|community-api\/community-page/);
+    assert.match(semiRoundedCorner, /const pageUrl = window\.location\.href\.split\('#'\)\[0\]/);
+    assert.match(semiRoundedCorner, /fetch\(pageUrl, \{ cache: 'no-store', credentials: 'same-origin' \}\)/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
 });
 
 test("semi-rounded-corner loads scripts and images from site-root paths when nested under resource/template", () => {
-    assert.match(semiRoundedCorner, /new URL\('\/script\/i18n\.js\?v=20261117-community-progress', document\.baseURI\)/);
+    assert.match(semiRoundedCorner, /new URL\('\/script\/i18n\.js\?v=20261213-dynamic-html-lang-v2', document\.baseURI\)/);
+    assert.match(semiRoundedCorner, /<script src="\/script\/language-sync\.js[^>]*data-auto-connect="false"><\/script>/);
+    assert.match(semiRoundedCorner, /<script src="\/script\/site-account-avatar\.js/);
     assert.match(semiRoundedCorner, /data-src="\/resource\/community2\.png"/);
     assert.match(semiRoundedCorner, /data-src="\/resource\/under%20logo\.png"/);
     assert.match(semiRoundedCorner, /data-src="\/resource\/untitled\.png"/);
     assert.match(semiRoundedCorner, /src="\/resource\/icon\/mod-loader\/fabric\.png"/);
-    assert.doesNotMatch(semiRoundedCorner, /(?:src|data-src)="(?:index|resource\/|\/wkjasdka\/)/);
+    assert.match(semiRoundedCorner, /(?:src|data-src)="\/resource\/template\/tmp-alpha\.png"/);
+    const localAssetUrls = [...semiRoundedCorner.matchAll(/\b(?:src|data-src|href|data-community-light-src|data-community-dark-src)="([^"]+)"/g)]
+        .map(match => match[1])
+        .filter(url => !/^(?:[a-z][a-z\d+.-]*:|#|\/)/i.test(url));
+    assert.deepEqual(localAssetUrls, [], "all local resource URLs must be root-absolute");
+});
+
+test("supplied semi-rounded-corner inline scripts parse successfully", () => {
+    assert.ok(semiRoundedCornerInlineScripts.length > 0);
+    for (const script of semiRoundedCornerInlineScripts) {
+        assert.doesNotThrow(() => new vm.Script(script), "detail-page inline JavaScript must be syntactically valid");
+    }
 });
 
 test("the content areas follow their light and dark background colors", () => {
