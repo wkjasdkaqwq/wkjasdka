@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
 const home = fs.readFileSync(path.join(root, "community.html"), "utf8");
-const template = fs.readFileSync(path.join(root, "resource/template/community-template.html"), "utf8");
+const semiRoundedCorner = fs.readFileSync(path.join(root, "resource/template/semi-rounded-corner.html"), "utf8");
 const protectedCommunity = fs.readFileSync(path.join(root, "script/render/_protected/community.html"), "utf8");
 const emptyCopy = fs.readFileSync(path.join(root, "resource/template/liuyanlin-community-empty.html"), "utf8");
 const feedScript = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
@@ -483,47 +483,31 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
 
-test("the template keeps its registration scaffold while the resource snapshot stays blank", () => {
-    assert.match(template, /id="communityRegistrationPanel"/);
-    assert.match(template, /id="communityErrorPanel"/);
-    assert.match(template, /community-api\/register/);
-    assert.match(template, /community-api\/community-page/);
-    assert.match(emptyCopy, /<main id="mainContent" inert aria-busy="true"><\/main>/);
-    assert.doesNotMatch(emptyCopy, /communityPostForm|communityPostsRefresh|community-api\/posts/);
-    assert.doesNotMatch(home, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
-});
-
-test("resource Community template shows a public preview without session or registration requests", () => {
-    const previewBranch = template.match(/if \(window\.location\.pathname\.startsWith\('\/resource\/'\)\) \{([\s\S]*?)\} else \{/);
-    assert.ok(previewBranch, "resource paths should enter the debug-preview branch");
-    assert.match(previewBranch[1], /registrationPanel\.hidden = false/);
-    assert.match(previewBranch[1], /registerButton\.disabled = true/);
-    assert.match(previewBranch[1], /registrationStatus\.textContent = preview\.notice/);
-    assert.doesNotMatch(previewBranch[1], /fetch\(|checkCommunityState\(|redirectToSso\(/);
-    assert.match(template, /'zh-CN': \{ identity: '调试预览'/);
+test("the restored semi-rounded-corner resource page is directly accessible without Community authentication", () => {
+    assert.match(semiRoundedCorner, /data-i18n="documentTitle">Liuyanlin Community — Semi-rounded Corners<\/title>/);
+    assert.match(semiRoundedCorner, /<main id="mainContent" inert aria-busy="true">/);
+    assert.doesNotMatch(semiRoundedCorner, /community-api\/session|communityAuthReady|community-auth-pending|specialgo\.html\?next=%2Fcommunity|community-api\/register|community-api\/community-page/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
 });
 
-test("the content area follows the template's light and dark background colors", () => {
+test("the content areas follow their light and dark background colors", () => {
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
     assert.match(home, /html\.dark-mode #mainContent \{ background-color: #0C1F30; \}/);
     assert.match(home, /html\.dark-mode,\s*html\.dark-mode body\s*\{ background: #07121C; \}/);
-    assert.match(template, /html\.dark-mode, html\.dark-mode body \{ background: #07121C; \}/);
+    assert.match(semiRoundedCorner, /html\.dark-mode,\s*html\.dark-mode body\s*\{\s*background: #0C1F30;/);
+    assert.match(semiRoundedCorner, /html\.dark-mode #mainContent\s*\{\s*background-color: #0C1F30;/);
     assert.match(home, /html\.dark-mode \.loading-screen\.has-composite-alpha-mask \.loading-backdrop \{ background-color: #07121C; \}/);
     assert.match(home, /html\.dark-mode \.loading-backdrop-cell, html\.dark-mode \.loading-backdrop-center \{ background-color: #07121C; \}/);
     assert.match(home, /html\.dark-mode \.loading-logo-cover \{ background-color: #07121C; \}/);
     assert.match(home, /background: #(?:fff|ffffff);/);
-    assert.match(template, /html, body \{ min-height: 100%; margin: 0; background: #ffffff; \}/);
     assert.match(home, /root\.classList\.toggle\('dark-mode', dark\)/);
     assert.match(home, /root\.classList\.toggle\('light-mode', !dark\)/);
 });
 
-test("homepage carries the template's generic page metadata and theme/i18n bootstrap", () => {
-    for (const page of [home, template]) {
-        assert.match(page, /<meta name="theme-color" content="#ffffff">/);
-        assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
-        assert.match(page, /script\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
-    }
+test("homepage carries its generic page metadata and theme/i18n bootstrap", () => {
+    assert.match(home, /<meta name="theme-color" content="#ffffff">/);
+    assert.match(home, /<title>Community — W\.K\.Jasdka<\/title>/);
+    assert.match(home, /script\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
     assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-header-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
@@ -532,11 +516,9 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
 test("Community entry routes normalize .html to the extensionless /community path", () => {
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
-    assert.match(template, /next=%2Fcommunity/);
-    assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(protectedCommunity, /next=%2Fcommunity/);
     assert.match(protectedCommunity, /<a href="\/community" id="communityLogoLink"/);
-    for (const page of [home, template, protectedCommunity]) {
+    for (const page of [home, protectedCommunity]) {
         assert.doesNotMatch(page, /href=["'](?:\.\/)?community\.html["']/);
         assert.doesNotMatch(page, /next=community\.html/);
     }
