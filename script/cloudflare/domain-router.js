@@ -178,6 +178,12 @@ export default {
         return fetch(new Request(upstream.toString(), request));
       }
 
+      if (incoming.pathname === "/community.html") {
+        const destination = new URL(incoming.href);
+        destination.pathname = "/community";
+        return Response.redirect(destination.toString(), 301);
+      }
+
       const upstream = new URL(incoming.href);
       if (upstream.pathname === "/") upstream.pathname = "/wkjasdka.html";
       return fetch(new Request(upstream.toString(), request));

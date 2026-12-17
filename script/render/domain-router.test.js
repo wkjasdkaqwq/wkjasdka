@@ -44,6 +44,15 @@ test("language sync start only accepts GET", async () => {
     assert.equal(response.headers.get("allow"), "GET");
 });
 
+test("legacy Community .html URLs permanently redirect to the extensionless route", async () => {
+    const worker = await loadWorker();
+    const response = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/community.html?post=abc123&source=legacy"
+    ));
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), "https://liuyanlin.wkjasdka.net/community?post=abc123&source=legacy");
+});
+
 test("legacy /scripts asset URLs redirect permanently to /script on supported hosts", async () => {
     const worker = await loadWorker();
     const hosts = [
