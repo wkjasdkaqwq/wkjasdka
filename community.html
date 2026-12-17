@@ -18,13 +18,36 @@
             const apiUrl = '/community-api/session';
             const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
             const sessionSyncStorageKey = 'specialgo-auth-session-sync';
+            const pendingDetailPostStorageKey = 'community-pending-detail-post';
+            const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
             let expiryTimer = 0;
             let sessionSyncChannel = null;
             try {
                 if ('BroadcastChannel' in window) sessionSyncChannel = new BroadcastChannel('specialgo-auth-session');
             } catch (_) {}
 
+            function restorePendingDetailPost() {
+                try {
+                    const pendingPostId = window.sessionStorage.getItem(pendingDetailPostStorageKey);
+                    window.sessionStorage.removeItem(pendingDetailPostStorageKey);
+                    if (!postIdPattern.test(pendingPostId || '') || !['/community', '/community.html'].includes(window.location.pathname)) return;
+                    const destination = new URL(window.location.href);
+                    if (destination.searchParams.has('post')) return;
+                    destination.pathname = '/community';
+                    destination.searchParams.set('post', pendingPostId.toLowerCase());
+                    window.history.replaceState(window.history.state, '', `${destination.pathname}${destination.search}${destination.hash}`);
+                } catch (_) {}
+            }
+
+            restorePendingDetailPost();
+
             function redirectToSso() {
+                try {
+                    const postId = new URL(window.location.href).searchParams.get('post');
+                    if (postIdPattern.test(postId || '')) {
+                        window.sessionStorage.setItem(pendingDetailPostStorageKey, postId.toLowerCase());
+                    }
+                } catch (_) {}
                 const destination = window.top !== window.self ? window.top : window;
                 destination.location.replace(ssoStartUrl.href);
             }
@@ -834,7 +857,7 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261217-community-post-comments-inline-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261217-community-post-refresh-route-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
