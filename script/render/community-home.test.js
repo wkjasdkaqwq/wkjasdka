@@ -144,8 +144,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<h3 class="community-home-post-comments-heading" id="communityCommentsHeading" data-i18n="communityPostCommentsHeading">Comments<\/h3>/);
     assert.match(home, /<hr class="community-home-post-comments-divider" aria-hidden="true">/);
     assert.match(home, /id="communityCommentsPanel" role="region" aria-labelledby="communityCommentsHeading"/);
-    assert.match(home, /\.community-home-post-comments \{[^}]*position: relative; min-width: 0; margin-top: 10px; \}/);
-    assert.match(home, /\.community-home-post-comments-heading \{ position: absolute; bottom: calc\(100% \+ 3px\);/);
+    assert.match(home, /\.community-home-post-comments \{[^}]*position: relative; min-width: 0; margin-top: 30px; \}/);
+    assert.match(home, /\.community-home-post-comments-heading \{ position: absolute; bottom: calc\(100% \+ 3px\); left: 50%; transform: translateX\(-50%\);/);
     assert.match(home, /\.community-home-post-comments-divider::before \{ position: absolute; inset: -\.5px calc\(50% - 50vw\);/);
     assert.match(home, /\.community-home-comments-panel \{ display: flex; flex-direction: column; gap: 14px;[^}]*background: transparent;/);
     assert.match(home, /\.community-home-comment-form \{[^}]*border-radius: 16px;[^}]*box-shadow:/);
