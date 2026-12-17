@@ -493,6 +493,17 @@ test("the template keeps its registration scaffold while the resource snapshot s
     assert.doesNotMatch(home, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
 });
 
+test("resource Community template shows a public preview without session or registration requests", () => {
+    const previewBranch = template.match(/if \(window\.location\.pathname\.startsWith\('\/resource\/'\)\) \{([\s\S]*?)\} else \{/);
+    assert.ok(previewBranch, "resource paths should enter the debug-preview branch");
+    assert.match(previewBranch[1], /registrationPanel\.hidden = false/);
+    assert.match(previewBranch[1], /registerButton\.disabled = true/);
+    assert.match(previewBranch[1], /registrationStatus\.textContent = preview\.notice/);
+    assert.doesNotMatch(previewBranch[1], /fetch\(|checkCommunityState\(|redirectToSso\(/);
+    assert.match(template, /'zh-CN': \{ identity: '调试预览'/);
+    assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
+});
+
 test("the content area follows the template's light and dark background colors", () => {
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
     assert.match(home, /html\.dark-mode #mainContent \{ background-color: #0C1F30; \}/);

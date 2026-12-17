@@ -197,6 +197,16 @@
           registerError: '暫時未能完成 Community 註冊，請重試。'
         }
       };
+      const debugPreviewCopy = {
+        en: { identity: 'Debug preview', description: 'Public preview of the Community registration screen.', notice: 'Preview mode only; account registration is disabled.' },
+        'zh-CN': { identity: '调试预览', description: 'Community 注册页面的公开预览。', notice: '仅供预览，账户注册功能已停用。' },
+        ru: { identity: 'Предварительный просмотр', description: 'Публичный просмотр страницы регистрации Community.', notice: 'Только просмотр. Регистрация отключена.' },
+        de: { identity: 'Debug-Vorschau', description: 'Öffentliche Vorschau der Community-Registrierungsseite.', notice: 'Nur Vorschau; die Registrierung ist deaktiviert.' },
+        fr: { identity: 'Aperçu de débogage', description: 'Aperçu public de la page d’inscription à Community.', notice: 'Aperçu uniquement ; l’inscription est désactivée.' },
+        'zh-HK': { identity: '調試預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' },
+        'zh-TW': { identity: '除錯預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' },
+        'zh-MO': { identity: '調試預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' }
+      };
       const supportedLocales = Object.keys(translations);
       function normalizeLocale(value) {
         if (supportedLocales.includes(value)) return value;
@@ -457,8 +467,18 @@
         }
       });
 
-      retryButton.addEventListener('click', checkCommunityState);
-      void checkCommunityState();
+      if (window.location.pathname.startsWith('/resource/')) {
+        const preview = debugPreviewCopy[locale] || debugPreviewCopy.en;
+        registrationPanel.hidden = false;
+        identity.textContent = preview.identity;
+        document.querySelector('[data-i18n="continueText"]').textContent = preview.description;
+        registerButton.disabled = true;
+        registrationStatus.textContent = preview.notice;
+        fadeLoader();
+      } else {
+        retryButton.addEventListener('click', checkCommunityState);
+        void checkCommunityState();
+      }
     })();
   </script>
 </body>
