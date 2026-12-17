@@ -96,7 +96,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
     assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 18px; \}/);
-    assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 10px; \}/);
+    assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 11px; \}/);
     assert.match(home, /\.community-home-post-meta-wrap-dates \.community-home-post-meta-tooltip \{ left: auto; right: 19px; transform: translate\(-4px, -50%\) scale\(\.96\); transform-origin: right center; \}/);
     assert.match(home, /\.community-home-post-meta-wrap-dates \.community-home-post-meta-tooltip::before \{ left: auto; right: -6px; border: 0; border-top: 1px solid rgba\(255,153,102,\.65\); border-right: 1px solid rgba\(255,153,102,\.65\); \}/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
