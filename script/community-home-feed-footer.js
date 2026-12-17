@@ -59,6 +59,8 @@
     let nextCursor = null;
     let currentViewer = null;
     let generatedViewTooltipId = 0;
+    const viewTooltipCloseTimers = new WeakMap();
+    let viewTooltipScrollGestureUntil = 0;
     const locallyPublishedPosts = new Map();
     let started = false;
     let hasLoaded = false;
@@ -599,6 +601,35 @@
             .find(card => card.dataset.postId === postId) || null;
     }
 
+    function setViewTooltipOpen(metric, open, restoreFocus = false) {
+        const tooltipId = metric?.getAttribute('aria-controls');
+        const tooltip = tooltipId ? document.getElementById(tooltipId) : null;
+        if (!tooltip) return;
+        const wrapper = metric.closest('.community-home-post-view-wrap');
+        const pending = viewTooltipCloseTimers.get(tooltip);
+        if (pending !== undefined) {
+            window.clearTimeout(pending);
+            viewTooltipCloseTimers.delete(tooltip);
+        }
+        metric.setAttribute('aria-expanded', String(open));
+        if (open) {
+            tooltip.hidden = false;
+            wrapper?.classList.add('is-open');
+            window.requestAnimationFrame(() => {
+                if (metric.getAttribute('aria-expanded') === 'true') tooltip.classList.add('is-visible');
+            });
+            return;
+        }
+        tooltip.classList.remove('is-visible');
+        wrapper?.classList.remove('is-open');
+        if (restoreFocus) metric.focus({ preventScroll: true });
+        const timer = window.setTimeout(() => {
+            if (metric.getAttribute('aria-expanded') !== 'true') tooltip.hidden = true;
+            viewTooltipCloseTimers.delete(tooltip);
+        }, 160);
+        viewTooltipCloseTimers.set(tooltip, timer);
+    }
+
     function formattedCount(value) {
         const count = Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : 0;
         const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
@@ -1045,10 +1076,7 @@
         viewTooltip.hidden = true;
         views.setAttribute('aria-describedby', viewTooltip.id);
         views.addEventListener('click', () => {
-            const isOpen = views.getAttribute('aria-expanded') === 'true';
-            views.setAttribute('aria-expanded', String(!isOpen));
-            viewTooltip.hidden = isOpen;
-            viewWrap.classList.toggle('is-open', !isOpen);
+            setViewTooltipOpen(views, views.getAttribute('aria-expanded') !== 'true');
         });
         viewWrap.append(views, viewTooltip);
         secondaryGroup.append(viewWrap);
@@ -1642,24 +1670,38 @@
 
     function bindUiEvents() {
         document.addEventListener('click', event => {
-            const clickedMetric = event.target && event.target.closest ? event.target.closest('.community-home-post-view-metric') : null;
+            const target = event.target;
+            if (target instanceof Element && target.closest('.community-home-post-view-tooltip')) return;
+            const clickedMetric = target instanceof Element ? target.closest('.community-home-post-view-metric') : null;
             for (const metric of document.querySelectorAll('.community-home-post-view-metric[aria-expanded="true"]')) {
-                if (metric === clickedMetric) continue;
-                metric.setAttribute('aria-expanded', 'false');
-                const tooltip = document.getElementById(metric.getAttribute('aria-controls'));
-                if (tooltip) tooltip.hidden = true;
-                metric.closest('.community-home-post-view-wrap')?.classList.remove('is-open');
+                if (metric !== clickedMetric) setViewTooltipOpen(metric, false);
             }
         });
+        document.addEventListener('wheel', event => {
+            const target = event.target;
+            viewTooltipScrollGestureUntil = target instanceof Element && target.closest('.community-home-post-view-tooltip')
+                ? Date.now() + 1200
+                : 0;
+        }, true);
+        document.addEventListener('pointerdown', event => {
+            const target = event.target;
+            viewTooltipScrollGestureUntil = target instanceof Element && target.closest('.community-home-post-view-tooltip')
+                ? Date.now() + 1200
+                : 0;
+        }, true);
+        document.addEventListener('scroll', event => {
+            const target = event.target;
+            if (target instanceof Element && target.closest('.community-home-post-view-tooltip')) return;
+            if (Date.now() < viewTooltipScrollGestureUntil) return;
+            for (const metric of document.querySelectorAll('.community-home-post-view-metric[aria-expanded="true"]')) {
+                setViewTooltipOpen(metric, false);
+            }
+        }, true);
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
             const metric = document.querySelector('.community-home-post-view-metric[aria-expanded="true"]');
             if (!metric) return;
-            metric.setAttribute('aria-expanded', 'false');
-            const tooltip = document.getElementById(metric.getAttribute('aria-controls'));
-            if (tooltip) tooltip.hidden = true;
-            metric.closest('.community-home-post-view-wrap')?.classList.remove('is-open');
-            metric.focus();
+            setViewTooltipOpen(metric, false, true);
         });
         form.addEventListener('submit', publishPost);
         mainContent?.addEventListener('click', handlePostContentNavigation);

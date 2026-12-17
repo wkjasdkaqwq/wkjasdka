@@ -604,5 +604,10 @@ test("view count opens a right-pointing localized tooltip and dismisses accessib
     assert.match(feedScript, /translate\('communityPostViews'\)}：\$\{formattedCount\(post\.viewCount\)\}/);
     assert.match(feedScript, /event\.key !== 'Escape'/);
     assert.match(home, /community-home-post-view-tooltip \{ position: absolute; top: 50%; left: 30px/);
-    assert.match(home, /community-home-post-view-tooltip::before \{ position: absolute; top: 50%; left: -5px/);
+    assert.match(home, /community-home-post-view-tooltip::before \{ position: absolute; top: 50%; left: -6px/);
+    assert.match(home, /background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba\(70,42,20,\.2\)/);
+    assert.match(home, /transition: opacity \.14s ease, transform \.14s ease/);
+    assert.match(feedScript, /target\.closest\('\.community-home-post-view-tooltip'\)\) return/);
+    assert.match(feedScript, /document\.addEventListener\('scroll',[\s\S]*?setViewTooltipOpen\(metric, false\)/);
+    assert.match(feedScript, /viewTooltipScrollGestureUntil = target instanceof Element && target\.closest\('\.community-home-post-view-tooltip'\)/);
 });
