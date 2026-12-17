@@ -76,12 +76,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1;/);
     assert.match(home, /html\.dark-mode \.community-home-page \{ --community-home-divider-color: #193246;/);
     assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; overflow: visible; border: 0; background: transparent; \}/);
-    assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); border-radius: 999px; background: var\(--community-home-divider-color\); content: '';/);
+    assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: -\.5px calc\(50% - 50vw\); border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
     assert.match(home, /\.community-home-posts \{ display: grid; gap: 30px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\); box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
-    assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 5px; border-bottom: 1px solid var\(--community-home-divider-color\); border-radius: 0 0 1px 1px; \}/);
-    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 8px; border-bottom: 1px solid var\(--community-home-divider-color\); border-radius: 0 0 1px 1px;/);
+    assert.match(home, /\.community-home-post-header \{ position: relative;[^}]*padding-bottom: 6px; \}/);
+    assert.match(home, /\.community-home-post-header::after \{ position: absolute; right: 0; bottom: -\.5px; left: 0; height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
+    assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
+    assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
     assert.match(home, /\.community-home-post-footer-icon \{ display: inline-block; flex: 0 0 20px; width: 20px; height: 20px;/);
@@ -368,7 +370,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="siteAccountAvatar"/);
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
     assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\);/);
-    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0 var\(--community-home-post-content-offset\);/);
+    assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\);/);
     assert.match(home, /\.community-home-post-open \{[^}]*width: calc\(100% - var\(--community-home-post-content-offset\)\)/);
     assert.match(home, /\.community-home-post-open \{[^}]*-webkit-user-select: text;[^}]*user-select: text;/);
     assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
