@@ -953,6 +953,7 @@
         const loading = document.getElementById('loadingScreen');
         const loadingLogo = document.getElementById('loadingLogo');
         const main = document.getElementById('mainContent');
+        const postDetailBack = document.getElementById('communityPostDetailBack');
         let softRefreshInProgress = false;
 
         function playSoftRefreshAnimation() {
@@ -1007,6 +1008,10 @@
         logoLink?.addEventListener('click', event => {
             event.preventDefault();
             if (document.documentElement.classList.contains('community-interaction-locked') || softRefreshInProgress) return;
+            if (document.documentElement.classList.contains('community-post-detail-mode') && postDetailBack) {
+                postDetailBack.click();
+                return;
+            }
 
             const pageScrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
             const contentScrollTop = main ? main.scrollTop : 0;

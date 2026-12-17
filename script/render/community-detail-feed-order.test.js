@@ -6,15 +6,26 @@ const vm = require('node:vm');
 
 const scriptPath = path.join(__dirname, '..', 'community-home-feed-footer.js');
 const feedScript = fs.readFileSync(scriptPath, 'utf8');
+const homePath = path.join(__dirname, '..', '..', 'community.html');
+const homeHtml = fs.readFileSync(homePath, 'utf8');
+// Execute the actual inline handler together with the feed script, in document
+// order. Do not duplicate the implementation in the test harness.
+const logoScript = [...homeHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
+    .map(match => match[1])
+    .find(script => script.includes("const logoLink = document.getElementById('communityLogoLink')")
+        && script.includes('function playSoftRefreshAnimation'));
 
 // A deliberately small DOM for the APIs used by this script. The production
 // script runs unmodified: navigation is driven by bubbled clicks and popstate,
 // and the assertions read the rendered cards rather than private variables.
 class EventTarget {
     constructor() { this.listeners = new Map(); }
-    addEventListener(type, listener) {
+    addEventListener(type, listener, options = {}) {
         if (!this.listeners.has(type)) this.listeners.set(type, []);
-        this.listeners.get(type).push(listener);
+        this.listeners.get(type).push({ listener, once: Boolean(options && options.once) });
+    }
+    removeEventListener(type, listener) {
+        this.listeners.set(type, (this.listeners.get(type) || []).filter(entry => entry.listener !== listener));
     }
     dispatchEvent(event) {
         event.target = this;
@@ -24,7 +35,10 @@ class EventTarget {
         for (let node = this; node; node = event.bubbles ? node.parentNode : null) path.push(node);
         for (const node of path) {
             event.currentTarget = node;
-            for (const listener of node.listeners.get(event.type) || []) listener.call(node, event);
+            for (const entry of [...(node.listeners.get(event.type) || [])]) {
+                if (entry.once) node.removeEventListener(event.type, entry.listener);
+                entry.listener.call(node, event);
+            }
         }
         return !event.defaultPrevented;
     }
@@ -153,8 +167,14 @@ const feed = [
 const outsidePost = post('44444444-4444-4444-8444-444444444444', 'Deep-linked post');
 const feedIds = feed.map(item => item.id);
 
-function createHarness(initialUrl = 'https://example.test/community') {
+function createHarness(initialUrl = 'https://example.test/community', options = {}) {
     const document = new Document();
+    const logo = document.add('communityLogoLink', document.body, 'a');
+    logo.setAttribute('href', '/community');
+    const logoImage = document.add('communityLogoImage', logo, 'img');
+    const loading = document.add('loadingScreen', document.body);
+    loading.style.display = options.loadingVisible ? 'flex' : 'none';
+    const loadingLogo = document.add('loadingLogo', loading, 'img');
     const main = document.add('mainContent', document.body, 'main');
     const form = document.add('communityPostForm', main, 'form');
     document.add('communityPostContent', form, 'textarea');
@@ -182,33 +202,77 @@ function createHarness(initialUrl = 'https://example.test/community') {
     const postsElement = document.add('communityPosts', main);
 
     const window = new EventTarget();
-    window.location = new URL(initialUrl);
+    const navigations = [];
+    const makeLocation = url => {
+        const location = new URL(url);
+        location.reload = () => navigations.push({ type: 'reload', url: location.href });
+        location.assign = destination => navigations.push({ type: 'assign', url: destination });
+        return location;
+    };
+    window.location = makeLocation(initialUrl);
+    window.top = window.self = window;
     window.SiteI18n = { locale: 'en' };
     window.scrollX = 0;
     window.scrollY = 0;
-    window.scrollTo = (x, y) => { window.scrollX = x; window.scrollY = y; };
+    const scrollCalls = [];
+    window.scrollTo = (x, y) => {
+        scrollCalls.push({ target: 'window', args: [x, y] });
+        if (typeof x === 'object') {
+            if (x.left !== undefined) window.scrollX = x.left;
+            if (x.top !== undefined) window.scrollY = x.top;
+        } else {
+            window.scrollX = x;
+            window.scrollY = y;
+        }
+    };
+    main.scrollTo = position => {
+        scrollCalls.push({ target: 'main', args: [position] });
+        if (position.top !== undefined) main.scrollTop = position.top;
+    };
+    window.matchMedia = () => ({ matches: Boolean(options.reducedMotion) });
     window.getSelection = () => ({ isCollapsed: true });
     window.requestAnimationFrame = callback => queueMicrotask(callback);
-    window.setTimeout = setTimeout;
-    window.clearTimeout = clearTimeout;
+    // Deterministic animation fallback timers: the tests choose when to run
+    // them, so a delayed reload cannot slip past a synchronous assertion.
+    const timers = new Map();
+    let timerId = 0;
+    window.setTimeout = (callback, delay) => {
+        const id = ++timerId;
+        timers.set(id, { callback, delay });
+        return id;
+    };
+    window.clearTimeout = id => timers.delete(id);
+    const runTimers = () => {
+        let count = 0;
+        while (timers.size) {
+            assert.ok(++count < 100, 'unexpected runaway timers');
+            const [id, timer] = timers.entries().next().value;
+            timers.delete(id);
+            timer.callback();
+        }
+    };
     const entries = [{ url: window.location.href, state: null }];
     let historyIndex = 0;
+    const historyCalls = [];
     window.history = {
         get state() { return entries[historyIndex].state; },
         pushState(state, _unused, url) {
+            historyCalls.push('pushState');
             entries.splice(historyIndex + 1);
             entries.push({ state, url: new URL(url, window.location.href).href });
             historyIndex += 1;
-            window.location = new URL(entries[historyIndex].url);
+            window.location = makeLocation(entries[historyIndex].url);
         },
         replaceState(state, _unused, url) {
+            historyCalls.push('replaceState');
             entries[historyIndex] = { state, url: new URL(url, window.location.href).href };
-            window.location = new URL(entries[historyIndex].url);
+            window.location = makeLocation(entries[historyIndex].url);
         },
         back() {
+            historyCalls.push('back');
             if (historyIndex === 0) throw new Error('No previous history entry');
             historyIndex -= 1;
-            window.location = new URL(entries[historyIndex].url);
+            window.location = makeLocation(entries[historyIndex].url);
             queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false }));
         }
     };
@@ -221,15 +285,27 @@ function createHarness(initialUrl = 'https://example.test/community') {
         if (url.pathname === '/community-api/posts' && options.method === 'GET') {
             data = { success: true, posts: structuredClone(feed), viewer: { username: 'viewer' }, nextCursor: null };
         } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && options.method === 'GET') {
+            if (deferredDetail) await deferredDetail.promise;
             data = { success: true, post: structuredClone(outsidePost) };
         } else {
             throw new Error(`Unexpected request: ${options.method} ${url.pathname}`);
         }
         return { ok: true, status: 200, async json() { return data; } };
     };
-    vm.runInNewContext(feedScript, { window, document, Element, URL, fetch, navigator: {} }, { filename: scriptPath });
+    let resolveDetail;
+    const deferredDetail = options.deferDetail ? { promise: new Promise(resolve => { resolveDetail = resolve; }) } : null;
+    const context = vm.createContext({ window, document, Element, URL, fetch, navigator: {} });
+    vm.runInContext(feedScript, context, { filename: scriptPath });
+    if (options.withLogo) {
+        assert.ok(logoScript, 'expected the Community homepage Logo inline script');
+        vm.runInContext(logoScript, context, { filename: `${homePath}:logo-inline` });
+    }
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
-    return { window, detail, back, postsElement, requests, feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent) };
+    return {
+        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement,
+        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail,
+        feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
+    };
 }
 
 async function waitFor(predicate, message) {
@@ -297,3 +373,240 @@ test('browser history back also returns an opened existing post to the original 
     assert.deepEqual(harness.feedIds(), feedIds);
     assertOnlyRequests(harness, [listRequest]);
 });
+
+async function settle() {
+    // Drain both promise continuations and the harness's requestAnimationFrame.
+    await new Promise(resolve => setImmediate(resolve));
+}
+
+function assertNoRefresh(harness) {
+    assert.equal(harness.loading.style.display, 'none', 'detail return must not show the refresh overlay');
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), false);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-logo-visible'), false);
+    assert.equal(harness.timers.size, 0, 'detail return must not schedule refresh fallback timers');
+    harness.runTimers();
+    assert.deepEqual(harness.navigations, [], 'detail return must not reload or navigate away');
+}
+
+async function returnFromFeedWith(control, position) {
+    const harness = createHarness('https://example.test/community?tab=updates&source=feed#list', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    harness.window.scrollX = position.windowX;
+    harness.window.scrollY = position.windowY;
+    harness.main.scrollTop = position.main;
+    clickPost(harness, feed[1].id);
+    await waitFor(() => harness.detailIds().includes(feed[1].id), 'clicked post did not open');
+    await settle();
+    assert.equal(harness.window.location.searchParams.get('post'), feed[1].id);
+    assert.equal(harness.window.scrollY, 0, 'opening detail starts at the top');
+    assert.equal(harness.main.scrollTop, 0, 'opening detail resets the content scroller');
+    assert.equal(harness.document.activeElement, harness.back, 'opening detail focuses the back link');
+
+    // Even if the detail itself has been scrolled, Logo must return immediately,
+    // rather than taking the homepage-only scroll-to-top branch.
+    harness.window.scrollY = 80;
+    harness.main.scrollTop = 45;
+    const before = harness.scrollCalls.length;
+    assert.equal((control === 'logo' ? harness.logoImage : harness.back).click(), false, `${control} should prevent default navigation`);
+    assert.equal(harness.detail.hidden, true, `${control} returns without waiting for an animation`);
+    assert.equal(harness.scrollCalls.length, before, 'return must not scroll the detail to the top first');
+    await settle();
+    assert.equal(harness.window.location.pathname, '/community');
+    assert.equal(harness.window.location.search, '?tab=updates&source=feed');
+    assert.equal(harness.window.location.searchParams.has('post'), false);
+    assert.equal(harness.document.documentElement.classList.contains('community-post-detail-mode'), false);
+    assert.deepEqual(harness.feedIds(), feedIds, 'the original feed and order are restored');
+    assert.equal(harness.window.scrollX, position.windowX);
+    assert.equal(harness.window.scrollY, position.windowY);
+    assert.equal(harness.main.scrollTop, position.main);
+    assert.equal(harness.document.activeElement.dataset.postId, feed[1].id, 'focus returns to the opened post');
+    assert.equal(harness.document.activeElement.classList.contains('community-home-post-open'), true);
+    assert.equal(harness.window.history.state.communityView, 'feed');
+    assert.equal(harness.window.history.state.communityDetailPostId, null);
+    assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
+    assertOnlyRequests(harness, [listRequest]);
+    assertNoRefresh(harness);
+    return harness;
+}
+
+for (const [layout, position] of [
+    ['window-scrolling layout', { windowX: 12, windowY: 538, main: 0 }],
+    ['content-scrolling layout', { windowX: 0, windowY: 0, main: 726 }]
+]) {
+    test(`Logo returns from a feed post exactly like the detail back link in a ${layout}`, async () => {
+        await returnFromFeedWith('back', position);
+        await returnFromFeedWith('logo', position);
+    });
+}
+
+test('Logo at the top of a detail returns to the feed instead of entering the refresh path', async () => {
+    const harness = createHarness('https://example.test/community', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    clickPost(harness, feed[0].id);
+    await waitFor(() => harness.detailIds().includes(feed[0].id), 'detail did not open');
+    assert.equal(harness.window.scrollY, 0);
+    assert.equal(harness.main.scrollTop, 0);
+    assert.equal(harness.logoImage.click(), false);
+    await settle();
+    assert.equal(harness.detail.hidden, true);
+    assert.equal(harness.window.location.href, 'https://example.test/community');
+    assert.deepEqual(harness.feedIds(), feedIds);
+    assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
+    assertOnlyRequests(harness, [listRequest]);
+    assertNoRefresh(harness);
+});
+
+async function returnFromDeepLinkWith(control) {
+    const harness = createHarness(`https://example.test/community?campaign=share&post=${outsidePost.id}#comments`, { withLogo: true });
+    await waitFor(() => harness.detailIds().includes(outsidePost.id), 'deep-linked detail did not load');
+    await settle();
+    assert.equal(harness.document.documentElement.classList.contains('community-post-detail-mode'), true);
+    harness.window.scrollY = 100;
+    harness.main.scrollTop = 51;
+    assert.equal((control === 'logo' ? harness.logoImage : harness.back).click(), false);
+    assert.equal(harness.detail.hidden, true);
+    await settle();
+    assert.equal(harness.window.location.href, 'https://example.test/community?campaign=share#comments');
+    assert.equal(harness.document.documentElement.classList.contains('community-post-detail-mode'), false);
+    assert.deepEqual(harness.feedIds(), feedIds, 'a shared post outside the feed must not be inserted into the list');
+    assert.equal(harness.window.scrollY, 100, 'without saved feed position, match the existing back behavior');
+    assert.equal(harness.main.scrollTop, 51);
+    assert.equal(harness.window.history.state.communityView, 'feed');
+    assert.equal(harness.window.history.state.communityDetailPostId, null);
+    assert.deepEqual(harness.historyCalls, ['replaceState'], 'do not go back to the external referrer');
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`]);
+    assertNoRefresh(harness);
+}
+
+test('Logo returns from an external shared deep link exactly like the detail back link', async () => {
+    await returnFromDeepLinkWith('back');
+    await returnFromDeepLinkWith('logo');
+});
+
+test('Logo can leave a still-loading deep link without a late response reopening detail or refreshing', async () => {
+    const harness = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
+        withLogo: true, deferDetail: true, loadingVisible: true
+    });
+    await waitFor(() => harness.requests.some(request => request.path === `/community-api/posts/${outsidePost.id}`), 'detail request did not start');
+    assert.equal(harness.detail.hidden, false);
+    assert.equal(harness.logoImage.click(), false);
+    assert.equal(harness.detail.hidden, true);
+    await settle();
+    assert.deepEqual(harness.feedIds(), feedIds);
+    assert.equal(harness.window.location.href, 'https://example.test/community');
+    assert.deepEqual(harness.historyCalls, ['replaceState']);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), false);
+    assert.equal(harness.timers.size, 0);
+
+    harness.resolveDetail();
+    harness.window.dispatchEvent({ type: 'community-loading-complete' });
+    await settle();
+    harness.runTimers();
+    await settle();
+    assert.equal(harness.detail.hidden, true, 'the late detail response must not replace the feed');
+    assert.equal(harness.document.documentElement.classList.contains('community-post-detail-mode'), false);
+    assert.deepEqual(harness.feedIds(), feedIds);
+    assert.deepEqual(harness.navigations, []);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), false);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`]);
+});
+
+test('interaction lock still prevents Logo navigation from post detail', async () => {
+    const harness = createHarness('https://example.test/community', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    clickPost(harness, feed[0].id);
+    await waitFor(() => harness.detailIds().includes(feed[0].id), 'detail did not open');
+    harness.document.documentElement.classList.add('community-interaction-locked');
+    assert.equal(harness.logoImage.click(), false);
+    await settle();
+    assert.equal(harness.detail.hidden, false);
+    assert.equal(harness.window.location.searchParams.get('post'), feed[0].id);
+    assert.deepEqual(harness.historyCalls, ['pushState']);
+    assertNoRefresh(harness);
+    harness.document.documentElement.classList.remove('community-interaction-locked');
+    assert.equal(harness.logoImage.click(), false);
+    await settle();
+    assert.equal(harness.detail.hidden, true);
+    assertNoRefresh(harness);
+});
+
+function animationEnd(element, name) {
+    element.dispatchEvent({ type: 'animationend', animationName: name, bubbles: true });
+}
+
+test('Logo on the feed at the top plays reverse zoom then logo animation before one reload', async () => {
+    const harness = createHarness('https://example.test/community', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    assert.equal(harness.logoImage.click(), false);
+    assert.equal(harness.loading.style.display, 'flex');
+    assert.equal(harness.loading.classList.contains('loading-ready'), true);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), true);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-logo-visible'), false);
+    assert.deepEqual(harness.navigations, [], 'do not reload before animation completes');
+    assert.equal(harness.logoImage.click(), false, 'a repeated click does not start another refresh');
+
+    animationEnd(harness.loading, 'unrelated-animation');
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-logo-visible'), false);
+    animationEnd(harness.loading, 'community-loader-zoom-reverse');
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-logo-visible'), true);
+    animationEnd(harness.loadingLogo, 'unrelated-animation');
+    await settle();
+    assert.deepEqual(harness.navigations, []);
+    animationEnd(harness.loadingLogo, 'community-loader-logo-reverse');
+    await settle();
+    assert.deepEqual(harness.navigations, [{ type: 'reload', url: 'https://example.test/community' }]);
+    harness.runTimers();
+    await settle();
+    assert.equal(harness.navigations.length, 1, 'animation fallback must not reload a second time');
+    assertOnlyRequests(harness, [listRequest]);
+});
+
+test('Logo on the feed falls back to a reload if animationend events never arrive', async () => {
+    const harness = createHarness('https://example.test/community', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    assert.equal(harness.logo.click(), false);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), true);
+    assert.deepEqual(harness.navigations, []);
+    harness.runTimers();
+    await settle();
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-logo-visible'), true);
+    assert.deepEqual(harness.navigations, [{ type: 'reload', url: 'https://example.test/community' }]);
+});
+
+test('Logo on the feed waits for initial loading to finish before starting refresh animation', async () => {
+    const harness = createHarness('https://example.test/community', { withLogo: true, loadingVisible: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    assert.equal(harness.logo.click(), false);
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), false);
+    assert.deepEqual(harness.navigations, []);
+    harness.window.dispatchEvent({ type: 'community-loading-complete' });
+    assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), true);
+    harness.runTimers();
+    await settle();
+    assert.deepEqual(harness.navigations, [{ type: 'reload', url: 'https://example.test/community' }]);
+});
+
+for (const [layout, position, reducedMotion] of [
+    ['window', { windowY: 340, main: 0 }, false],
+    ['content', { windowY: 0, main: 480 }, true]
+]) {
+    test(`Logo on a scrolled ${layout} feed scrolls to top first, without refreshing`, async () => {
+        const harness = createHarness('https://example.test/community', { withLogo: true, reducedMotion });
+        await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+        harness.window.scrollY = position.windowY;
+        harness.main.scrollTop = position.main;
+        const before = harness.scrollCalls.length;
+        assert.equal(harness.logoImage.click(), false);
+        assert.equal(harness.scrollCalls.length, before + 1);
+        const call = harness.scrollCalls.at(-1);
+        assert.equal(call.target, layout === 'content' ? 'main' : 'window');
+        assert.equal(call.args[0].top, 0);
+        assert.equal(call.args[0].behavior, reducedMotion ? 'auto' : 'smooth');
+        assertNoRefresh(harness);
+        assert.equal(harness.logoImage.click(), false, 'the next click at the top starts the normal refresh');
+        assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), true);
+        harness.runTimers();
+        await settle();
+        assert.deepEqual(harness.navigations, [{ type: 'reload', url: 'https://example.test/community' }]);
+    });
+}
