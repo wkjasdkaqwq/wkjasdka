@@ -498,7 +498,7 @@
         .community-home-post-view-wrap.is-open { z-index: 5; }
         .community-home-post-view-metric { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
         .community-home-post-view-metric:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
-        .community-home-post-view-tooltip { position: absolute; top: 50%; left: 30px; z-index: 20; box-sizing: border-box; width: max-content; max-width: min(180px, calc(100vw - 80px)); padding: 7px 10px; border: 1px solid rgba(255,153,102,.65); border-radius: 9px; background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba(70,42,20,.2); opacity: 0; visibility: hidden; transform: translate(4px,-50%) scale(.96); transform-origin: left center; transition: opacity .14s ease, transform .14s ease, visibility 0s linear .14s; font-size: .78rem; font-weight: 550; line-height: 1.25; white-space: nowrap; overflow: auto; overscroll-behavior: contain; pointer-events: none; }
+        .community-home-post-view-tooltip { position: absolute; top: 50%; left: 30px; z-index: 20; box-sizing: border-box; width: max-content; max-width: min(180px, calc(100vw - 80px)); padding: 7px 10px; border: 1px solid rgba(255,153,102,.65); border-radius: 9px; background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba(70,42,20,.2); opacity: 0; visibility: hidden; transform: translate(4px,-50%) scale(.96); transform-origin: left center; transition: opacity .14s ease, transform .14s ease, visibility 0s linear .14s; font-size: .78rem; font-weight: 550; line-height: 1.25; white-space: nowrap; overscroll-behavior: contain; pointer-events: none; }
         .community-home-post-view-tooltip.is-visible { opacity: 1; visibility: visible; transform: translate(0,-50%) scale(1); transition: opacity .14s ease, transform .14s ease, visibility 0s; pointer-events: auto; }
         .community-home-post-view-tooltip::before { position: absolute; top: 50%; left: -6px; width: 10px; height: 10px; transform: translateY(-50%) rotate(45deg); border-bottom: 1px solid rgba(255,153,102,.65); border-left: 1px solid rgba(255,153,102,.65); background: #fff7f0; content: ''; }
         .community-home-post-view-tooltip[hidden] { display: none; }
@@ -873,7 +873,7 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261217-community-view-tooltip-controls-fix-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261217-community-view-tooltip-arrow-visible-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
