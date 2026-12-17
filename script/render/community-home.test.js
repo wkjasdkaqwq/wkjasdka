@@ -53,7 +53,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1)/g, "script/i18n.js?v=<language-pack-version>")
+        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1|20261217-community-post-detail-header-v1)/g, "script/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -200,10 +200,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
     assert.match(home, /<section class="community-home-post-detail" id="communityPostDetail"[^>]*hidden>/);
     assert.match(home, /id="communityPostDetailBack" href="\/community"/);
+    assert.match(home, /\.community-home-post-detail-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\); align-items: center;/);
+    assert.match(home, /<div class="community-home-post-detail-header">\s*<a class="community-home-post-detail-back" id="communityPostDetailBack" href="\/community" aria-label="Back to posts" data-i18n-aria-label="communityPostDetailBackToFeed">\s*<span class="community-home-post-detail-back-arrow" aria-hidden="true">←<\/span>\s*<\/a>\s*<h2 class="community-home-post-detail-heading" data-i18n="communityPostDetailBack">Post<\/h2>\s*<\/div>/);
     assert.match(home, /html\.community-post-detail-mode \.community-home-page \{ gap: 0; \}/);
     assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 12px\); \}/);
     assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;[^}]*\}\s*html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
-    assert.match(home, /<span data-i18n="communityPostDetailBack">Post<\/span>/);
     assert.match(home, /\.community-home-post-open:focus-visible \{ outline: none; \}/);
     assert.match(home, /\.community-home-post-detail-back:focus-visible \{ outline: none; \}/);
     assert.match(home, /id="communityPostDetailContent"/);
@@ -410,7 +411,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsLoading", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
-        "communityNavUpdates", "communityPostDetailBack", "communityNavFriends", "communityNavGroups"
+        "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",
@@ -432,12 +433,23 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "貼文",
         "zh-tw.json": "貼文"
     };
+    const expectedDetailBackAriaLabels = {
+        "de.json": "Zurück zu den Beiträgen",
+        "en-gb.json": "Back to posts",
+        "fr.json": "Retour aux publications",
+        "ru.json": "Назад к постам",
+        "zh-cn.json": "返回帖子",
+        "zh-hk.json": "返回貼文",
+        "zh-mo.json": "返回貼文",
+        "zh-tw.json": "返回貼文"
+    };
     assert.equal(locales.length, 8);
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
         assert.equal(dictionary.communityPostDetailBack, expectedDetailBackLabels[locale], `${locale} has an unexpected detail back label`);
+        assert.equal(dictionary.communityPostDetailBackToFeed, expectedDetailBackAriaLabels[locale], `${locale} has an unexpected detail back aria-label`);
     }
 });
 
@@ -494,7 +506,7 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
         assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
         assert.match(page, /script\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
     }
-    assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-singular-v1/);
+    assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-header-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });
