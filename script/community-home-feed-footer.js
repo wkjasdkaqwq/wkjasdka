@@ -1514,8 +1514,8 @@
         activeDetailPostId = null;
         postDetailStatusKey = null;
         renderPosts();
-        restoreFeedScrollPosition();
         focusPostContent(focusPostId);
+        restoreFeedScrollPosition();
     }
 
     async function showPostDetail(postId) {

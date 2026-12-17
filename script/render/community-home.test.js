@@ -357,6 +357,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /postDetailBack\.addEventListener\('click', handlePostDetailBack\)/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
     assert.match(feedScript, /function showUpdatesView\(focusPostId = null\)/);
+    assert.match(feedScript, /function showUpdatesView\(focusPostId = null\) \{[\s\S]*?renderPosts\(\);\s*focusPostContent\(focusPostId\);\s*restoreFeedScrollPosition\(\);/);
     assert.match(feedScript, /function restoreFeedScrollPosition\(\)/);
     assert.doesNotMatch(feedScript, /window\.location\.reload\(\)/);
     assert.doesNotMatch(feedScript, /\.innerHTML\s*=/);
