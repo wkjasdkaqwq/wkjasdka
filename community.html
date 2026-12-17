@@ -489,7 +489,10 @@
         .community-home-post-action:active:not(:disabled) { background: transparent; transform: translateY(1px) scale(.96); }
         .community-home-post-action:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-post-action.is-selected { color: #d96f16; }
-        .community-home-post-action:disabled { opacity: .58; cursor: wait; }
+        .community-home-post-action:disabled { color: #a4a4a4; opacity: .72; cursor: not-allowed; }
+        .community-home-post-action.is-selected:disabled { color: #a4a4a4; }
+        html.dark-mode .community-home-post-action:disabled,
+        html.dark-mode .community-home-post-action.is-selected:disabled { color: #777; }
         .community-home-post-action-count { font-size: .7rem; font-weight: 550; font-variant-numeric: tabular-nums; line-height: 1; }
         .community-home-post-view-metric { display: inline-flex; align-items: center; gap: 3px; }
         .community-home-post-footer-meta-stack .community-home-post-footer-icon { flex-basis: 9px; width: 9px; height: 9px; }

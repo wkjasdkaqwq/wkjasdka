@@ -120,6 +120,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-menu-toggle:active \{ transform: translate\(2px, 2px\); \}/);
     assert.match(home, /\.community-home-post-action:hover:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /\.community-home-post-action:active:not\(:disabled\) \{ background: transparent; transform: translateY\(1px\) scale\(\.96\); \}/);
+    assert.match(home, /\.community-home-post-action:disabled \{ color: #a4a4a4; opacity: \.72; cursor: not-allowed; \}/);
+    assert.match(home, /\.community-home-post-action\.is-selected:disabled \{ color: #a4a4a4; \}/);
+    assert.match(home, /html\.dark-mode \.community-home-post-action:disabled,[\s\S]*?html\.dark-mode \.community-home-post-action\.is-selected:disabled \{ color: #777; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-action:hover:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-action:active:not\(:disabled\) \{ background: transparent; \}/);
     assert.match(home, /\.community-home-post-menu-item:hover:not\(:disabled\) \{ background: #ffebd6; border-radius: 999px; \}/);
@@ -303,6 +306,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /button\.setAttribute\('aria-pressed', String\(active\)\)/);
     assert.match(feedScript, /async function setPostReaction\(post, reaction\)/);
     assert.match(feedScript, /async function togglePostBookmark\(post\)/);
+    assert.match(feedScript, /const actionRowPending = state\.reactionPending \|\| state\.bookmarkPending/);
+    assert.match(feedScript, /button\.disabled = actionRowPending/);
+    assert.match(feedScript, /button\.disabled = actionRowPending \|\| state\.sharing/);
     assert.match(feedScript, /function handleCommentAction\(post\)[\s\S]*?pendingCommentsFocusPostId = post\.id;\s*navigateToPost\(post\.id\)/);
     assert.match(feedScript, /else if \(action === 'comment'\) handleCommentAction\(post\)/);
     assert.match(feedScript, /button\.setAttribute\('aria-controls', commentsSection\.id\)/);

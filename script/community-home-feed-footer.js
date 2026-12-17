@@ -607,6 +607,7 @@
     function syncPostFooter(post, article) {
         if (!article) return;
         const state = interactionState(post);
+        const actionRowPending = state.reactionPending || state.bookmarkPending;
         const labels = {
             like: ['communityPostLike', post.likeCount],
             dislike: ['communityPostDislike', post.dislikeCount],
@@ -625,16 +626,16 @@
                 const active = post.viewerReaction === action;
                 button.setAttribute('aria-pressed', String(active));
                 button.classList.toggle('is-selected', active);
-                button.disabled = state.reactionPending;
+                button.disabled = actionRowPending;
             } else if (action === 'save') {
                 button.setAttribute('aria-pressed', String(post.isSaved === true));
                 button.classList.toggle('is-selected', post.isSaved === true);
-                button.disabled = state.bookmarkPending;
+                button.disabled = actionRowPending;
             } else if (action === 'comment') {
                 button.setAttribute('aria-controls', commentsSection.id);
-                button.disabled = false;
+                button.disabled = actionRowPending;
             } else {
-                button.disabled = state.sharing;
+                button.disabled = actionRowPending || state.sharing;
             }
             button.setAttribute('aria-busy', String(
                 (action === 'like' || action === 'dislike') && state.reactionPending
