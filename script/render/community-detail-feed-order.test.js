@@ -96,6 +96,7 @@ class Element extends EventTarget {
         this.parentNode.children = this.parentNode.children.filter(child => child !== this);
         this.parentNode = null;
     }
+    scrollIntoView(options) { this.scrollIntoViewOptions = options; }
     matches(selector) {
         if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
         const action = selector.match(/^\[data-post-action="([^"]+)"\]$/);
@@ -181,8 +182,6 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     document.add('communityComposeOpen', main, 'button');
     const composer = document.add('communityPostDialog', main);
     document.add('composerDialog', composer, 'section', 'language-dialog');
-    const comments = document.add('communityCommentsDialog', main);
-    document.add('commentsDialog', comments, 'section', 'community-home-comments-dialog');
     for (const id of [
         'communityComposeClose', 'communityHideConfirmDialog', 'communityHideConfirmHeading',
         'communityHideConfirmDescription', 'communityHideConfirmClose', 'communityHideConfirmCancel',
@@ -191,14 +190,17 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         'communityDeleteConfirmStatus', 'communityPostSubmit', 'communityPostStatus',
         'communityPostStatusMessage', 'communityPostRegistrationLink', 'communityPostDialogStatus',
         'communityViewerAvatar', 'communityPostsStatus', 'communityPostsStatusMessage',
-        'communityPostsRegistrationLink', 'communityCommentsDialogHeading', 'communityCommentsCount',
-        'communityCommentsClose', 'communityCommentsPanel'
+        'communityPostsRegistrationLink'
     ]) document.add(id, main);
     const detail = document.add('communityPostDetail', main, 'section');
     detail.hidden = true;
     const back = document.add('communityPostDetailBack', detail, 'a');
     document.add('communityPostDetailStatus', detail, 'p');
     const detailContent = document.add('communityPostDetailContent', detail);
+    const commentsSection = document.add('communityPostCommentsSection', detail, 'section');
+    commentsSection.hidden = true;
+    document.add('communityCommentsHeading', commentsSection, 'h3');
+    document.add('communityCommentsPanel', commentsSection);
     const postsElement = document.add('communityPosts', main);
 
     const window = new EventTarget();
@@ -284,6 +286,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         let data;
         if (url.pathname === '/community-api/posts' && options.method === 'GET') {
             data = { success: true, posts: structuredClone(feed), viewer: { username: 'viewer' }, nextCursor: null };
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && options.method === 'GET') {
+            data = { success: true, comments: [], hasMore: false, commentCount: 0 };
         } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && options.method === 'GET') {
             if (deferredDetail) await deferredDetail.promise;
             data = { success: true, post: structuredClone(outsidePost) };
@@ -302,7 +306,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     }
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
-        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement,
+        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
     };
@@ -323,11 +327,36 @@ function clickPost(harness, id) {
     assert.equal(content.click(), false, 'the script should intercept the click');
 }
 
+function clickComment(harness, id) {
+    const card = harness.postsElement.querySelectorAll('.community-home-post')
+        .find(element => element.dataset.postId === id);
+    assert.ok(card, `expected a feed post ${id}`);
+    const button = card.querySelector('[data-post-action="comment"]');
+    assert.ok(button, 'expected the post comment action');
+    button.click();
+}
+
 function assertOnlyRequests(harness, expectedPaths) {
     assert.deepEqual(harness.requests.map(request => `${request.method} ${request.path}`), expectedPaths);
 }
 
 const listRequest = 'GET /community-api/posts';
+
+test('comment action opens the independent post detail and scrolls to its inline comments', async () => {
+    const harness = createHarness();
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+
+    clickComment(harness, feed[1].id);
+    await waitFor(() => harness.detailIds().includes(feed[1].id), 'comment action did not open its post');
+    await waitFor(() => Boolean(harness.commentsSection.scrollIntoViewOptions), 'comment action did not bring the inline comments into view');
+
+    assert.equal(harness.detail.hidden, false);
+    assert.equal(harness.window.location.searchParams.get('post'), feed[1].id);
+    assert.equal(harness.commentsSection.hidden, false);
+    assert.equal(harness.commentsSection.scrollIntoViewOptions.behavior, 'smooth');
+    assert.equal(harness.commentsSection.scrollIntoViewOptions.block, 'start');
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[1].id}/comments`]);
+});
 
 test('opening an existing feed post and returning keeps the rendered feed order', async () => {
     const harness = createHarness();
@@ -344,7 +373,7 @@ test('opening an existing feed post and returning keeps the rendered feed order'
     await waitFor(() => harness.detail.hidden && harness.feedIds().length === feed.length, 'feed did not return');
     assert.equal(harness.window.location.searchParams.has('post'), false);
     assert.deepEqual(harness.feedIds(), feedIds, 'returning must not move the opened post to the top');
-    assertOnlyRequests(harness, [listRequest]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[1].id}/comments`]);
 });
 
 test('directly loading a post outside the feed does not add it to or reorder the returned feed', async () => {
@@ -352,13 +381,13 @@ test('directly loading a post outside the feed does not add it to or reorder the
     await waitFor(() => harness.detailIds().includes(outsidePost.id), 'deep-linked detail did not load');
     assert.equal(harness.detail.hidden, false);
     assert.deepEqual(harness.detailIds(), [outsidePost.id]);
-    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`, `GET /community-api/posts/${outsidePost.id}/comments`]);
 
     assert.equal(harness.back.click(), false);
     await waitFor(() => harness.detail.hidden && harness.feedIds().length >= feed.length, 'feed did not return from deep link');
     assert.equal(harness.window.location.searchParams.has('post'), false);
     assert.deepEqual(harness.feedIds(), feedIds, 'the pre-existing feed must remain exactly in API order');
-    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`, `GET /community-api/posts/${outsidePost.id}/comments`]);
 });
 
 test('browser history back also returns an opened existing post to the original feed order', async () => {
@@ -371,7 +400,7 @@ test('browser history back also returns an opened existing post to the original 
     await waitFor(() => harness.detail.hidden && harness.feedIds().length === feed.length, 'browser back did not return to feed');
     assert.equal(harness.window.location.searchParams.has('post'), false);
     assert.deepEqual(harness.feedIds(), feedIds);
-    assertOnlyRequests(harness, [listRequest]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[2].id}/comments`]);
 });
 
 async function settle() {
@@ -424,7 +453,7 @@ async function returnFromFeedWith(control, position) {
     assert.equal(harness.window.history.state.communityView, 'feed');
     assert.equal(harness.window.history.state.communityDetailPostId, null);
     assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
-    assertOnlyRequests(harness, [listRequest]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[1].id}/comments`]);
     assertNoRefresh(harness);
     return harness;
 }
@@ -452,7 +481,7 @@ test('Logo at the top of a detail returns to the feed instead of entering the re
     assert.equal(harness.window.location.href, 'https://example.test/community');
     assert.deepEqual(harness.feedIds(), feedIds);
     assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
-    assertOnlyRequests(harness, [listRequest]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[0].id}/comments`]);
     assertNoRefresh(harness);
 });
 
@@ -474,7 +503,7 @@ async function returnFromDeepLinkWith(control) {
     assert.equal(harness.window.history.state.communityView, 'feed');
     assert.equal(harness.window.history.state.communityDetailPostId, null);
     assert.deepEqual(harness.historyCalls, ['replaceState'], 'do not go back to the external referrer');
-    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`]);
+    assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`, `GET /community-api/posts/${outsidePost.id}/comments`]);
     assertNoRefresh(harness);
 }
 

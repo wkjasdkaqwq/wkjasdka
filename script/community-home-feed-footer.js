@@ -33,18 +33,15 @@
     const postsStatus = document.getElementById('communityPostsStatus');
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
     const postsRegistrationLink = document.getElementById('communityPostsRegistrationLink');
-    const commentsModal = document.getElementById('communityCommentsDialog');
-    const commentsDialog = commentsModal && commentsModal.querySelector('.community-home-comments-dialog');
-    const commentsDialogHeading = document.getElementById('communityCommentsDialogHeading');
-    const commentsDialogCount = document.getElementById('communityCommentsCount');
-    const commentsCloseButton = document.getElementById('communityCommentsClose');
+    const commentsSection = document.getElementById('communityPostCommentsSection');
+    const commentsHeading = document.getElementById('communityCommentsHeading');
     const commentsPanel = document.getElementById('communityCommentsPanel');
     const postDetailView = document.getElementById('communityPostDetail');
     const postDetailBack = document.getElementById('communityPostDetailBack');
     const postDetailStatus = document.getElementById('communityPostDetailStatus');
     const postDetailContent = document.getElementById('communityPostDetailContent');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel || !postDetailView || !postDetailBack || !postDetailStatus || !postDetailContent) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsSection || !commentsHeading || !commentsPanel || !postDetailView || !postDetailBack || !postDetailStatus || !postDetailContent) return;
 
     function normalizePostId(value) {
         return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
@@ -88,9 +85,7 @@
     const requestedViewPostIds = new Set();
     const pendingViewTimers = new Map();
     let postViewObserver = null;
-    let activeCommentsPost = null;
-    let commentsDialogReturnFocus = null;
-    let commentsDialogScrollLockState = null;
+    let pendingCommentsFocusPostId = null;
     let activeDetailPostId = initialDetailPostId;
     let detailOnlyPost = null;
     let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
@@ -194,7 +189,7 @@
     }
 
     function openComposer() {
-        if (registrationRequired || isPosting || composerModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
+        if (registrationRequired || isPosting || composerModal.classList.contains('open')) return;
         composerReturnFocus = document.activeElement;
         composerScrollLockState = {
             documentOverflow: document.documentElement.style.overflow,
@@ -276,7 +271,7 @@
     }
 
     function openVisibilityConfirmation(post, nextIsHidden, syncVisibilityAction, returnFocus) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
         pendingVisibilityConfirmation = { post, nextIsHidden, syncVisibilityAction };
         const headingKey = nextIsHidden ? 'communityHideConfirmHeading' : 'communityUnhideConfirmHeading';
         const descriptionKey = nextIsHidden ? 'communityHideConfirmDescription' : 'communityUnhideConfirmDescription';
@@ -377,7 +372,7 @@
     }
 
     function openDeleteConfirmation(post, returnFocus) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open') || commentsModal.classList.contains('open')) return;
+        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
         pendingDeleteConfirmation = post;
         deleteConfirmationReturnFocus = returnFocus || document.activeElement;
         deleteConfirmationScrollLockState = {
@@ -581,7 +576,6 @@
                 bookmarkPending: false,
                 sharing: false,
                 actionStatusKey: null,
-                commentsOpen: false,
                 commentsLoaded: false,
                 commentsLoading: false,
                 commentsPosting: false,
@@ -637,8 +631,7 @@
                 button.classList.toggle('is-selected', post.isSaved === true);
                 button.disabled = state.bookmarkPending;
             } else if (action === 'comment') {
-                button.setAttribute('aria-expanded', String(Boolean(commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id)));
-                button.setAttribute('aria-controls', commentsPanel.id);
+                button.setAttribute('aria-controls', commentsSection.id);
                 button.disabled = false;
             } else {
                 button.disabled = state.sharing;
@@ -805,11 +798,10 @@
 
     function renderCommentsPanel(post, panel) {
         const state = interactionState(post);
-        if (!state.commentsOpen || !activeCommentsPost || activeCommentsPost.id !== post.id) return;
+        if (!post || activeDetailPostId !== post.id) return;
         panel.replaceChildren();
         panel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
-        commentsDialogHeading.textContent = translate('communityPostCommentsHeading');
-        commentsDialogCount.textContent = formattedCount(post.commentCount);
+        commentsHeading.textContent = translate('communityPostCommentsHeading');
 
         if (state.commentsHasMore) {
             const recentOnly = document.createElement('p');
@@ -975,108 +967,13 @@
             syncPostFooter(post, postCardFor(post.id));
             renderCommentsPanel(post, panel);
             const nextInput = panel.querySelector('.community-home-comment-input');
-            if (nextInput && !state.commentsStatusKey && commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id) {
+            if (nextInput && !state.commentsStatusKey && activeDetailPostId === post.id) {
                 nextInput.focus({ preventScroll: true });
             }
         }
     }
 
-    function togglePostComments(post, button, panel) {
-        if (commentsModal.classList.contains('open')) {
-            if (activeCommentsPost && activeCommentsPost.id === post.id) {
-                closePostComments();
-                return;
-            }
-            closePostComments(false);
-        }
-        openPostComments(post, button, commentsPanel);
-    }
-
-    function openPostComments(post, button, panel) {
-        if (composerModal.classList.contains('open') || visibilityConfirmationModal.classList.contains('open') || deleteConfirmationModal.classList.contains('open')) return;
-        const state = interactionState(post);
-        activeCommentsPost = post;
-        commentsDialogReturnFocus = button;
-        commentsDialogScrollLockState = {
-            documentOverflow: document.documentElement.style.overflow,
-            bodyOverflow: document.body.style.overflow,
-            mainContentOverflowY: mainContent ? mainContent.style.overflowY : '',
-            mainContentOverscrollBehaviorY: mainContent ? mainContent.style.overscrollBehaviorY : '',
-            windowScrollX: window.scrollX || 0,
-            windowScrollY: window.scrollY || 0,
-            mainContentScrollTop: mainContent ? mainContent.scrollTop : null
-        };
-        state.commentsOpen = true;
-        commentsModal.classList.add('open');
-        commentsModal.setAttribute('aria-hidden', 'false');
-        commentsModal.inert = false;
-        document.documentElement.classList.add('community-post-dialog-open');
-        document.documentElement.style.overflow = 'hidden';
-        document.body.style.overflow = 'hidden';
-        if (mainContent) {
-            mainContent.style.overflowY = 'hidden';
-            mainContent.style.overscrollBehaviorY = 'none';
-        }
-        syncPostFooter(post, postCardFor(post.id));
-        renderCommentsPanel(post, panel);
-        if (!state.commentsLoaded && !state.commentsLoading) loadPostComments(post, panel);
-        window.requestAnimationFrame(() => {
-            if (commentsModal.classList.contains('open') && activeCommentsPost && activeCommentsPost.id === post.id) {
-                commentsPanel.querySelector('.community-home-comment-input')?.focus({ preventScroll: true });
-            }
-        });
-    }
-
-    function closePostComments(restoreFocus = true) {
-        if (!commentsModal.classList.contains('open')) return;
-        const post = activeCommentsPost;
-        const returnFocus = commentsDialogReturnFocus;
-        if (post) interactionState(post).commentsOpen = false;
-        commentsModal.classList.remove('open');
-        commentsModal.setAttribute('aria-hidden', 'true');
-        commentsModal.inert = true;
-        const scrollLockState = commentsDialogScrollLockState;
-        commentsDialogScrollLockState = null;
-        if (scrollLockState) {
-            document.documentElement.style.overflow = scrollLockState.documentOverflow;
-            document.body.style.overflow = scrollLockState.bodyOverflow;
-            if (mainContent) {
-                mainContent.style.overflowY = scrollLockState.mainContentOverflowY;
-                mainContent.style.overscrollBehaviorY = scrollLockState.mainContentOverscrollBehaviorY;
-                if (scrollLockState.mainContentScrollTop !== null) mainContent.scrollTop = scrollLockState.mainContentScrollTop;
-            }
-            window.scrollTo(scrollLockState.windowScrollX, scrollLockState.windowScrollY);
-        }
-        if (!document.querySelector('.community-home-post-modal.open')) {
-            document.documentElement.classList.remove('community-post-dialog-open');
-        }
-        activeCommentsPost = null;
-        commentsDialogReturnFocus = null;
-        if (post) syncPostFooter(post, postCardFor(post.id));
-        if (restoreFocus && returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
-    }
-
-    function handleCommentsDialogKeydown(event) {
-        if (!commentsModal.classList.contains('open') || event.isComposing || event.keyCode === 229) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            closePostComments();
-            return;
-        }
-        if (event.key !== 'Tab') return;
-        const focusable = [...commentsModal.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (first && event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
-            event.preventDefault();
-            last.focus();
-        } else if (first && !event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
-            event.preventDefault();
-            first.focus();
-        }
-    }
-
-    function createPostFooter(post, article, commentsPanel) {
+    function createPostFooter(post, article) {
         const footer = document.createElement('div');
         footer.className = 'community-home-post-footer';
         const primaryGroup = document.createElement('div');
@@ -1096,7 +993,7 @@
             button.className = `community-home-post-action community-home-post-action-${action}`;
             button.type = 'button';
             button.dataset.postAction = action;
-            if (action === 'comment' && commentsPanel.id) button.setAttribute('aria-controls', commentsPanel.id);
+            if (action === 'comment') button.setAttribute('aria-controls', commentsSection.id);
             const icon = document.createElement('span');
             icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
             icon.setAttribute('aria-hidden', 'true');
@@ -1110,7 +1007,7 @@
             button.addEventListener('click', () => {
                 if (action === 'like' || action === 'dislike') setPostReaction(post, action);
                 else if (action === 'save') togglePostBookmark(post);
-                else if (action === 'comment') togglePostComments(post, button, commentsPanel);
+                else if (action === 'comment') handleCommentAction(post);
                 else if (action === 'share') sharePost(post);
             });
             group.append(button);
@@ -1144,6 +1041,16 @@
         footer.append(primaryGroup, divider, secondaryGroup);
         syncPostFooter(post, article);
         return footer;
+    }
+
+    function handleCommentAction(post) {
+        if (!post || !post.id) return;
+        if (activeDetailPostId === post.id) {
+            commentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
+        pendingCommentsFocusPostId = post.id;
+        navigateToPost(post.id);
     }
 
     function createPostCard(post) {
@@ -1273,13 +1180,12 @@
         actionStatus.setAttribute('role', 'status');
         actionStatus.setAttribute('aria-live', 'polite');
         actionStatus.hidden = true;
-        article.append(header, content, createPostFooter(post, article, commentsPanel), actionStatus);
+        article.append(header, content, createPostFooter(post, article), actionStatus);
         syncPostFooter(post, article);
         return article;
     }
 
     function renderPosts() {
-        if (commentsModal.classList.contains('open')) closePostComments(false);
         if (postViewObserver) postViewObserver.disconnect();
         for (const timer of pendingViewTimers.values()) window.clearTimeout(timer);
         pendingViewTimers.clear();
@@ -1289,12 +1195,16 @@
         const detailMode = Boolean(activeDetailPostId);
         document.documentElement.classList.toggle('community-post-detail-mode', detailMode);
         postDetailView.hidden = !detailMode;
+        commentsSection.hidden = !detailMode || !detailPost;
         postDetailView.setAttribute('aria-busy', String(detailMode && !detailPost));
         if (detailMode) {
             if (detailPost) {
                 postDetailStatus.hidden = true;
                 postDetailStatus.textContent = '';
                 postDetailContent.append(createPostCard(detailPost));
+                renderCommentsPanel(detailPost, commentsPanel);
+                const commentsState = interactionState(detailPost);
+                if (!commentsState.commentsLoaded && !commentsState.commentsLoading) loadPostComments(detailPost, commentsPanel);
             } else {
                 postDetailStatus.hidden = false;
                 postDetailStatus.textContent = translate(postDetailStatusKey || 'communityLoadingPosts');
@@ -1553,7 +1463,12 @@
         }
         renderPosts();
         window.requestAnimationFrame(() => {
-            if (activeDetailPostId === postId) postDetailBack.focus({ preventScroll: true });
+            if (activeDetailPostId !== postId) return;
+            postDetailBack.focus({ preventScroll: true });
+            if (pendingCommentsFocusPostId === postId && !commentsSection.hidden) {
+                pendingCommentsFocusPostId = null;
+                commentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         });
     }
 
@@ -1706,10 +1621,6 @@
         window.addEventListener('popstate', syncViewWithLocation);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
-        commentsCloseButton.addEventListener('click', () => closePostComments());
-        commentsModal.addEventListener('click', event => {
-            if (event.target === commentsModal) closePostComments();
-        });
         composerModal.addEventListener('pointerdown', event => {
             backdropPressStartedInInputMode = event.target === composerModal && document.activeElement === textarea;
         }, true);
@@ -1752,7 +1663,6 @@
         document.addEventListener('keydown', handleComposerKeydown);
         document.addEventListener('keydown', handleVisibilityConfirmationKeydown);
         document.addEventListener('keydown', handleDeleteConfirmationKeydown);
-        document.addEventListener('keydown', handleCommentsDialogKeydown);
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-actions')) return;

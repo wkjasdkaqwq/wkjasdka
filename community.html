@@ -607,22 +607,6 @@
         }
     </style>
     <style>
-        /* Comment dialog borrows the original Community comment composer and thread rhythm. */
-        .community-home-comments-dialog {
-            --comment-border: #d5d5d5;
-            --comment-muted: #727272;
-            --comment-surface: #fff;
-            --comment-soft: #f6f6f6;
-            width: min(680px, 100%);
-            height: min(760px, calc(100vh - 2rem));
-            height: min(760px, calc(100dvh - 2rem));
-            max-height: none;
-            overflow: hidden;
-        }
-        .community-home-comments-dialog > .language-header { flex: 0 0 auto; }
-        .community-home-comments-dialog .community-comment-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .community-home-comments-dialog .community-comment-title { margin: 0; color: #333; font-size: 1.65rem; font-weight: 735; line-height: 1.2; }
-        .community-home-comments-dialog .community-comment-count { display: inline-grid; flex: 0 0 auto; min-width: 28px; height: 28px; place-items: center; box-sizing: border-box; padding: 0 8px; border: 1px solid #e1b58e; border-radius: 999px; background: #fff2e7; color: #9a5b2d; font-size: .82rem; font-weight: 650; font-variant-numeric: tabular-nums; }
         .community-home-comments-panel {
             display: flex;
             flex: 1 1 auto;
@@ -670,9 +654,6 @@
         @media (hover: none), (pointer: coarse) {
             .community-home-comment-submit:active:not(:disabled) { transform: translateY(1px) scale(.96); border-color: #ff9c5a; background: #ffc38d; box-shadow: 0 2px 6px rgba(255, 218, 185, .5); }
         }
-        html.dark-mode .community-home-comments-dialog { --comment-border: #385066; --comment-muted: #a0aeb8; --comment-surface: #162636; --comment-soft: #10202d; background: #101d27; color: #d7e0e7; }
-        html.dark-mode .community-home-comments-dialog .community-comment-title { color: #f3f5f7; }
-        html.dark-mode .community-home-comments-dialog .community-comment-count { border-color: #805634; background: #33261d; color: #ffc08a; }
         html.dark-mode .community-home-comments-panel { background: var(--comment-surface); color: #d1dde5; }
         html.dark-mode .community-home-comment-meta strong { color: #f3f5f7; }
         html.dark-mode .community-home-comment-meta time, html.dark-mode .community-home-comments-recent-only, html.dark-mode .community-home-comments-empty { color: #a0aeb8; }
@@ -692,12 +673,19 @@
             html.dark-mode .community-home-comment-submit:active:not(:disabled) { border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba(255, 218, 185, .5); }
         }
         @media (max-width: 600px) {
-            .community-home-comments-dialog { width: 100%; height: min(760px, calc(100vh - 1rem)); height: min(760px, calc(100dvh - 1rem)); border-radius: 16px; }
             .community-home-comments-panel { padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
             .community-home-comment-form { gap: 10px; padding: 12px; }
             .community-home-comment-avatar { flex-basis: 34px; width: 34px; height: 34px; }
             .community-home-comment { gap: 10px; padding: 15px 0; }
         }
+        .community-home-post-comments { --comment-border: #d5d5d5; --comment-muted: #727272; --comment-surface: #fff; --comment-soft: #f6f6f6; position: relative; min-width: 0; margin-top: 10px; }
+        .community-home-post-comments-heading { position: absolute; bottom: calc(100% + 3px); left: 0; margin: 0; color: #283641; font-size: .94rem; font-weight: 650; line-height: 1.25; }
+        .community-home-post-comments-divider { position: relative; width: 100%; height: 1px; margin: 0; overflow: visible; border: 0; background: transparent; }
+        .community-home-post-comments-divider::before { position: absolute; inset: -.5px calc(50% - 50vw); border-radius: 999px; background: var(--community-home-divider-color); content: ''; pointer-events: none; }
+        .community-home-comments-panel { display: flex; flex-direction: column; gap: 14px; min-height: 0; margin: 0; padding: 16px 0 20px; overflow: visible; overscroll-behavior: auto; border-radius: 0; background: transparent; color: #263238; }
+        html.dark-mode .community-home-post-comments { --comment-border: #385066; --comment-muted: #a0aeb8; --comment-surface: #162636; --comment-soft: #10202d; }
+        html.dark-mode .community-home-post-comments-heading { color: #e2eaf0; }
+        html.dark-mode .community-home-comments-panel { background: transparent; color: #d1dde5; }
         @media (prefers-reduced-motion: reduce) {
             .community-home-comment-input, .community-home-comment-submit { transition: none; }
         }
@@ -807,18 +795,6 @@
                 </section>
             </div>
         </section>
-        <div class="language-modal community-home-post-modal community-home-comments-modal" id="communityCommentsDialog" aria-hidden="true" inert>
-                <section class="language-dialog community-home-comments-dialog" role="dialog" aria-modal="true" aria-labelledby="communityCommentsDialogHeading communityCommentsCount">
-                    <header class="language-header">
-                        <div class="community-comment-title-row">
-                            <h2 class="community-comment-title" id="communityCommentsDialogHeading" data-i18n="communityPostCommentsHeading">Comments</h2>
-                            <span class="community-comment-count" id="communityCommentsCount" aria-live="polite">0</span>
-                        </div>
-                    <button class="language-close" id="communityCommentsClose" type="button" aria-label="Cancel" data-i18n-aria-label="cancel">&times;</button>
-                </header>
-                <div class="community-home-comments-panel" id="communityCommentsPanel" role="region" aria-labelledby="communityCommentsDialogHeading"></div>
-            </section>
-        </div>
         <section class="community-home-post-detail" id="communityPostDetail" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false" hidden>
             <h1 class="community-home-sr-only" data-i18n="communityUpdatesLabel">Community updates</h1>
             <div class="community-home-post-detail-header">
@@ -829,6 +805,11 @@
             </div>
             <p class="community-home-post-detail-status" id="communityPostDetailStatus" role="status" aria-live="polite" hidden></p>
             <div class="community-home-post-detail-content" id="communityPostDetailContent"></div>
+            <section class="community-home-post-comments" id="communityPostCommentsSection" aria-labelledby="communityCommentsHeading" hidden>
+                <h3 class="community-home-post-comments-heading" id="communityCommentsHeading" data-i18n="communityPostCommentsHeading">Comments</h3>
+                <hr class="community-home-post-comments-divider" aria-hidden="true">
+                <div class="community-home-comments-panel" id="communityCommentsPanel" role="region" aria-labelledby="communityCommentsHeading"></div>
+            </section>
         </section>
         <hr class="community-home-divider" aria-hidden="true">
         <section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">
@@ -853,7 +834,7 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261217-community-post-spa-v4"></script>
+<script src="/script/community-home-feed-footer.js?v=20261217-community-post-comments-inline-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
