@@ -450,8 +450,9 @@
         .community-home-post-detail { display: grid; gap: 14px; min-width: 0; width: 100%; }
         .community-home-post-detail[hidden] { display: none !important; }
         .community-home-post-detail-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-width: 0; min-height: 32px; }
-        .community-home-post-detail-back { display: inline-grid; place-items: center; justify-self: start; width: 32px; height: 32px; padding: 0; color: #b45c17; text-decoration: none; }
-        .community-home-post-detail-back:hover { color: #8d4815; }
+        .community-home-post-detail-back { display: inline-grid; place-items: center; justify-self: start; width: 32px; height: 32px; padding: 0; color: #d96f16; text-decoration: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .12s ease; }
+        .community-home-post-detail-back:hover { color: #d96f16; }
+        .community-home-post-detail-back:active { transform: translate(2px, 2px); }
         .community-home-post-detail-back:focus-visible { outline: none; }
         .community-home-post-detail-back-arrow { font-size: 1.35rem; line-height: 1; }
         .community-home-post-detail-heading { grid-column: 2; margin: 0; color: inherit; font-size: .95rem; font-weight: 650; line-height: 1.25; text-align: center; }
@@ -548,8 +549,8 @@
         html.dark-mode .community-home-post-author { color: #e2eaf0; }
         html.dark-mode .community-home-post time, html.dark-mode .community-home-post-username, html.dark-mode .community-home-feed-status { color: #9dafbb; }
         html.dark-mode .community-home-post-content { color: #d1dde5; }
-        html.dark-mode .community-home-post-detail-back { color: #ffc08a; }
-        html.dark-mode .community-home-post-detail-back:hover { color: #ffdab9; }
+        html.dark-mode .community-home-post-detail-back,
+        html.dark-mode .community-home-post-detail-back:hover { color: #d96f16; }
         html.dark-mode .community-home-post-detail-status { color: #9dafbb; }
         html.dark-mode .community-home-post-footer { color: #9dafbb; }
         html.dark-mode .community-home-post-action:hover:not(:disabled) { background: transparent; }

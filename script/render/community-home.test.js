@@ -202,6 +202,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityPostDetailBack" href="\/community"/);
     assert.match(home, /\.community-home-post-detail-header \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\); align-items: center;/);
     assert.match(home, /<div class="community-home-post-detail-header">\s*<a class="community-home-post-detail-back" id="communityPostDetailBack" href="\/community" aria-label="Back to posts" data-i18n-aria-label="communityPostDetailBackToFeed">\s*<span class="community-home-post-detail-back-arrow" aria-hidden="true">←<\/span>\s*<\/a>\s*<h2 class="community-home-post-detail-heading" data-i18n="communityPostDetailBack">Post<\/h2>\s*<\/div>/);
+    assert.match(home, /\.community-home-post-detail-back \{[^}]*color: #d96f16;[^}]*transition: transform \.12s ease;/);
+    assert.match(home, /\.community-home-post-detail-back:hover \{ color: #d96f16; \}/);
+    assert.match(home, /\.community-home-post-detail-back:active \{ transform: translate\(2px, 2px\); \}/);
+    assert.match(home, /html\.dark-mode \.community-home-post-detail-back,[\s\S]*?html\.dark-mode \.community-home-post-detail-back:hover \{ color: #d96f16; \}/);
     assert.match(home, /html\.community-post-detail-mode \.community-home-page \{ gap: 0; \}/);
     assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 12px\); \}/);
     assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;[^}]*\}\s*html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
