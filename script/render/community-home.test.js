@@ -200,7 +200,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
     assert.match(home, /<section class="community-home-post-detail" id="communityPostDetail"[^>]*hidden>/);
     assert.match(home, /id="communityPostDetailBack" href="\/community"/);
-    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: var\(--community-navbar-height\); \}/);
+    assert.match(home, /html\.community-post-detail-mode \.community-home-page \{ gap: 0; \}/);
+    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 12px\); \}/);
+    assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;[^}]*\}\s*html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
     assert.match(home, /<span data-i18n="communityPostDetailBack">Post<\/span>/);
     assert.match(home, /\.community-home-post-open:focus-visible \{ outline: none; \}/);
     assert.match(home, /\.community-home-post-detail-back:focus-visible \{ outline: none; \}/);

@@ -576,9 +576,11 @@
         html.community-post-detail-mode .community-home-divider,
         html.community-post-detail-mode .community-home-feed { display: none !important; }
         html.community-post-detail-mode #communityComposeHeading { display: none; }
-        html.community-post-detail-mode #mainContent { padding-top: var(--community-navbar-height); }
+        html.community-post-detail-mode .community-home-page { gap: 0; }
+        html.community-post-detail-mode #mainContent { padding-top: calc(var(--community-navbar-height) + 12px); }
         @media (max-width: 600px) {
             .community-home-page { gap: 14px; padding-bottom: max(104px, calc(88px + env(safe-area-inset-bottom))); }
+            html.community-post-detail-mode #mainContent { padding-top: 12px; }
             .community-home-compose-row { gap: 10px; }
             .community-home-compose-avatar { width: 44px; height: 44px; }
             .community-home-post-dialog { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); }
