@@ -490,6 +490,15 @@ test("the restored semi-rounded-corner resource page is directly accessible with
     assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
 });
 
+test("semi-rounded-corner loads scripts and images from site-root paths when nested under resource/template", () => {
+    assert.match(semiRoundedCorner, /new URL\('\/script\/i18n\.js\?v=20261117-community-progress', document\.baseURI\)/);
+    assert.match(semiRoundedCorner, /data-src="\/resource\/community2\.png"/);
+    assert.match(semiRoundedCorner, /data-src="\/resource\/under%20logo\.png"/);
+    assert.match(semiRoundedCorner, /data-src="\/resource\/untitled\.png"/);
+    assert.match(semiRoundedCorner, /src="\/resource\/icon\/mod-loader\/fabric\.png"/);
+    assert.doesNotMatch(semiRoundedCorner, /(?:src|data-src)="(?:index|resource\/|\/wkjasdka\/)/);
+});
+
 test("the content areas follow their light and dark background colors", () => {
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
     assert.match(home, /html\.dark-mode #mainContent \{ background-color: #0C1F30; \}/);
