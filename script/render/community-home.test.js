@@ -574,3 +574,17 @@ test("zero post counters are hidden and comment loading has no visible prompt", 
     assert.doesNotMatch(feedScript, /translate\('communityPostCommentsLoading'\)/);
     assert.doesNotMatch(feedScript, /loading\.className = 'community-home-comments-empty'/);
 });
+
+test("selected like, dislike, and bookmark actions use their filled Bootstrap icons", () => {
+    const selectedIcons = [
+        ["community-home-post-action-like", "community-home-post-footer-icon-like", "hand-thumbs-up-fill"],
+        ["community-home-post-action-dislike", "community-home-post-footer-icon-dislike", "hand-thumbs-down-fill"],
+        ["community-home-post-action-save", "community-home-post-footer-icon-save", "star-fill"]
+    ];
+    for (const [actionClass, iconClass, iconName] of selectedIcons) {
+        const selector = `\\.${actionClass}\\.is-selected \\.${iconClass}`;
+        const rule = new RegExp(`${selector} \\{[^}]*${iconName}\\.svg`);
+        assert.match(home, rule);
+        assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${iconName}.svg`), "utf8"), /<svg/);
+    }
+});
