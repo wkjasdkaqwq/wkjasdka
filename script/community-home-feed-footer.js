@@ -607,7 +607,7 @@
     function syncPostFooter(post, article) {
         if (!article) return;
         const state = interactionState(post);
-        const actionRowPending = state.reactionPending || state.bookmarkPending;
+        const actionRowPending = state.reactionPending || state.bookmarkPending || state.sharing;
         const labels = {
             like: ['communityPostLike', post.likeCount],
             dislike: ['communityPostDislike', null],
@@ -640,6 +640,7 @@
                 button.disabled = actionRowPending;
             } else {
                 button.disabled = actionRowPending || state.sharing;
+                if (action === 'share') button.classList.toggle('is-sharing', state.sharing);
             }
             button.setAttribute('aria-busy', String(
                 (action === 'like' || action === 'dislike') && state.reactionPending

@@ -306,7 +306,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /button\.setAttribute\('aria-pressed', String\(active\)\)/);
     assert.match(feedScript, /async function setPostReaction\(post, reaction\)/);
     assert.match(feedScript, /async function togglePostBookmark\(post\)/);
-    assert.match(feedScript, /const actionRowPending = state\.reactionPending \|\| state\.bookmarkPending/);
+    assert.match(feedScript, /const actionRowPending = state\.reactionPending \|\| state\.bookmarkPending \|\| state\.sharing/);
     assert.match(feedScript, /button\.disabled = actionRowPending/);
     assert.match(feedScript, /button\.disabled = actionRowPending \|\| state\.sharing/);
     assert.match(feedScript, /function handleCommentAction\(post\)[\s\S]*?pendingCommentsFocusPostId = post\.id;\s*navigateToPost\(post\.id\)/);
@@ -587,4 +587,12 @@ test("selected like, dislike, and bookmark actions use their filled Bootstrap ic
         assert.match(home, rule);
         assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${iconName}.svg`), "utf8"), /<svg/);
     }
+});
+
+
+test("sharing disables the complete action row and uses the filled share icon while pending", () => {
+    assert.match(feedScript, /const actionRowPending = state\.reactionPending \|\| state\.bookmarkPending \|\| state\.sharing/);
+    assert.match(feedScript, /button\.classList\.toggle\('is-sharing', state\.sharing\)/);
+    assert.match(home, /community-home-post-action-share\.is-sharing \.community-home-post-footer-icon-share \{[^}]*share-fill\.svg/);
+    assert.match(fs.readFileSync(path.join(root, "resource/icon/bootstrap-icons/share-fill.svg"), "utf8"), /<svg/);
 });
