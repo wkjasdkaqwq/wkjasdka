@@ -1014,7 +1014,7 @@
         const primaryGroup = document.createElement('div');
         primaryGroup.className = 'community-home-post-footer-group';
         const secondaryGroup = document.createElement('div');
-        secondaryGroup.className = 'community-home-post-footer-group';
+        secondaryGroup.className = 'community-home-post-footer-group community-home-post-footer-secondary-group';
         const primaryIcons = [
             ['communityPostLike', 'like'],
             ['communityPostDislike', 'dislike'],

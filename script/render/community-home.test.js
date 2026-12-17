@@ -95,6 +95,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
     assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
+    assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 18px; \}/);
+    assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 10px; \}/);
+    assert.match(home, /\.community-home-post-meta-wrap-dates \.community-home-post-meta-tooltip \{ left: auto; right: 19px; transform: translate\(-4px, -50%\) scale\(\.96\); transform-origin: right center; \}/);
+    assert.match(home, /\.community-home-post-meta-wrap-dates \.community-home-post-meta-tooltip::before \{ left: auto; right: -6px; border: 0; border-top: 1px solid rgba\(255,153,102,\.65\); border-right: 1px solid rgba\(255,153,102,\.65\); \}/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
     assert.match(home, /\.community-home-post-footer-icon \{ display: inline-block; flex: 0 0 20px; width: 20px; height: 20px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 9px; width: 9px; height: 9px; \}/);
@@ -234,7 +238,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261217-community-meta-icons-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261217-community-meta-layout-v3/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -333,6 +337,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /views\.append\([^)]*(?:count|viewCount)/);
     assert.match(feedScript, /viewTooltip\.textContent = `\$\{translate\('communityPostViews'\)\}：\$\{formattedCount\(post\.viewCount\)\}`/);
     assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*\['communityPostPublished', 'published'\][\s\S]*\['communityPostLastEdited', 'edited'\]/);
+    assert.match(feedScript, /secondaryGroup\.className = 'community-home-post-footer-group community-home-post-footer-secondary-group'/);
     assert.match(feedScript, /icon\.className = 'community-home-post-meta-trigger'[\s\S]*iconImage\.className = `community-home-post-footer-icon community-home-post-footer-icon-\$\{iconName\}`[\s\S]*icon\.append\(iconImage\)/);
     assert.match(feedScript, /metadataTooltip\.append\(publishedRow, editedRow\)/);
     assert.match(feedScript, /publishedRow\.append\(publishedIcon, publishedText, publishedTime\)/);
