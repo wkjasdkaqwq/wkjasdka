@@ -77,6 +77,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
 });
 
 test("homepage provides a localized composer and unframed community feed", () => {
+    assert.match(home, /<base href="\/">/);
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
