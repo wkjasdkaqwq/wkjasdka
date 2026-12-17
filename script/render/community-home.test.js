@@ -93,6 +93,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
     assert.match(home, /\.community-home-post-header \{ position: relative;[^}]*padding-bottom: 6px; \}/);
     assert.match(home, /\.community-home-post-header::after \{ position: absolute; right: 0; bottom: -\.5px; left: 0; height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
+    assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
+    assert.match(home, /\.community-home-post-avatar-link:active \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
     assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
