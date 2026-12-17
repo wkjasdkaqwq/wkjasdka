@@ -332,6 +332,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /views\.append\([^)]*(?:count|viewCount)/);
     assert.match(feedScript, /viewTooltip\.textContent = `\$\{translate\('communityPostViews'\)\}：\$\{formattedCount\(post\.viewCount\)\}`/);
     assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*\['communityPostPublished', 'published'\][\s\S]*\['communityPostLastEdited', 'edited'\]/);
+    assert.match(feedScript, /icon\.className = 'community-home-post-meta-trigger'[\s\S]*iconImage\.className = `community-home-post-footer-icon community-home-post-footer-icon-\$\{iconName\}`[\s\S]*icon\.append\(iconImage\)/);
     assert.match(feedScript, /metadataTooltip\.append\(publishedRow, editedRow\)/);
     assert.match(feedScript, /publishedRow\.append\(publishedIcon, publishedText, publishedTime\)/);
     assert.match(feedScript, /editedRow\.append\(editedIcon, editedText, editedTime\)/);

@@ -1082,9 +1082,13 @@
         for (const [labelKey, iconName] of [['communityPostPublished', 'published'], ['communityPostLastEdited', 'edited']]) {
             const icon = document.createElement('button');
             icon.type = 'button';
-            icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName} community-home-post-meta-trigger`;
+            icon.className = 'community-home-post-meta-trigger';
             icon.setAttribute('aria-label', translate(labelKey));
             icon.setAttribute('aria-expanded', 'false');
+            const iconImage = document.createElement('span');
+            iconImage.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
+            iconImage.setAttribute('aria-hidden', 'true');
+            icon.append(iconImage);
             icon.addEventListener('click', () => setPostMetaTooltipOpen(icon, icon.getAttribute('aria-expanded') !== 'true'));
             metadataTriggers.push([icon, labelKey, iconName]);
             metadataStack.append(icon);
