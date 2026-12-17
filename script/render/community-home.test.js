@@ -53,7 +53,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1)/g, "script/i18n.js?v=<language-pack-version>")
+        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1)/g, "script/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -200,8 +200,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
     assert.match(home, /<section class="community-home-post-detail" id="communityPostDetail"[^>]*hidden>/);
     assert.match(home, /id="communityPostDetailBack" href="\/community"/);
-    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 16px\); \}/);
-    assert.match(home, /<span data-i18n="communityPostDetailBack">Posts<\/span>/);
+    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: var\(--community-navbar-height\); \}/);
+    assert.match(home, /<span data-i18n="communityPostDetailBack">Post<\/span>/);
     assert.match(home, /\.community-home-post-open:focus-visible \{ outline: none; \}/);
     assert.match(home, /\.community-home-post-detail-back:focus-visible \{ outline: none; \}/);
     assert.match(home, /id="communityPostDetailContent"/);
@@ -421,10 +421,10 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-tw.json": "發布"
     };
     const expectedDetailBackLabels = {
-        "de.json": "Beiträge",
-        "en-gb.json": "Posts",
-        "fr.json": "Publications",
-        "ru.json": "Посты",
+        "de.json": "Beitrag",
+        "en-gb.json": "Post",
+        "fr.json": "Publication",
+        "ru.json": "Пост",
         "zh-cn.json": "帖子",
         "zh-hk.json": "貼文",
         "zh-mo.json": "貼文",
@@ -492,7 +492,7 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
         assert.match(page, /<title>Community — W\.K\.Jasdka<\/title>/);
         assert.match(page, /script\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
     }
-    assert.match(home, /script\/i18n\.js\?v=20261215-community-delete-confirm-v1/);
+    assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-singular-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });
