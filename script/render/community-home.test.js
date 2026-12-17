@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /textarea\.maxLength = 2000/);
     assert.match(feedScript, /textarea\.value = state\.commentDraft/);
     assert.match(feedScript, /state\.commentDraft = ''/);
-    assert.match(feedScript, /metric\.setAttribute\('aria-label', `\$\{translate\('communityPostViews'\)\} \(\$\{formattedCount\(post\.viewCount\)\}\)`\)/);
+    assert.match(feedScript, /metric\.setAttribute\('aria-label', hasViews \? `\$\{translate\('communityPostViews'\)\} \(\$\{formattedCount\(post\.viewCount\)\}\)` : translate\('communityPostViews'\)\)/);
     assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*\['communityPostPublished', 'published'\][\s\S]*\['communityPostLastEdited', 'edited'\]/);
     assert.match(feedScript, /secondaryGroup\.append\(metadataStack\)/);
     assert.match(feedScript, /footer\.append\(primaryGroup, divider, secondaryGroup\)/);
@@ -425,7 +425,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
-        "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsLoading", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
+        "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
     ];
@@ -564,4 +564,13 @@ test("all homepage inline JavaScript parses successfully", () => {
         assert.doesNotThrow(() => new vm.Script(script, { filename: `community.html:inline-${index + 1}` }));
     }
     assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
+});
+
+
+test("zero post counters are hidden and comment loading has no visible prompt", () => {
+    assert.match(feedScript, /countElement\.hidden = !hasCount/);
+    assert.match(feedScript, /count\.hidden = !\(Number\.isSafeInteger\(Number\(value\)\) && Number\(value\) > 0\)/);
+    assert.match(feedScript, /views\.hidden = !hasViews/);
+    assert.doesNotMatch(feedScript, /translate\('communityPostCommentsLoading'\)/);
+    assert.doesNotMatch(feedScript, /loading\.className = 'community-home-comments-empty'/);
 });

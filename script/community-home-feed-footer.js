@@ -618,10 +618,14 @@
         for (const [action, [labelKey, value]] of Object.entries(labels)) {
             const button = article.querySelector(`[data-post-action="${action}"]`);
             if (!button) continue;
-            const count = value === null ? null : formattedCount(value);
+            const hasCount = value !== null && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+            const count = hasCount ? formattedCount(value) : null;
             button.setAttribute('aria-label', count === null ? translate(labelKey) : `${translate(labelKey)} (${count})`);
             const countElement = button.querySelector('.community-home-post-action-count');
-            if (countElement && count !== null) countElement.textContent = count;
+            if (countElement) {
+                countElement.hidden = !hasCount;
+                if (hasCount) countElement.textContent = count;
+            }
             if (action === 'like' || action === 'dislike') {
                 const active = post.viewerReaction === action;
                 button.setAttribute('aria-pressed', String(active));
@@ -645,9 +649,11 @@
         }
         const views = article.querySelector('.community-home-post-view-count');
         if (views) {
-            views.textContent = formattedCount(post.viewCount);
+            const hasViews = Number.isSafeInteger(Number(post.viewCount)) && Number(post.viewCount) > 0;
+            views.hidden = !hasViews;
+            if (hasViews) views.textContent = formattedCount(post.viewCount);
             const metric = article.querySelector('.community-home-post-view-metric');
-            if (metric) metric.setAttribute('aria-label', `${translate('communityPostViews')} (${formattedCount(post.viewCount)})`);
+            if (metric) metric.setAttribute('aria-label', hasViews ? `${translate('communityPostViews')} (${formattedCount(post.viewCount)})` : translate('communityPostViews'));
         }
         const status = article.querySelector('.community-home-post-action-status');
         if (status) {
@@ -857,12 +863,7 @@
         list.setAttribute('aria-live', 'polite');
         list.setAttribute('role', 'feed');
         list.setAttribute('aria-label', translate('communityPostCommentsHeading'));
-        if (state.commentsLoading) {
-            const loading = document.createElement('p');
-            loading.className = 'community-home-comments-empty';
-            loading.textContent = translate('communityPostCommentsLoading');
-            list.append(loading);
-        } else if (state.commentsLoaded && !state.comments.length) {
+        if (!state.commentsLoading && state.commentsLoaded && !state.comments.length) {
             const empty = document.createElement('p');
             empty.className = 'community-home-comments-empty';
             empty.textContent = translate('communityPostNoComments');
@@ -1002,7 +1003,9 @@
             if (action === 'like' || action === 'save' || action === 'comment') {
                 const count = document.createElement('span');
                 count.className = 'community-home-post-action-count';
-                count.textContent = formattedCount(post[`${action === 'comment' ? 'comment' : action === 'save' ? 'bookmark' : action}Count`]);
+                const value = post[`${action === 'comment' ? 'comment' : action === 'save' ? 'bookmark' : action}Count`];
+                count.textContent = formattedCount(value);
+                count.hidden = !(Number.isSafeInteger(Number(value)) && Number(value) > 0);
                 button.append(count);
             }
             button.addEventListener('click', () => {
@@ -1024,6 +1027,7 @@
         const viewCount = document.createElement('span');
         viewCount.className = 'community-home-post-action-count community-home-post-view-count';
         viewCount.textContent = formattedCount(post.viewCount);
+        viewCount.hidden = !(Number.isSafeInteger(Number(post.viewCount)) && Number(post.viewCount) > 0);
         views.append(viewsIcon, viewCount);
         secondaryGroup.append(views);
         const metadataStack = document.createElement('div');
