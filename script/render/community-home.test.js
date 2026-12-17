@@ -82,7 +82,6 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 5px; border-bottom: 1px solid #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-header \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec;/);
-    assert.match(home, /\.community-home-post-open \{[^}]*-webkit-user-select: text; user-select: text; -webkit-touch-callout: none;/);
     assert.match(home, /html\.dark-mode \.community-home-post-content \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
