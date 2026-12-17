@@ -340,13 +340,19 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
     assert.match(feedScript, /window\.location\.origin}\/community\.html/);
     assert.match(feedScript, /content\.textContent = typeof post\.content === 'string' \? post\.content : ''/);
-    assert.match(feedScript, /content\.href = `\$\{detailUrl\.pathname\}\$\{detailUrl\.search\}`/);
-    assert.match(feedScript, /detailUrl\.searchParams\.set\('post', post\.id\)/);
-    assert.match(feedScript, /document\.createElement\(post\.id \? 'a' : 'p'\)/);
+    assert.match(feedScript, /shareUrl\.searchParams\.set\('post', post\.id\)/);
+    assert.match(feedScript, /const content = document\.createElement\('p'\)/);
+    assert.match(feedScript, /content\.setAttribute\('role', 'link'\)/);
+    assert.match(feedScript, /content\.tabIndex = 0/);
+    assert.match(feedScript, /content\.dataset\.postId = post\.id/);
+    assert.doesNotMatch(feedScript, /content\.href\s*=/);
     assert.match(feedScript, /requestPostAction\(\{ id: postId \}, '', 'GET'\)/);
     assert.match(feedScript, /postDetailContent\.append\(createPostCard\(detailPost\)\)/);
     assert.match(feedScript, /activeDetailPostId = postId;/);
     assert.match(feedScript, /mainContent\?\.addEventListener\('click', handlePostContentNavigation\)/);
+    assert.match(feedScript, /mainContent\?\.addEventListener\('keydown', handlePostContentKeydown\)/);
+    assert.match(feedScript, /function handlePostContentNavigation\(event\)[\s\S]*?selection && !selection\.isCollapsed[\s\S]*?navigateToPost\(content\.dataset\.postId\)/);
+    assert.match(feedScript, /function handlePostContentKeydown\(event\)[\s\S]*?event\.key !== 'Enter'[\s\S]*?navigateToPost\(content\.dataset\.postId\)/);
     assert.match(feedScript, /window\.history\.pushState\(state, '',/);
     assert.match(feedScript, /postDetailBack\.addEventListener\('click', handlePostDetailBack\)/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
@@ -362,6 +368,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="menuPanel"/);
     assert.match(home, /id="siteAccountAvatar"/);
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
+    assert.match(home, /\.community-home-post-open \{[^}]*-webkit-user-select: text;[^}]*user-select: text;/);
+    assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
 });
 
 test("composer trigger reproduces the example button hover, press, and touch feedback", () => {

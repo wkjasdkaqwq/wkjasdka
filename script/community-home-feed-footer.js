@@ -1253,14 +1253,13 @@
             header.append(actions);
         }
 
-        const content = document.createElement(post.id ? 'a' : 'p');
+        const content = document.createElement('p');
         content.className = 'community-home-post-content';
         if (post.id) {
             content.classList.add('community-home-post-open');
-            const detailUrl = new URL(window.location.href);
-            detailUrl.searchParams.set('post', post.id);
-            detailUrl.hash = '';
-            content.href = `${detailUrl.pathname}${detailUrl.search}`;
+            content.setAttribute('role', 'link');
+            content.tabIndex = 0;
+            content.dataset.postId = post.id;
         }
         content.textContent = typeof post.content === 'string' ? post.content : '';
         const actionStatus = document.createElement('p');
@@ -1561,26 +1560,40 @@
         }
     }
 
-    function handlePostContentNavigation(event) {
-        const target = event.target;
-        const link = target instanceof Element ? target.closest('a.community-home-post-open') : null;
-        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download')) return;
+    function navigateToPost(postId) {
+        const normalizedPostId = normalizePostId(postId);
+        if (!normalizedPostId || window.location.pathname !== '/community' || activeDetailPostId === normalizedPostId) return;
 
-        const destination = new URL(link.href, window.location.href);
-        const postId = normalizePostId(destination.searchParams.get('post'));
-        if (destination.origin !== window.location.origin || destination.pathname !== '/community' || !postId) return;
-        event.preventDefault();
-        if (destination.href === window.location.href) return;
-
+        const destination = new URL(window.location.href);
+        destination.searchParams.set('post', normalizedPostId);
+        destination.hash = '';
         if (!activeDetailPostId) feedScrollPosition = captureFeedScrollPosition();
-        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: postId });
+        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: normalizedPostId });
         try {
             window.history.pushState(state, '', `${destination.pathname}${destination.search}${destination.hash}`);
         } catch (_) {
             window.location.assign(destination.href);
             return;
         }
-        showPostDetail(postId);
+        showPostDetail(normalizedPostId);
+    }
+
+    function handlePostContentNavigation(event) {
+        const target = event.target;
+        const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
+        if (!content || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const selection = window.getSelection && window.getSelection();
+        if (selection && !selection.isCollapsed && content.contains(selection.anchorNode) && content.contains(selection.focusNode)) return;
+        event.preventDefault();
+        navigateToPost(content.dataset.postId);
+    }
+
+    function handlePostContentKeydown(event) {
+        const target = event.target;
+        const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
+        if (!content || event.defaultPrevented || event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigateToPost(content.dataset.postId);
     }
 
     function handlePostDetailBack(event) {
@@ -1681,6 +1694,7 @@
     function bindUiEvents() {
         form.addEventListener('submit', publishPost);
         mainContent?.addEventListener('click', handlePostContentNavigation);
+        mainContent?.addEventListener('keydown', handlePostContentKeydown);
         postDetailBack.addEventListener('click', handlePostDetailBack);
         window.addEventListener('popstate', syncViewWithLocation);
         composeTrigger.addEventListener('click', openComposer);
