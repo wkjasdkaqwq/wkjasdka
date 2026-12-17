@@ -92,6 +92,7 @@
     let commentsDialogReturnFocus = null;
     let commentsDialogScrollLockState = null;
     let activeDetailPostId = initialDetailPostId;
+    let detailOnlyPost = null;
     let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
     let detailLoadSequence = 0;
     let feedScrollPosition = null;
@@ -593,6 +594,11 @@
         return interactionStates.get(post.id);
     }
 
+    function findPostById(postId) {
+        return posts.find(post => post.id === postId)
+            || (detailOnlyPost && detailOnlyPost.id === postId ? detailOnlyPost : null);
+    }
+
     function postCardFor(postId) {
         return [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')]
             .find(card => card.dataset.postId === postId) || null;
@@ -779,7 +785,7 @@
         postViewObserver = new window.IntersectionObserver(entries => {
             for (const entry of entries) {
                 const card = entry.target;
-                const post = posts.find(item => item.id === card.dataset.postId);
+                const post = findPostById(card.dataset.postId);
                 if (entry.isIntersecting && entry.intersectionRatio >= 0.5 && document.visibilityState === 'visible' && post) {
                     if (pendingViewTimers.has(card)) continue;
                     const timer = window.setTimeout(() => {
@@ -1279,7 +1285,7 @@
         pendingViewTimers.clear();
         postsElement.replaceChildren();
         postDetailContent.replaceChildren();
-        const detailPost = activeDetailPostId ? posts.find(post => post.id === activeDetailPostId) : null;
+        const detailPost = activeDetailPostId ? findPostById(activeDetailPostId) : null;
         const detailMode = Boolean(activeDetailPostId);
         document.documentElement.classList.toggle('community-post-detail-mode', detailMode);
         postDetailView.hidden = !detailMode;
@@ -1389,6 +1395,7 @@
             });
             await readResponse(response);
             posts = posts.filter(item => item.id !== post.id);
+            if (detailOnlyPost && detailOnlyPost.id === post.id) detailOnlyPost = null;
             locallyPublishedPosts.delete(post.id);
             interactionStates.delete(post.id);
             requestedViewPostIds.delete(post.id);
@@ -1521,7 +1528,7 @@
     async function showPostDetail(postId) {
         const requestSequence = ++detailLoadSequence;
         activeDetailPostId = postId;
-        let post = posts.find(item => item.id === postId);
+        let post = findPostById(postId);
         postDetailStatusKey = post ? null : 'communityLoadingPosts';
         renderPosts();
         scrollToPageTop();
@@ -1541,7 +1548,7 @@
 
         if (requestSequence !== detailLoadSequence || activeDetailPostId !== postId) return;
         if (post) {
-            posts = [post, ...posts.filter(item => item.id !== post.id)];
+            if (!posts.some(item => item.id === post.id)) detailOnlyPost = post;
             postDetailStatusKey = null;
         }
         renderPosts();
