@@ -483,13 +483,24 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
 
-test("both resource Community templates expose the same complete login-free empty-shell page", () => {
-    assert.equal(template, emptyCopy, "the community template and empty debug copy should have identical page content");
-    assert.match(template, /<div class="loading-screen" id="loadingScreen">/);
-    assert.match(template, /<nav class="navbar" id="navbar"/);
-    assert.match(template, /<main id="mainContent" inert aria-busy="true"><\/main>/);
-    assert.doesNotMatch(template, /community-api\/session|communityAuthReady|community-auth-pending|specialgo\.html\?next=%2Fcommunity|community-api\/register|community-api\/community-page/);
-    assert.doesNotMatch(template, /communityPostForm|communityPostsRefresh|community-api\/posts/);
+test("the template keeps its registration scaffold while the resource snapshot stays blank", () => {
+    assert.match(template, /id="communityRegistrationPanel"/);
+    assert.match(template, /id="communityErrorPanel"/);
+    assert.match(template, /community-api\/register/);
+    assert.match(template, /community-api\/community-page/);
+    assert.match(emptyCopy, /<main id="mainContent" inert aria-busy="true"><\/main>/);
+    assert.doesNotMatch(emptyCopy, /communityPostForm|communityPostsRefresh|community-api\/posts/);
+    assert.doesNotMatch(home, /communityRegistrationPanel|communityErrorPanel|community-api\/register|community-api\/community-page/);
+});
+
+test("resource Community template shows a public preview without session or registration requests", () => {
+    const previewBranch = template.match(/if \(window\.location\.pathname\.startsWith\('\/resource\/'\)\) \{([\s\S]*?)\} else \{/);
+    assert.ok(previewBranch, "resource paths should enter the debug-preview branch");
+    assert.match(previewBranch[1], /registrationPanel\.hidden = false/);
+    assert.match(previewBranch[1], /registerButton\.disabled = true/);
+    assert.match(previewBranch[1], /registrationStatus\.textContent = preview\.notice/);
+    assert.doesNotMatch(previewBranch[1], /fetch\(|checkCommunityState\(|redirectToSso\(/);
+    assert.match(template, /'zh-CN': \{ identity: '调试预览'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
 });
 
@@ -497,12 +508,12 @@ test("the content area follows the template's light and dark background colors",
     assert.match(home, /#mainContent \{ background-color: #f5f7f9; transition: background-color \.25s ease; \}/);
     assert.match(home, /html\.dark-mode #mainContent \{ background-color: #0C1F30; \}/);
     assert.match(home, /html\.dark-mode,\s*html\.dark-mode body\s*\{ background: #07121C; \}/);
-    assert.match(template, /html\.dark-mode,\s*html\.dark-mode body \{ background: #07121C; \}/);
+    assert.match(template, /html\.dark-mode, html\.dark-mode body \{ background: #07121C; \}/);
     assert.match(home, /html\.dark-mode \.loading-screen\.has-composite-alpha-mask \.loading-backdrop \{ background-color: #07121C; \}/);
     assert.match(home, /html\.dark-mode \.loading-backdrop-cell, html\.dark-mode \.loading-backdrop-center \{ background-color: #07121C; \}/);
     assert.match(home, /html\.dark-mode \.loading-logo-cover \{ background-color: #07121C; \}/);
     assert.match(home, /background: #(?:fff|ffffff);/);
-    assert.match(template, /html,\s*body \{[\s\S]*?min-height: 100%;[\s\S]*?background: #fff;/);
+    assert.match(template, /html, body \{ min-height: 100%; margin: 0; background: #ffffff; \}/);
     assert.match(home, /root\.classList\.toggle\('dark-mode', dark\)/);
     assert.match(home, /root\.classList\.toggle\('light-mode', !dark\)/);
 });
@@ -521,6 +532,8 @@ test("homepage carries the template's generic page metadata and theme/i18n boots
 test("Community entry routes normalize .html to the extensionless /community path", () => {
     assert.match(home, /window\.location\.pathname === '\/community\.html'/);
     assert.match(home, /replaceState\(window\.history\.state, '', `\/community/);
+    assert.match(template, /next=%2Fcommunity/);
+    assert.match(template, /const returnUrl = `\$\{window\.location\.origin\}\/community`/);
     assert.match(protectedCommunity, /next=%2Fcommunity/);
     assert.match(protectedCommunity, /<a href="\/community" id="communityLogoLink"/);
     for (const page of [home, template, protectedCommunity]) {

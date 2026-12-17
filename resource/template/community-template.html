@@ -1,16 +1,12 @@
 <!DOCTYPE html>
-<html lang="en-GB" class="community-interaction-locked">
+<html lang="en-GB">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#ffffff">
-    <title>Community — W.K.Jasdka</title>
-    <script>
-        if (window.location.pathname === '/community.html') {
-            window.history.replaceState(window.history.state, '', `/community${window.location.search}${window.location.hash}`);
-        }
-    </script>
-    <meta name="robots" content="noindex, nofollow">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <title>Community — W.K.Jasdka</title>
+  <noscript><meta http-equiv="refresh" content="0;url=specialgo.html?next=%2Fcommunity"></noscript>
   <script>
     (() => {
       const root = document.documentElement;
@@ -28,1301 +24,462 @@
       window.addEventListener('wkjasdka:theme-preference-change', event => applyTheme(event.detail && event.detail.preference));
       if (systemTheme) {
         const onSystemThemeChange = () => {
-          if (appearancePreference === 'system') {
-            applyTheme();
-            window.dispatchEvent(new window.CustomEvent('wkjasdka:theme-preference-change', { detail: { preference: 'system' } }));
-          }
+          if (appearancePreference === 'system') applyTheme();
         };
         if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
         else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
       }
     })();
   </script>
-    <script src="/script/language-sync.js?v=20261213-community-i18n-bootstrap" data-auto-connect="false"></script>
-    <script src="/script/site-account-avatar.js?v=20261214-account-avatar-v2" defer></script>
-
-
-
-<style>
-
-::selection {
-  background: #E67E22;
-  color: #fff;
-}
-::-moz-selection {
-  background: #E67E22;
-  color: #fff;
-}
-        :root { --community-navbar-height: 4.125rem; }
-        html,
-        body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            min-height: 100%;
-            background: #fff;
-            color: #333;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        html.dark-mode,
-        html.dark-mode body { background: #07121C; }
-        body {
-            overflow-x: hidden;
-            overscroll-behavior-x: none;
-        }
-        html.community-interaction-locked,
-        html.community-interaction-locked body { overflow: hidden; overscroll-behavior: none; }
-
-        #mainContent {
-            display: none;
-            align-items: flex-start;
-            justify-content: flex-start;
-            box-sizing: border-box;
-            min-height: 100vh;
-            overflow-x: hidden;
-            overscroll-behavior-x: none;
-            padding: 40px;
-        }
-        .loading-screen { position: fixed; inset: 0; width: auto; height: auto; background-color: transparent; display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 1; visibility: visible; }
-        @keyframes community-loader-zoom {
-            0% { transform: scale(1); animation-timing-function: cubic-bezier(.55, 0, .8, .3714286); }
-            30% { transform: scale(var(--community-loader-scale-30)); animation-timing-function: linear; }
-            100% { transform: scale(var(--community-loader-clear-scale)); }
-        }
-        /* The marker fires on the same animation timeline at the 80% boundary. */
-        @keyframes community-unlock-marker { from, to { opacity: 1; } }
-        .loading-screen.is-zooming-into-content {
-            transform-origin: var(--community-loader-focus-x, 50%) var(--community-loader-focus-y, 50%);
-            animation: community-loader-zoom var(--community-zoom-duration, .8s) linear forwards, community-unlock-marker 1ms linear var(--community-unlock-delay, .64s) both;
-            will-change: transform;
-        }
-        .loading-screen.is-zoom-settled { transform: scale(var(--community-loader-clear-scale)); transform-origin: var(--community-loader-focus-x, 50%) var(--community-loader-focus-y, 50%); transition: transform .28s ease-out, transform-origin .28s ease-out; }
-        .loading-screen.allows-page-interaction { pointer-events: none; }
-        .loading-screen, .loading-screen * { -webkit-user-select: none !important; -moz-user-select: none !important; user-select: none !important; }
-        .loading-backdrop { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: 1fr var(--community-logo-width, min(300px, 62vw)) 1fr; grid-template-rows: 1fr auto 1fr; pointer-events: none; }
-        .loading-backdrop-cell, .loading-backdrop-center { background-color: #fff; }
-        .loading-backdrop-slot { position: relative; width: 100%; aspect-ratio: var(--community-logo-aspect, 743 / 215); }
-        .loading-backdrop-center { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; mask-mode: alpha; mask-size: 100% 100%; mask-repeat: no-repeat; mask-position: center; }
-        /* One painted surface avoids subpixel seams between independently scaled grid cells. */
-        .loading-screen.has-composite-alpha-mask .loading-backdrop { display: block; background-color: #fff; -webkit-mask-size: 100% 100%, var(--community-logo-width) var(--community-logo-height); -webkit-mask-position: center, center; -webkit-mask-repeat: no-repeat, no-repeat; -webkit-mask-composite: xor; mask-mode: alpha; mask-size: 100% 100%, var(--community-logo-width) var(--community-logo-height); mask-position: center, center; mask-repeat: no-repeat, no-repeat; mask-composite: exclude; }
-        .loading-screen.has-composite-alpha-mask .loading-backdrop-cell, .loading-screen.has-composite-alpha-mask .loading-backdrop-slot { display: none; }
-        html.dark-mode .loading-screen.has-composite-alpha-mask .loading-backdrop { background-color: #07121C; }
-        .loading-screen.is-portal-fallback .loading-backdrop { -webkit-clip-path: url(#communityPortalClip); clip-path: url(#communityPortalClip); }
-        .loading-logo-cover { display: none; }
-        @media (min-width: 641px) {
-            /* Hold the center opaque until reveal starts, avoiding desktop AA-edge leaks. */
-            .loading-logo-cover {
-                display: block;
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                z-index: 1;
-                width: var(--community-logo-width, min(300px, 62vw));
-                aspect-ratio: var(--community-logo-aspect, 743 / 215);
-                transform: translate(-50%, -50%);
-                background-color: #fff;
-                opacity: 1;
-                transition: opacity .7s ease;
-                pointer-events: none;
-            }
-            .loading-screen.is-center-revealing .loading-logo-cover { opacity: 0; }
-            html.dark-mode .loading-logo-cover { background-color: #07121C; }
-        }
-        .loading-logo { width: var(--community-logo-width, min(300px, 62vw)); height: auto; z-index: 10000; display: none; opacity: 1; transition: opacity .7s ease; }
-        .loading-screen.is-center-revealing .loading-logo { opacity: 0; }
-        @keyframes community-loader-zoom-reverse {
-            0% { transform: scale(var(--community-loader-clear-scale)); }
-            100% { transform: scale(1); }
-        }
-        @keyframes community-loader-logo-reverse {
-            0% { opacity: 0; }
-            100% { opacity: 1; }
-        }
-        .loading-screen.is-soft-refresh-reverse {
-            pointer-events: auto;
-            transform-origin: var(--community-loader-focus-x, 50%) var(--community-loader-focus-y, 50%);
-            animation: community-loader-zoom-reverse .4s cubic-bezier(.2, .6285714, .45, 1) forwards;
-        }
-        .loading-screen.is-soft-refresh-reverse .loading-progress,
-        .loading-screen.is-soft-refresh-reverse .loading-error { display: none !important; }
-        .loading-screen.is-soft-refresh-reverse .loading-logo {
-            display: block !important;
-            opacity: 0;
-            visibility: hidden;
-            transition: none;
-        }
-        .loading-screen.is-soft-refresh-reverse.is-soft-refresh-logo-visible .loading-logo {
-            visibility: visible;
-            animation: community-loader-logo-reverse .2s cubic-bezier(.2, .6285714, .45, 1) forwards;
-        }
-        .loading-text-container { position: fixed !important; bottom: env(safe-area-inset-bottom, 26px) !important; left: 0 !important; width: 100% !important; display: none !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; z-index: 10001 !important; visibility: visible !important; pointer-events: none !important; -webkit-text-size-adjust: 100% !important; transform: translateY(-32px) !important; }
-        .loading-ready #loadingLogo { display: block !important; }
-        .loading-ready .loading-text-container { display: flex !important; }
-        .loading-footer-image { display: block; width: 5.85rem; max-width: 54vw; max-height: 2.6625rem; height: auto; object-fit: contain; }
-        html.dark-mode .loading-footer-image { filter: invert(1); }
-        html.dark-mode .loading-backdrop-cell, html.dark-mode .loading-backdrop-center { background-color: #07121C; }
-
-        .loading-progress {
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 10002;
-            width: 100%;
-            height: 8px;
-            overflow: hidden;
-            pointer-events: none;
-            opacity: 1;
-            transition: opacity .3s ease;
-        }
-        .loading-progress.is-fading { opacity: 0; }
-        .loading-progress-fill {
-            width: 0%;
-            min-width: 4px;
-            height: 8px;
-            border-radius: 4px;
-            background: #ff8000;
-            transition: width .15s linear;
-        }
-        .loading-error {
-            position: absolute;
-            z-index: 10003;
-            top: calc(50% + 95px);
-            left: 50%;
-            width: min(85vw, 320px);
-            transform: translateX(-50%);
-            text-align: center;
-            font-size: .9rem;
-        }
-        .loading-error[hidden] { display: none; }
-        .loading-retry {
-            margin-top: 12px;
-            padding: 8px 24px;
-            border: 1px solid #ffb380;
-            border-radius: 20px;
-            background: #ffdab9;
-            color: #a64d00;
-            font: inherit;
-            cursor: pointer;
-        }
-        @media (max-height: 360px) {
-            .loading-error { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .loading-progress, .loading-progress-fill, .loading-backdrop-center, .loading-backdrop::after, .loading-logo, .loading-screen.is-zoom-settled { transition: none; }
-            .loading-screen.is-zooming-into-content { animation: none; }
-        }
-
-        /* Community navigation: fixed, permanently visible, and 50% lighter than the home page navbar. */
-        .navbar { position: fixed; top: 0; left: 0; width: 100%; height: var(--community-navbar-height); box-sizing: border-box; padding: 0; background-color: #ebebeb; z-index: 9000; box-shadow: 0 2px 5px rgba(0,0,0,.08); }
-        .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
-        .site-account-avatar[hidden] { display: none; }
-        html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #243545; }
-        .navbar-container { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; }
-        #communityLogoLink { transform: translateX(0); transition: transform 180ms ease; }
-        html.is-mit-license-open #communityLogoLink, html.is-relation-filter-open #communityLogoLink { transform: translateX(51px); }
-        .navbar-logo { display: block; width: min(83px, 22vw); height: auto; max-height: 1.9rem; margin-left: 1rem; object-fit: contain; object-position: left center; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; transform: translateX(-5px); transition: filter .1s ease, transform .3s ease; transform-origin: left center; }
-        .navbar-menu { display: flex; list-style: none; margin: 0; padding: 0 1rem; }
-        .menu-anchor { position: absolute; top: 0; right: calc(.625rem + 8px - .2rem); bottom: 0; z-index: 9001; width: 2.3rem; }
-        .menu-btn { position: absolute; top: 50%; left: 50%; display: grid; grid-template-columns: repeat(3, .3rem); grid-template-rows: repeat(3, .3rem); align-content: center; justify-content: center; gap: .2rem; width: 2.3rem; height: 2.3rem; margin: 0; padding: 0; border: 0; outline: none; appearance: none; -webkit-tap-highlight-color: transparent; background: transparent; color: #666; cursor: pointer; transform: translate(-50%, -50%); transition: transform .15s ease; }
-        .menu-btn .dot { display: block; width: .3rem; height: .3rem; border-radius: 50%; background: #666; }
-        .menu-btn[aria-expanded="true"] { border-radius: 0; background: #dcdcdc; }
-        .menu-btn[aria-expanded="true"] .dot { background: #333; }
-        .menu-btn:focus-visible { outline: 2px solid #64b5f6; outline-offset: 3px; }
-        .menu-drawer { position: absolute; top: 100%; right: calc(-.625rem - 8px + .2rem); z-index: 9002; width: min(360px, calc(100vw - 1rem)); max-height: min(70vh, 520px); overflow: hidden; border-radius: 0 0 .35rem .35rem; pointer-events: none; }
-        .menu-panel { position: relative; top: 0; right: auto; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; max-height: min(70vh, 420px); aspect-ratio: 1; overflow-y: auto; overscroll-behavior: contain; padding: .45rem 0; border: 1px solid #dedede; border-right: 0; border-radius: 0 0 .35rem .35rem; background: #fff; box-shadow: inset -1px 0 0 transparent; opacity: 1; visibility: hidden; transform: translateY(-100%); will-change: transform; transition: transform .4s ease, visibility 0s linear .4s; }
-        .menu-panel { scrollbar-width: none; -ms-overflow-style: none; }
-        .menu-panel::-webkit-scrollbar { display: none; width: 0; height: 0; }
-        .menu-panel.open { visibility: visible; transform: translateY(0); box-shadow: inset -1px 0 0 #dedede; transition: transform .4s ease, visibility 0s linear 0s; }
-        .menu-panel.open { pointer-events: auto; }
-        .menu-panel.dragging { transition: none !important; }
-        .menu-panel a, .menu-panel .menu-heading { display: block; padding: .7rem 1rem; color: #555; font-size: .98rem; text-decoration: none; }
-        .menu-panel a:hover { background: #f1f1f1; color: #222; }
-        .menu-panel .menu-logo { display: block; width: min(150px, 70%); height: auto; margin: .35rem auto .1rem; }
-        .menu-panel .menu-heading { padding: .2rem 1rem .45rem; color: #999; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
-        .menu-community-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .35rem; row-gap: .15rem; margin-top: -35px; padding: .35rem .5rem .5rem; }
-        .menu-community-cell { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 0; }
-        .menu-community-cell:nth-child(n + 4) { transform: translateY(-25px); }
-        .menu-community-module { display: block; aspect-ratio: 743 / 215; overflow: visible; box-sizing: border-box; width: 100%; padding: .12rem .16rem; border: 0; outline: none; box-shadow: none; appearance: none; -webkit-appearance: none; -webkit-tap-highlight-color: transparent; background: transparent; cursor: pointer; line-height: 0; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; transition: transform .3s ease; transform-origin: center; }
-        .menu-community-module img { display: block; width: 100%; height: auto; max-width: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; transition: filter .1s ease; }
-        .menu-community-module:focus, .menu-community-module:focus-visible { outline: none; box-shadow: none; }
-        .menu-community-module:active { transform: translateY(2px); transition-duration: .1s; }
-        .menu-community-module:active img { filter: grayscale(1) brightness(.68); }
-        .navbar-logo:active { filter: grayscale(1) brightness(.68); transform: translateX(-5px) translateY(2px); transition-duration: .1s; }
-        .menu-panel .menu-divider { height: 1px; margin: .35rem 0; background: #ededed; }
-        #mainContent { padding-top: calc(40px + 4.125rem); scroll-margin-top: 4.125rem; background-color: #F2F2F2; }
-        html.dark-mode .navbar { background-color: #243545; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
-        html.dark-mode .menu-btn .dot { background-color: #d8dfe5; }
-        html.dark-mode .menu-btn[aria-expanded="true"] { background-color: #294454; }
-        html.dark-mode .menu-btn[aria-expanded="true"] .dot { background-color: #fff; }
-        html.dark-mode .menu-panel { border-color: #2c4050; background: #243545; box-shadow: inset -1px 0 0 transparent; }
-        html.dark-mode .menu-panel.open { box-shadow: inset -1px 0 0 #2c4050; }
-        html.dark-mode .menu-panel a, html.dark-mode .menu-panel .menu-heading { color: #d8dfe5; }
-        html.dark-mode .menu-panel a:hover { background: #203544; color: #fff; }
-        html.dark-mode .menu-panel .menu-heading { color: #8fa2af; }
-        html.dark-mode .menu-panel .menu-divider { background: #2c4050; }
-        @media (hover: hover) and (pointer: fine) {
-            .menu-btn:hover { transform: translate(-50%, -50%) scale(1.05); }
-            .menu-btn:hover:active { transform: translate(-50%, calc(-50% + 2px)) scale(.98); transition-duration: .1s; }
-            .menu-community-module:hover { transform: scale(1.05); }
-            .menu-community-module:hover:active { transform: translateY(2px) scale(1.02); }
-            .navbar-logo:hover { transform: translateX(-5px) scale(1.05); }
-            .navbar-logo:hover:active { transform: translateX(-5px) translateY(2px) scale(1.02); }
-        }
-        @media (hover: none), (pointer: coarse) {
-            .menu-btn:active { transform: translate(-50%, calc(-50% + 2px)) scale(.98); }
-        }
-        @media (min-width: 601px) {
-            .navbar-logo { width: auto; height: 2.25rem; max-height: 2.25rem; }
-            .menu-drawer { width: min(420px, calc(100vw - 1rem)); }
-        }
-        @media (max-width: 600px) {
-            :root { --community-navbar-height: 3.75rem; }
-            .navbar-logo { width: min(73px, 24vw); max-height: 1.7rem; margin-left: 1rem; }
-            .menu-drawer { width: min(330px, calc(100vw - 1.5rem)); }
-            .menu-panel { padding: .8rem 0; }
-            .menu-community-grid { padding-top: .55rem; padding-bottom: .8rem; }
-
-            #mainContent { position: fixed; top: 3.75rem; right: 0; bottom: 0; left: 0; height: auto; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 28px 20px; }
-        }
-    </style>
-    <style>
-        #mainContent { background-color: #f5f7f9; transition: background-color .25s ease; }
-        html.dark-mode #mainContent { background-color: #0C1F30; }
-    </style>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    :root.dark-mode { color-scheme: dark; }
+    :root.light-mode { color-scheme: light; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { min-height: 100%; margin: 0; background: #ffffff; }
+    html.dark-mode, html.dark-mode body { background: #07121C; }
+    body { color: #263238; }
+    html.dark-mode body { color: #d7e0e7; }
+    .community-session-loader { position: fixed; inset: 0 0 auto; z-index: 10002; pointer-events: none; transition: opacity .3s ease; }
+    .community-session-loader.is-fading { opacity: 0; }
+    .loading-progress { width: 100%; height: 8px; overflow: hidden; }
+    .loading-progress-fill { width: 0%; min-width: 4px; height: 8px; border-radius: 4px; background: #ff8000; transition: width .15s linear; }
+    .community-message-panel { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; overflow: auto; padding: 24px; background: #f5f7f9; }
+    html.dark-mode .community-message-panel { background: #07121C; }
+    .community-message-card { width: min(100%, 500px); padding: clamp(24px, 6vw, 40px); border: 1px solid #dce2e7; border-radius: 24px; background: #ffffff; box-shadow: 0 18px 60px rgba(20, 32, 42, .09); }
+    html.dark-mode .community-message-card { border-color: #263846; background: #101d27; box-shadow: 0 18px 60px rgba(0, 0, 0, .24); }
+    .community-eyebrow { margin: 0 0 12px; color: #ef7700; font-size: .75rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .community-message-card h1 { margin: 0; color: inherit; font-size: clamp(1.55rem, 6vw, 2rem); line-height: 1.2; }
+    .community-message-copy { margin: 14px 0 0; color: #5b6872; font-size: .95rem; line-height: 1.65; }
+    html.dark-mode .community-message-copy { color: #aab8c2; }
+    .community-identity { display: grid; gap: 7px; margin-top: 22px; padding: 14px 16px; border: 1px solid #e2e7eb; border-radius: 14px; background: #f8fafb; }
+    html.dark-mode .community-identity { border-color: #2a3b48; background: #0b1720; }
+    .community-identity-label { color: #697681; font-size: .78rem; font-weight: 650; }
+    html.dark-mode .community-identity-label { color: #9eabb5; }
+    .community-identity-value { overflow-wrap: anywhere; color: inherit; font-size: 1rem; font-weight: 700; }
+    .community-primary-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 24px; padding: 0 18px; border: 0; border-radius: 999px; background: #ff8000; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer; transition: transform .16s ease, filter .16s ease, opacity .16s ease; }
+    .community-primary-button:hover:not(:disabled) { filter: brightness(1.04); }
+    .community-primary-button:active:not(:disabled) { transform: translateY(1px) scale(.99); filter: brightness(.94); }
+    .community-primary-button:disabled { opacity: .62; cursor: wait; }
+    .community-registration-status { min-height: 1.4em; margin: 12px 0 0; color: #68747d; font-size: .84rem; line-height: 1.5; }
+    .community-registration-status.is-error { color: #c63f31; }
+    html.dark-mode .community-registration-status { color: #aab8c2; }
+    html.dark-mode .community-registration-status.is-error { color: #ff9387; }
+    @media (max-width: 480px) {
+      .community-message-panel { padding: 16px; }
+      .community-message-card { border-radius: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .community-session-loader, .loading-progress-fill, .community-primary-button { transition: none; }
+    }
+  </style>
+  <script src="/script/language-sync.js?v=20261213-community-i18n-bootstrap" data-auto-connect="false"></script>
 </head>
 <body>
-<nav class="navbar" id="navbar" aria-label="Site header" inert>
-        <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
-        <div class="menu-anchor">
-            <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" data-i18n-aria-label="menuToggle" aria-controls="menuPanel" aria-expanded="false">
-                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            </button>
-            <div class="menu-drawer">
-            <div class="menu-panel" id="menuPanel" role="menu" aria-label="Site menu" data-i18n-aria-label="menuLabel">
-                <div class="menu-heading" data-i18n="socialPlatforms">Social Platforms</div>
-                <div class="menu-community-grid" aria-label="Community modules">
-                    <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 1"><img src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt=""></button></div>
-                    <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Forum module"><img src="/resource/forum.png" data-community-light-src="/resource/forum.png" data-community-dark-src="/resource/forum%20dark.png" alt=""></button></div>
-                    <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Social module"><img src="/resource/social.png" data-community-light-src="/resource/social.png" data-community-dark-src="/resource/social%20dark.png" alt=""></button></div>
-                    <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 4"><img src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt=""></button></div>
-                    <div class="menu-community-cell"><button class="menu-community-module" type="button" aria-label="Community module 5"><img src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt=""></button></div>
-                </div>
-            </div>
-            <div class="menu-scrollbar-overlay" aria-hidden="true"><div class="community-scrollbar community-menu-scrollbar"><div class="community-scrollbar-thumb"></div></div></div>
-            </div>
-        </div>
-        <div class="navbar-container">
-            <a href="/community" id="communityLogoLink" aria-label="Refresh community page"><img class="navbar-logo" src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt="W.K.Jasdka Community" data-i18n-alt="logoAlt"></a>
-            <ul class="navbar-menu"></ul>
-        </div>
-    </nav>
-<div class="loading-screen" id="loadingScreen">
-        <div class="loading-backdrop" aria-hidden="true">
-            <div class="loading-backdrop-cell"></div><div class="loading-backdrop-cell"></div><div class="loading-backdrop-cell"></div>
-            <div class="loading-backdrop-cell"></div><div class="loading-backdrop-slot"><div class="loading-backdrop-center"></div></div><div class="loading-backdrop-cell"></div>
-            <div class="loading-backdrop-cell"></div><div class="loading-backdrop-cell"></div><div class="loading-backdrop-cell"></div>
-        </div>
-        <div class="loading-logo-cover" aria-hidden="true"></div>
-        <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><clipPath id="communityPortalClip" clipPathUnits="userSpaceOnUse"><path id="communityPortalPath" fill-rule="evenodd" clip-rule="evenodd"></path></clipPath></defs></svg>
-        <div class="loading-progress" id="loadingProgress" role="progressbar" aria-label="Loading page" data-i18n-aria-label="loadingProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5"><div class="loading-progress-fill" id="loadingProgressFill" style="width:5%"></div></div>
-        <!-- Change this image source to replace both the loading and page logos. -->
-        <img data-src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt="Liuyanlin Community" data-i18n-alt="logoAlt" class="loading-logo" id="loadingLogo">
-        <div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="/resource/under%20logo.png" alt="from - Wkjasdka -"></div>
-        <div class="loading-error" id="loadingError" hidden><div role="alert" data-i18n="loadingError">Unable to load the page. Please check your connection.</div><button class="loading-retry" id="loadingRetry" type="button" data-i18n="loadingRetry">Retry</button></div>
+  <div class="community-session-loader" id="communitySessionLoader">
+    <div class="loading-progress" id="sessionProgress" role="progressbar" aria-label="Community session verification" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="loading-progress-fill" id="sessionProgressFill"></div>
     </div>
-<main id="mainContent" inert aria-busy="true"></main>
-<script>
-    (function () {
-        const button = document.getElementById('menuBtn');
-        const panel = document.getElementById('menuPanel');
-        const anchor = button.closest('.menu-anchor');
-        let mobileMenuDrag = null;
-        let suppressNextMenuClick = false;
-        let suppressMenuClickTimer = null;
-        let menuTouchStartY = 0;
-        const close = () => {
-            panel.classList.remove('open', 'dragging');
-            panel.style.removeProperty('transform');
-            button.setAttribute('aria-expanded', 'false');
-        };
-        panel.addEventListener('touchstart', event => {
-            if (event.touches.length === 1) menuTouchStartY = event.touches[0].clientY;
-        }, { passive: true });
-        panel.addEventListener('touchmove', event => {
-            if (!panel.classList.contains('open') || event.touches.length !== 1) return;
-            const deltaY = menuTouchStartY - event.touches[0].clientY;
-            const atTop = panel.scrollTop <= 0;
-            const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1;
-            const cannotScroll = panel.scrollHeight <= panel.clientHeight;
-            if (cannotScroll || (deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) event.preventDefault();
-        }, { passive: false });
-        function clampMenuDragOffset(offset, height) {
-            return Math.min(height, Math.max(0, offset));
+  </div>
+
+  <main class="community-message-panel" id="communityRegistrationPanel" hidden>
+    <section class="community-message-card" aria-labelledby="communityRegistrationTitle">
+      <p class="community-eyebrow" data-i18n="brand">SpecialGo Community</p>
+      <h1 id="communityRegistrationTitle" tabindex="-1" data-i18n="registerTitle">Register for Community</h1>
+      <p class="community-message-copy" data-i18n="continueText">Continue with the SpecialGo account you are currently signed in to.</p>
+      <div class="community-identity">
+        <span class="community-identity-label" data-i18n="identityLabel">Your identity</span>
+        <strong class="community-identity-value" id="communityIdentity" dir="auto"></strong>
+      </div>
+      <p class="community-message-copy" data-i18n="confirmationText">Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.</p>
+      <button class="community-primary-button" id="communityRegisterButton" type="button" data-i18n="confirmButton">Confirm and continue</button>
+      <p class="community-registration-status" id="communityRegistrationStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <main class="community-message-panel" id="communityErrorPanel" hidden>
+    <section class="community-message-card" aria-labelledby="communityErrorTitle">
+      <p class="community-eyebrow" data-i18n="brand">SpecialGo Community</p>
+      <h1 id="communityErrorTitle" data-i18n="unavailableTitle">Community is temporarily unavailable</h1>
+      <p class="community-message-copy" id="communityErrorMessage" data-i18n="unavailableBody">Please try again in a moment.</p>
+      <button class="community-primary-button" id="communityRetryButton" type="button" data-i18n="retryButton">Try again</button>
+    </section>
+  </main>
+
+  <script>
+    (async function () {
+      const sessionUrl = '/community-api/session';
+      const pageUrl = '/community-api/community-page';
+      const registerUrl = '/community-api/register';
+      const ssoStartUrl = new URL('/community/sso/start', window.location.origin);
+      const loaderShell = document.getElementById('communitySessionLoader');
+      const progress = document.getElementById('sessionProgress');
+      const fill = document.getElementById('sessionProgressFill');
+      const registrationPanel = document.getElementById('communityRegistrationPanel');
+      const identity = document.getElementById('communityIdentity');
+      const registerButton = document.getElementById('communityRegisterButton');
+      const registrationStatus = document.getElementById('communityRegistrationStatus');
+      const errorPanel = document.getElementById('communityErrorPanel');
+      const errorMessage = document.getElementById('communityErrorMessage');
+      const retryButton = document.getElementById('communityRetryButton');
+      const translations = {
+        en: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Register for Community',
+          continueText: 'Continue with the SpecialGo account you are currently signed in to.', identityLabel: 'Your identity',
+          confirmationText: 'Confirm to create your Community account and connect it to this SpecialGo account. Community will then appear in Security → Account centre.',
+          confirmButton: 'Confirm and continue', connecting: 'Connecting your SpecialGo account to Community…', registering: 'Registering…',
+          unavailableTitle: 'Community is temporarily unavailable', unavailableBody: 'Please try again in a moment.', retryButton: 'Try again',
+          verifyError: 'We could not verify the SpecialGo account for this Community session. Please try again.',
+          registerError: 'Community registration could not be completed. Please try again.'
+        },
+        'zh-CN': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '注册 Community',
+          continueText: '将使用你当前登录的 SpecialGo 账户继续。', identityLabel: '你的身份',
+          confirmationText: '确认后将创建 Community 账户，并与此 SpecialGo 账户关联。完成后，Community 会显示在 Security → Account centre 中。',
+          confirmButton: '确认并继续', connecting: '正在将你的 SpecialGo 账户关联到 Community…', registering: '正在注册…',
+          unavailableTitle: 'Community 暂时无法使用', unavailableBody: '请稍后重试。', retryButton: '重试',
+          verifyError: '无法验证此 Community 会话对应的 SpecialGo 账户，请重试。',
+          registerError: '暂时无法完成 Community 注册，请重试。'
+        },
+        ru: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Регистрация в Community',
+          continueText: 'Продолжить с учетной записью SpecialGo, в которой вы сейчас вошли.', identityLabel: 'Ваш профиль',
+          confirmationText: 'Подтвердите создание аккаунта Community и его связь с этой учетной записью SpecialGo. После этого Community появится в Security → Account centre.',
+          confirmButton: 'Подтвердить и продолжить', connecting: 'Связываем учетную запись SpecialGo с Community…', registering: 'Регистрация…',
+          unavailableTitle: 'Community временно недоступна', unavailableBody: 'Повторите попытку позже.', retryButton: 'Повторить',
+          verifyError: 'Не удалось проверить учетную запись SpecialGo для этой сессии Community. Повторите попытку.',
+          registerError: 'Не удалось завершить регистрацию в Community. Повторите попытку.'
+        },
+        de: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'Für Community registrieren',
+          continueText: 'Fahre mit dem SpecialGo-Konto fort, bei dem du gerade angemeldet bist.', identityLabel: 'Deine Identität',
+          confirmationText: 'Bestätige, um dein Community-Konto zu erstellen und mit diesem SpecialGo-Konto zu verknüpfen. Danach wird Community unter Security → Account centre angezeigt.',
+          confirmButton: 'Bestätigen und fortfahren', connecting: 'SpecialGo-Konto wird mit Community verknüpft…', registering: 'Registrierung läuft…',
+          unavailableTitle: 'Community ist vorübergehend nicht verfügbar', unavailableBody: 'Bitte versuche es gleich noch einmal.', retryButton: 'Erneut versuchen',
+          verifyError: 'Das SpecialGo-Konto für diese Community-Sitzung konnte nicht bestätigt werden. Bitte versuche es erneut.',
+          registerError: 'Die Community-Registrierung konnte nicht abgeschlossen werden. Bitte versuche es erneut.'
+        },
+        fr: {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: 'S’inscrire à Community',
+          continueText: 'Continuez avec le compte SpecialGo actuellement connecté.', identityLabel: 'Votre identité',
+          confirmationText: 'Confirmez pour créer votre compte Community et le lier à ce compte SpecialGo. Community apparaîtra ensuite dans Security → Account centre.',
+          confirmButton: 'Confirmer et continuer', connecting: 'Association de votre compte SpecialGo à Community…', registering: 'Inscription en cours…',
+          unavailableTitle: 'Community est temporairement indisponible', unavailableBody: 'Veuillez réessayer dans un instant.', retryButton: 'Réessayer',
+          verifyError: 'Impossible de vérifier le compte SpecialGo associé à cette session Community. Veuillez réessayer.',
+          registerError: 'L’inscription à Community n’a pas pu aboutir. Veuillez réessayer.'
+        },
+        'zh-HK': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用你目前登入的 SpecialGo 帳戶。', identityLabel: '你的身分',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
+        },
+        'zh-TW': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用目前登入的 SpecialGo 帳戶。', identityLabel: '你的身分',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示在 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段對應的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時無法完成 Community 註冊，請重試。'
+        },
+        'zh-MO': {
+          title: 'Community — W.K.Jasdka', brand: 'SpecialGo Community', registerTitle: '註冊 Community',
+          continueText: '繼續使用你目前登入的 SpecialGo 帳戶。', identityLabel: '你的身份',
+          confirmationText: '確認後會建立 Community 帳戶，並連結至此 SpecialGo 帳戶。完成後，Community 會顯示於 Security → Account centre。',
+          confirmButton: '確認並繼續', connecting: '正在將你的 SpecialGo 帳戶連結至 Community…', registering: '正在註冊…',
+          unavailableTitle: 'Community 暫時無法使用', unavailableBody: '請稍後再試。', retryButton: '重試',
+          verifyError: '無法驗證此 Community 工作階段所屬的 SpecialGo 帳戶，請重試。',
+          registerError: '暫時未能完成 Community 註冊，請重試。'
         }
-        function updateMobileMenuDrag(start, touch) {
-            const deltaY = touch.clientY - start.y;
-            start.offset = clampMenuDragOffset(-deltaY, start.height);
-            panel.style.transform = `translateY(${-start.offset}px)`;
+      };
+      const debugPreviewCopy = {
+        en: { identity: 'Debug preview', description: 'Public preview of the Community registration screen.', notice: 'Preview mode only; account registration is disabled.' },
+        'zh-CN': { identity: '调试预览', description: 'Community 注册页面的公开预览。', notice: '仅供预览，账户注册功能已停用。' },
+        ru: { identity: 'Предварительный просмотр', description: 'Публичный просмотр страницы регистрации Community.', notice: 'Только просмотр. Регистрация отключена.' },
+        de: { identity: 'Debug-Vorschau', description: 'Öffentliche Vorschau der Community-Registrierungsseite.', notice: 'Nur Vorschau; die Registrierung ist deaktiviert.' },
+        fr: { identity: 'Aperçu de débogage', description: 'Aperçu public de la page d’inscription à Community.', notice: 'Aperçu uniquement ; l’inscription est désactivée.' },
+        'zh-HK': { identity: '調試預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' },
+        'zh-TW': { identity: '除錯預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' },
+        'zh-MO': { identity: '調試預覽', description: 'Community 註冊頁面的公開預覽。', notice: '僅供預覽，帳戶註冊功能已停用。' }
+      };
+      const supportedLocales = Object.keys(translations);
+      function normalizeLocale(value) {
+        if (supportedLocales.includes(value)) return value;
+        const normalized = String(value || '').toLowerCase();
+        if (normalized.startsWith('zh')) {
+          if (normalized.includes('hk')) return 'zh-HK';
+          if (normalized.includes('mo')) return 'zh-MO';
+          if (normalized.includes('tw') || normalized.includes('hant')) return 'zh-TW';
+          return 'zh-CN';
         }
-        function finishMobileMenuDrag(event) {
-            if (!mobileMenuDrag) return;
-            const start = mobileMenuDrag;
-            mobileMenuDrag = null;
-            if (!start.dragging) return;
-            const touch = event.changedTouches && event.changedTouches[0];
-            if (touch) updateMobileMenuDrag(start, touch);
-            const shouldOpen = start.offset < start.height * .5;
-            panel.classList.toggle('open', shouldOpen);
-            button.setAttribute('aria-expanded', String(shouldOpen));
-            panel.classList.remove('dragging');
-            panel.style.removeProperty('transform');
-            suppressNextMenuClick = true;
-            if (suppressMenuClickTimer !== null) window.clearTimeout(suppressMenuClickTimer);
-            suppressMenuClickTimer = window.setTimeout(() => {
-                suppressNextMenuClick = false;
-                suppressMenuClickTimer = null;
-            }, 400);
+        const language = normalized.split('-')[0];
+        return supportedLocales.includes(language) ? language : null;
+      }
+      function resolveLocale() {
+        try {
+          for (const value of [localStorage.getItem('wkjasdka-language-v2'), sessionStorage.getItem('wkjasdka-language-v2-session')]) {
+            const locale = normalizeLocale(value);
+            if (locale) return locale;
+          }
+        } catch (_) {}
+        return 'en';
+      }
+      const accountLanguage = await Promise.resolve(window.WkjasdkaLanguageSync ? window.WkjasdkaLanguageSync.ready : null).catch(() => null);
+      const synchronizedLocale = accountLanguage && accountLanguage.connected
+        ? normalizeLocale(accountLanguage.primaryLocale)
+        : null;
+      const locale = synchronizedLocale || resolveLocale();
+      if (synchronizedLocale) {
+        try {
+          localStorage.setItem('wkjasdka-language-v2', synchronizedLocale);
+          sessionStorage.setItem('wkjasdka-language-v2-session', synchronizedLocale);
+        } catch (_) {}
+      }
+      const copy = translations[locale] || translations.en;
+      document.documentElement.lang = locale === 'en' ? 'en-GB' : locale;
+      document.title = copy.title;
+      const progressLabels = {
+        en: 'Verifying Community session',
+        'zh-CN': '正在验证 Community 会话',
+        ru: 'Проверка сеанса Community',
+        de: 'Community-Sitzung wird überprüft',
+        fr: 'Vérification de la session Community',
+        'zh-HK': '正在驗證 Community 工作階段',
+        'zh-TW': '正在驗證 Community 工作階段',
+        'zh-MO': '正在驗證 Community 工作階段'
+      };
+      progress.setAttribute('aria-label', progressLabels[locale] || progressLabels.en);
+      document.querySelectorAll('[data-i18n]').forEach(element => {
+        const key = element.dataset.i18n;
+        if (typeof copy[key] === 'string') element.textContent = copy[key];
+      });
+      let authProgress = 0;
+      let authProgressTimer = 0;
+      let registrationInProgress = false;
+
+      function redirectToSso() {
+        window.location.replace(ssoStartUrl.href);
+      }
+
+      function setProgress(value) {
+        fill.style.width = `${value}%`;
+        progress.setAttribute('aria-valuenow', String(Math.floor(value)));
+      }
+
+      function startAuthProgress() {
+        window.clearInterval(authProgressTimer);
+        authProgress = 0;
+        setProgress(0);
+        authProgressTimer = window.setInterval(() => {
+          authProgress = Math.min(4.5, authProgress + 0.6);
+          setProgress(authProgress);
+        }, 120);
+      }
+
+      function stopAuthProgress() {
+        window.clearInterval(authProgressTimer);
+        authProgressTimer = 0;
+      }
+
+      function fadeLoader() {
+        stopAuthProgress();
+        loaderShell.classList.add('is-fading');
+      }
+
+      function showRegistration(username) {
+        if (typeof username !== 'string' || !username.trim()) {
+          showError(copy.verifyError);
+          return;
         }
-        document.addEventListener('touchstart', event => {
-            if (window.innerWidth > 600 || event.touches.length !== 1) return;
-            if (!panel.classList.contains('open') || !panel.contains(event.target)) return;
-            mobileMenuDrag = {
-                x: event.touches[0].clientX,
-                y: event.touches[0].clientY,
-                height: Math.max(1, panel.getBoundingClientRect().height),
-                offset: 0,
-                dragging: false
-            };
-        }, { passive: true });
-        document.addEventListener('touchmove', event => {
-            if (!mobileMenuDrag || window.innerWidth > 600 || event.touches.length !== 1) return;
-            const start = mobileMenuDrag;
-            const touch = event.touches[0];
-            const deltaX = touch.clientX - start.x;
-            const deltaY = touch.clientY - start.y;
-            if (!start.dragging) {
-                if (Math.abs(deltaY) < 6) return;
-                if (Math.abs(deltaX) > Math.abs(deltaY) * 1.15 || deltaY >= 0) {
-                    mobileMenuDrag = null;
-                    return;
-                }
-                start.dragging = true;
-                panel.classList.add('open', 'dragging');
-                button.setAttribute('aria-expanded', 'true');
-            }
-            event.preventDefault();
-            updateMobileMenuDrag(start, touch);
-        }, { passive: false });
-        document.addEventListener('touchend', finishMobileMenuDrag, { passive: true });
-        document.addEventListener('touchcancel', finishMobileMenuDrag, { passive: true });
-        button.addEventListener('click', event => {
-            event.stopPropagation();
-            if (suppressNextMenuClick) {
-                suppressNextMenuClick = false;
-                return;
-            }
-            const open = panel.classList.toggle('open');
-            button.setAttribute('aria-expanded', String(open));
+        const returnUrl = `${window.location.origin}/community`;
+        const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+        window.location.replace(destination.toString());
+      }
+
+      function showError(message) {
+        registrationPanel.hidden = true;
+        errorPanel.hidden = false;
+        errorMessage.textContent = message;
+        fadeLoader();
+      }
+
+      async function parseJson(response) {
+        return response.json().catch(() => ({}));
+      }
+
+      async function loadProtectedCommunityPage() {
+        loaderShell.classList.remove('is-fading');
+        setProgress(5);
+        const response = await fetch(pageUrl, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store'
         });
-        document.addEventListener('click', event => { if (!anchor.contains(event.target)) close(); }, true);
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && panel.classList.contains('open')) {
-                close();
-                button.focus();
-            }
-        });
+        if (response.status === 401) {
+          redirectToSso();
+          return;
+        }
+        if (response.status === 403) {
+          const result = await parseJson(response);
+          if (result.registrationRequired === true) {
+            showRegistration(result.username);
+            return;
+          }
+          throw new Error(result.message || 'The server did not authorize this session.');
+        }
+        if (!response.ok) {
+          const result = await parseJson(response);
+          throw new Error(result.message || 'The server did not authorize this session.');
+        }
+        const html = await response.text();
+        if (!html.includes('<html') || !html.includes('id="mainContent"')) {
+          throw new Error('The protected Community page response was invalid.');
+        }
+        stopAuthProgress();
+        setProgress(5);
+
+        const protectedDocument = new DOMParser().parseFromString(html, 'text/html');
+        const baseTarget = document.createElement('base');
+        baseTarget.target = '_top';
+        protectedDocument.head.prepend(baseTarget);
+
+        const communityFrame = document.createElement('iframe');
+        communityFrame.title = 'Community';
+        communityFrame.setAttribute('aria-label', 'Community');
+        communityFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1;visibility:hidden;background:transparent';
+
+        let transferComplete = false;
+        let progressMonitor = 0;
+        let fallbackTimer = 0;
+
+        function finishTransfer() {
+          if (transferComplete) return;
+          transferComplete = true;
+          window.clearInterval(progressMonitor);
+          window.clearTimeout(fallbackTimer);
+          communityFrame.style.visibility = 'visible';
+          loaderShell.classList.add('is-fading');
+        }
+
+        function syncProtectedProgress() {
+          let protectedPage;
+          try { protectedPage = communityFrame.contentDocument; } catch (_) { return; }
+          if (!protectedPage) return;
+
+          const protectedProgress = protectedPage.getElementById('loadingProgress');
+          const protectedFill = protectedPage.getElementById('loadingProgressFill');
+          if (protectedFill && protectedFill.style.width) {
+            fill.style.width = protectedFill.style.width;
+            const value = protectedProgress?.getAttribute('aria-valuenow');
+            if (value !== null && value !== undefined) progress.setAttribute('aria-valuenow', value);
+          }
+
+          const protectedLoader = protectedPage.getElementById('loadingScreen');
+          const protectedError = protectedPage.getElementById('loadingError');
+          if (protectedError && !protectedError.hidden) {
+            finishTransfer();
+            return;
+          }
+          if (protectedLoader?.classList.contains('loading-ready')) finishTransfer();
+        }
+
+        communityFrame.addEventListener('load', syncProtectedProgress);
+        document.body.appendChild(communityFrame);
+        communityFrame.srcdoc = `<!doctype html>\n${protectedDocument.documentElement.outerHTML}`;
+        progressMonitor = window.setInterval(syncProtectedProgress, 60);
+        fallbackTimer = window.setTimeout(finishTransfer, 30000);
+        syncProtectedProgress();
+      }
+
+      async function checkCommunityState() {
+        startAuthProgress();
+        errorPanel.hidden = true;
+        try {
+          const response = await fetch(sessionUrl, {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          if (response.status === 401) {
+            redirectToSso();
+            return;
+          }
+          if (!response.ok) {
+            const result = await parseJson(response);
+            throw new Error(copy.unavailableBody);
+          }
+          const session = await parseJson(response);
+          if (!session.success || typeof session.expiresAt !== 'string') {
+            redirectToSso();
+            return;
+          }
+          if (session.communityRegistered !== true) {
+            showRegistration(session.username);
+            return;
+          }
+          registrationPanel.hidden = true;
+          await loadProtectedCommunityPage();
+        } catch (error) {
+          showError(error instanceof Error ? error.message : 'Please try again in a moment.');
+        }
+      }
+
+      registerButton.addEventListener('click', async () => {
+        if (registrationInProgress) return;
+        registrationInProgress = true;
+        registerButton.disabled = true;
+        registerButton.textContent = copy.registering;
+        registrationStatus.textContent = copy.connecting;
+        registrationStatus.className = 'community-registration-status';
+        loaderShell.classList.remove('is-fading');
+        setProgress(5);
+        try {
+          const response = await fetch(registerUrl, {
+            method: 'POST',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true })
+          });
+          if (response.status === 401) {
+            redirectToSso();
+            return;
+          }
+          const result = await parseJson(response);
+          if (!response.ok || result.success !== true || result.communityRegistered !== true) {
+            throw new Error(copy.registerError);
+          }
+          registrationPanel.hidden = true;
+          await loadProtectedCommunityPage();
+        } catch (error) {
+          registrationStatus.textContent = copy.registerError;
+          registrationStatus.className = 'community-registration-status is-error';
+          registerButton.disabled = false;
+          registerButton.textContent = copy.confirmButton;
+          loaderShell.classList.add('is-fading');
+        } finally {
+          registrationInProgress = false;
+        }
+      });
+
+      if (window.location.pathname.startsWith('/resource/')) {
+        const preview = debugPreviewCopy[locale] || debugPreviewCopy.en;
+        registrationPanel.hidden = false;
+        identity.textContent = preview.identity;
+        document.querySelector('[data-i18n="continueText"]').textContent = preview.description;
+        registerButton.disabled = true;
+        registrationStatus.textContent = preview.notice;
+        fadeLoader();
+      } else {
+        retryButton.addEventListener('click', checkCommunityState);
+        void checkCommunityState();
+      }
     })();
-</script>
-<script>
-    (function () {
-        'use strict';
-        const logoLink = document.getElementById('communityLogoLink');
-        const loading = document.getElementById('loadingScreen');
-        const loadingLogo = document.getElementById('loadingLogo');
-        const main = document.getElementById('mainContent');
-        let softRefreshInProgress = false;
-
-        function playSoftRefreshAnimation() {
-            if (!loading || !loadingLogo) return Promise.resolve();
-            loading.classList.remove('is-zooming-into-content', 'is-zoom-settled', 'allows-page-interaction');
-            loading.classList.remove('is-soft-refresh-logo-visible');
-            loading.style.display = 'flex';
-            loading.classList.add('loading-ready', 'is-soft-refresh-reverse');
-            return new Promise(resolve => {
-                let logoStarted = false;
-                let finished = false;
-                let fallbackStartTimer = 0;
-                let fallbackFinishTimer = 0;
-                const startLogo = () => {
-                    if (logoStarted) return;
-                    logoStarted = true;
-                    loading.classList.add('is-soft-refresh-logo-visible');
-                };
-                const finish = event => {
-                    if (event && (event.target !== loadingLogo || event.animationName !== 'community-loader-logo-reverse')) return;
-                    if (finished) return;
-                    finished = true;
-                    window.clearTimeout(fallbackStartTimer);
-                    window.clearTimeout(fallbackFinishTimer);
-                    loading.removeEventListener('animationend', onLoadingAnimationEnd);
-                    loadingLogo.removeEventListener('animationend', finish);
-                    resolve();
-                };
-                const onLoadingAnimationEnd = event => {
-                    if (event.target === loading && event.animationName === 'community-loader-zoom-reverse') startLogo();
-                };
-                loading.addEventListener('animationend', onLoadingAnimationEnd);
-                loadingLogo.addEventListener('animationend', finish);
-                fallbackStartTimer = window.setTimeout(() => {
-                    startLogo();
-                    fallbackFinishTimer = window.setTimeout(() => finish(), 250);
-                }, 600);
-            });
-        }
-
-        function reloadCurrentPage() {
-            const destination = window.top !== window.self ? window.top : window;
-            destination.location.reload();
-        }
-
-        function beginSoftRefresh() {
-            if (softRefreshInProgress) return;
-            softRefreshInProgress = true;
-            playSoftRefreshAnimation().then(reloadCurrentPage, reloadCurrentPage);
-        }
-
-        logoLink?.addEventListener('click', event => {
-            event.preventDefault();
-            if (document.documentElement.classList.contains('community-interaction-locked') || softRefreshInProgress) return;
-
-            const pageScrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-            const contentScrollTop = main ? main.scrollTop : 0;
-            if (pageScrollTop > 0 || contentScrollTop > 0) {
-                const scroller = contentScrollTop > 0 ? main : window;
-                scroller.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-                return;
-            }
-
-            if (loading && loading.style.display !== 'none') {
-                softRefreshInProgress = true;
-                window.addEventListener('community-loading-complete', () => {
-                    playSoftRefreshAnimation().then(reloadCurrentPage, reloadCurrentPage);
-                }, { once: true });
-                return;
-            }
-            beginSoftRefresh();
-        });
-    })();
-</script>
-<script>
-(function () {
-            'use strict';
-            const themeLogoImages = Array.from(document.querySelectorAll('[data-community-light-src]'));
-            function syncCommunityLogoSources() {
-                const dark = document.documentElement.classList.contains('dark-mode');
-                themeLogoImages.forEach(image => {
-                    const source = dark ? image.dataset.communityDarkSrc : image.dataset.communityLightSrc;
-                    if (!source) return;
-                    if (image.id === 'loadingLogo') image.setAttribute('data-src', source);
-                    else image.setAttribute('src', source);
-                });
-            }
-            syncCommunityLogoSources();
-            window.addEventListener('wkjasdka:theme-preference-change', syncCommunityLogoSources);
-            const loading = document.getElementById('loadingScreen');
-            const main = document.getElementById('mainContent');
-            const navbar = document.getElementById('navbar');
-            const progress = document.getElementById('loadingProgress');
-            const fill = document.getElementById('loadingProgressFill');
-            const error = document.getElementById('loadingError');
-            const retry = document.getElementById('loadingRetry');
-            const loadingLogo = document.getElementById('loadingLogo');
-            const logoImages = [
-                loadingLogo,
-                document.querySelector('.loading-footer-image')
-            ];
-            const contentImages = Array.from(main.querySelectorAll('img[data-src]'));
-            const contentImageProgressShare = contentImages.length ? 0.5 : 0;
-            const scriptProgressShare = contentImages.length ? 0.25 : 0.5;
-            const dictionaryProgressShare = 1 - contentImageProgressShare - scriptProgressShare;
-            const logoProgressShare = 15;
-            const contentProgressStart = logoProgressShare;
-            const contentProgressShare = 100 - contentProgressStart;
-            const objectUrls = new Set();
-            const timeoutMs = 45000;
-            const dictionaryProgress = new Map();
-            let logoAlpha = null;
-            const supportedLocales = ['en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO'];
-            function dictionaryTaskCount() {
-                try {
-                    const stored = localStorage.getItem('wkjasdka-language-v2');
-                    return supportedLocales.includes(stored) && stored !== 'en' ? 2 : 1;
-                } catch (_) {
-                    return 1;
-                }
-            }
-            const expectedDictionaryCount = dictionaryTaskCount();
-            let value = 0;
-
-            // Older browsers may not implement inert; do not let keyboard or
-            // pointer events reach the page before the interaction unlock.
-            if (!('inert' in HTMLElement.prototype)) {
-                [main, navbar].forEach(section => {
-                    ['click', 'keydown', 'pointerdown', 'touchstart'].forEach(type => {
-                        section.addEventListener(type, event => {
-                            if (!section.hasAttribute('inert')) return;
-                            if (event.cancelable) event.preventDefault();
-                            event.stopImmediatePropagation();
-                        }, true);
-                    });
-                    section.addEventListener('focusin', event => {
-                        if (section.hasAttribute('inert') && typeof event.target.blur === 'function') event.target.blur();
-                    }, true);
-                });
-            }
-
-            // This resource copy is a public debug shell and does not require a Community session.
-            // Logo loading occupies 15%, followed by content loading at 80%.
-            // For responses without a usable length, an item advances on completion.
-            function setProgress(next) {
-                value = Math.max(value, Math.min(100, next));
-                fill.style.width = `${value}%`;
-                progress.setAttribute('aria-valuenow', String(Math.floor(value)));
-            }
-
-            function syncLogoGeometry() {
-                const width = loadingLogo.naturalWidth;
-                const height = loadingLogo.naturalHeight;
-                if (!(width > 0 && height > 0)) return;
-                const maxWidth = Math.min(300, window.innerWidth * 0.62);
-                const maxHeight = window.innerHeight * 0.35;
-                const displayWidth = Math.min(maxWidth, maxHeight * width / height);
-                loading.style.setProperty('--community-logo-width', `${displayWidth}px`);
-                loading.style.setProperty('--community-logo-height', `${displayWidth * height / width}px`);
-                loading.style.setProperty('--community-logo-aspect', `${width} / ${height}`);
-            }
-            window.addEventListener('resize', syncLogoGeometry);
-
-            function loadImageSource(image, source) {
-                return new Promise((resolve, reject) => {
-                    let settled = false;
-                    const timer = window.setTimeout(() => finish(new Error('Image load timed out')), timeoutMs);
-                    function finish(failure) {
-                        if (settled) return;
-                        settled = true;
-                        window.clearTimeout(timer);
-                        image.removeEventListener('load', onLoad);
-                        image.removeEventListener('error', onError);
-                        if (failure) reject(failure);
-                        else resolve();
-                    }
-                    async function onLoad() {
-                        try {
-                            if (!image.naturalWidth) throw new Error('Image is empty');
-                            if (typeof image.decode === 'function') await image.decode();
-                            finish();
-                        } catch (failure) {
-                            finish(failure);
-                        }
-                    }
-                    function onError() { finish(new Error(`Could not load image: ${source}`)); }
-                    image.addEventListener('load', onLoad, { once: true });
-                    image.addEventListener('error', onError, { once: true });
-                    image.src = source;
-                    if (image.complete && image.naturalWidth) onLoad();
-                });
-            }
-
-            async function createInverseAlphaMask(image) {
-                if (!image.naturalWidth || !image.naturalHeight) throw new Error('Logo image is not decoded');
-                const canvas = document.createElement('canvas');
-                // Bound temporary canvas memory for very large source images.
-                const maskScale = Math.min(1, 2048 / image.naturalWidth, 2048 / image.naturalHeight);
-                canvas.width = Math.max(1, Math.round(image.naturalWidth * maskScale));
-                canvas.height = Math.max(1, Math.round(image.naturalHeight * maskScale));
-                const context = canvas.getContext('2d', { willReadFrequently: true });
-                if (!context || typeof canvas.toBlob !== 'function') throw new Error('Canvas mask generation is unavailable');
-                context.drawImage(image, 0, 0, canvas.width, canvas.height);
-                const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-                const alpha = new Uint8Array(canvas.width * canvas.height);
-                for (let index = 3; index < pixels.data.length; index += 4) {
-                    alpha[(index - 3) / 4] = pixels.data[index];
-                    pixels.data[index] = 255 - pixels.data[index];
-                }
-                context.putImageData(pixels, 0, 0);
-                const blob = await new Promise((resolve, reject) => {
-                    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Could not encode the logo mask')), 'image/png');
-                });
-                const maskUrl = URL.createObjectURL(blob);
-                objectUrls.add(maskUrl);
-                try {
-                    const maskImage = new Image();
-                    await loadImageSource(maskImage, maskUrl);
-                } catch (failure) {
-                    objectUrls.delete(maskUrl);
-                    URL.revokeObjectURL(maskUrl);
-                    throw failure;
-                }
-                return { maskUrl, alpha: { width: canvas.width, height: canvas.height, data: alpha } };
-            }
-
-            async function loadImage(image, report) {
-                const source = image.getAttribute('data-src');
-                if (!source) throw new Error('Missing image source');
-                let blobUrl = null;
-                let controller = null;
-                let timer = null;
-                try {
-                    if (typeof window.fetch !== 'function' || !window.URL || !URL.createObjectURL) {
-                        throw new Error('Streaming is unavailable');
-                    }
-                    controller = typeof AbortController === 'function' ? new AbortController() : null;
-                    if (controller) timer = window.setTimeout(() => controller.abort(), timeoutMs);
-                    const options = { credentials: 'same-origin' };
-                    if (controller) options.signal = controller.signal;
-                    const response = await fetch(source, options);
-                    if (!response.ok) throw new Error(`Image request failed: ${response.status}`);
-
-                    const encoding = response.headers.get('content-encoding');
-                    const length = Number(response.headers.get('content-length'));
-                    const measurable = length > 0 && (!encoding || encoding.toLowerCase() === 'identity');
-                    let blob;
-                    if (response.body && response.body.getReader) {
-                        const reader = response.body.getReader();
-                        const chunks = [];
-                        let received = 0;
-                        while (true) {
-                            const part = await reader.read();
-                            if (part.done) break;
-                            chunks.push(part.value);
-                            received += part.value.byteLength;
-                            if (measurable && received <= length) report(Math.min(.99, received / length));
-                        }
-                        blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/octet-stream' });
-                    } else {
-                        blob = await response.blob();
-                    }
-                    blobUrl = URL.createObjectURL(blob);
-                    await loadImageSource(image, blobUrl);
-                    objectUrls.add(blobUrl);
-                } catch (failure) {
-                    if (blobUrl) URL.revokeObjectURL(blobUrl);
-                    // Native image loading is also a fallback for browsers or CSPs
-                    // that do not permit streaming or blob-backed image sources.
-                    console.warn('[community] Loading image without byte progress.', failure);
-                    await loadImageSource(image, source);
-                } finally {
-                    if (timer !== null) window.clearTimeout(timer);
-                }
-                image.removeAttribute('data-src');
-                report(1);
-            }
-
-            function loadI18nScript() {
-                const source = new URL('/script/i18n.js?v=20261213-dynamic-html-lang-v2', document.baseURI).href;
-                function injectScript(scriptSource, blobUrl) {
-                    return new Promise((resolve, reject) => {
-                        const script = document.createElement('script');
-                        script.dataset.i18nSource = source;
-                        let settled = false;
-                        const timer = window.setTimeout(() => finish(new Error('Language script load timed out')), timeoutMs);
-                        function finish(failure) {
-                            if (settled) return;
-                            settled = true;
-                            window.clearTimeout(timer);
-                            script.onload = null;
-                            script.onerror = null;
-                            script.remove();
-                            if (blobUrl) URL.revokeObjectURL(blobUrl);
-                            if (failure) reject(failure);
-                            else resolve();
-                        }
-                        script.onload = () => finish();
-                        script.onerror = () => finish(new Error('Language script failed to load'));
-                        script.src = scriptSource;
-                        document.head.appendChild(script);
-                    });
-                }
-                return (async () => {
-                    let blobUrl = null;
-                    let controller = null;
-                    let timer = null;
-                    try {
-                        if (typeof window.fetch !== 'function' || !URL.createObjectURL) throw new Error('Streaming is unavailable');
-                        controller = typeof AbortController === 'function' ? new AbortController() : null;
-                        if (controller) timer = window.setTimeout(() => controller.abort(), timeoutMs);
-                        const options = { credentials: 'same-origin' };
-                        if (controller) options.signal = controller.signal;
-                        const response = await fetch(source, options);
-                        if (!response.ok) throw new Error(`Language script request failed: ${response.status}`);
-                        const encoding = response.headers.get('content-encoding');
-                        const length = Number(response.headers.get('content-length'));
-                        const measurable = length > 0 && (!encoding || encoding.toLowerCase() === 'identity');
-                        let blob;
-                        if (response.body && response.body.getReader) {
-                            const reader = response.body.getReader();
-                            const chunks = [];
-                            let received = 0;
-                            while (true) {
-                                const part = await reader.read();
-                                if (part.done) break;
-                                chunks.push(part.value);
-                                received += part.value.byteLength;
-                                if (measurable) setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare * Math.min(0.99, received / length)));
-                            }
-                            blob = new Blob(chunks, { type: response.headers.get('content-type') || 'text/javascript' });
-                        } else {
-                            blob = await response.blob();
-                        }
-                        blobUrl = URL.createObjectURL(blob);
-                        await injectScript(blobUrl, blobUrl);
-                    } catch (failure) {
-                        if (blobUrl) URL.revokeObjectURL(blobUrl);
-                        console.warn('[community] Falling back to native language script loading.', failure);
-                        await injectScript(source, null);
-                    } finally {
-                        if (timer !== null) window.clearTimeout(timer);
-                    }
-                    setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare));
-                })();
-            }
-
-            async function initializeLanguage() {
-                window.__communityProgressObserver = (locale, fraction) => {
-                    dictionaryProgress.set(locale, Math.max(dictionaryProgress.get(locale) || 0, fraction));
-                    const aggregate = Array.from(dictionaryProgress.values()).reduce((sum, part) => sum + part, 0) / expectedDictionaryCount;
-                    setProgress(contentProgressStart + contentProgressShare * (contentImageProgressShare + scriptProgressShare + dictionaryProgressShare * Math.min(1, aggregate)));
-                };
-                await loadI18nScript();
-                if (!window.SiteI18n) throw new Error('Language script did not initialize');
-                // A first-visit language detection may supersede the initial
-                // request; wait until a language was actually applied.
-                let applied;
-                let timer;
-                const ready = new Promise((resolve, reject) => {
-                    applied = () => resolve();
-                    window.addEventListener('site:languagechange', applied, { once: true });
-                    timer = window.setTimeout(() => reject(new Error('Language application timed out')), timeoutMs * 3);
-                });
-                try {
-                    const sync = window.WkjasdkaLanguageSync ? await window.WkjasdkaLanguageSync.ready : null;
-                    const syncLocaleOptions = sync && sync.connected && sync.primaryLocale
-                        ? { initialLocale: sync.primaryLocale, persistInitialLocale: true }
-                        : {};
-                    await Promise.all([SiteI18n.init({ namespace: 'community', defaultLocale: 'en', ...syncLocaleOptions }), ready]);
-                } finally {
-                    window.clearTimeout(timer);
-                    window.removeEventListener('site:languagechange', applied);
-                }
-            }
-
-            function waitForFade() {
-                return new Promise(resolve => {
-                    let done = false;
-                    const timer = window.setTimeout(finish, 500);
-                    function finish(event) {
-                        if (event && (event.target !== progress || event.propertyName !== 'opacity')) return;
-                        if (done) return;
-                        done = true;
-                        window.clearTimeout(timer);
-                        progress.removeEventListener('transitionend', finish);
-                        progress.removeEventListener('transitioncancel', finish);
-                        resolve();
-                    }
-                    progress.addEventListener('transitionend', finish);
-                    progress.addEventListener('transitioncancel', finish);
-                    progress.classList.add('is-fading');
-                });
-            }
-
-            function revealCenter(reduceMotion) {
-                return new Promise(resolve => {
-                    const targets = [loadingLogo].filter(Boolean);
-                    if (reduceMotion || targets.length === 0) {
-                        loading.classList.add('is-center-revealing');
-                        resolve();
-                        return;
-                    }
-                    const pending = new Set(targets);
-                    let done = false;
-                    const timer = window.setTimeout(finish, 900);
-                    function finish() {
-                        if (done) return;
-                        done = true;
-                        window.clearTimeout(timer);
-                        targets.forEach(target => {
-                            target.removeEventListener('transitionend', onTransition);
-                            target.removeEventListener('transitioncancel', onTransition);
-                        });
-                        resolve();
-                    }
-                    function onTransition(event) {
-                        if (event.propertyName !== 'opacity' || !pending.has(event.currentTarget)) return;
-                        pending.delete(event.currentTarget);
-                        if (pending.size === 0) finish();
-                    }
-                    targets.forEach(target => {
-                        target.addEventListener('transitionend', onTransition);
-                        target.addEventListener('transitioncancel', onTransition);
-                    });
-                    loading.classList.add('is-center-revealing');
-                });
-            }
-
-            const zoomDurationMs = 800;
-            const interactionUnlockProgress = 0.8;
-            const portalPath = document.getElementById('communityPortalPath');
-
-            function logoLayout() {
-                const style = window.getComputedStyle(loadingLogo);
-                return {
-                    width: parseFloat(style.width) || 0,
-                    height: parseFloat(style.height) || 0,
-                    viewWidth: loading.clientWidth || window.innerWidth,
-                    viewHeight: loading.clientHeight || window.innerHeight
-                };
-            }
-
-            function alphaOpening(left, top, right, bottom, width, height) {
-                return {
-                    mode: 'alpha', left: left / width, top: top / height,
-                    right: right / width, bottom: bottom / height,
-                    focusX: (left + right) / (2 * width), focusY: (top + bottom) / (2 * height)
-                };
-            }
-
-            function findOpaqueOpening(alpha, layout) {
-                if (!alpha || !(layout.width > 0 && layout.height > 0)) return null;
-                const { width, height, data } = alpha;
-
-                // Preserve the existing logo's exact trajectory only when its
-                // former central opening has actually been verified opaque.
-                if (width === 743 && height === 215) {
-                    let opaque = true;
-                    for (let y = 65; y < 150 && opaque; y++) {
-                        for (let x = 72; x < 671; x++) {
-                            if (data[y * width + x] !== 255) { opaque = false; break; }
-                        }
-                    }
-                    if (opaque) return alphaOpening(72, 65, 671, 150, width, height);
-                }
-
-                // A histogram and monotonic stack enumerate solid rectangles in
-                // O(width × height). Two pixels are inset for image filtering.
-                const heights = new Uint32Array(width);
-                const stackStarts = new Int32Array(width + 1);
-                const stackHeights = new Uint32Array(width + 1);
-                const xWeight = layout.width / (width * layout.viewWidth);
-                const yWeight = layout.height / (height * layout.viewHeight);
-                const cx = width / 2;
-                const cy = height / 2;
-                let best = null;
-                let center = null;
-                for (let y = 0; y < height; y++) {
-                    const row = y * width;
-                    for (let x = 0; x < width; x++) heights[x] = data[row + x] === 255 ? heights[x] + 1 : 0;
-                    let count = 0;
-                    for (let x = 0; x <= width; x++) {
-                        const current = x < width ? heights[x] : 0;
-                        let start = x;
-                        while (count > 0 && stackHeights[count - 1] > current) {
-                            count--;
-                            const left = stackStarts[count] + 2;
-                            const right = x - 2;
-                            const top = y + 1 - stackHeights[count] + 2;
-                            const bottom = y + 1 - 2;
-                            start = stackStarts[count];
-                            if (right <= left || bottom <= top) continue;
-                            const score = Math.min((right - left) * xWeight, (bottom - top) * yWeight);
-                            if (!best || score > best.score) best = { left, top, right, bottom, score };
-                            if (left < cx && cx < right && top < cy && cy < bottom) {
-                                const halfWidth = Math.min(cx - left, right - cx);
-                                const halfHeight = Math.min(cy - top, bottom - cy);
-                                const centeredScore = Math.min(2 * halfWidth * xWeight, 2 * halfHeight * yWeight);
-                                if (!center || centeredScore > center.score) {
-                                    center = { left: cx - halfWidth, top: cy - halfHeight,
-                                        right: cx + halfWidth, bottom: cy + halfHeight, score: centeredScore };
-                                }
-                            }
-                        }
-                        if (current > 0 && (count === 0 || stackHeights[count - 1] < current)) {
-                            stackStarts[count] = start;
-                            stackHeights[count] = current;
-                            count++;
-                        }
-                    }
-                }
-                // Prefer a centered opening when it is reasonably efficient.
-                const chosen = center && center.score >= best.score * 0.5 && 1.05 / center.score <= 80 ? center : best;
-                if (!chosen || 1.05 / chosen.score > 80) return null;
-                return alphaOpening(chosen.left, chosen.top, chosen.right, chosen.bottom, width, height);
-            }
-
-            function fallbackFocus(alpha) {
-                if (!alpha) return { mode: 'portal', focusX: 0.5, focusY: 0.5 };
-                const { width, height, data } = alpha;
-                let bestAlpha = 0;
-                let bestDistance = Infinity;
-                let bestX = width / 2;
-                let bestY = height / 2;
-                for (let y = 0; y < height; y++) {
-                    for (let x = 0; x < width; x++) {
-                        const value = data[y * width + x];
-                        if (value < bestAlpha || value === 0) continue;
-                        const distance = ((x + 0.5) / width - 0.5) ** 2 + ((y + 0.5) / height - 0.5) ** 2;
-                        if (value > bestAlpha || distance < bestDistance) {
-                            bestAlpha = value;
-                            bestDistance = distance;
-                            bestX = x + 0.5;
-                            bestY = y + 0.5;
-                        }
-                    }
-                }
-                return { mode: 'portal', focusX: bestX / width, focusY: bestY / height };
-            }
-
-            function getZoomTarget(opening) {
-                const layout = logoLayout();
-                const { width, height, viewWidth, viewHeight } = layout;
-                let scale;
-                if (opening.mode === 'alpha' && width > 0 && height > 0) {
-                    scale = Math.max(viewWidth / (width * (opening.right - opening.left)),
-                        viewHeight / (height * (opening.bottom - opening.top))) * 1.05;
-                } else {
-                    scale = Math.max(4, Math.min(64, Math.max(viewWidth / Math.max(width, 1),
-                        viewHeight / Math.max(height, 1)) * 1.1));
-                }
-                // At scale 1 the layer does not move; at the target scale the
-                // selected opaque point lands on the viewport center.
-                const focusX = viewWidth / 2 + width * (opening.focusX - 0.5);
-                const focusY = viewHeight / 2 + height * (opening.focusY - 0.5);
-                return { scale, originX: (scale * focusX - viewWidth / 2) / (scale - 1),
-                    originY: (scale * focusY - viewHeight / 2) / (scale - 1) };
-            }
-
-            function setZoomTarget(target) {
-                loading.style.setProperty('--community-loader-focus-x', `${target.originX}px`);
-                loading.style.setProperty('--community-loader-focus-y', `${target.originY}px`);
-                loading.style.setProperty('--community-loader-clear-scale', String(target.scale));
-            }
-
-            function unlockPageInteraction() {
-                main.removeAttribute('inert');
-                navbar.removeAttribute('inert');
-                main.removeAttribute('aria-busy');
-                document.documentElement.classList.remove('community-interaction-locked');
-                loading.classList.add('allows-page-interaction');
-
-            }
-
-            function waitForZoomAnimation() {
-                return new Promise(resolve => {
-                    let done = false;
-                    let timer;
-                    const started = performance.now();
-                    function finish() {
-                        if (done) return;
-                        done = true;
-                        window.clearTimeout(timer);
-                        loading.removeEventListener('animationstart', onStart);
-                        loading.removeEventListener('animationend', onEnd);
-                        loading.removeEventListener('animationcancel', onEnd);
-                        unlockPageInteraction();
-                        resolve();
-                    }
-                    function onStart(event) {
-                        if (event.target === loading && event.animationName === 'community-unlock-marker') {
-                            unlockPageInteraction();
-                        }
-                    }
-                    function onEnd(event) {
-                        if (event.target === loading && event.animationName === 'community-loader-zoom') finish();
-                    }
-                    function checkAnimation() {
-                        const animations = typeof loading.getAnimations === 'function' ? loading.getAnimations() : [];
-                        const zoom = animations.find(animation => animation.animationName === 'community-loader-zoom');
-                        const timing = zoom && zoom.effect && zoom.effect.getComputedTiming();
-                        if (timing && timing.progress !== null && timing.progress >= interactionUnlockProgress) unlockPageInteraction();
-                        if (zoom && zoom.playState !== 'finished' && zoom.playState !== 'idle' &&
-                            (document.hidden || performance.now() - started < 5000)) {
-                            timer = window.setTimeout(checkAnimation, 250);
-                        } else {
-                            finish();
-                        }
-                    }
-                    loading.addEventListener('animationstart', onStart);
-                    loading.addEventListener('animationend', onEnd);
-                    loading.addEventListener('animationcancel', onEnd);
-                    timer = window.setTimeout(checkAnimation, zoomDurationMs + 400);
-                    loading.classList.add('is-zooming-into-content');
-                });
-            }
-
-            function waitForZoomCorrection(target) {
-                return new Promise(resolve => {
-                    let done = false;
-                    const timer = window.setTimeout(finish, 600);
-                    function finish(event) {
-                        if (event && (event.target !== loading || event.propertyName !== 'transform')) return;
-                        if (done) return;
-                        done = true;
-                        window.clearTimeout(timer);
-                        loading.removeEventListener('transitionend', finish);
-                        loading.removeEventListener('transitioncancel', finish);
-                        resolve();
-                    }
-                    loading.addEventListener('transitionend', finish);
-                    loading.addEventListener('transitioncancel', finish);
-                    setZoomTarget(target);
-                });
-            }
-
-            function clearOpeningCoversViewport(opening) {
-                const bounds = loadingLogo.getBoundingClientRect();
-                return bounds.left + bounds.width * opening.left <= 0 &&
-                    bounds.left + bounds.width * opening.right >= window.innerWidth &&
-                    bounds.top + bounds.height * opening.top <= 0 &&
-                    bounds.top + bounds.height * opening.bottom >= window.innerHeight;
-            }
-
-            function loadingLayerCoversViewport() {
-                const bounds = loading.getBoundingClientRect();
-                return bounds.left <= -1 && bounds.top <= -1 &&
-                    bounds.right >= window.innerWidth + 1 && bounds.bottom >= window.innerHeight + 1;
-            }
-
-            function portalPoint(opening) {
-                const layout = logoLayout();
-                return { x: layout.viewWidth / 2 + layout.width * (opening.focusX - 0.5),
-                    y: layout.viewHeight / 2 + layout.height * (opening.focusY - 0.5), layout };
-            }
-
-            function setPortalRadius(opening, radius) {
-                const { x, y, layout } = portalPoint(opening);
-                const { viewWidth, viewHeight } = layout;
-                let path = `M0 0H${viewWidth}V${viewHeight}H0Z`;
-                if (radius > 0) {
-                    path += ` M${x} ${y} m-${radius} 0 a${radius} ${radius} 0 1 0 ${2 * radius} 0 a${radius} ${radius} 0 1 0 -${2 * radius} 0Z`;
-                }
-                portalPath.setAttribute('d', path);
-            }
-
-            function requiredPortalRadius(opening) {
-                const { x, y, layout } = portalPoint(opening);
-                const bounds = loading.getBoundingClientRect();
-                const scaleX = bounds.width / layout.viewWidth;
-                const scaleY = bounds.height / layout.viewHeight;
-                if (!(scaleX > 0 && scaleY > 0)) return 0;
-                const centerX = bounds.left + x * scaleX;
-                const centerY = bounds.top + y * scaleY;
-                return Math.max(
-                    Math.hypot(centerX, centerY), Math.hypot(window.innerWidth - centerX, centerY),
-                    Math.hypot(centerX, window.innerHeight - centerY),
-                    Math.hypot(window.innerWidth - centerX, window.innerHeight - centerY)
-                ) / Math.min(scaleX, scaleY) * 1.08;
-            }
-
-            function followPortalDuringZoom(opening, target) {
-                let frame = 0;
-                let running = true;
-                let radius = 0;
-                function tick() {
-                    if (!running) return;
-                    const animations = typeof loading.getAnimations === 'function' ? loading.getAnimations() : [];
-                    const zoom = animations.find(animation => animation.animationName === 'community-loader-zoom');
-                    const timing = zoom && zoom.effect && zoom.effect.getComputedTiming();
-                    const progress = timing && timing.progress !== null ? timing.progress : 0;
-                    const reveal = Math.max(0, Math.min(1, (progress - 0.6) / 0.4));
-                    const layout = logoLayout();
-                    radius = Math.hypot(layout.viewWidth, layout.viewHeight) / (2 * target.scale) * 1.2 * reveal;
-                    setPortalRadius(opening, radius);
-                    if (progress < 1) frame = window.requestAnimationFrame(tick);
-                }
-                frame = window.requestAnimationFrame(tick);
-                return () => {
-                    running = false;
-                    window.cancelAnimationFrame(frame);
-                    const layout = logoLayout();
-                    radius = Math.hypot(layout.viewWidth, layout.viewHeight) / (2 * target.scale) * 1.2;
-                    setPortalRadius(opening, radius);
-                    return radius;
-                };
-            }
-
-            async function finishPortal(opening, radius) {
-                // Resizing or cancelling the zoom can change the visible
-                // viewport. Expand the spatial opening before removing it.
-                for (let attempts = 0; attempts < 4; attempts++) {
-                    const required = requiredPortalRadius(opening);
-                    if (radius >= required) return radius;
-                    const from = radius;
-                    const to = required * 1.05;
-                    radius = await new Promise(resolve => {
-                        let done = false;
-                        let frame = 0;
-                        const started = performance.now();
-                        const timer = window.setTimeout(() => finish(to), 400);
-                        function finish(value) {
-                            if (done) return;
-                            done = true;
-                            window.clearTimeout(timer);
-                            window.cancelAnimationFrame(frame);
-                            setPortalRadius(opening, value);
-                            resolve(value);
-                        }
-                        function tick(now) {
-                            const progress = Math.min(1, (now - started) / 160);
-                            const eased = 1 - (1 - progress) * (1 - progress);
-                            const value = from + (to - from) * eased;
-                            setPortalRadius(opening, value);
-                            if (progress >= 1) finish(to);
-                            else frame = window.requestAnimationFrame(tick);
-                        }
-                        frame = window.requestAnimationFrame(tick);
-                    });
-                }
-                // Avoid an uncovered edge under repeated rapid resizing.
-                radius = Math.max(radius, requiredPortalRadius(opening) * 1.1);
-                setPortalRadius(opening, radius);
-                return radius;
-            }
-
-            async function finishPortalSafely(opening, radius) {
-                radius = await finishPortal(opening, radius);
-                // A rotation can put the enlarged layer's own edge inside
-                // the viewport, even if the portal itself already covers it.
-                const portalOpening = { ...opening, mode: 'portal' };
-                for (let attempts = 0; attempts < 4 && !loadingLayerCoversViewport(); attempts++) {
-                    await waitForZoomCorrection(getZoomTarget(portalOpening));
-                }
-                await finishPortal(opening, radius);
-            }
-
-            async function zoomLoadingIntoContent(reduceMotion) {
-                if (reduceMotion) { unlockPageInteraction(); return; }
-                const opening = findOpaqueOpening(logoAlpha, logoLayout()) || fallbackFocus(logoAlpha);
-                const target = getZoomTarget(opening);
-                loading.style.setProperty('--community-zoom-duration', `${zoomDurationMs}ms`);
-                loading.style.setProperty('--community-unlock-delay', `${zoomDurationMs * interactionUnlockProgress}ms`);
-                setZoomTarget(target);
-                loading.style.setProperty('--community-loader-scale-30', String(1 + (target.scale - 1) * 0.12));
-                if (opening.mode === 'portal') {
-                    setPortalRadius(opening, 0);
-                    loading.classList.add('is-portal-fallback');
-                }
-                const animation = waitForZoomAnimation();
-                const stopPortal = opening.mode === 'portal' ? followPortalDuringZoom(opening, target) : null;
-                await animation;
-                let portalRadius = stopPortal ? stopPortal() : 0;
-                loading.classList.add('is-zoom-settled');
-                loading.classList.remove('is-zooming-into-content');
-                // Commit the final frame before any viewport-size correction.
-                void loading.offsetWidth;
-                if (opening.mode === 'alpha') {
-                    for (let attempts = 0; attempts < 4 && !clearOpeningCoversViewport(opening); attempts++) {
-                        await waitForZoomCorrection(getZoomTarget(opening));
-                    }
-                    if (!clearOpeningCoversViewport(opening)) {
-                        setPortalRadius(opening, 0);
-                        loading.classList.add('is-portal-fallback');
-                        await finishPortalSafely(opening, 0);
-                    }
-                } else {
-                    await finishPortalSafely(opening, portalRadius);
-                }
-            }
-
-            async function start() {
-                try {
-                    // Phase one: load the community logo and footer in order;
-                    // only reveal them once both have decoded.
-                    for (let i = 0; i < logoImages.length; i++) {
-                        await loadImage(logoImages[i], fraction => setProgress(logoProgressShare * (i + fraction) / logoImages.length));
-                    }
-                    syncLogoGeometry();
-                    const centerBackdrop = loading.querySelector('.loading-backdrop-center');
-                    if (loadingLogo && centerBackdrop) {
-                        try {
-                            const mask = await createInverseAlphaMask(loadingLogo);
-                            const maskUrl = mask.maskUrl;
-                            logoAlpha = mask.alpha;
-                            const inverseAlphaMask = `url("${maskUrl}")`;
-                            centerBackdrop.style.webkitMaskImage = inverseAlphaMask;
-                            centerBackdrop.style.webkitMaskComposite = 'source-over';
-                            centerBackdrop.style.maskImage = inverseAlphaMask;
-                            centerBackdrop.style.maskComposite = 'add';
-                        } catch (failure) {
-                            console.warn('[community] Falling back to layered logo mask.', failure);
-                            const logoAlphaMask = `url("${loadingLogo.src}")`;
-                            const inverseAlphaMask = `linear-gradient(#000 0 0), ${logoAlphaMask}`;
-                            centerBackdrop.style.webkitMaskImage = inverseAlphaMask;
-                            centerBackdrop.style.webkitMaskComposite = 'xor';
-                            centerBackdrop.style.maskImage = inverseAlphaMask;
-                            centerBackdrop.style.maskComposite = 'exclude';
-                        }
-                    }
-                    const supportsComposite = window.CSS && typeof CSS.supports === 'function' &&
-                        (CSS.supports('mask-composite', 'exclude') || CSS.supports('-webkit-mask-composite', 'xor'));
-                    if (loadingLogo && supportsComposite) {
-                        const backdrop = loading.querySelector('.loading-backdrop');
-                        const alphaLayers = `linear-gradient(#000 0 0), url("${loadingLogo.src}")`;
-                        backdrop.style.webkitMaskImage = alphaLayers;
-                        backdrop.style.maskImage = alphaLayers;
-                        loading.classList.add('has-composite-alpha-mask');
-                    }
-                    loading.classList.add('loading-ready');
-
-                    // Phase two: page images, then the language script and its
-                    // dictionaries. Nothing in this phase starts before the logos.
-                    for (let i = 0; i < contentImages.length; i++) {
-                        await loadImage(contentImages[i], fraction => setProgress(contentProgressStart + contentProgressShare * contentImageProgressShare * (i + fraction) / contentImages.length));
-                    }
-                    await initializeLanguage();
-                    main.style.display = 'flex';
-                    setProgress(100);
-
-                    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    if (!reduceMotion) {
-                        // Fade the bar first, then open a transparent center window.
-                        await new Promise(resolve => window.setTimeout(resolve, 180));
-                        await waitForFade();
-                    }
-                    await revealCenter(reduceMotion);
-                    await zoomLoadingIntoContent(reduceMotion);
-                    logoAlpha = null;
-                    loading.style.display = 'none';
-                    window.dispatchEvent(new Event('community-loading-complete'));
-                } catch (failure) {
-                    logoAlpha = null;
-                    console.error('[community] Page loading failed.', failure);
-                    main.setAttribute('inert', '');
-                    navbar.setAttribute('inert', '');
-                    main.setAttribute('aria-busy', 'true');
-                    document.documentElement.classList.add('community-interaction-locked');
-                    loading.classList.remove('allows-page-interaction', 'is-zooming-into-content', 'is-zoom-settled', 'is-center-revealing');
-                    loading.style.display = 'flex';
-                    error.hidden = false;
-                    try { retry.focus({ preventScroll: true }); } catch (_) { retry.focus(); }
-                }
-            }
-
-            retry.addEventListener('click', () => {
-                const destination = window.top !== window.self ? window.top : window;
-                destination.location.reload();
-            });
-            function releaseObjectUrls() {
-                objectUrls.forEach(url => URL.revokeObjectURL(url));
-                objectUrls.clear();
-            }
-            window.addEventListener('community-before-soft-refresh', releaseObjectUrls);
-            window.addEventListener('pagehide', event => {
-                if (event.persisted) return;
-                releaseObjectUrls();
-            });
-            document.addEventListener('DOMContentLoaded', start, { once: true });
-        })();
-</script>
+  </script>
 </body>
 </html>
