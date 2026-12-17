@@ -328,9 +328,17 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(feedScript, /textarea\.maxLength = 2000/);
     assert.match(feedScript, /textarea\.value = state\.commentDraft/);
     assert.match(feedScript, /state\.commentDraft = ''/);
-    assert.match(feedScript, /metric\.setAttribute\('aria-label', hasViews \? `\$\{translate\('communityPostViews'\)\} \(\$\{formattedCount\(post\.viewCount\)\}\)` : translate\('communityPostViews'\)\)/);
+    assert.match(feedScript, /views\.append\(viewsIcon\)/);
+    assert.doesNotMatch(feedScript, /views\.append\([^)]*(?:count|viewCount)/);
+    assert.match(feedScript, /viewTooltip\.textContent = `\$\{translate\('communityPostViews'\)\}：\$\{formattedCount\(post\.viewCount\)\}`/);
     assert.match(feedScript, /metadataStack\.className = 'community-home-post-footer-meta-stack'[\s\S]*\['communityPostPublished', 'published'\][\s\S]*\['communityPostLastEdited', 'edited'\]/);
-    assert.match(feedScript, /secondaryGroup\.append\(metadataStack\)/);
+    assert.match(feedScript, /metadataTooltip\.append\(publishedRow, editedRow\)/);
+    assert.match(feedScript, /publishedRow\.append\(publishedIcon, publishedText, publishedTime\)/);
+    assert.match(feedScript, /editedRow\.append\(editedIcon, editedText, editedTime\)/);
+    assert.match(feedScript, /editedTime\.textContent = translate\('communityPostNoChanges'\)/);
+    assert.match(feedScript, /relatedMetrics\.forEach\(trigger => trigger\.setAttribute\('aria-expanded', String\(open\)\)\)/);
+    assert.match(feedScript, /if \(!relatedMetrics\.some\(trigger => trigger\.getAttribute\('aria-expanded'\) === 'true'\)\) tooltip\.hidden = true/);
+    assert.match(feedScript, /metadataWrap\.append\(metadataStack, metadataTooltip\)/);
     assert.match(feedScript, /footer\.append\(primaryGroup, divider, secondaryGroup\)/);
     assert.match(feedScript, /icon\.setAttribute\('aria-label', translate\(labelKey\)\)/);
     assert.match(feedScript, /composerModal\.classList\.add\('open'\)/);
@@ -424,7 +432,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
@@ -570,7 +578,8 @@ test("all homepage inline JavaScript parses successfully", () => {
 test("zero post counters are hidden and comment loading has no visible prompt", () => {
     assert.match(feedScript, /countElement\.hidden = !hasCount/);
     assert.match(feedScript, /count\.hidden = !\(Number\.isSafeInteger\(Number\(value\)\) && Number\(value\) > 0\)/);
-    assert.match(feedScript, /views\.hidden = !hasViews/);
+    assert.doesNotMatch(feedScript, /views\.hidden = !hasViews/);
+    assert.match(feedScript, /viewTooltip\.textContent = `\$\{translate\('communityPostViews'\)\}：\$\{formattedCount\(post\.viewCount\)\}`/);
     assert.doesNotMatch(feedScript, /translate\('communityPostCommentsLoading'\)/);
     assert.doesNotMatch(feedScript, /loading\.className = 'community-home-comments-empty'/);
 });
@@ -604,12 +613,12 @@ test("view count opens a right-pointing localized tooltip and dismisses accessib
     assert.match(feedScript, /views\.setAttribute\('aria-controls', viewTooltip\.id\)/);
     assert.match(feedScript, /translate\('communityPostViews'\)}：\$\{formattedCount\(post\.viewCount\)\}/);
     assert.match(feedScript, /event\.key !== 'Escape'/);
-    assert.match(home, /community-home-post-view-tooltip \{ position: absolute; top: 50%; left: 30px/);
-    assert.match(home, /community-home-post-view-tooltip::before \{ position: absolute; top: 50%; left: -6px/);
-    assert.doesNotMatch(home, /\.community-home-post-view-tooltip \{[^}]*overflow: auto/);
+    assert.match(home, /community-home-post-meta-tooltip \{ position: absolute; top: 50%; left: 30px/);
+    assert.match(home, /community-home-post-meta-tooltip::before \{ position: absolute; top: 50%; left: -6px/);
+    assert.doesNotMatch(home, /\.community-home-post-meta-tooltip \{[^}]*overflow: auto/);
     assert.match(home, /background: #fff7f0; color: #9b4f1c; box-shadow: 0 5px 16px rgba\(70,42,20,\.2\)/);
     assert.match(home, /transition: opacity \.14s ease, transform \.14s ease/);
-    assert.match(feedScript, /target\.closest\('\.community-home-post-view-tooltip'\)\) return/);
-    assert.match(feedScript, /document\.addEventListener\('scroll',[\s\S]*?setViewTooltipOpen\(metric, false\)/);
-    assert.match(feedScript, /viewTooltipScrollGestureUntil = target instanceof Element && target\.closest\('\.community-home-post-view-tooltip'\)/);
+    assert.match(feedScript, /target\.closest\('\.community-home-post-meta-tooltip'\)\) return/);
+    assert.match(feedScript, /document\.addEventListener\('scroll',[\s\S]*?setPostMetaTooltipOpen\(metric, false\)/);
+    assert.match(feedScript, /viewTooltipScrollGestureUntil = target instanceof Element && target\.closest\('\.community-home-post-meta-tooltip'\)/);
 });

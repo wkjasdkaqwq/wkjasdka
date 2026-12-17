@@ -199,6 +199,7 @@
     "communityPostShare": "分享",
     "communityPostViews": "浏览量",
     "communityPostLastEdited": "上次修改",
+    "communityPostNoChanges": "没有更改",
     "communityPostPublished": "发布时间",
     "communityPostDislike": "踩",
     "communityPostActionError": "无法保存此操作，请重试。",
