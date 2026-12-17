@@ -576,6 +576,7 @@
         html.community-post-detail-mode .community-home-divider,
         html.community-post-detail-mode .community-home-feed { display: none !important; }
         html.community-post-detail-mode #communityComposeHeading { display: none; }
+        html.community-post-detail-mode #mainContent { padding-top: calc(var(--community-navbar-height) + 16px); }
         @media (max-width: 600px) {
             .community-home-page { gap: 14px; padding-bottom: max(104px, calc(88px + env(safe-area-inset-bottom))); }
             .community-home-compose-row { gap: 10px; }
@@ -817,7 +818,7 @@
             <h1 class="community-home-sr-only" data-i18n="communityUpdatesLabel">Community updates</h1>
             <a class="community-home-post-detail-back" id="communityPostDetailBack" href="/community">
                 <span class="community-home-post-detail-back-arrow" aria-hidden="true">←</span>
-                <span data-i18n="communityNavUpdates">Updates</span>
+                <span data-i18n="communityPostDetailBack">Posts</span>
             </a>
             <p class="community-home-post-detail-status" id="communityPostDetailStatus" role="status" aria-live="polite" hidden></p>
             <div class="community-home-post-detail-content" id="communityPostDetailContent"></div>

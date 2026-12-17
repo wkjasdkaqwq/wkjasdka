@@ -200,6 +200,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<section class="community-home-feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel">/);
     assert.match(home, /<section class="community-home-post-detail" id="communityPostDetail"[^>]*hidden>/);
     assert.match(home, /id="communityPostDetailBack" href="\/community"/);
+    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 16px\); \}/);
+    assert.match(home, /<span data-i18n="communityPostDetailBack">Posts<\/span>/);
     assert.match(home, /\.community-home-post-open:focus-visible \{ outline: none; \}/);
     assert.match(home, /\.community-home-post-detail-back:focus-visible \{ outline: none; \}/);
     assert.match(home, /id="communityPostDetailContent"/);
@@ -406,7 +408,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsLoading", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
-        "communityNavUpdates", "communityNavFriends", "communityNavGroups"
+        "communityNavUpdates", "communityPostDetailBack", "communityNavFriends", "communityNavGroups"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",
@@ -418,11 +420,22 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "發佈",
         "zh-tw.json": "發布"
     };
+    const expectedDetailBackLabels = {
+        "de.json": "Beiträge",
+        "en-gb.json": "Posts",
+        "fr.json": "Publications",
+        "ru.json": "Посты",
+        "zh-cn.json": "帖子",
+        "zh-hk.json": "貼文",
+        "zh-mo.json": "貼文",
+        "zh-tw.json": "貼文"
+    };
     assert.equal(locales.length, 8);
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
+        assert.equal(dictionary.communityPostDetailBack, expectedDetailBackLabels[locale], `${locale} has an unexpected detail back label`);
     }
 });
 
