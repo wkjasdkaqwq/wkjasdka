@@ -304,6 +304,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /meta\.append\(nameRow, time\);\s*header\.append\(avatarLink, meta\);/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
+    assert.match(feedScript, /function isCommunityProfilePath\(pathname\)/);
+    assert.match(feedScript, /document\.addEventListener\('click', handleProfileNavigation\)/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncProfileViewWithLocation\)/);
+    assert.match(feedScript, /historyStateWith\(\{ communityView: 'profile' \}\)/);
+    assert.match(feedScript, /mainContent\.replaceChildren\(\.\.\.savedFeedView\)/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);
     assert.match(feedScript, /function createPostFooter\(post, article\)/);
     assert.match(feedScript, /const primaryIcons = \[\s*\['communityPostLike', 'like'\],\s*\['communityPostDislike', 'dislike'\],\s*\['communityPostSave', 'save'\],\s*\['communityPostComment', 'comment'\],\s*\['communityPostShare', 'share'\]/);

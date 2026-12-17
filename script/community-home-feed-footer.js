@@ -100,6 +100,8 @@
     let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
     let detailLoadSequence = 0;
     let feedScrollPosition = null;
+    let savedFeedView = [];
+    let profileViewActive = false;
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -1624,6 +1626,42 @@
         navigateToPost(content.dataset.postId);
     }
 
+    function isCommunityProfilePath(pathname) {
+        return /^\/community\/profile\/@[^/]+\/?$/.test(pathname);
+    }
+
+    function handleProfileNavigation(event) {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('.community-home-post-avatar-link') : null;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin || !isCommunityProfilePath(destination.pathname)) return;
+        event.preventDefault();
+        if (profileViewActive && destination.pathname === window.location.pathname) return;
+        window.history.pushState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
+        if (!profileViewActive) {
+            savedFeedView = [...mainContent.childNodes];
+            profileViewActive = true;
+        }
+        mainContent.replaceChildren();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function syncProfileViewWithLocation() {
+        const shouldShowProfile = isCommunityProfilePath(window.location.pathname);
+        if (shouldShowProfile === profileViewActive) return;
+        if (shouldShowProfile) {
+            savedFeedView = [...mainContent.childNodes];
+            profileViewActive = true;
+            mainContent.replaceChildren();
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        } else {
+            mainContent.replaceChildren(...savedFeedView);
+            savedFeedView = [];
+            profileViewActive = false;
+        }
+    }
+
     function handlePostContentKeydown(event) {
         const target = event.target;
         const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
@@ -1728,6 +1766,8 @@
     }
 
     function bindUiEvents() {
+        document.addEventListener('click', handleProfileNavigation);
+        window.addEventListener('popstate', syncProfileViewWithLocation);
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-meta-tooltip')) return;
