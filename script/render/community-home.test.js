@@ -32,6 +32,13 @@ test("Community homepage retains the existing session validation and sign-in red
     assert.match(home, /catch \(failure\) \{\s*if \(!authenticationPassed\) return;\s*logoAlpha = null;/);
 });
 
+test("the resource empty-shell debug copy does not require the root Community session", () => {
+    assert.doesNotMatch(emptyCopy, /community-api\/session|communityAuthReady|community-auth-pending|specialgo\.html\?next=%2Fcommunity/);
+    assert.match(emptyCopy, /const contentProgressStart = logoProgressShare/);
+    assert.match(emptyCopy, /let value = 0/);
+    assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
+});
+
 test("homepage loader markup, navbar markup, and loader styles are copied verbatim from protected Community", () => {
     const loaderStart = '<div class="loading-screen" id="loadingScreen">';
     const mainStart = '<main id="mainContent"';
