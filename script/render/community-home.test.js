@@ -77,11 +77,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); background: #dce3e8; content: '';/);
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
     assert.match(home, /\.community-home-posts \{ display: grid; gap: 30px; min-width: 0; \}/);
-    assert.match(home, /\.community-home-post \{ box-sizing: border-box; width: 100%; min-width: 0;/);
+    assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\); box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
     assert.match(home, /\.community-home-post-header \{[^}]*padding-bottom: 5px; border-bottom: 1px solid #e3e8ec; \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-header \{ border-bottom-color: #2a4051; \}/);
-    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0; padding-bottom: 8px; border-bottom: 1px solid #e3e8ec;/);
+    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 8px; border-bottom: 1px solid #e3e8ec;/);
     assert.match(home, /html\.dark-mode \.community-home-post-content \{ border-bottom-color: #2a4051; \}/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 8px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; \}/);
@@ -368,6 +368,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="menuPanel"/);
     assert.match(home, /id="siteAccountAvatar"/);
     assert.match(home, /panel\.classList\.toggle\('open'\)/);
+    assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\);/);
+    assert.match(home, /\.community-home-post-content \{ margin: 5px 0 0 var\(--community-home-post-content-offset\);/);
+    assert.match(home, /\.community-home-post-open \{[^}]*width: calc\(100% - var\(--community-home-post-content-offset\)\)/);
     assert.match(home, /\.community-home-post-open \{[^}]*-webkit-user-select: text;[^}]*user-select: text;/);
     assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
 });
