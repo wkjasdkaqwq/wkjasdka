@@ -610,8 +610,8 @@
         const actionRowPending = state.reactionPending || state.bookmarkPending;
         const labels = {
             like: ['communityPostLike', post.likeCount],
-            dislike: ['communityPostDislike', post.dislikeCount],
-            save: ['communityPostSave', null],
+            dislike: ['communityPostDislike', null],
+            save: ['communityPostSave', post.bookmarkCount],
             comment: ['communityPostComment', post.commentCount],
             share: ['communityPostShare', null]
         };
@@ -658,7 +658,7 @@
     }
 
     function applyInteractionStats(post, data) {
-        for (const key of ['likeCount', 'dislikeCount', 'commentCount', 'viewCount']) {
+        for (const key of ['likeCount', 'dislikeCount', 'commentCount', 'bookmarkCount', 'viewCount']) {
             if (Number.isSafeInteger(Number(data[key])) && Number(data[key]) >= 0) post[key] = Number(data[key]);
         }
         if (data.viewerReaction === null || data.viewerReaction === 'like' || data.viewerReaction === 'dislike') {
@@ -999,10 +999,10 @@
             icon.className = `community-home-post-footer-icon community-home-post-footer-icon-${iconName}`;
             icon.setAttribute('aria-hidden', 'true');
             button.append(icon);
-            if (action === 'like' || action === 'dislike' || action === 'comment') {
+            if (action === 'like' || action === 'save' || action === 'comment') {
                 const count = document.createElement('span');
                 count.className = 'community-home-post-action-count';
-                count.textContent = formattedCount(post[`${action === 'comment' ? 'comment' : action}Count`]);
+                count.textContent = formattedCount(post[`${action === 'comment' ? 'comment' : action === 'save' ? 'bookmark' : action}Count`]);
                 button.append(count);
             }
             button.addEventListener('click', () => {

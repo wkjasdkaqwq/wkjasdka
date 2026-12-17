@@ -30,6 +30,7 @@ function mapStats(row) {
         likeCount: countValue(row.like_count),
         dislikeCount: countValue(row.dislike_count),
         commentCount: countValue(row.comment_count),
+        bookmarkCount: countValue(row.bookmark_count),
         viewCount: countValue(row.view_count),
         viewerReaction: row.viewer_reaction === "like" || row.viewer_reaction === "dislike" ? row.viewer_reaction : null,
         isSaved: row.is_saved === true
@@ -53,6 +54,7 @@ async function getPostStats(pool, postId, username) {
             (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = $1 AND reaction = 'like') AS like_count,
             (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = $1 AND reaction = 'dislike') AS dislike_count,
             (SELECT COUNT(*) FROM community_post_comments WHERE post_id = $1) AS comment_count,
+            (SELECT COUNT(*) FROM community_post_bookmarks WHERE post_id = $1) AS bookmark_count,
             (SELECT COUNT(*) FROM community_post_views WHERE post_id = $1) AS view_count,
             (SELECT reaction FROM community_post_reactions WHERE post_id = $1 AND username = $2 LIMIT 1) AS viewer_reaction,
             EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = $1 AND username = $2) AS is_saved`,
@@ -90,6 +92,7 @@ async function getFullPost(pool, postId, username, getAvatarReadUrl) {
                 (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'like') AS like_count,
                 (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'dislike') AS dislike_count,
                 (SELECT COUNT(*) FROM community_post_comments WHERE post_id = post.id) AS comment_count,
+                (SELECT COUNT(*) FROM community_post_bookmarks WHERE post_id = post.id) AS bookmark_count,
                 (SELECT COUNT(*) FROM community_post_views WHERE post_id = post.id) AS view_count,
                 (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $2 LIMIT 1) AS viewer_reaction,
                 EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $2) AS is_saved

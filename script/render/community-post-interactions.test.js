@@ -58,6 +58,7 @@ function statsRow(overrides = {}) {
         like_count: "3",
         dislike_count: "1",
         comment_count: "4",
+        bookmark_count: "6",
         view_count: "9",
         viewer_reaction: "like",
         is_saved: true,
@@ -170,6 +171,7 @@ test("bookmarks are stored with a per-account unique key and return the saved st
     const response = await harness.call("PUT", "/:postId/bookmark", { body: { saved: true } });
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.isSaved, true);
+    assert.equal(response.body.bookmarkCount, 6);
     const write = statements.find(item => item.sql.includes("INSERT INTO community_post_bookmarks"));
     assert.match(write.sql, /ON CONFLICT \(post_id, username\) DO NOTHING/);
     assert.deepEqual(write.values, [UUID_A, USER]);

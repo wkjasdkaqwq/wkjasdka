@@ -88,7 +88,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
             if (sql.includes("FROM community_posts post")) {
                 return { rowCount: 2, rows: [
                     { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), is_hidden: true,
-                        like_count: "7", dislike_count: "2", comment_count: "4", view_count: "19", viewer_reaction: "like", is_saved: true },
+                        like_count: "7", dislike_count: "2", comment_count: "4", bookmark_count: "6", view_count: "19", viewer_reaction: "like", is_saved: true },
                     { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
@@ -114,6 +114,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.body.posts[0].likeCount, 7);
     assert.equal(response.body.posts[0].dislikeCount, 2);
     assert.equal(response.body.posts[0].commentCount, 4);
+    assert.equal(response.body.posts[0].bookmarkCount, 6);
     assert.equal(response.body.posts[0].viewCount, 19);
     assert.equal(response.body.posts[0].viewerReaction, "like");
     assert.equal(response.body.posts[0].isSaved, true);
