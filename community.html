@@ -494,7 +494,15 @@
         html.dark-mode .community-home-post-action:disabled,
         html.dark-mode .community-home-post-action.is-selected:disabled { color: #777; }
         .community-home-post-action-count { font-size: .7rem; font-weight: 550; font-variant-numeric: tabular-nums; line-height: 1; }
-        .community-home-post-view-metric { display: inline-flex; align-items: center; gap: 3px; }
+        .community-home-post-view-wrap { position: relative; display: inline-flex; align-items: center; z-index: 1; }
+        .community-home-post-view-wrap.is-open { z-index: 5; }
+        .community-home-post-view-metric { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+        .community-home-post-view-metric:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
+        .community-home-post-view-tooltip { position: absolute; top: 50%; left: 30px; z-index: 20; transform: translateY(-50%); padding: 7px 10px; border: 1px solid #d8e0e6; border-radius: 9px; background: #fff; color: #344450; box-shadow: 0 5px 18px rgba(20, 39, 52, .16); font-size: .78rem; font-weight: 550; line-height: 1.25; white-space: nowrap; pointer-events: none; }
+        .community-home-post-view-tooltip::before { position: absolute; top: 50%; left: -5px; width: 8px; height: 8px; transform: translateY(-50%) rotate(45deg); border-bottom: 1px solid #d8e0e6; border-left: 1px solid #d8e0e6; background: #fff; content: ''; }
+        .community-home-post-view-tooltip[hidden] { display: none; }
+        html.dark-mode .community-home-post-view-tooltip { border-color: #294153; background: #112b3e; color: #e0e8ee; box-shadow: 0 5px 18px rgba(0, 0, 0, .34); }
+        html.dark-mode .community-home-post-view-tooltip::before { border-color: #294153; background: #112b3e; }
         .community-home-post-footer-meta-stack .community-home-post-footer-icon { flex-basis: 9px; width: 9px; height: 9px; }
         .community-home-post-footer-icon-like { -webkit-mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-up.svg'); mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-up.svg'); }
         .community-home-post-footer-icon-dislike { -webkit-mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-down.svg'); mask-image: url('/resource/icon/bootstrap-icons/hand-thumbs-down.svg'); }
@@ -864,7 +872,7 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261217-community-share-pending-fill-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261217-community-view-count-tooltip-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

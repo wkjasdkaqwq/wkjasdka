@@ -596,3 +596,13 @@ test("sharing disables the complete action row and uses the filled share icon wh
     assert.match(home, /community-home-post-action-share\.is-sharing \.community-home-post-footer-icon-share \{[^}]*share-fill\.svg/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/bootstrap-icons/share-fill.svg"), "utf8"), /<svg/);
 });
+
+
+test("view count opens a right-pointing localized tooltip and dismisses accessibly", () => {
+    assert.match(feedScript, /views\.setAttribute\('aria-expanded', 'false'\)/);
+    assert.match(feedScript, /viewTooltip\.setAttribute\('role', 'tooltip'\)/);
+    assert.match(feedScript, /translate\('communityPostViews'\)}：\$\{formattedCount\(post\.viewCount\)\}/);
+    assert.match(feedScript, /event\.key !== 'Escape'/);
+    assert.match(home, /community-home-post-view-tooltip \{ position: absolute; top: 50%; left: 30px/);
+    assert.match(home, /community-home-post-view-tooltip::before \{ position: absolute; top: 50%; left: -5px/);
+});

@@ -58,6 +58,7 @@
     let posts = [];
     let nextCursor = null;
     let currentViewer = null;
+    let generatedViewTooltipId = 0;
     const locallyPublishedPosts = new Map();
     let started = false;
     let hasLoaded = false;
@@ -655,6 +656,8 @@
             if (hasViews) views.textContent = formattedCount(post.viewCount);
             const metric = article.querySelector('.community-home-post-view-metric');
             if (metric) metric.setAttribute('aria-label', hasViews ? `${translate('communityPostViews')} (${formattedCount(post.viewCount)})` : translate('communityPostViews'));
+            const tooltip = article.querySelector('.community-home-post-view-tooltip');
+            if (tooltip) tooltip.textContent = hasViews ? `${translate('communityPostViews')}：${formattedCount(post.viewCount)}` : translate('communityPostViews');
         }
         const status = article.querySelector('.community-home-post-action-status');
         if (status) {
@@ -1018,10 +1021,14 @@
             group.append(button);
         }
         primaryIcons.forEach(item => appendIcon(primaryGroup, item));
-        const views = document.createElement('span');
+        const viewWrap = document.createElement('span');
+        viewWrap.className = 'community-home-post-view-wrap';
+        const views = document.createElement('button');
+        views.type = 'button';
         views.className = 'community-home-post-view-metric';
-        views.setAttribute('role', 'img');
-        views.setAttribute('aria-label', `${translate('communityPostViews')} (${formattedCount(post.viewCount)})`);
+        views.setAttribute('aria-label', translate('communityPostViews'));
+        views.setAttribute('aria-expanded', 'false');
+        views.setAttribute('aria-controls', `community-post-views-${post.id}`);
         const viewsIcon = document.createElement('span');
         viewsIcon.className = 'community-home-post-footer-icon community-home-post-footer-icon-views';
         viewsIcon.setAttribute('aria-hidden', 'true');
@@ -1030,7 +1037,21 @@
         viewCount.textContent = formattedCount(post.viewCount);
         viewCount.hidden = !(Number.isSafeInteger(Number(post.viewCount)) && Number(post.viewCount) > 0);
         views.append(viewsIcon, viewCount);
-        secondaryGroup.append(views);
+        const viewTooltip = document.createElement('span');
+        viewTooltip.id = `community-post-views-${++generatedViewTooltipId}`;
+        viewTooltip.className = 'community-home-post-view-tooltip';
+        viewTooltip.setAttribute('role', 'tooltip');
+        viewTooltip.textContent = Number(post.viewCount) > 0 ? `${translate('communityPostViews')}：${formattedCount(post.viewCount)}` : translate('communityPostViews');
+        viewTooltip.hidden = true;
+        views.setAttribute('aria-describedby', viewTooltip.id);
+        views.addEventListener('click', () => {
+            const isOpen = views.getAttribute('aria-expanded') === 'true';
+            views.setAttribute('aria-expanded', String(!isOpen));
+            viewTooltip.hidden = isOpen;
+            viewWrap.classList.toggle('is-open', !isOpen);
+        });
+        viewWrap.append(views, viewTooltip);
+        secondaryGroup.append(viewWrap);
         const metadataStack = document.createElement('div');
         metadataStack.className = 'community-home-post-footer-meta-stack';
         for (const [labelKey, iconName] of [['communityPostPublished', 'published'], ['communityPostLastEdited', 'edited']]) {
@@ -1620,6 +1641,26 @@
     }
 
     function bindUiEvents() {
+        document.addEventListener('click', event => {
+            const clickedMetric = event.target && event.target.closest ? event.target.closest('.community-home-post-view-metric') : null;
+            for (const metric of document.querySelectorAll('.community-home-post-view-metric[aria-expanded="true"]')) {
+                if (metric === clickedMetric) continue;
+                metric.setAttribute('aria-expanded', 'false');
+                const tooltip = document.getElementById(metric.getAttribute('aria-controls'));
+                if (tooltip) tooltip.hidden = true;
+                metric.closest('.community-home-post-view-wrap')?.classList.remove('is-open');
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            const metric = document.querySelector('.community-home-post-view-metric[aria-expanded="true"]');
+            if (!metric) return;
+            metric.setAttribute('aria-expanded', 'false');
+            const tooltip = document.getElementById(metric.getAttribute('aria-controls'));
+            if (tooltip) tooltip.hidden = true;
+            metric.closest('.community-home-post-view-wrap')?.classList.remove('is-open');
+            metric.focus();
+        });
         form.addEventListener('submit', publishPost);
         mainContent?.addEventListener('click', handlePostContentNavigation);
         mainContent?.addEventListener('keydown', handlePostContentKeydown);
