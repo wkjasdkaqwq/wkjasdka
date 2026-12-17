@@ -1059,7 +1059,6 @@
         views.className = 'community-home-post-view-metric';
         views.setAttribute('aria-label', translate('communityPostViews'));
         views.setAttribute('aria-expanded', 'false');
-        views.setAttribute('aria-controls', `community-post-views-${post.id}`);
         const viewsIcon = document.createElement('span');
         viewsIcon.className = 'community-home-post-footer-icon community-home-post-footer-icon-views';
         viewsIcon.setAttribute('aria-hidden', 'true');
@@ -1074,6 +1073,7 @@
         viewTooltip.setAttribute('role', 'tooltip');
         viewTooltip.textContent = Number(post.viewCount) > 0 ? `${translate('communityPostViews')}：${formattedCount(post.viewCount)}` : translate('communityPostViews');
         viewTooltip.hidden = true;
+        views.setAttribute('aria-controls', viewTooltip.id);
         views.setAttribute('aria-describedby', viewTooltip.id);
         views.addEventListener('click', () => {
             setViewTooltipOpen(views, views.getAttribute('aria-expanded') !== 'true');
