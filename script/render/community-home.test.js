@@ -73,7 +73,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<\/section>\s*(?:<div class="language-modal[^\"]*community-home-comments-modal" id="communityCommentsDialog"[\s\S]*?<\/section>\s*<\/div>\s*)?<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
     assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);
     assert.match(home, /\.community-home-page \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*min-width: 0;/);
-    assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; border: 0; background: transparent; \}/);
+    assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; overflow: visible; border: 0; background: transparent; \}/);
     assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: 0 calc\(50% - 50vw\); background: #dce3e8; content: '';/);
     assert.match(home, /html\.dark-mode \.community-home-divider::before \{ background: #2a4051; \}/);
     assert.match(home, /\.community-home-posts \{ display: grid; gap: 30px; min-width: 0; \}/);
