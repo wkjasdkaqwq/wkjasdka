@@ -1,6 +1,12 @@
 (function () {
     'use strict';
 
+    if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
+        const profileMain = document.getElementById('mainContent');
+        if (profileMain) profileMain.replaceChildren();
+        return;
+    }
+
     const endpoint = '/community-api/posts';
     const maxCharacters = 5000;
     const pageSize = 20;
@@ -1170,6 +1176,13 @@
             : (typeof post.username === 'string' && post.username.trim() ? post.username.trim() : translate('communityMember'));
         const username = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
         setAvatar(avatar, authorName, post.avatarUrl);
+        const avatarLink = document.createElement('a');
+        avatarLink.className = 'community-home-post-avatar-link';
+        if (username) {
+            avatarLink.href = `/community/profile/@${encodeURIComponent(username)}`;
+            avatarLink.setAttribute('aria-label', `${authorName} profile`);
+        }
+        avatarLink.append(avatar);
 
         const meta = document.createElement('div');
         meta.className = 'community-home-post-meta';
@@ -1190,7 +1203,7 @@
         if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
         time.textContent = formatDate(post.createdAt);
         meta.append(nameRow, time);
-        header.append(avatar, meta);
+        header.append(avatarLink, meta);
 
         if (currentViewer && currentViewer.username === post.username && typeof post.id === 'string' && post.id) {
             const actions = document.createElement('div');

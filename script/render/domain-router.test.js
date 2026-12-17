@@ -53,6 +53,21 @@ test("legacy Community .html URLs permanently redirect to the extensionless rout
     assert.equal(response.headers.get("location"), "https://liuyanlin.wkjasdka.net/community?post=abc123&source=legacy");
 });
 
+test("Community profile routes internally serve the Community shell and preserve the profile URL", async t => {
+    const worker = await loadWorker();
+    let proxiedRequest;
+    t.mock.method(globalThis, "fetch", async request => {
+        proxiedRequest = request;
+        return new Response("community shell", { status: 200 });
+    });
+
+    const response = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/community/profile/@preview?from=avatar"));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "community shell");
+    assert.equal(new URL(proxiedRequest.url).pathname, "/community");
+    assert.equal(new URL(proxiedRequest.url).searchParams.get("from"), "avatar");
+});
+
 test("legacy /scripts asset URLs redirect permanently to /script on supported hosts", async () => {
     const worker = await loadWorker();
     const hosts = [

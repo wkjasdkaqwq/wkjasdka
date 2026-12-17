@@ -300,7 +300,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /document\.addEventListener\('click', event => \{[\s\S]*closeOpenPostMenus\(\)/);
     assert.match(feedScript, /closeOpenPostMenus\(true\)/);
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
-    assert.match(feedScript, /meta\.append\(nameRow, time\);\s*header\.append\(avatar, meta\);/);
+    assert.match(feedScript, /meta\.append\(nameRow, time\);\s*header\.append\(avatarLink, meta\);/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);

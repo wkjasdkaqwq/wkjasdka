@@ -184,6 +184,12 @@ export default {
         return Response.redirect(destination.toString(), 301);
       }
 
+      if (/^\/community\/profile\/@[^/]+\/?$/.test(incoming.pathname)) {
+        const destination = new URL(incoming.href);
+        destination.pathname = "/community";
+        return fetch(new Request(destination.toString(), request));
+      }
+
       const upstream = new URL(incoming.href);
       if (upstream.pathname === "/") upstream.pathname = "/wkjasdka.html";
       return fetch(new Request(upstream.toString(), request));
