@@ -343,9 +343,16 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /content\.href = `\$\{detailUrl\.pathname\}\$\{detailUrl\.search\}`/);
     assert.match(feedScript, /detailUrl\.searchParams\.set\('post', post\.id\)/);
     assert.match(feedScript, /document\.createElement\(post\.id \? 'a' : 'p'\)/);
-    assert.match(feedScript, /requestPostAction\(\{ id: sharedPostId \}, '', 'GET'\)/);
+    assert.match(feedScript, /requestPostAction\(\{ id: postId \}, '', 'GET'\)/);
     assert.match(feedScript, /postDetailContent\.append\(createPostCard\(detailPost\)\)/);
-    assert.match(feedScript, /activeDetailPostId = sharedPostId;[\s\S]*?renderPosts\(\)/);
+    assert.match(feedScript, /activeDetailPostId = postId;/);
+    assert.match(feedScript, /mainContent\?\.addEventListener\('click', handlePostContentNavigation\)/);
+    assert.match(feedScript, /window\.history\.pushState\(state, '',/);
+    assert.match(feedScript, /postDetailBack\.addEventListener\('click', handlePostDetailBack\)/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
+    assert.match(feedScript, /function showUpdatesView\(focusPostId = null\)/);
+    assert.match(feedScript, /function restoreFeedScrollPosition\(\)/);
+    assert.doesNotMatch(feedScript, /window\.location\.reload\(\)/);
     assert.doesNotMatch(feedScript, /\.innerHTML\s*=/);
     assert.match(home, /community-auth-pending #mainContent/);
     assert.doesNotMatch(home, /communityI18nText|communityI18nApply|communityRelativeTime|syncCommunityDescriptionToggle|main-project-lower-divider/);

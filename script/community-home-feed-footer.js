@@ -40,13 +40,24 @@
     const commentsCloseButton = document.getElementById('communityCommentsClose');
     const commentsPanel = document.getElementById('communityCommentsPanel');
     const postDetailView = document.getElementById('communityPostDetail');
+    const postDetailBack = document.getElementById('communityPostDetailBack');
     const postDetailStatus = document.getElementById('communityPostDetailStatus');
     const postDetailContent = document.getElementById('communityPostDetailContent');
 
-    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel || !postDetailView || !postDetailStatus || !postDetailContent) return;
+    if (!form || !textarea || !composeTrigger || !composerModal || !composerDialog || !composerCloseButton || !visibilityConfirmationModal || !visibilityConfirmationHeading || !visibilityConfirmationDescription || !visibilityConfirmationCloseButton || !visibilityConfirmationCancelButton || !visibilityConfirmationSubmitButton || !deleteConfirmationModal || !deleteConfirmationCloseButton || !deleteConfirmationCancelButton || !deleteConfirmationSubmitButton || !submitButton || !postsElement || !commentsModal || !commentsDialog || !commentsDialogHeading || !commentsDialogCount || !commentsCloseButton || !commentsPanel || !postDetailView || !postDetailBack || !postDetailStatus || !postDetailContent) return;
+
+    function normalizePostId(value) {
+        return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+            ? value.toLowerCase()
+            : null;
+    }
+
+    function postIdFromLocation() {
+        return normalizePostId(new URL(window.location.href).searchParams.get('post'));
+    }
 
     const requestedPostId = new URL(window.location.href).searchParams.get('post');
-    const initialDetailPostId = typeof requestedPostId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedPostId) ? requestedPostId.toLowerCase() : null;
+    const initialDetailPostId = normalizePostId(requestedPostId);
     let posts = [];
     let nextCursor = null;
     let currentViewer = null;
@@ -77,12 +88,13 @@
     const requestedViewPostIds = new Set();
     const pendingViewTimers = new Map();
     let postViewObserver = null;
-    let sharedPostHandled = false;
     let activeCommentsPost = null;
     let commentsDialogReturnFocus = null;
     let commentsDialogScrollLockState = null;
     let activeDetailPostId = initialDetailPostId;
     let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
+    let detailLoadSequence = 0;
+    let feedScrollPosition = null;
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -1381,15 +1393,22 @@
             locallyPublishedPosts.delete(post.id);
             interactionStates.delete(post.id);
             requestedViewPostIds.delete(post.id);
-            if (activeDetailPostId === post.id) {
+            const deletedFromDetail = activeDetailPostId === post.id;
+            if (deletedFromDetail) {
+                detailLoadSequence += 1;
                 activeDetailPostId = null;
                 postDetailStatusKey = null;
                 const returnUrl = new URL(window.location.href);
                 returnUrl.searchParams.delete('post');
-                window.history.replaceState(window.history.state, '', `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`);
+                window.history.replaceState(
+                    historyStateWith({ communityView: 'feed', communityDetailPostId: null }),
+                    '',
+                    `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`
+                );
             }
             setPostsStatus(null);
             renderPosts();
+            if (deletedFromDetail) restoreFeedScrollPosition();
             return true;
         } catch (error) {
             setDeleteConfirmationStatus(errorMessageKey(error, 'delete'));
@@ -1455,28 +1474,127 @@
         }
     }
 
-    async function loadSharedPostFromUrl() {
-        if (sharedPostHandled) return;
-        const requestedPostId = new URL(window.location.href).searchParams.get('post');
-        if (!requestedPostId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedPostId)) return;
-        const sharedPostId = requestedPostId.toLowerCase();
-        sharedPostHandled = true;
-        let post = posts.find(item => item.id === sharedPostId);
-        try {
-            if (!post) {
-                const data = await requestPostAction({ id: sharedPostId }, '', 'GET');
-                if (!data.post || typeof data.post !== 'object') throw new Error('Community post response is invalid');
+    function historyStateWith(values) {
+        const state = window.history.state;
+        return { ...(state && typeof state === 'object' ? state : {}), ...values };
+    }
+
+    function captureFeedScrollPosition() {
+        return {
+            windowX: window.scrollX || 0,
+            windowY: window.scrollY || 0,
+            mainContentScrollTop: mainContent ? mainContent.scrollTop : 0
+        };
+    }
+
+    function scrollToPageTop() {
+        if (mainContent) mainContent.scrollTop = 0;
+        window.scrollTo(0, 0);
+    }
+
+    function restoreFeedScrollPosition() {
+        if (!feedScrollPosition) return;
+        const position = feedScrollPosition;
+        window.requestAnimationFrame(() => {
+            if (mainContent) mainContent.scrollTop = position.mainContentScrollTop;
+            window.scrollTo(position.windowX, position.windowY);
+        });
+    }
+
+    function focusPostContent(postId) {
+        if (!postId) return;
+        window.requestAnimationFrame(() => {
+            const link = [...postsElement.querySelectorAll('.community-home-post-open')]
+                .find(item => item.closest('.community-home-post')?.dataset.postId === postId);
+            link?.focus({ preventScroll: true });
+        });
+    }
+
+    function showUpdatesView(focusPostId = null) {
+        detailLoadSequence += 1;
+        activeDetailPostId = null;
+        postDetailStatusKey = null;
+        renderPosts();
+        restoreFeedScrollPosition();
+        focusPostContent(focusPostId);
+    }
+
+    async function showPostDetail(postId) {
+        const requestSequence = ++detailLoadSequence;
+        activeDetailPostId = postId;
+        let post = posts.find(item => item.id === postId);
+        postDetailStatusKey = post ? null : 'communityLoadingPosts';
+        renderPosts();
+        scrollToPageTop();
+
+        if (!post) {
+            try {
+                const data = await requestPostAction({ id: postId }, '', 'GET');
+                if (!data.post || typeof data.post !== 'object' || data.post.id !== postId) {
+                    throw new Error('Community post response is invalid');
+                }
                 post = data.post;
+            } catch (error) {
+                if (requestSequence !== detailLoadSequence || activeDetailPostId !== postId) return;
+                postDetailStatusKey = errorMessageKey(error, 'load');
             }
+        }
+
+        if (requestSequence !== detailLoadSequence || activeDetailPostId !== postId) return;
+        if (post) {
             posts = [post, ...posts.filter(item => item.id !== post.id)];
-            activeDetailPostId = sharedPostId;
             postDetailStatusKey = null;
-        } catch (error) {
-            activeDetailPostId = sharedPostId;
-            postDetailStatusKey = errorMessageKey(error, 'load');
         }
         renderPosts();
-        window.requestAnimationFrame(() => document.getElementById('communityPostDetailBack')?.focus({ preventScroll: true }));
+        window.requestAnimationFrame(() => {
+            if (activeDetailPostId === postId) postDetailBack.focus({ preventScroll: true });
+        });
+    }
+
+    function syncViewWithLocation() {
+        const postId = postIdFromLocation();
+        if (postId) {
+            showPostDetail(postId);
+        } else if (activeDetailPostId) {
+            const previousPostId = activeDetailPostId;
+            showUpdatesView(previousPostId);
+        }
+    }
+
+    function handlePostContentNavigation(event) {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('a.community-home-post-open') : null;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download')) return;
+
+        const destination = new URL(link.href, window.location.href);
+        const postId = normalizePostId(destination.searchParams.get('post'));
+        if (destination.origin !== window.location.origin || destination.pathname !== '/community' || !postId) return;
+        event.preventDefault();
+        if (destination.href === window.location.href) return;
+
+        if (!activeDetailPostId) feedScrollPosition = captureFeedScrollPosition();
+        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: postId });
+        try {
+            window.history.pushState(state, '', `${destination.pathname}${destination.search}${destination.hash}`);
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        showPostDetail(postId);
+    }
+
+    function handlePostDetailBack(event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || postDetailBack.target === '_blank') return;
+        event.preventDefault();
+        const previousPostId = activeDetailPostId;
+        const destination = new URL(window.location.href);
+        destination.searchParams.delete('post');
+        window.history.replaceState(
+            historyStateWith({ communityView: 'feed', communityDetailPostId: null }),
+            '',
+            `${destination.pathname}${destination.search}${destination.hash}`
+        );
+        showUpdatesView(previousPostId);
     }
 
     async function publishPost(event) {
@@ -1562,6 +1680,9 @@
 
     function bindUiEvents() {
         form.addEventListener('submit', publishPost);
+        mainContent?.addEventListener('click', handlePostContentNavigation);
+        postDetailBack.addEventListener('click', handlePostDetailBack);
+        window.addEventListener('popstate', syncViewWithLocation);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
         commentsCloseButton.addEventListener('click', () => closePostComments());
@@ -1637,7 +1758,7 @@
         if (!started) {
             started = true;
             updateComposer();
-            loadPosts({ append: false }).then(loadSharedPostFromUrl);
+            loadPosts({ append: false }).then(syncViewWithLocation);
             return;
         }
 
