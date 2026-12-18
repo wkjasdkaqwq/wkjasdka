@@ -2513,15 +2513,45 @@
 
     const exampleButtonPressedPointers = new Map();
     const exampleButtonPressedTouches = new Set();
+    const profileTabsReleasedByPointer = new WeakSet();
+    const profileTabReleaseAnimations = new WeakMap();
     let exampleButtonDocumentListenersBound = false;
+
+    function cancelProfileTabReleaseAnimation(button) {
+        const animation = button && profileTabReleaseAnimations.get(button);
+        if (animation && typeof animation.cancel === 'function') animation.cancel();
+        if (button) profileTabReleaseAnimations.delete(button);
+    }
+
+    function animateProfileTabRelease(button, pointerType = 'touch') {
+        if (!button || !button.classList.contains('community-profile-example-button') || typeof button.animate !== 'function') return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const startTransform = pointerType === 'mouse' ? 'scale(1.08)' : 'translateY(2px) scale(.98)';
+        const overshootTransform = pointerType === 'mouse' ? 'scale(.98)' : 'translateY(-1px) scale(1.02)';
+        let endTransform = 'translateY(0) scale(1)';
+        if (pointerType === 'mouse') {
+            try { if (button.matches(':hover')) endTransform = 'scale(1.12)'; } catch (_) {}
+        }
+        try {
+            const animation = button.animate([
+                { transform: startTransform, offset: 0 },
+                { transform: overshootTransform, offset: .58 },
+                { transform: endTransform, offset: 1 }
+            ], { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'none' });
+            if (animation) profileTabReleaseAnimations.set(button, animation);
+        } catch (_) {}
+    }
 
     function bindExampleButtonFeedback(button) {
         button.addEventListener('pointerdown', event => {
-            if (event.pointerType === 'mouse') return;
-            exampleButtonPressedPointers.set(event.pointerId, button);
-            button.classList.add('is-touch-pressed');
+            const pointerType = event.pointerType || 'touch';
+            cancelProfileTabReleaseAnimation(button);
+            exampleButtonPressedPointers.set(event.pointerId, { button, pointerType });
+            if (pointerType !== 'mouse') button.classList.add('is-touch-pressed');
         }, { capture: true });
         button.addEventListener('touchstart', () => {
+            cancelProfileTabReleaseAnimation(button);
+            profileTabsReleasedByPointer.delete(button);
             exampleButtonPressedTouches.add(button);
             button.classList.add('is-touch-pressed');
         }, { capture: true, passive: true });
@@ -2530,15 +2560,22 @@
         exampleButtonDocumentListenersBound = true;
         ['pointerup', 'pointercancel'].forEach(type => {
             document.addEventListener(type, event => {
-                const pressedButton = exampleButtonPressedPointers.get(event.pointerId);
-                if (!pressedButton) return;
-                pressedButton.classList.remove('is-touch-pressed');
+                const pointerPress = exampleButtonPressedPointers.get(event.pointerId);
+                if (!pointerPress) return;
+                const { button: pressedButton, pointerType } = pointerPress;
+                if (pointerType !== 'mouse') pressedButton.classList.remove('is-touch-pressed');
+                if (pointerType !== 'mouse' && pressedButton.classList.contains('community-profile-example-button')) profileTabsReleasedByPointer.add(pressedButton);
+                animateProfileTabRelease(pressedButton, pointerType);
                 exampleButtonPressedPointers.delete(event.pointerId);
             });
         });
         ['touchend', 'touchcancel'].forEach(type => {
             document.addEventListener(type, () => {
-                for (const pressedButton of exampleButtonPressedTouches) pressedButton.classList.remove('is-touch-pressed');
+                for (const pressedButton of exampleButtonPressedTouches) {
+                    pressedButton.classList.remove('is-touch-pressed');
+                    if (profileTabsReleasedByPointer.has(pressedButton)) profileTabsReleasedByPointer.delete(pressedButton);
+                    else animateProfileTabRelease(pressedButton);
+                }
                 exampleButtonPressedTouches.clear();
             }, { capture: true, passive: true });
         });

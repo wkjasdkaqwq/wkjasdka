@@ -59,6 +59,7 @@ class Element extends EventTarget {
         this.style = {};
         this.value = '';
         this.scrollTop = 0;
+        this.animations = [];
         this.hidden = false;
         this.disabled = false;
         this.classList = {
@@ -108,6 +109,11 @@ class Element extends EventTarget {
         this.parentNode = null;
     }
     scrollIntoView(options) { this.scrollIntoViewOptions = options; }
+    animate(keyframes, options) {
+        const animation = { cancelled: false, cancel() { this.cancelled = true; } };
+        this.animations.push({ keyframes, options, animation });
+        return animation;
+    }
     matches(selector) {
         if (selector.includes(',')) return selector.split(',').some(part => this.matches(part.trim()));
         const not = selector.match(/:not\(([^)]+)\)$/);
@@ -635,8 +641,29 @@ test('profile description divider contains three circular SVG icon buttons with 
     assert.equal(buttons[0].classList.contains('is-highlighted'), true, 'click should retain the example highlight');
     buttons[1].dispatchEvent({ type: 'touchstart' });
     assert.equal(buttons[1].classList.contains('is-touch-pressed'), true, 'touch should show the pressed state');
+    buttons[1].click();
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'badge', 'the pressed tab should still switch its panel');
     harness.document.dispatchEvent({ type: 'touchend' });
     assert.equal(buttons[1].classList.contains('is-touch-pressed'), false, 'touch release should clear the pressed state');
+    assert.equal(buttons[1].animations.length, 1, 'touch release should play a dedicated pop-up animation');
+    assert.equal(buttons[1].animations[0].keyframes[1].transform, 'translateY(-1px) scale(1.02)', 'the release animation should briefly spring above its resting position');
+    assert.equal(buttons[1].animations[0].options.duration, 360);
+
+    buttons[1].dispatchEvent({ type: 'touchstart' });
+    assert.equal(buttons[1].animations[0].animation.cancelled, true, 'a new press should cancel any unfinished release animation');
+    harness.document.dispatchEvent({ type: 'touchend' });
+    assert.equal(buttons[1].animations.length, 2, 'a second quick tap should also play its release animation');
+
+    buttons[1].dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 7 });
+    buttons[1].dispatchEvent({ type: 'touchstart' });
+    harness.document.dispatchEvent({ type: 'pointerup', pointerId: 7 });
+    harness.document.dispatchEvent({ type: 'touchend' });
+    assert.equal(buttons[1].animations.length, 3, 'paired pointer and touch release events should not double-play the animation');
+
+    buttons[1].dispatchEvent({ type: 'pointerdown', pointerType: 'mouse', pointerId: 8 });
+    harness.document.dispatchEvent({ type: 'pointerup', pointerId: 8 });
+    assert.equal(buttons[1].animations.length, 4, 'mouse release should also play the pop-up animation');
+    assert.equal(buttons[1].animations[3].keyframes[0].transform, 'scale(1.08)', 'mouse release should spring from its desktop pressed scale');
 });
 
 test('the displayed feed avatar is the same image in the profile and restored on return even if its signature changes', async () => {
