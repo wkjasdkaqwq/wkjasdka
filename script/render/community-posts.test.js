@@ -31,8 +31,10 @@ function createHarness(pool, options = {}) {
         getAvatarReadUrl
     });
 
-    async function call(method, { query = {}, body = {}, username = USER, postId } = {}) {
-        const routePath = method === "DELETE" || method === "PATCH" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
+    async function call(method, { query = {}, body = {}, username = USER, postId, profileUsername } = {}) {
+        const routePath = profileUsername !== undefined
+            ? `${COMMUNITY_POSTS_PATH}/profile/:username`
+            : method === "DELETE" || method === "PATCH" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
         const response = {
             statusCode: 200,
             headers: {},
@@ -41,7 +43,7 @@ function createHarness(pool, options = {}) {
             status(code) { this.statusCode = code; return this; },
             json(value) { this.body = value; return this; }
         };
-        const request = { method, path: routePath, params: { postId }, query, body, communitySession: { username } };
+        const request = { method, path: routePath, params: { postId, username: profileUsername }, query, body, communitySession: { username } };
         const handlers = routes.get(`${method} ${routePath}`);
         assert.ok(handlers, `Missing ${method} route`);
         const handler = handlers[handlers.length - 1];
@@ -130,6 +132,34 @@ test("feed rejects invalid cursors before querying the database", async () => {
     let queryCount = 0;
     const harness = createHarness({ async query() { queryCount += 1; return { rows: [] }; } });
     const response = await harness.call("GET", { query: { cursor: "not-a-cursor" } });
+    assert.equal(response.statusCode, 400);
+    assert.equal(queryCount, 0);
+});
+
+test("profile avatar lookup validates the username and signs the profile image", async () => {
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            return { rows: [{ uid: "uid-7", username: USER, avatar_key: "avatars/alice.webp" }] };
+        }
+    });
+    const response = await harness.call("GET", { profileUsername: USER });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, {
+        success: true,
+        username: USER,
+        avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
+    });
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.match(statements[0].sql, /LOWER\(profile\.username\) = LOWER\(\$1\)/);
+    assert.deepEqual(statements[0].values, [USER]);
+});
+
+test("profile avatar lookup rejects malformed usernames without querying the database", async () => {
+    let queryCount = 0;
+    const harness = createHarness({ async query() { queryCount += 1; return { rows: [] }; } });
+    const response = await harness.call("GET", { profileUsername: "../alice" });
     assert.equal(response.statusCode, 400);
     assert.equal(queryCount, 0);
 });
@@ -268,6 +298,7 @@ test("post routes are mounted behind the registered Community session guard", ()
         delete(path, ...handlers) { routes.set(`DELETE ${path}`, handlers); }
     };
     registerCommunityPostRoutes(app, { pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard });
+    assert.equal(routes.get(`GET ${COMMUNITY_POSTS_PATH}/profile/:username`)[0], guard);
     assert.equal(routes.get(`GET ${COMMUNITY_POSTS_PATH}`)[0], guard);
     assert.equal(routes.get(`POST ${COMMUNITY_POSTS_PATH}`)[0], guard);
     assert.equal(routes.get(`PATCH ${COMMUNITY_POSTS_PATH}/:postId`)[0], guard);

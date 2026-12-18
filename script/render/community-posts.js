@@ -93,6 +93,31 @@ function registerCommunityPostRoutes(app, {
         throw new TypeError("Community post routes require the application, database, initializer, and session guard.");
     }
 
+    app.get(`${COMMUNITY_POSTS_PATH}/profile/:username`, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const username = typeof req.params?.username === "string" ? req.params.username.trim() : "";
+        const usernameLength = Array.from(username).length;
+        if (!usernameLength || usernameLength > 128 || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(username)) {
+            return jsonError(res, 400, "The profile name is invalid.");
+        }
+        try {
+            await ensureDatabaseInitialized();
+            const result = await pool.query(
+                `SELECT profile.uid, profile.username, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM account_profiles profile
+                 WHERE LOWER(profile.username) = LOWER($1)
+                 LIMIT 1`,
+                [username]
+            );
+            if (!result.rows.length) return jsonError(res, 404, "The profile was not found.");
+            const avatarUrl = await avatarUrlFor(result.rows[0], getAvatarReadUrl, new Map());
+            return res.status(200).json({ success: true, username: result.rows[0].username, avatarUrl });
+        } catch (error) {
+            console.error("Community profile avatar could not be loaded:", error.message);
+            return jsonError(res, 503, "The profile avatar could not be loaded right now.");
+        }
+    });
+
     app.get(COMMUNITY_POSTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
         res.set("Cache-Control", "no-store");
         const limit = parsePageSize(req.query?.limit);

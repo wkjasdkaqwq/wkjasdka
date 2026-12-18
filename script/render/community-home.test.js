@@ -262,7 +262,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v7/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v8/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -328,6 +328,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /function isCommunityProfilePath\(pathname\)/);
+    assert.match(feedScript, /fetch\(`\/community-api\/posts\/profile\/\$\{encodeURIComponent\(username\)\}`/);
+    assert.match(feedScript, /profileFeedScrollPosition = captureFeedScrollPosition\(\)/);
+    assert.match(feedScript, /restoreFeedScrollPosition\(profileFeedScrollPosition\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleProfileNavigation\)/);
     assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
     assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
@@ -451,7 +454,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
     assert.match(feedScript, /function showUpdatesView\(focusPostId = null\)/);
     assert.match(feedScript, /function showUpdatesView\(focusPostId = null\) \{[\s\S]*?renderPosts\(\);\s*focusPostContent\(focusPostId\);\s*restoreFeedScrollPosition\(\);/);
-    assert.match(feedScript, /function restoreFeedScrollPosition\(\)/);
+    assert.match(feedScript, /function restoreFeedScrollPosition\(savedPosition = feedScrollPosition\)/);
     assert.doesNotMatch(feedScript, /window\.location\.reload\(\)/);
     assert.doesNotMatch(feedScript, /\.innerHTML\s*=/);
     assert.match(home, /community-auth-pending #mainContent/);

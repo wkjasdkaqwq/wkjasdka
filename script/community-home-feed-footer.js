@@ -25,6 +25,24 @@
         return layout;
     }
 
+    function loadProfileAvatar(profileMain, username) {
+        if (!username) return;
+        fetch(`/community-api/posts/profile/${encodeURIComponent(username)}`, {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { Accept: 'application/json' }
+        }).then(response => response.json()).then(data => {
+            const currentHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+            if (!data || data.success !== true || !data.avatarUrl || !currentHandle || profileMain !== document.getElementById('mainContent')) return;
+            let currentUsername = currentHandle[1];
+            try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
+            if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
+            const avatar = profileMain.querySelector('.community-profile-avatar');
+            if (avatar) setAvatar(avatar, username, data.avatarUrl);
+        }).catch(() => {});
+    }
+
     if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
         const profileMain = document.getElementById('mainContent');
         if (profileMain) {
@@ -33,6 +51,7 @@
             let username = profileHandle ? profileHandle[1] : '';
             try { username = decodeURIComponent(username); } catch (_) {}
             profileMain.replaceChildren(createProfileLayout(username, null));
+            loadProfileAvatar(profileMain, username);
         }
         return;
     }
@@ -131,6 +150,7 @@
     let detailLoadSequence = 0;
     let feedScrollPosition = null;
     let savedFeedView = [];
+    let profileFeedScrollPosition = null;
     let profileViewActive = false;
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -1563,9 +1583,9 @@
         window.scrollTo(0, 0);
     }
 
-    function restoreFeedScrollPosition() {
-        if (!feedScrollPosition) return;
-        const position = feedScrollPosition;
+    function restoreFeedScrollPosition(savedPosition = feedScrollPosition) {
+        if (!savedPosition) return;
+        const position = savedPosition;
         window.requestAnimationFrame(() => {
             if (mainContent) mainContent.scrollTop = position.mainContentScrollTop;
             window.scrollTo(position.windowX, position.windowY);
@@ -1682,6 +1702,7 @@
         try { username = decodeURIComponent(username); } catch (_) {}
         const avatarImage = link.querySelector('.community-home-avatar img');
         const avatarUrl = avatarImage ? avatarImage.src : null;
+        if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
         window.history.pushState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
         if (!profileViewActive) {
             savedFeedView = [...mainContent.childNodes];
@@ -1696,6 +1717,7 @@
         const shouldShowProfile = isCommunityProfilePath(window.location.pathname);
         if (shouldShowProfile === profileViewActive) return;
         if (shouldShowProfile) {
+            if (!profileFeedScrollPosition) profileFeedScrollPosition = captureFeedScrollPosition();
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
             mainContent.classList.add('community-profile-view');
@@ -1703,12 +1725,15 @@
             let username = profileHandle ? profileHandle[1] : '';
             try { username = decodeURIComponent(username); } catch (_) {}
             mainContent.replaceChildren(createProfileLayout(username, null));
+            loadProfileAvatar(mainContent, username);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
             mainContent.replaceChildren(...savedFeedView);
             savedFeedView = [];
             profileViewActive = false;
             mainContent.classList.remove('community-profile-view');
+            restoreFeedScrollPosition(profileFeedScrollPosition);
+            profileFeedScrollPosition = null;
         }
     }
 
