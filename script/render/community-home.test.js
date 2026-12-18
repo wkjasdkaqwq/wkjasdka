@@ -164,6 +164,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]/);
     for (const icon of ["house-fill", "person-workspace"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/fontawesome/users.svg"), "utf8"), /<svg/);
+    const communityBadgeIcon = fs.readFileSync(path.join(root, "resource/icon/fontawesome/hand-holding-heart.svg"), "utf8");
+    assert.match(communityBadgeIcon, /<svg[^>]+viewBox="0 0 576 512"/);
+    assert.match(communityBadgeIcon, /Font Awesome Free 6\.7\.2/);
     for (const [className, filename] of [
         ["like", "hand-thumbs-up"], ["dislike", "hand-thumbs-down"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
         ["views", "bar-chart-steps"], ["edited", "pencil"], ["published", "file-earmark-text"]
@@ -295,8 +298,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-row-v1/);
-    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; \}/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-community-badge-row-v1/);
+    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: grid; grid-template-columns: minmax\(0, 1fr\); align-content: start; justify-items: stretch; gap: 8px; text-align: left; \}/);
+    assert.match(home, /\.community-profile-badges-row \{ display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; \}/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -583,7 +587,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeCommunity", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
@@ -648,6 +652,16 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "官方認證",
         "zh-tw.json": "官方認證"
     };
+    const expectedCommunityBadgeLabels = {
+        "de.json": "Community-Abzeichen",
+        "en-gb.json": "Community badge",
+        "fr.json": "Badge communautaire",
+        "ru.json": "Значок сообщества",
+        "zh-cn.json": "社区徽章",
+        "zh-hk.json": "社群徽章",
+        "zh-mo.json": "社區徽章",
+        "zh-tw.json": "社群徽章"
+    };
     const expectedProfileInfoLabels = {
         "de.json": "Persönliche Informationen",
         "en-gb.json": "Personal information",
@@ -668,6 +682,7 @@ test("all eight Community language resources include the dynamic composer and fe
         assert.equal(dictionary.communityProfileNoDescription, expectedProfileNoDescription[locale], `${locale} has an unexpected empty-profile-description label`);
         assert.equal(dictionary.communityProfileNoBadges, expectedProfileNoBadges[locale], `${locale} has an unexpected no-badges label`);
         assert.equal(dictionary.communityProfileBadgeOfficialVerified, expectedOfficialBadgeLabels[locale], `${locale} has an unexpected official-badge label`);
+        assert.equal(dictionary.communityProfileBadgeCommunity, expectedCommunityBadgeLabels[locale], `${locale} has an unexpected community-badge label`);
         assert.equal(dictionary.communityProfileTabDescription, expectedProfileInfoLabels[locale], `${locale} has an unexpected personal information tab label`);
     }
 });

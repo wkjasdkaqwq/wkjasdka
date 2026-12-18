@@ -62,6 +62,11 @@
             && username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
     }
 
+    function hasCommunityHeartBadge(username) {
+        return typeof username === 'string'
+            && username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
+    }
+
     function createOfficialVerificationBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-official${extraClass ? ` ${extraClass}` : ''}`;
@@ -73,6 +78,23 @@
         icon.className = 'community-profile-badge-icon';
         icon.setAttribute('aria-hidden', 'true');
         const iconMask = 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")';
+        icon.style.maskImage = iconMask;
+        icon.style.webkitMaskImage = iconMask;
+        badge.append(icon);
+        return badge;
+    }
+
+    function createCommunityHeartBadge() {
+        const badge = document.createElement('span');
+        badge.className = 'community-profile-badge community-profile-badge-community';
+        badge.dataset.badgeCategory = 'community';
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', translate('communityProfileBadgeCommunity'));
+        badge.title = translate('communityProfileBadgeCommunity');
+        const icon = document.createElement('span');
+        icon.className = 'community-profile-badge-icon community-profile-badge-community-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const iconMask = 'url("/resource/icon/fontawesome/hand-holding-heart.svg")';
         icon.style.maskImage = iconMask;
         icon.style.webkitMaskImage = iconMask;
         badge.append(icon);
@@ -117,6 +139,7 @@
             ? cachedProfile.username.trim()
             : username;
         const hasEchoBadge = hasEchoOrganizationBadge(canonicalUsername);
+        const hasCommunityHeart = hasCommunityHeartBadge(canonicalUsername);
         const layout = document.createElement('div');
         layout.className = 'community-profile-layout';
         const cover = document.createElement('div');
@@ -272,15 +295,28 @@
         badgesPanel.setAttribute('aria-labelledby', 'communityProfileTab-badge');
         badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
         badgesPanel.hidden = activeTag !== 'badge';
-        if (hasEchoBadge) {
-            avatarBadgeSlot.hidden = false;
-            avatarBadgeSlot.append(createOfficialVerificationBadge());
+        if (hasEchoBadge || hasCommunityHeart) {
             badgesPanel.classList.add('has-badges');
-            const organizationBadge = document.createElement('span');
-            organizationBadge.className = 'community-profile-badge community-profile-badge-organization';
-            organizationBadge.dataset.badgeCategory = 'organization';
-            organizationBadge.append(createEchoOrganizationBadge('community-profile-badge-organization-icon'));
-            badgesPanel.append(organizationBadge, createOfficialVerificationBadge());
+            if (hasEchoBadge) {
+                avatarBadgeSlot.hidden = false;
+                avatarBadgeSlot.append(createOfficialVerificationBadge());
+                const officialBadgesRow = document.createElement('div');
+                officialBadgesRow.className = 'community-profile-badges-row community-profile-badges-official-row';
+                officialBadgesRow.dataset.badgeCategoryRow = 'official';
+                const organizationBadge = document.createElement('span');
+                organizationBadge.className = 'community-profile-badge community-profile-badge-organization';
+                organizationBadge.dataset.badgeCategory = 'organization';
+                organizationBadge.append(createEchoOrganizationBadge('community-profile-badge-organization-icon'));
+                officialBadgesRow.append(organizationBadge, createOfficialVerificationBadge());
+                badgesPanel.append(officialBadgesRow);
+            }
+            if (hasCommunityHeart) {
+                const communityBadgesRow = document.createElement('div');
+                communityBadgesRow.className = 'community-profile-badges-row community-profile-badges-community-row';
+                communityBadgesRow.dataset.badgeCategoryRow = 'community';
+                communityBadgesRow.append(createCommunityHeartBadge());
+                badgesPanel.append(communityBadgesRow);
+            }
         } else {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';
@@ -603,6 +639,7 @@
         communityProfileNotProvided: 'Not provided',
         communityProfileNoBadges: 'No badges yet.',
         communityProfileBadgeOfficialVerified: 'Officially verified',
+        communityProfileBadgeCommunity: 'Community badge',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -3300,6 +3337,11 @@
                 for (const badge of profileLayout.querySelectorAll('.community-profile-badge-official')) {
                     badge.setAttribute('aria-label', officialVerificationLabel);
                     badge.title = officialVerificationLabel;
+                }
+                const communityBadgeLabel = translate('communityProfileBadgeCommunity');
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-community')) {
+                    badge.setAttribute('aria-label', communityBadgeLabel);
+                    badge.title = communityBadgeLabel;
                 }
             }
             const description = mainContent.querySelector('.community-profile-description');
