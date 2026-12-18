@@ -1112,7 +1112,7 @@ async function initializeDatabase() {
     `);
     const profileDescriptionMigration = await ensureProfileDescriptionMigration(pool);
     if (profileDescriptionMigration.applied) {
-        console.info(`Generated descriptions for ${profileDescriptionMigration.updatedRows} account profiles.`);
+        console.info(`Updated descriptions for ${profileDescriptionMigration.updatedRows} account profiles.`);
     }
     await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS account_profiles_email_case_insensitive_idx
