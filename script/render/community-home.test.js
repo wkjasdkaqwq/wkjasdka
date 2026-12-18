@@ -115,7 +115,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-profile-description \{[^}]*color:/);
     assert.match(home, /\.community-profile-posts-divider::before \{[^}]*background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-profile-example-actions \{[^}]*justify-content: center;[^}]*width: min\(100%, 360px\);/);
-    assert.match(home, /\.community-profile-example-button \{[^}]*min-height: 36px;[^}]*font-size: \.82rem;/);
+    assert.match(home, /\.community-profile-example-icon \{[^}]*background-color: currentColor;[^}]*mask-size: contain;/);
+    assert.match(home, /\.community-home-button\.community-profile-example-button \{[^}]*width: 42px; height: 42px;[^}]*border-radius: 50%;[^}]*background-color 0s, border-color 0s, color 0s/);
+    assert.match(home, /html\.dark-mode \.community-home-button\.community-profile-example-button:active[^}]*transition-duration: \.4s, \.4s, 0s, 0s, 0s;/);
+    assert.match(feedScript, /const exampleIcons = \['card-heading', 'award', 'file-earmark-person'\]/);
+    assert.match(feedScript, /icon\.style\.maskImage = iconMask/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
     assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
@@ -291,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-example-buttons-v19/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-circular-icons-v20/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -377,8 +381,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /layout\.append\(cover, avatarRow, description, divider, postsSection\)/);
     assert.match(feedScript, /exampleActions\.className = 'community-profile-example-actions'/);
-    assert.match(feedScript, /for \(let index = 1; index <= 3; index \+= 1\)/);
+    assert.match(feedScript, /for \(const \[index, iconName\] of exampleIcons\.entries\(\)\)/);
     assert.match(feedScript, /exampleButton\.className = 'community-home-button community-home-example-button community-profile-example-button'/);
+    assert.match(feedScript, /icon\.style\.maskImage = iconMask/);
     assert.match(feedScript, /bindExampleButtonFeedback\(exampleButton\)/);
     assert.match(feedScript, /setProfileDescription\(description, cachedProfile\.description\)/);
     assert.match(feedScript, /element\.setAttribute\('data-i18n', 'communityProfileNoDescription'\)/);

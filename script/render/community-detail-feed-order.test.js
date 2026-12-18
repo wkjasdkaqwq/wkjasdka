@@ -562,16 +562,22 @@ test('an empty profile description shows a localized prompt and updates when the
     assert.equal(description.hidden, false);
 });
 
-test('profile description divider contains three button.html example buttons with the same feedback', async () => {
+test('profile description divider contains three circular SVG icon buttons with responsive feedback', async () => {
     const harness = createHarness('https://example.test/community/profile/@author');
     const divider = harness.main.querySelector('.community-profile-posts-divider');
     assert.ok(divider, 'profile should render the divider below the description');
     const buttons = divider.querySelectorAll('.community-profile-example-button');
+    const expectedIcons = ['card-heading', 'award', 'file-earmark-person'];
     assert.equal(buttons.length, 3);
     for (const [index, button] of buttons.entries()) {
         assert.equal(button.type, 'button');
-        assert.equal(button.textContent, 'Example');
-        assert.equal(button.getAttribute('aria-label'), `Example button ${index + 1}`);
+        assert.equal(button.textContent, '');
+        assert.equal(button.getAttribute('aria-label'), `Profile action example ${index + 1}`);
+        const icon = button.querySelector('.community-profile-example-icon');
+        assert.ok(icon, 'each round button should contain a masked Bootstrap icon');
+        assert.equal(icon.getAttribute('aria-hidden'), 'true');
+        assert.equal(icon.style.maskImage, `url("/resource/icon/bootstrap-icons/${expectedIcons[index]}.svg")`);
+        assert.equal(icon.style.webkitMaskImage, icon.style.maskImage);
     }
 
     buttons[0].click();

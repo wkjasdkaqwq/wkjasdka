@@ -79,12 +79,19 @@
         exampleActions.className = 'community-profile-example-actions';
         exampleActions.setAttribute('role', 'group');
         exampleActions.setAttribute('aria-label', 'Profile action examples');
-        for (let index = 1; index <= 3; index += 1) {
+        const exampleIcons = ['card-heading', 'award', 'file-earmark-person'];
+        for (const [index, iconName] of exampleIcons.entries()) {
             const exampleButton = document.createElement('button');
             exampleButton.type = 'button';
             exampleButton.className = 'community-home-button community-home-example-button community-profile-example-button';
-            exampleButton.textContent = 'Example';
-            exampleButton.setAttribute('aria-label', `Example button ${index}`);
+            exampleButton.setAttribute('aria-label', `Profile action example ${index + 1}`);
+            const icon = document.createElement('span');
+            icon.className = 'community-profile-example-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            const iconMask = `url("/resource/icon/bootstrap-icons/${iconName}.svg")`;
+            icon.style.maskImage = iconMask;
+            icon.style.webkitMaskImage = iconMask;
+            exampleButton.append(icon);
             bindExampleButtonFeedback(exampleButton);
             exampleActions.append(exampleButton);
         }
