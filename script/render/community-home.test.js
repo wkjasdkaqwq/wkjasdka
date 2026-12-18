@@ -108,8 +108,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-profile-avatar-row::before \{ background: radial-gradient\(circle 38px at 52px 38px, transparent 0 37px, #344958 37px 38px, transparent 38px\); \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
     assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
-    assert.match(home, /\.community-profile-name \{[^}]*font-size: 1\.05rem; font-weight: 600;/);
+    assert.match(home, /\.community-profile-name \{[^}]*font-size: 1\.05rem; font-weight: 600;[^}]*transform: translateY\(3px\);/);
     assert.match(home, /\.community-profile-username \{[^}]*font-size: \.875rem; font-weight: 400;/);
+    assert.match(home, /\.community-profile-identity \{[^}]*transform: translateY\(3px\);/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
     assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
