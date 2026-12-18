@@ -390,13 +390,7 @@
         html.dark-mode .community-profile-cover { border-bottom-color: #344958; background-color: #263541; }
         .community-profile-avatar-row { box-sizing: border-box; margin-top: 12px; padding: 0 20px; }
         .community-profile-avatar { width: 64px; height: 64px; font-size: 1.2rem; }
-        .community-profile-avatar-trigger { display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; outline: none; background: transparent; box-shadow: 0 0 0 2px #FFB380, 0 4px 12px rgba(255,218,185,.5); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s ease, background-color .4s ease; }
-        .community-profile-avatar-trigger:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 5px rgba(230,126,34,.85), 0 8px 20px rgba(255,218,185,.8); }
-        @media (hover: hover) and (pointer: fine) { .community-profile-avatar-trigger:hover { transform: scale(1.12); background-color: #FFE4C4; box-shadow: 0 0 0 2px #FF9966, 0 8px 20px rgba(255,218,185,.8); } }
-        .community-profile-avatar-trigger:active { transform: translateY(2px) scale(1.08); background-color: #FFC38D; box-shadow: 0 0 0 2px #FF9C5A, 0 2px 6px rgba(255,218,185,.5); transition-duration: .1s; }
-        html.dark-mode .community-profile-avatar-trigger { box-shadow: 0 0 0 2px #a66a3d, 0 4px 12px rgba(0,0,0,.25); }
-        html.dark-mode .community-profile-avatar-trigger:hover { box-shadow: 0 0 0 2px #E67E22, 0 8px 20px rgba(0,0,0,.28); }
-        html.dark-mode .community-profile-avatar-trigger:active { background-color: #FFCF97; box-shadow: 0 0 0 2px #FF8142, 0 2px 6px rgba(255,218,185,.5); }
+        .community-profile-avatar-trigger { display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
@@ -417,8 +411,11 @@
         .account-avatar-preview-toolbar { position: absolute; right: 0; bottom: max(16px,env(safe-area-inset-bottom)); left: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; }
         .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-toolbar { opacity: 0; transition: opacity .16s ease-in; }
         .account-avatar-preview-toolbar-track { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 6px 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; background: rgba(28,32,36,.78); box-shadow: 0 8px 28px rgba(0,0,0,.28); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: auto; }
-        .account-avatar-preview-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255,255,255,.45); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; font: inherit; font-size: 28px; line-height: 1; -webkit-tap-highlight-color: transparent; }
-        .account-avatar-preview-close:active { transform: translateY(2px) scale(.98); }
+        .account-avatar-preview-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255,255,255,.45); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; font: inherit; font-size: 28px; line-height: 1; -webkit-tap-highlight-color: transparent; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
+        .account-avatar-preview-close:hover { transform: scale(1.12); border-color: #FF9966; background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
+        .account-avatar-preview-close:active { transform: scale(1.08); border-color: #FF9C5A; background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); transition-duration: .1s; }
+        .account-avatar-preview-close:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+        @media (hover: none), (pointer: coarse) { .account-avatar-preview-close:hover:not(:active) { transform: none; border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; box-shadow: none; } .account-avatar-preview-close:active { transform: translateY(2px) scale(.98); box-shadow: 0 2px 6px rgba(255,218,185,.5); } }
         @keyframes account-avatar-preview-fade-in { from { opacity: 0; } to { opacity: 1; } }
         @keyframes account-avatar-preview-fade-out { from { opacity: 1; } to { opacity: 0; } }
         @keyframes account-avatar-preview-image-in { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }

@@ -103,13 +103,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; border-bottom: 1px solid #d2dbe1;/);
     assert.match(home, /\.community-profile-avatar-row \{ box-sizing: border-box; margin-top: 12px; padding: 0 20px; \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
-    assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;[^}]*box-shadow: 0 0 0 2px #FFB380/);
-    assert.match(home, /\.community-profile-avatar-trigger:focus-visible \{ outline: 3px solid #fff; outline-offset: 3px;/);
-    assert.match(home, /\.community-profile-avatar-trigger:hover \{ transform: scale\(1\.12\); background-color: #FFE4C4;/);
-    assert.match(home, /\.community-profile-avatar-trigger:active \{ transform: translateY\(2px\) scale\(1\.08\); background-color: #FFC38D;/);
+    assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
+    assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:active|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
     assert.match(home, /id="communityAvatarPreviewDialog"/);
     assert.match(home, /community-avatar-preview\.js\?v=20261218-avatar-preview-v1/);
+    assert.match(home, /\.account-avatar-preview-close:focus-visible \{ outline: 3px solid #fff; outline-offset: 3px; \}/);
+    assert.match(home, /\.account-avatar-preview-close:hover \{ transform: scale\(1\.12\); border-color: #FF9966; background: #FFE4C4; color: #E67E22;/);
+    assert.match(home, /\.account-avatar-preview-close:active \{ transform: scale\(1\.08\); border-color: #FF9C5A; background: #FFC38D; color: #E67E22;/);
     assert.match(home, /@media \(max-width: 600px\) \{ #mainContent\.community-profile-view \{ padding: 0; \} \}/);
     assert.match(home, /html\.dark-mode \.community-profile-cover \{ border-bottom-color: #344958; background-color:/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
