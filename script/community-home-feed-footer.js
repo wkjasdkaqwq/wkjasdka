@@ -1736,8 +1736,18 @@
             savedFeedView = [];
             profileViewActive = false;
             mainContent.classList.remove('community-profile-view');
+            applyCurrentCommunityTranslations();
             restoreFeedScrollPosition(profileFeedScrollPosition);
             profileFeedScrollPosition = null;
+        }
+    }
+
+    function applyCurrentCommunityTranslations() {
+        const i18n = window.SiteI18n;
+        if (!i18n || typeof i18n.apply !== 'function') return;
+        const targets = profileViewActive && savedFeedView.length ? savedFeedView : [mainContent];
+        for (const target of targets) {
+            if (target && target.nodeType === 1) i18n.apply(target, { namespace: 'community' });
         }
     }
 
@@ -1955,6 +1965,7 @@
     }
 
     function onLanguageChange() {
+        applyCurrentCommunityTranslations();
         if (!started) {
             started = true;
             updateComposer();
