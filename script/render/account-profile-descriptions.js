@@ -1,7 +1,6 @@
 "use strict";
 
-const PROFILE_DESCRIPTION_MIGRATION_KEY = "account_profile_random_descriptions_v1";
-const PROFILE_DESCRIPTION_ENGLISH_MIGRATION_KEY = "account_profile_expanded_english_descriptions_v1";
+const PROFILE_DESCRIPTION_CLEANUP_MIGRATION_KEY = "account_profile_clear_generated_descriptions_v1";
 const LEGACY_PROFILE_DESCRIPTION_SEEDS = Object.freeze([
     "喜欢记录生活中的小发现，保持好奇，慢慢前进。",
     "在这里分享日常与灵感，也期待认识新朋友。",
@@ -54,32 +53,22 @@ async function ensureProfileDescriptionMigration(pool) {
 
     await pool.query("ALTER TABLE account_profiles ADD COLUMN IF NOT EXISTS description TEXT");
 
-    const initialMigration = await runDescriptionMigration(
+    // Older releases populated empty bios with one of these random seed strings.
+    // Clear only those known generated values, preserving any user-written text.
+    const cleanupMigration = await runDescriptionMigration(
         pool,
-        PROFILE_DESCRIPTION_MIGRATION_KEY,
+        PROFILE_DESCRIPTION_CLEANUP_MIGRATION_KEY,
         `UPDATE account_profiles
-         SET description = (ARRAY[$1::text, $2::text, $3::text, $4::text, $5::text, $6::text])[floor(random() * 6)::integer + 1]
-         WHERE description IS NULL OR BTRIM(description) = ''`,
-        PROFILE_DESCRIPTION_SEEDS
-    );
-    const englishRewriteMigration = await runDescriptionMigration(
-        pool,
-        PROFILE_DESCRIPTION_ENGLISH_MIGRATION_KEY,
-        `UPDATE account_profiles
-         SET description = (ARRAY[$1::text, $2::text, $3::text, $4::text, $5::text, $6::text])[floor(random() * 6)::integer + 1]
-         WHERE description = ANY($7::text[])`,
-        [...PROFILE_DESCRIPTION_SEEDS, LEGACY_PROFILE_DESCRIPTION_SEEDS]
+         SET description = NULL
+         WHERE description = ANY($1::text[])`,
+        [...PROFILE_DESCRIPTION_SEEDS, ...LEGACY_PROFILE_DESCRIPTION_SEEDS]
     );
 
-    return {
-        applied: initialMigration.applied || englishRewriteMigration.applied,
-        updatedRows: initialMigration.updatedRows + englishRewriteMigration.updatedRows
-    };
+    return cleanupMigration;
 }
 
 module.exports = {
-    PROFILE_DESCRIPTION_MIGRATION_KEY,
-    PROFILE_DESCRIPTION_ENGLISH_MIGRATION_KEY,
+    PROFILE_DESCRIPTION_CLEANUP_MIGRATION_KEY,
     LEGACY_PROFILE_DESCRIPTION_SEEDS,
     PROFILE_DESCRIPTION_SEEDS,
     ensureProfileDescriptionMigration

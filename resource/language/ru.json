@@ -180,6 +180,7 @@
     "communityPostingAs": "Публикация от имени {author}",
     "communityCharacterCount": "{count} / 5 000",
     "communityUpdatesLabel": "Обновления сообщества",
+    "communityProfileNoDescription": "Пользователь ещё не заполнил описание профиля.",
     "communityHidePost": "Скрыть",
     "communityHideConfirmHeading": "Скрыть эту публикацию?",
     "communityHideConfirmDescription": "После скрытия эту публикацию будете видеть только вы. Вы сможете в любой момент снова сделать её видимой.",

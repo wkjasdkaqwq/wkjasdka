@@ -541,6 +541,27 @@ test('a refreshed profile hides the username placeholder until profile nickname 
     assertOnlyRequests(harness, ['GET /community-api/posts/profile/author']);
 });
 
+test('an empty profile description shows a localized prompt and updates when the language changes', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profileResponse: { username: 'author', nickname: 'Author', avatarUrl: null, description: '' }
+    });
+    const description = harness.main.querySelector('.community-profile-description');
+    assert.ok(description, 'profile should render a description element even when empty');
+    await waitFor(() => description.getAttribute('data-i18n') === 'communityProfileNoDescription', 'empty description should use the localized prompt key');
+    assert.equal(description.hidden, false, 'the prompt should remain visible');
+
+    harness.window.SiteI18n = {
+        locale: 'zh-cn',
+        translate(key) {
+            return key === 'communityProfileNoDescription' ? 'TA还没有填写简介' : key;
+        }
+    };
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(description.textContent, 'TA还没有填写简介');
+    assert.equal(description.getAttribute('data-i18n'), 'communityProfileNoDescription');
+    assert.equal(description.hidden, false);
+});
+
 test('the displayed feed avatar is the same image in the profile and restored on return even if its signature changes', async () => {
     const feedUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=old';
     const profileUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=new';

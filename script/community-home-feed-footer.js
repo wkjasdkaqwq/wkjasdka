@@ -1,6 +1,19 @@
 (function () {
     'use strict';
 
+    function setProfileDescription(element, value) {
+        if (!element) return;
+        const description = typeof value === 'string' ? value.trim() : '';
+        if (description) {
+            element.removeAttribute('data-i18n');
+            element.textContent = description;
+        } else {
+            element.setAttribute('data-i18n', 'communityProfileNoDescription');
+            element.textContent = translate('communityProfileNoDescription');
+        }
+        element.hidden = false;
+    }
+
     function createProfileLayout(username, profile, sourceAvatar) {
         const cachedProfile = profile && typeof profile === 'object' ? profile : {};
         const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
@@ -59,7 +72,7 @@
         avatarRow.append(avatarButton, identityGroup);
         const description = document.createElement('p');
         description.className = 'community-profile-description';
-        description.hidden = true;
+        setProfileDescription(description, cachedProfile.description);
         const divider = document.createElement('hr');
         divider.className = 'community-profile-posts-divider';
         divider.setAttribute('aria-hidden', 'true');
@@ -130,11 +143,7 @@
             }
             if (handleElement) handleElement.textContent = `@${canonicalUsername}`;
             const descriptionElement = profileMain.querySelector('.community-profile-description');
-            const profileDescription = typeof data.description === 'string' ? data.description.trim() : '';
-            if (descriptionElement) {
-                descriptionElement.textContent = profileDescription;
-                descriptionElement.hidden = !profileDescription;
-            }
+            setProfileDescription(descriptionElement, data.description);
             profileDataLoaded = true;
         }).catch(() => {});
     }
@@ -324,6 +333,7 @@
         communitySessionExpired: 'Your session has expired. Please sign in again.',
         communityPostingAs: 'Posting as {author}',
         communityUpdatesLabel: 'Community updates',
+        communityProfileNoDescription: "They haven't added a bio yet.",
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -2451,7 +2461,13 @@
         if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
         renderPosts();
-        if (profileViewActive) renderProfilePosts({ recreate: true });
+        if (profileViewActive) {
+            const description = mainContent.querySelector('.community-profile-description');
+            if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') {
+                setProfileDescription(description, '');
+            }
+            renderProfilePosts({ recreate: true });
+        }
         syncCommunityRouteWithLocation();
     }
 

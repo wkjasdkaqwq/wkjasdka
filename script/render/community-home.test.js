@@ -288,7 +288,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-posts-v17/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-description-i18n-v18/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -373,8 +373,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /layout\.append\(cover, avatarRow, description, divider, postsSection\)/);
-    assert.match(feedScript, /descriptionElement\.textContent = profileDescription/);
-    assert.match(feedScript, /descriptionElement\.hidden = !profileDescription/);
+    assert.match(feedScript, /setProfileDescription\(description, cachedProfile\.description\)/);
+    assert.match(feedScript, /element\.setAttribute\('data-i18n', 'communityProfileNoDescription'\)/);
+    assert.match(feedScript, /element\.textContent = translate\('communityProfileNoDescription'\)/);
+    assert.match(feedScript, /element\.removeAttribute\('data-i18n'\)/);
     assert.doesNotMatch(feedScript, /descriptionElement\.innerHTML/);
     assert.match(feedScript, /element\.communityAvatarRequest = request/);
     assert.match(feedScript, /element\.communityAvatarRequest === request && image\.parentElement !== element/);
@@ -546,7 +548,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
@@ -581,6 +583,16 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "返回貼文",
         "zh-tw.json": "返回貼文"
     };
+    const expectedProfileNoDescription = {
+        "de.json": "Diese Person hat noch keine Bio eingetragen.",
+        "en-gb.json": "They haven't added a bio yet.",
+        "fr.json": "Cette personne n’a pas encore renseigné sa bio.",
+        "ru.json": "Пользователь ещё не заполнил описание профиля.",
+        "zh-cn.json": "TA还没有填写简介",
+        "zh-hk.json": "TA尚未填寫簡介",
+        "zh-mo.json": "TA還沒有填寫簡介",
+        "zh-tw.json": "TA還沒有填寫簡介"
+    };
     assert.equal(locales.length, 8);
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
@@ -588,6 +600,7 @@ test("all eight Community language resources include the dynamic composer and fe
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
         assert.equal(dictionary.communityPostDetailBack, expectedDetailBackLabels[locale], `${locale} has an unexpected detail back label`);
         assert.equal(dictionary.communityPostDetailBackToFeed, expectedDetailBackAriaLabels[locale], `${locale} has an unexpected detail back aria-label`);
+        assert.equal(dictionary.communityProfileNoDescription, expectedProfileNoDescription[locale], `${locale} has an unexpected empty-profile-description label`);
     }
 });
 

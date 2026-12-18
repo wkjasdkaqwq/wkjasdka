@@ -180,6 +180,7 @@
     "communityPostingAs": "以 {author} 的身分發布",
     "communityCharacterCount": "{count} / 5,000",
     "communityUpdatesLabel": "Community 動態",
+    "communityProfileNoDescription": "TA還沒有填寫簡介",
     "communityHidePost": "隱藏",
     "communityHideConfirmHeading": "隱藏這則動態？",
     "communityHideConfirmDescription": "隱藏後，其他人將無法看到這則動態，只有你自己可以看到。你可以隨時取消隱藏。",
