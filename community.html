@@ -391,6 +391,7 @@
         .community-profile-avatar-row { box-sizing: border-box; margin-top: 12px; padding: 0 20px; }
         .community-profile-avatar { width: 64px; height: 64px; font-size: 1.2rem; }
         .community-profile-avatar-trigger { display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .community-profile-avatar-trigger:active .community-profile-avatar { transform: translate(2px, 2px); filter: brightness(.5); }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }

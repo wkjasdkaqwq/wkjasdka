@@ -104,7 +104,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-avatar-row \{ box-sizing: border-box; margin-top: 12px; padding: 0 20px; \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
     assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
-    assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:active|:focus-visible)/);
+    assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
+    assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
     assert.match(home, /id="communityAvatarPreviewDialog"/);
     assert.match(home, /community-avatar-preview\.js\?v=20261218-avatar-preview-v1/);
