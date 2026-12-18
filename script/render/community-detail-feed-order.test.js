@@ -541,8 +541,8 @@ test('a refreshed profile hides the username placeholder until profile nickname 
     assertOnlyRequests(harness, ['GET /community-api/posts/profile/author']);
 });
 
-test('an empty profile description shows a localized prompt and updates when the language changes', async () => {
-    const harness = createHarness('https://example.test/community/profile/@author', {
+test('the description profile tab shows a localized prompt and updates when the language changes', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author?tag=description', {
         profileResponse: { username: 'author', nickname: 'Author', avatarUrl: null, description: '' }
     });
     const description = harness.main.querySelector('.community-profile-description');
@@ -562,6 +562,39 @@ test('an empty profile description shows a localized prompt and updates when the
     assert.equal(description.hidden, false);
 });
 
+test('profile action tabs map to feed, badges, and description and follow SPA history', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author');
+    const buttons = harness.main.querySelectorAll('.community-profile-example-button');
+    const feedPanel = harness.main.querySelector('.community-profile-posts-section');
+    const badgePanel = harness.main.querySelector('.community-profile-badges-panel');
+    const descriptionPanel = harness.main.querySelector('.community-profile-description-panel');
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'feed', 'profiles without a tag should default to feed');
+    assert.equal(buttons.length, 3);
+    assert.equal(buttons[0].getAttribute('aria-selected'), 'true');
+    assert.equal(feedPanel.hidden, false);
+    assert.equal(badgePanel.hidden, true);
+    assert.equal(descriptionPanel.hidden, true);
+
+    buttons[1].click();
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'badge');
+    assert.equal(buttons[1].getAttribute('aria-selected'), 'true');
+    assert.equal(feedPanel.hidden, true);
+    assert.equal(badgePanel.hidden, false);
+    assert.equal(badgePanel.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
+
+    buttons[2].click();
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'description');
+    assert.equal(buttons[2].getAttribute('aria-selected'), 'true');
+    assert.equal(descriptionPanel.hidden, false);
+    assert.equal(badgePanel.hidden, true);
+
+    harness.window.history.back();
+    await waitFor(() => new URL(harness.window.location.href).searchParams.get('tag') === 'badge' && !badgePanel.hidden, 'back should restore the badge tab');
+    harness.window.history.back();
+    await waitFor(() => new URL(harness.window.location.href).searchParams.get('tag') === 'feed' && !feedPanel.hidden, 'back should restore the feed tab');
+    assert.deepEqual(harness.navigations, [], 'switching profile tabs should not reload or leave the SPA');
+});
+
 test('profile description divider contains three circular SVG icon buttons with responsive feedback', async () => {
     const harness = createHarness('https://example.test/community/profile/@author');
     const divider = harness.main.querySelector('.community-profile-posts-divider');
@@ -572,7 +605,7 @@ test('profile description divider contains three circular SVG icon buttons with 
     for (const [index, button] of buttons.entries()) {
         assert.equal(button.type, 'button');
         assert.equal(button.textContent, '');
-        assert.equal(button.getAttribute('aria-label'), `Profile action example ${index + 1}`);
+        assert.equal(button.getAttribute('aria-label'), ['Feed', 'Badges', 'Description'][index]);
         const icon = button.querySelector('.community-profile-example-icon');
         assert.ok(icon, 'each round button should contain a masked Bootstrap icon');
         assert.equal(icon.getAttribute('aria-hidden'), 'true');
@@ -1262,7 +1295,7 @@ for (const trigger of ['content', 'comment']) {
             ['content', { windowX: 0, windowY: 0, main: 649 }]
         ]) {
             test(`profile ${trigger} opens its non-feed post in SPA and ${control} restores ${layout} scroll`, async () => {
-                const profileUrl = 'https://example.test/community/profile/@author?source=profile#section';
+                const profileUrl = 'https://example.test/community/profile/@author?source=profile&tag=feed#section';
                 const harness = createHarness(profileUrl, {
                     withLogo: true,
                     profilePages: { author: { '': profilePage([profileOnly, profileSecond]) } }

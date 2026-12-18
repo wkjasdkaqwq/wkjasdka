@@ -419,7 +419,16 @@
         .community-profile-posts-divider::before { position: absolute; top: 50%; right: 0; left: 0; height: 1px; transform: translateY(-50%); background: var(--community-home-divider-color); content: ''; pointer-events: none; }
         .community-profile-example-actions { position: relative; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 16px; box-sizing: border-box; width: 100%; padding: 0 22px 0 12px; }
         .community-profile-example-icon { display: block; width: 19px; height: 19px; background-color: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
-        .community-profile-posts-section { box-sizing: border-box; width: min(100%, 800px); margin: 16px auto 0; padding: 0 20px 104px; color: #23313d; }
+        .community-home-button.community-profile-example-button[aria-selected="true"] { background-color: #FFE4C4; border-color: #FF9966; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
+        html.dark-mode .community-home-button.community-profile-example-button[aria-selected="true"] { background-color: #4a382b; border-color: #d18a58; color: #ffc08a; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+        .community-profile-tab-panel { box-sizing: border-box; width: min(100%, 800px); min-height: 96px; margin: 16px auto 0; padding: 16px 20px 104px; color: #23313d; }
+        html.dark-mode .community-profile-tab-panel { color: #e2eaf0; }
+        .community-profile-tab-panel[hidden] { display: none; }
+        .community-profile-description-panel .community-profile-description { margin: 0; }
+        .community-profile-badges-panel { display: grid; place-items: center; color: #788690; text-align: center; }
+        html.dark-mode .community-profile-badges-panel { color: #aebdc7; }
+        .community-profile-badges-empty { margin: 0; }
+        .community-profile-posts-section { padding: 0 20px 104px; color: #23313d; }
         html.dark-mode .community-profile-posts-section { color: #e2eaf0; }
         .community-profile-posts-status { margin: 0; color: #788690; font-size: .9rem; }
         .community-profile-posts-more { display: block; margin: 24px auto 0; }
@@ -1024,7 +1033,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-circular-icons-v20"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-tag-tabs-v21"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

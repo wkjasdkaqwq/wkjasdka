@@ -14,6 +14,11 @@
         element.hidden = false;
     }
 
+    function profileTagFromLocation() {
+        const requestedTag = new URL(window.location.href).searchParams.get('tag');
+        return ['feed', 'badge', 'description'].includes(requestedTag) ? requestedTag : 'feed';
+    }
+
     function createProfileLayout(username, profile, sourceAvatar) {
         const cachedProfile = profile && typeof profile === 'object' ? profile : {};
         const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
@@ -70,34 +75,88 @@
         menuToggle.append(menuIcon);
         identityGroup.append(identity, menuToggle);
         avatarRow.append(avatarButton, identityGroup);
-        const description = document.createElement('p');
-        description.className = 'community-profile-description';
-        setProfileDescription(description, cachedProfile.description);
         const divider = document.createElement('div');
         divider.className = 'community-profile-posts-divider';
         const exampleActions = document.createElement('div');
         exampleActions.className = 'community-profile-example-actions';
-        exampleActions.setAttribute('role', 'group');
-        exampleActions.setAttribute('aria-label', 'Profile action examples');
-        const exampleIcons = ['card-heading', 'award', 'file-earmark-person'];
-        for (const [index, iconName] of exampleIcons.entries()) {
+        exampleActions.setAttribute('role', 'tablist');
+        exampleActions.setAttribute('aria-label', translate('communityProfileSections'));
+        exampleActions.setAttribute('data-i18n-aria-label', 'communityProfileSections');
+        const activeTag = profileTagFromLocation();
+        const exampleTabs = [
+            { tag: 'feed', icon: 'card-heading', label: 'communityProfileTabFeed' },
+            { tag: 'badge', icon: 'award', label: 'communityProfileTabBadge' },
+            { tag: 'description', icon: 'file-earmark-person', label: 'communityProfileTabDescription' }
+        ];
+        for (const tab of exampleTabs) {
             const exampleButton = document.createElement('button');
             exampleButton.type = 'button';
             exampleButton.className = 'community-home-button community-home-example-button community-profile-example-button';
-            exampleButton.setAttribute('aria-label', `Profile action example ${index + 1}`);
+            exampleButton.dataset.profileTag = tab.tag;
+            exampleButton.id = `communityProfileTab-${tab.tag}`;
+            exampleButton.setAttribute('role', 'tab');
+            exampleButton.setAttribute('aria-label', translate(tab.label));
+            exampleButton.setAttribute('data-i18n-aria-label', tab.label);
+            exampleButton.setAttribute('aria-selected', String(activeTag === tab.tag));
+            exampleButton.setAttribute('aria-controls', `communityProfilePanel-${tab.tag}`);
+            exampleButton.setAttribute('tabindex', activeTag === tab.tag ? '0' : '-1');
             const icon = document.createElement('span');
             icon.className = 'community-profile-example-icon';
             icon.setAttribute('aria-hidden', 'true');
-            const iconMask = `url("/resource/icon/bootstrap-icons/${iconName}.svg")`;
+            const iconMask = `url("/resource/icon/bootstrap-icons/${tab.icon}.svg")`;
             icon.style.maskImage = iconMask;
             icon.style.webkitMaskImage = iconMask;
             exampleButton.append(icon);
             bindExampleButtonFeedback(exampleButton);
+            exampleButton.addEventListener('click', () => navigateToProfileTag(tab.tag));
+            exampleButton.addEventListener('keydown', event => {
+                const tabs = Array.from(exampleActions.querySelectorAll('.community-profile-example-button'));
+                const currentIndex = tabs.indexOf(exampleButton);
+                let nextIndex = currentIndex;
+                if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+                else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+                else if (event.key === 'Home') nextIndex = 0;
+                else if (event.key === 'End') nextIndex = tabs.length - 1;
+                else return;
+                event.preventDefault();
+                tabs[nextIndex].focus({ preventScroll: true });
+                navigateToProfileTag(tabs[nextIndex].dataset.profileTag);
+            });
             exampleActions.append(exampleButton);
         }
         divider.append(exampleActions);
+        const descriptionPanel = document.createElement('section');
+        descriptionPanel.className = 'community-profile-tab-panel community-profile-description-panel';
+        descriptionPanel.id = 'communityProfilePanel-description';
+        descriptionPanel.dataset.profileTabPanel = 'description';
+        descriptionPanel.setAttribute('role', 'tabpanel');
+        descriptionPanel.setAttribute('aria-labelledby', 'communityProfileTab-description');
+        descriptionPanel.setAttribute('aria-label', translate('communityProfileTabDescription'));
+        descriptionPanel.hidden = activeTag !== 'description';
+        const description = document.createElement('p');
+        description.className = 'community-profile-description';
+        setProfileDescription(description, cachedProfile.description);
+        descriptionPanel.append(description);
+        const badgesPanel = document.createElement('section');
+        badgesPanel.className = 'community-profile-tab-panel community-profile-badges-panel';
+        badgesPanel.id = 'communityProfilePanel-badge';
+        badgesPanel.dataset.profileTabPanel = 'badge';
+        badgesPanel.setAttribute('role', 'tabpanel');
+        badgesPanel.setAttribute('aria-labelledby', 'communityProfileTab-badge');
+        badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
+        badgesPanel.hidden = activeTag !== 'badge';
+        const badgesEmptyState = document.createElement('p');
+        badgesEmptyState.className = 'community-profile-badges-empty';
+        badgesEmptyState.setAttribute('data-i18n', 'communityProfileNoBadges');
+        badgesEmptyState.textContent = translate('communityProfileNoBadges');
+        badgesPanel.append(badgesEmptyState);
         const postsSection = document.createElement('section');
-        postsSection.className = 'community-profile-posts-section';
+        postsSection.className = 'community-profile-tab-panel community-profile-posts-section';
+        postsSection.id = 'communityProfilePanel-feed';
+        postsSection.dataset.profileTabPanel = 'feed';
+        postsSection.setAttribute('role', 'tabpanel');
+        postsSection.setAttribute('aria-labelledby', 'communityProfileTab-feed');
+        postsSection.hidden = activeTag !== 'feed';
         postsSection.setAttribute('aria-label', translate('communityUpdatesLabel'));
         const status = document.createElement('p');
         status.className = 'community-profile-posts-status';
@@ -114,7 +173,7 @@
         more.hidden = true;
         more.addEventListener('click', () => loadProfilePosts({ append: profilePostsLoaded }));
         postsSection.append(status, list, more);
-        layout.append(cover, avatarRow, description, divider, postsSection);
+        layout.append(cover, avatarRow, divider, descriptionPanel, badgesPanel, postsSection);
         return layout;
     }
 
@@ -354,6 +413,11 @@
         communityPostingAs: 'Posting as {author}',
         communityUpdatesLabel: 'Community updates',
         communityProfileNoDescription: "They haven't added a bio yet.",
+        communityProfileSections: 'Profile sections',
+        communityProfileTabFeed: 'Feed',
+        communityProfileTabBadge: 'Badges',
+        communityProfileTabDescription: 'Description',
+        communityProfileNoBadges: 'No badges yet.',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -2077,6 +2141,56 @@
         return /^\/community\/profile\/@[^/]+\/?$/.test(pathname);
     }
 
+    function syncProfileTabView() {
+        const layout = mainContent && mainContent.querySelector('.community-profile-layout');
+        if (!layout) return;
+        const activeTag = profileTagFromLocation();
+        for (const button of layout.querySelectorAll('.community-profile-example-button')) {
+            const isSelected = button.dataset.profileTag === activeTag;
+            button.setAttribute('aria-selected', String(isSelected));
+            button.setAttribute('tabindex', isSelected ? '0' : '-1');
+        }
+        for (const panel of layout.querySelectorAll('[data-profile-tab-panel]')) {
+            panel.hidden = panel.dataset.profileTabPanel !== activeTag;
+        }
+    }
+
+    function navigateToProfileTag(tag) {
+        if (!['feed', 'badge', 'description'].includes(tag)
+            || !profileViewActive || !isCommunityProfilePath(window.location.pathname)) return;
+        const destination = new URL(window.location.href);
+        destination.searchParams.set('tag', tag);
+        destination.hash = '';
+        if (destination.pathname === window.location.pathname
+            && destination.search === window.location.search
+            && destination.hash === window.location.hash) {
+            syncProfileTabView();
+            return;
+        }
+        try {
+            window.history.pushState(historyStateWith({
+                communityView: 'profile',
+                communityProfileReturnScroll: profileFeedScrollPosition
+            }), '', `${destination.pathname}${destination.search}`);
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        syncProfileTabView();
+    }
+
+    function ensureProfileTagInLocation() {
+        const destination = new URL(window.location.href);
+        const tag = profileTagFromLocation();
+        if (destination.searchParams.get('tag') === tag) return;
+        destination.searchParams.set('tag', tag);
+        try {
+            window.history.replaceState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
+        } catch (_) {
+            window.location.replace(destination.href);
+        }
+    }
+
     function profileNavigationFromRenderedLinks(pathname) {
         const links = Array.from(mainContent.querySelectorAll('.community-home-post-avatar-link'));
         const candidates = links.filter(link => {
@@ -2101,6 +2215,7 @@
         if (destination.origin !== window.location.origin || !isCommunityProfilePath(destination.pathname)) return;
         event.preventDefault();
         if (profileViewActive && destination.pathname === window.location.pathname) return;
+        destination.searchParams.set('tag', 'feed');
         if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
         pendingProfileNavigation = {
             pathname: destination.pathname,
@@ -2133,10 +2248,14 @@
 
     function syncProfileViewWithLocation() {
         const shouldShowProfile = isCommunityProfilePath(window.location.pathname);
+        if (shouldShowProfile) ensureProfileTagInLocation();
         const profileHandle = shouldShowProfile && window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
         let username = profileHandle ? profileHandle[1] : '';
         try { username = decodeURIComponent(username); } catch (_) {}
-        if (shouldShowProfile && profileViewActive && username.toLocaleLowerCase() === profilePostsUsername.toLocaleLowerCase()) return;
+        if (shouldShowProfile && profileViewActive && username.toLocaleLowerCase() === profilePostsUsername.toLocaleLowerCase()) {
+            syncProfileTabView();
+            return;
+        }
         if (!shouldShowProfile && !profileViewActive) {
             if (suspendedProfileView && !(postIdFromLocation() && window.history.state?.communityDetailFromProfile)) {
                 restoreBorrowedProfileAvatar();
@@ -2494,6 +2613,25 @@
         renderViewer();
         renderPosts();
         if (profileViewActive) {
+            const profileLayout = mainContent.querySelector('.community-profile-layout');
+            if (profileLayout) {
+                const labelsByTag = {
+                    feed: 'communityProfileTabFeed',
+                    badge: 'communityProfileTabBadge',
+                    description: 'communityProfileTabDescription'
+                };
+                const tabs = profileLayout.querySelector('.community-profile-example-actions');
+                if (tabs) tabs.setAttribute('aria-label', translate('communityProfileSections'));
+                for (const button of profileLayout.querySelectorAll('.community-profile-example-button')) {
+                    button.setAttribute('aria-label', translate(labelsByTag[button.dataset.profileTag]));
+                }
+                for (const panel of profileLayout.querySelectorAll('[data-profile-tab-panel]')) {
+                    const labelKey = labelsByTag[panel.dataset.profileTabPanel];
+                    if (labelKey) panel.setAttribute('aria-label', translate(labelKey));
+                }
+                const badgesEmptyState = profileLayout.querySelector('.community-profile-badges-empty');
+                if (badgesEmptyState) badgesEmptyState.textContent = translate('communityProfileNoBadges');
+            }
             const description = mainContent.querySelector('.community-profile-description');
             if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') {
                 setProfileDescription(description, '');
@@ -2505,6 +2643,7 @@
 
     bindUiEvents();
     if (initialProfileMatch) {
+        ensureProfileTagInLocation();
         savedFeedView = [...mainContent.childNodes];
         mainContent.classList.add('community-profile-view');
         mountProfileDialogs();
