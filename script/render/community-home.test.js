@@ -98,7 +98,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
     assert.match(home, /\.community-home-post-avatar-link:active \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /#mainContent\.community-profile-view \{ justify-content: flex-start; padding: var\(--community-navbar-height\) 0 0; \}/);
-    assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 64px; width: 100vw; height: 64px; min-height: 64px; margin: 0;/);
+    assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 auto; width: 100vw; height: 128px; min-height: 128px; margin: 0;/);
     assert.match(home, /@media \(max-width: 600px\) \{ #mainContent\.community-profile-view \{ padding: 0; \} \}/);
     assert.match(home, /html\.dark-mode \.community-profile-cover \{ background-color:/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
