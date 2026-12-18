@@ -412,10 +412,46 @@
     let detailOnlyPost = null;
     let postDetailStatusKey = initialDetailPostId ? 'communityLoadingPosts' : null;
     let detailLoadSequence = 0;
-    let feedScrollPosition = null;
+    const scrollEpochStorageKey = 'community-scroll-reload-epoch';
+    const topScrollPosition = () => ({ windowX: 0, windowY: 0, mainContentScrollTop: 0 });
+    function readScrollEpoch() {
+        try { return window.sessionStorage?.getItem(scrollEpochStorageKey) || '0'; } catch (_) { return '0'; }
+    }
+    function isReloadNavigation() {
+        try {
+            const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+            if (navigation && navigation.type) return navigation.type === 'reload';
+            return window.performance?.navigation?.type === 1;
+        } catch (_) { return false; }
+    }
+    function isHistoryNavigation() {
+        try {
+            const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+            if (navigation && navigation.type) return navigation.type === 'back_forward';
+            return window.performance?.navigation?.type === 2;
+        } catch (_) { return false; }
+    }
+    const initialUrl = new URL(window.location.href);
+    const initialTab = initialUrl.searchParams.get('tab');
+    const initialFeedHome = ['/community', '/community.html'].includes(initialUrl.pathname)
+        && (!initialTab || initialTab === 'feed' || initialTab === 'updates') && !initialDetailPostId;
+    const reloadedAwayFromFeed = isReloadNavigation() && !initialFeedHome;
+    let scrollEpoch = readScrollEpoch();
+    if (reloadedAwayFromFeed) {
+        scrollEpoch = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        try {
+            if (window.sessionStorage) window.sessionStorage.setItem(scrollEpochStorageKey, scrollEpoch);
+            else scrollEpoch = '0';
+        } catch (_) { scrollEpoch = '0'; }
+    }
     let savedFeedView = [];
     const storedProfileScroll = window.history.state && window.history.state.communityProfileReturnScroll;
-    let profileFeedScrollPosition = storedProfileScroll
+    const storedProfileEpoch = window.history.state && window.history.state.communityProfileScrollEpoch;
+    const storedProfileScrollIsCurrent = !reloadedAwayFromFeed
+        && (storedProfileEpoch === scrollEpoch || (!storedProfileEpoch && scrollEpoch === '0'));
+    const discardedStaleProfileScroll = Boolean(storedProfileScroll && !storedProfileScrollIsCurrent);
+    let feedScrollPosition = reloadedAwayFromFeed || discardedStaleProfileScroll ? topScrollPosition() : null;
+    let profileFeedScrollPosition = reloadedAwayFromFeed || discardedStaleProfileScroll ? topScrollPosition() : storedProfileScrollIsCurrent && storedProfileScroll
         && Number.isFinite(storedProfileScroll.windowX)
         && Number.isFinite(storedProfileScroll.windowY)
         && Number.isFinite(storedProfileScroll.mainContentScrollTop)
@@ -442,6 +478,9 @@
     let suspendedProfileView = null;
     let feedNeedsRenderAfterProfileDetail = false;
     let viewerRenderPending = false;
+    const pendingScrollRestores = new Map();
+    let activeScrollEntryId = null;
+    let activeScrollEntryEpoch = '0';
     const profileDialogHomes = [visibilityConfirmationModal, deleteConfirmationModal]
         .map(element => ({ element, parent: element.parentElement }));
     const fallbackText = {
@@ -1849,6 +1888,7 @@
             if (requestSequence === profilePostsSequence) {
                 profilePostsLoading = false;
                 renderProfilePosts();
+                if (pendingScrollRestores.has(currentScrollRestoreKey())) restoreHistoryEntryScroll();
             }
         }
     }
@@ -2015,6 +2055,7 @@
                 restoreFeedScrollPosition(profileFeedScrollPosition);
                 profileFeedScrollPosition = null;
             }
+            if (pendingScrollRestores.has(currentScrollRestoreKey())) restoreHistoryEntryScroll();
         }
     }
 
@@ -2036,13 +2077,185 @@
         window.scrollTo(0, 0);
     }
 
+    function newScrollEntryId() {
+        return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    function replaceCurrentScrollState(values) {
+        try {
+            window.history.replaceState(historyStateWith(values), '', window.location.href);
+            return true;
+        } catch (_) { return false; }
+    }
+
+    function trackActiveScrollEntry() {
+        const state = window.history.state || {};
+        activeScrollEntryId = state.communityScrollEntryId || null;
+        activeScrollEntryEpoch = state.communityScrollEntryEpoch || '0';
+    }
+
+    function scrollFallbackKey(id) {
+        return `community-scroll-entry:${id}`;
+    }
+
+    function clearScrollFallback(id) {
+        if (!id) return;
+        try { window.sessionStorage?.removeItem(scrollFallbackKey(id)); } catch (_) {}
+    }
+
+    function readScrollFallback(id) {
+        if (!id) return null;
+        try {
+            const saved = JSON.parse(window.sessionStorage?.getItem(scrollFallbackKey(id)) || 'null');
+            return saved && saved.epoch === scrollEpoch && validScrollPosition(saved.position) ? saved.position : null;
+        } catch (_) { return null; }
+    }
+
+    function saveActiveScrollFallback() {
+        if (!activeScrollEntryId || activeScrollEntryEpoch !== scrollEpoch || readScrollEpoch() !== scrollEpoch
+            || pendingScrollRestores.has(`${activeScrollEntryId}|${window.location.href}`)) return;
+        try {
+            window.sessionStorage?.setItem(scrollFallbackKey(activeScrollEntryId), JSON.stringify({
+                epoch: scrollEpoch, position: captureFeedScrollPosition()
+            }));
+        } catch (_) {}
+    }
+
+    // A profile's parent-feed epoch is deliberately not its own entry epoch.
+    // Upgrading the current entry on reload must not upgrade that old parent.
+    function initializeScrollEntry() {
+        const state = window.history.state || {};
+        const existingVersion = state.communityScrollEntryEpoch != null || isHistoryNavigation();
+        const entryEpoch = !isReloadNavigation() && existingVersion
+            ? (state.communityScrollEntryEpoch || '0') : scrollEpoch;
+        replaceCurrentScrollState({
+            communityScrollEntryId: state.communityScrollEntryId || newScrollEntryId(),
+            communityScrollEntryEpoch: entryEpoch
+        });
+    }
+
+    function currentScrollRestoreKey() {
+        const state = window.history.state || {};
+        return `${state.communityScrollEntryId || 'legacy'}|${window.location.href}`;
+    }
+
+    function isCurrentScrollEntryStale() {
+        return ((window.history.state && window.history.state.communityScrollEntryEpoch) || '0') !== scrollEpoch;
+    }
+
+    function isCurrentHome() {
+        return isCommunityProfilePath(window.location.pathname)
+            || (['/community', '/community.html'].includes(window.location.pathname) && !postIdFromLocation());
+    }
+
+    function validScrollPosition(position) {
+        return position && Number.isFinite(position.windowX) && Number.isFinite(position.windowY)
+            && Number.isFinite(position.mainContentScrollTop);
+    }
+
+    function runPendingScrollRestore(key) {
+        const task = pendingScrollRestores.get(key);
+        if (!task) return;
+        window.requestAnimationFrame(() => {
+            // Keep an unprocessed task for its entry if navigation wins the race.
+            if (pendingScrollRestores.get(key) !== task || currentScrollRestoreKey() !== key || scrollEpoch !== task.epoch) return;
+            const loading = document.getElementById('loadingScreen');
+            if (loading && loading.style.display !== 'none') return;
+            const needsContent = task.position.windowX || task.position.windowY || task.position.mainContentScrollTop;
+            if (needsContent && (profileViewActive ? profilePostsLoading : isLoading || postDetailStatusKey === 'communityLoadingPosts')) return;
+            if (mainContent) mainContent.scrollTop = task.position.mainContentScrollTop;
+            window.scrollTo(task.position.windowX, task.position.windowY);
+            pendingScrollRestores.delete(key);
+            if (task.reset) {
+                const id = window.history.state?.communityScrollEntryId || newScrollEntryId();
+                if (replaceCurrentScrollState({
+                    communityScrollEntryId: id,
+                    communityScrollEntryEpoch: scrollEpoch,
+                    communityEntryScrollPosition: null,
+                    communityEntryScrollEpoch: null
+                })) {
+                    clearScrollFallback(id);
+                    trackActiveScrollEntry();
+                }
+            } else if (task.fallbackId && replaceCurrentScrollState({
+                communityEntryScrollPosition: task.position,
+                communityEntryScrollEpoch: scrollEpoch
+            })) {
+                clearScrollFallback(task.fallbackId);
+            }
+        });
+    }
+
+    function queueScrollRestore(position, reset = false, fallbackId = null) {
+        if (!validScrollPosition(position)) return;
+        const key = currentScrollRestoreKey();
+        pendingScrollRestores.set(key, { position, reset, fallbackId, epoch: scrollEpoch });
+        runPendingScrollRestore(key);
+    }
+
+    function movePendingScrollRestore(previousKey) {
+        const key = currentScrollRestoreKey();
+        const task = pendingScrollRestores.get(previousKey);
+        if (!task || previousKey === key) return;
+        pendingScrollRestores.delete(previousKey);
+        pendingScrollRestores.set(key, task);
+        if (task.epoch === scrollEpoch) runPendingScrollRestore(key);
+        else restoreHistoryEntryScroll();
+    }
+
+    function restoreHistoryEntryScroll() {
+        const state = window.history.state || {};
+        if (isCurrentScrollEntryStale()) {
+            if (isCurrentHome()) queueScrollRestore(topScrollPosition(), true);
+            return;
+        }
+        const key = currentScrollRestoreKey();
+        const pending = pendingScrollRestores.get(key);
+        const fallback = readScrollFallback(state.communityScrollEntryId);
+        if (pending && pending.epoch === scrollEpoch) {
+            runPendingScrollRestore(key);
+        } else if (fallback) {
+            queueScrollRestore(fallback, false, state.communityScrollEntryId);
+        } else if (state.communityEntryScrollEpoch === scrollEpoch && validScrollPosition(state.communityEntryScrollPosition)) {
+            queueScrollRestore(state.communityEntryScrollPosition);
+        }
+    }
+
+    function scrollPositionForNavigation() {
+        const pending = pendingScrollRestores.get(currentScrollRestoreKey());
+        if (isCurrentScrollEntryStale()) return topScrollPosition();
+        if (pending && pending.epoch === scrollEpoch) return pending.position;
+        return captureFeedScrollPosition();
+    }
+
+    function rememberCurrentScroll() {
+        const state = window.history.state || {};
+        if (isCurrentScrollEntryStale() || pendingScrollRestores.has(currentScrollRestoreKey())) return;
+        const id = state.communityScrollEntryId || newScrollEntryId();
+        if (replaceCurrentScrollState({
+            communityScrollEntryId: id,
+            communityScrollEntryEpoch: scrollEpoch,
+            communityEntryScrollPosition: captureFeedScrollPosition(),
+            communityEntryScrollEpoch: scrollEpoch
+        })) clearScrollFallback(id);
+    }
+
+    function newScrollEntryState() {
+        return {
+            communityScrollEntryId: newScrollEntryId(),
+            communityScrollEntryEpoch: scrollEpoch,
+            communityEntryScrollPosition: null,
+            communityEntryScrollEpoch: null
+        };
+    }
+
+    function stateForNewScrollEntry(values) {
+        return historyStateWith({ ...values, ...newScrollEntryState() });
+    }
+
     function restoreFeedScrollPosition(savedPosition = feedScrollPosition) {
         if (!savedPosition) return;
-        const position = savedPosition;
-        window.requestAnimationFrame(() => {
-            if (mainContent) mainContent.scrollTop = position.mainContentScrollTop;
-            window.scrollTo(position.windowX, position.windowY);
-        });
+        queueScrollRestore(savedPosition);
     }
 
     function focusPostContent(postId) {
@@ -2100,7 +2313,9 @@
             return;
         }
         try {
-            window.history.pushState(historyStateWith({ communityView: tab, communityTab: tab, communityDetailPostId: null }), '', `${destination.pathname}${destination.search}`);
+            rememberCurrentScroll();
+            window.history.pushState(historyStateWith({ communityView: tab, communityTab: tab, communityDetailPostId: null, ...newScrollEntryState() }), '', `${destination.pathname}${destination.search}`);
+            trackActiveScrollEntry();
         } catch (_) {
             window.location.assign(destination.href);
             return;
@@ -2136,6 +2351,7 @@
             postDetailStatusKey = null;
         }
         renderPosts();
+        if (pendingScrollRestores.has(currentScrollRestoreKey())) restoreHistoryEntryScroll();
         window.requestAnimationFrame(() => {
             if (activeDetailPostId !== postId) return;
             postDetailBack.focus({ preventScroll: true });
@@ -2167,7 +2383,10 @@
 
     function ensureFeedLoaded() {
         if (profileViewActive || communityTabFromLocation() !== 'feed' || hasLoaded || isLoading) return;
-        loadPosts({ append: false }).then(syncViewWithLocation);
+        loadPosts({ append: false }).then(() => {
+            syncViewWithLocation();
+            if (postIdFromLocation()) restoreHistoryEntryScroll();
+        });
     }
 
     function syncCommunityRouteWithLocation() {
@@ -2184,10 +2403,16 @@
         const destination = fromProfile ? new URL('/community?tab=feed', window.location.origin) : new URL(window.location.href);
         destination.searchParams.set('post', normalizedPostId);
         destination.hash = '';
-        if (!fromProfile && !activeDetailPostId) feedScrollPosition = captureFeedScrollPosition();
-        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: normalizedPostId, communityDetailFromProfile: fromProfile });
+        const sourceScroll = scrollPositionForNavigation();
+        if (!fromProfile && !activeDetailPostId) feedScrollPosition = sourceScroll;
         try {
+            rememberCurrentScroll();
+            const state = stateForNewScrollEntry({
+                communityView: 'detail', communityDetailPostId: normalizedPostId, communityDetailFromProfile: fromProfile,
+                communityDetailProfileScroll: fromProfile ? sourceScroll : null
+            });
             window.history.pushState(state, '', `${destination.pathname}${destination.search}${destination.hash}`);
+            trackActiveScrollEntry();
         } catch (_) {
             window.location.assign(destination.href);
             return;
@@ -2262,9 +2487,11 @@
         try {
             window.history.replaceState(historyStateWith({
                 communityView: 'feed', communityTab: 'feed', communityDetailPostId: null,
-                communityDetailFromProfile: false, communityProfileFromFeed: false
+                communityDetailFromProfile: false, communityProfileFromFeed: false,
+                communityEntryScrollPosition: null, communityEntryScrollEpoch: null
             }), '', '/community?tab=feed');
             syncCommunityRouteWithLocation();
+            restoreHistoryEntryScroll();
         } catch (_) {
             window.location.replace('/community?tab=feed');
         }
@@ -2307,6 +2534,7 @@
     }
 
     function handleCommunityPopstate() {
+        trackActiveScrollEntry();
         const navigation = window.navigation;
         if (pendingLegacyProfileTraversal) {
             const pending = pendingLegacyProfileTraversal;
@@ -2333,6 +2561,7 @@
             }
         }
         syncCommunityRouteWithLocation();
+        restoreHistoryEntryScroll();
     }
 
     function syncProfileTabView() {
@@ -2362,15 +2591,16 @@
             syncProfileTabView();
             return;
         }
+        const previousKey = currentScrollRestoreKey();
         try {
             window.history.replaceState(historyStateWith({
-                communityView: 'profile',
-                communityProfileReturnScroll: profileFeedScrollPosition
+                communityView: 'profile'
             }), '', `${destination.pathname}${destination.search}`);
         } catch (_) {
             window.location.replace(destination.href);
             return;
         }
+        movePendingScrollRestore(previousKey);
         syncProfileTabView();
     }
 
@@ -2379,8 +2609,10 @@
         const tag = profileTagFromLocation();
         if (destination.searchParams.get('tag') === tag) return;
         destination.searchParams.set('tag', tag);
+        const previousKey = currentScrollRestoreKey();
         try {
             window.history.replaceState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
+            movePendingScrollRestore(previousKey);
         } catch (_) {
             window.location.replace(destination.href);
         }
@@ -2413,7 +2645,10 @@
         destination.searchParams.set('tag', 'feed');
         const fromFeed = !profileViewActive && window.location.pathname === '/community'
             && communityTabFromLocation() === 'feed' && !postIdFromLocation();
-        if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
+        if (fromFeed && !isCurrentScrollEntryStale() && !pendingScrollRestores.has(currentScrollRestoreKey())) {
+            profileFeedScrollPosition = captureFeedScrollPosition();
+        } else if (fromFeed) profileFeedScrollPosition = scrollPositionForNavigation();
+        else if (!profileFeedScrollPosition && activeDetailPostId) profileFeedScrollPosition = feedScrollPosition;
         pendingProfileNavigation = {
             pathname: destination.pathname,
             profile: link.communityProfileSeed || null,
@@ -2421,11 +2656,14 @@
                 ? link
                 : link.querySelector('.community-home-avatar')
         };
-        window.history.pushState(historyStateWith({
+        rememberCurrentScroll();
+        window.history.pushState(stateForNewScrollEntry({
             communityView: 'profile',
             communityProfileReturnScroll: profileFeedScrollPosition,
+            communityProfileScrollEpoch: scrollEpoch,
             communityProfileFromFeed: fromFeed
         }), '', `${destination.pathname}${destination.search}${destination.hash}`);
+        trackActiveScrollEntry();
         syncCommunityRouteWithLocation();
     }
 
@@ -2465,7 +2703,12 @@
             return;
         }
         if (shouldShowProfile) {
-            if (!profileFeedScrollPosition) profileFeedScrollPosition = captureFeedScrollPosition();
+            const state = window.history.state || {};
+            if (validScrollPosition(state.communityProfileReturnScroll)) {
+                profileFeedScrollPosition = (state.communityProfileScrollEpoch || '0') === scrollEpoch
+                    ? state.communityProfileReturnScroll : topScrollPosition();
+            }
+            if (!profileViewActive && activeDetailPostId) feedNeedsRenderAfterProfileDetail = true;
             if (!profileViewActive) savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
             mainContent.classList.add('community-profile-view');
@@ -2510,11 +2753,14 @@
             profileDataLoaded = false;
             loadProfileAvatar(mainContent, username);
             startProfilePosts(username);
-            window.scrollTo({ top: 0, behavior: 'instant' });
+            scrollToPageTop();
         } else {
             const toProfileDetail = Boolean(postIdFromLocation() && window.history.state?.communityDetailFromProfile);
             if (toProfileDetail) {
-                suspendedProfileView = { username: profilePostsUsername, nodes: [...mainContent.childNodes], scroll: captureFeedScrollPosition() };
+                suspendedProfileView = {
+                    username: profilePostsUsername, nodes: [...mainContent.childNodes],
+                    scroll: window.history.state?.communityDetailProfileScroll || captureFeedScrollPosition()
+                };
                 feedNeedsRenderAfterProfileDetail = true;
                 if (profilePostsObserver) profilePostsObserver.disconnect();
             } else {
@@ -2542,12 +2788,14 @@
                     card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
                 }
             }
-            if (communityTabFromLocation() === 'feed' && !hasLoaded) {
-                profileFeedScrollRestorePending = Boolean(profileFeedScrollPosition);
-            } else {
-                restoreFeedScrollPosition(profileFeedScrollPosition);
-                profileFeedScrollPosition = null;
-                profileFeedScrollRestorePending = false;
+            if (communityTabFromLocation() === 'feed' && !postIdFromLocation()) {
+                if (!hasLoaded) {
+                    profileFeedScrollRestorePending = Boolean(profileFeedScrollPosition);
+                } else {
+                    restoreFeedScrollPosition(profileFeedScrollPosition);
+                    profileFeedScrollPosition = null;
+                    profileFeedScrollRestorePending = false;
+                }
             }
         }
     }
@@ -2581,7 +2829,7 @@
         const destination = new URL(window.location.href);
         destination.searchParams.delete('post');
         window.history.replaceState(
-            historyStateWith({ communityView: 'feed', communityDetailPostId: null }),
+            historyStateWith({ communityView: 'feed', communityDetailPostId: null, communityEntryScrollPosition: null, communityEntryScrollEpoch: null }),
             '',
             `${destination.pathname}${destination.search}${destination.hash}`
         );
@@ -2723,8 +2971,31 @@
         document.addEventListener('click', handleCommunityTabNavigation);
         window.addEventListener('popstate', handleCommunityPopstate);
         window.navigation?.addEventListener('navigate', trackLegacyProfileTraversal);
+        window.addEventListener('pagehide', () => {
+            // WebKit may expose the destination's state before hiding this document.
+            if (!activeScrollEntryId) return;
+            if (window.history.state?.communityScrollEntryId === activeScrollEntryId) rememberCurrentScroll();
+            else saveActiveScrollFallback();
+        });
+        window.addEventListener('community-loading-complete', () => {
+            if (pendingScrollRestores.has(currentScrollRestoreKey()) || isCurrentScrollEntryStale()) restoreHistoryEntryScroll();
+        });
         window.addEventListener('pageshow', event => {
-            if (event.persisted) syncCommunityRouteWithLocation();
+            if (!event.persisted) {
+                if (isHistoryNavigation() || (!isReloadNavigation() && isCurrentScrollEntryStale())) restoreHistoryEntryScroll();
+                return;
+            }
+            const currentEpoch = readScrollEpoch();
+            if (currentEpoch !== scrollEpoch) {
+                scrollEpoch = currentEpoch;
+                feedScrollPosition = topScrollPosition();
+                profileFeedScrollPosition = topScrollPosition();
+                profileFeedScrollRestorePending = false;
+                if (suspendedProfileView) suspendedProfileView.scroll = topScrollPosition();
+            }
+            syncCommunityRouteWithLocation();
+            if (postIdFromLocation() || isCurrentScrollEntryStale() || pendingScrollRestores.has(currentScrollRestoreKey())) restoreHistoryEntryScroll();
+            trackActiveScrollEntry();
         });
         document.addEventListener('click', event => {
             const target = event.target;
@@ -2877,6 +3148,8 @@
         syncCommunityRouteWithLocation();
     }
 
+    initializeScrollEntry();
+    trackActiveScrollEntry();
     bindUiEvents();
     if (initialProfileMatch) {
         ensureProfileTagInLocation();

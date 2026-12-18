@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-navigation-v23/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-reload-scroll-v24/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -370,7 +370,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
     assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
     assert.match(feedScript, /window\.addEventListener\('popstate', handleCommunityPopstate\)/);
-    assert.match(feedScript, /if \(event\.persisted\) syncCommunityRouteWithLocation\(\)/);
+    assert.match(feedScript, /function isCurrentScrollEntryStale\(\)/);
+    assert.match(feedScript, /const currentEpoch = readScrollEpoch\(\);[\s\S]*?syncCommunityRouteWithLocation\(\);[\s\S]*?restoreHistoryEntryScroll\(\);/);
     assert.match(feedScript, /function syncCommunityRouteWithLocation\(\) \{\s*syncProfileViewWithLocation\(\);\s*ensureFeedLoaded\(\);\s*syncViewWithLocation\(\);/);
     assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);

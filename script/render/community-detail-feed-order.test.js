@@ -197,6 +197,18 @@ const feed = [
 const outsidePost = post('44444444-4444-4444-8444-444444444444', 'Deep-linked post');
 const feedIds = feed.map(item => item.id);
 
+function createSessionStorage() {
+    const values = new Map();
+    return {
+        get length() { return values.size; },
+        key: index => [...values.keys()][index] ?? null,
+        getItem: key => values.has(String(key)) ? values.get(String(key)) : null,
+        setItem: (key, value) => values.set(String(key), String(value)),
+        removeItem: key => values.delete(String(key)),
+        clear: () => values.clear()
+    };
+}
+
 function createHarness(initialUrl = 'https://example.test/community', options = {}) {
     const document = new Document();
     const images = [];
@@ -214,6 +226,17 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const loadingLogo = document.add('loadingLogo', loading, 'img');
     const main = document.add('mainContent', document.body, 'main');
     const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
+    const friendPage = document.add('communityFriendTabView', main, 'section', 'community-tab-page');
+    const groupPage = document.add('communityGroupTabView', main, 'section', 'community-tab-page');
+    friendPage.hidden = groupPage.hidden = true;
+    const bottomNav = document.add('testBottomNav', document.body, 'nav');
+    const tabLinks = {};
+    for (const tab of ['feed', 'friend', 'group']) {
+        const link = document.add(`testTab-${tab}`, bottomNav, 'a', 'community-home-bottom-nav-item');
+        link.dataset.communityTab = tab;
+        link.href = `/community?tab=${tab}`;
+        tabLinks[tab] = link;
+    }
     const composerSection = document.add('testComposerSection', page, 'section', 'community-home-composer');
     const composer = document.add('communityPostDialog', composerSection, 'div', 'language-modal community-home-post-modal');
     const composerDialog = document.add('composerDialog', composer, 'section', 'language-dialog');
@@ -259,8 +282,18 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     window.location = makeLocation(initialUrl);
     window.top = window.self = window;
     window.SiteI18n = { locale: 'en' };
-    window.scrollX = 0;
-    window.scrollY = 0;
+    window.scrollX = options.initialScroll?.windowX ?? 0;
+    window.scrollY = options.initialScroll?.windowY ?? 0;
+    main.scrollTop = options.initialScroll?.main ?? 0;
+    const sessionStorage = options.sessionStorage || createSessionStorage();
+    window.sessionStorage = sessionStorage;
+    const navigationType = options.navigationType === undefined ? 'navigate' : options.navigationType;
+    const performance = {
+        getEntriesByType: type => type === 'navigation' && navigationType !== null
+            ? [{ entryType: 'navigation', type: navigationType }] : []
+    };
+    if (options.legacyNavigationType !== undefined) performance.navigation = { type: options.legacyNavigationType };
+    window.performance = performance;
     const scrollCalls = [];
     window.scrollTo = (x, y) => {
         scrollCalls.push({ target: 'window', args: [x, y] });
@@ -501,7 +534,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
     let resolveDetail;
     const deferredDetail = options.deferDetail ? { promise: new Promise(resolve => { resolveDetail = resolve; }) } : null;
-    const context = vm.createContext({ window, document, Element, URL, fetch, navigator: {} });
+    const context = vm.createContext({ window, document, Element, URL, fetch, navigator: {}, performance, sessionStorage });
     vm.runInContext(feedScript, context, { filename: scriptPath });
     if (options.withLogo) {
         assert.ok(logoScript, 'expected the Community homepage Logo inline script');
@@ -510,6 +543,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
+        friendPage, groupPage, tabLinks, sessionStorage,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses, observers,
         historyIndex: () => historyIndex,
@@ -750,7 +784,9 @@ test('without Navigation API, one browser back from an old profile tab stack saf
     assert.equal(harness.historyEntries[2].url, legacyFeedUrl, 'the reached legacy badge entry becomes feed');
     assert.equal(harness.historyEntries[3].url, legacyProfileUrl('description'));
     assert.equal(harness.window.history.state?.communityView, 'feed');
-    assert.deepEqual(harness.historyCalls, ['back', 'replaceState']);
+    // replaceState may also update scroll metadata without changing navigation.
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['back']);
+    assert.equal(harness.historyEntries.length, 4, 'return must not add a history entry');
 });
 
 test('without Navigation API, Logo at the top of an old profile tab stack returns to the rendered feed', async () => {
@@ -773,7 +809,8 @@ test('without Navigation API, back to the same profile and same tag is not mista
     assert.equal(harness.historyIndex(), 1);
     assert.equal(harness.window.location.href, legacyProfileUrl('badge'));
     assert.ok(harness.main.querySelector('.community-profile-layout'));
-    assert.deepEqual(harness.historyCalls, ['back'], 'same-tag traversal should not replace the profile');
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['back']);
+    assert.equal(harness.historyEntries[1].url, legacyProfileUrl('badge'), 'same-tag traversal must keep the profile entry');
 });
 
 test('without Navigation API, a different profile query is not mistaken for a tab switch', async () => {
@@ -786,7 +823,8 @@ test('without Navigation API, a different profile query is not mistaken for a ta
     harness.window.history.back();
     await waitFor(() => harness.window.location.href === previous, 'back should preserve the previous query');
     assert.ok(harness.main.querySelector('.community-profile-layout'));
-    assert.deepEqual(harness.historyCalls, ['back']);
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['back']);
+    assert.equal(harness.historyEntries[1].url, previous, 'the previous profile query must remain in history');
 });
 
 test('without Navigation API, back to a different author remains a profile navigation', async () => {
@@ -797,7 +835,8 @@ test('without Navigation API, back to a different author remains a profile navig
     harness.window.history.back();
     await waitFor(() => harness.main.querySelector('.community-profile-username')?.textContent === '@other', 'previous author profile did not render');
     assert.equal(harness.window.location.href, entries[1].url);
-    assert.deepEqual(harness.historyCalls, ['back'], 'a different profile must not be replaced with feed');
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['back']);
+    assert.equal(harness.historyEntries[1].url, entries[1].url, 'a different profile must not be replaced with feed');
 });
 
 for (const navigationApi of [false, true]) {
@@ -839,7 +878,7 @@ test('Navigation API skips the proven old profile chain only on one-step back, n
     await assertFeedReturned(harness, 'one back did not skip the proven old profile chain');
     assert.equal(harness.historyIndex(), 0, 'the original feed entry should be reached, not a replacement');
     assert.deepEqual(harness.navigationCalls, [{ type: 'traverseTo', key: feedKey, url: legacyFeedUrl }]);
-    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state })), before, 'traversal must not rewrite the legacy entries');
+    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state: structuredClone(state) })), before, 'traversal must not rewrite the legacy entries');
 
     for (const tag of ['feed', 'badge', 'description']) {
         harness.window.history.forward();
@@ -871,7 +910,7 @@ test('Navigation API lets Logo traverse directly to the proven feed entry before
     await assertFeedReturned(harness, 'Logo did not skip the proven old profile chain');
     assert.equal(harness.historyIndex(), 0);
     assert.deepEqual(harness.navigationCalls, [{ type: 'traverseTo', key: feedKey, url: legacyFeedUrl }]);
-    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state })), before);
+    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state: structuredClone(state) })), before);
     assertNoRefresh(harness);
 });
 
@@ -1295,7 +1334,8 @@ async function returnFromFeedWith(control, position) {
     assert.equal(harness.document.activeElement.classList.contains('community-home-post-open'), true);
     assert.equal(harness.window.history.state.communityView, 'feed');
     assert.equal(harness.window.history.state.communityDetailPostId, null);
-    assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['pushState']);
+    assert.equal(harness.historyEntries.length, 2, 'return must replace the detail entry, not add another entry');
     assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[1].id}/comments`]);
     assertNoRefresh(harness);
     return harness;
@@ -1323,7 +1363,8 @@ test('Logo at the top of a detail returns to the feed instead of entering the re
     assert.equal(harness.detail.hidden, true);
     assert.equal(harness.window.location.href, 'https://example.test/community');
     assert.deepEqual(harness.feedIds(), feedIds);
-    assert.deepEqual(harness.historyCalls, ['pushState', 'replaceState']);
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), ['pushState']);
+    assert.equal(harness.historyEntries.length, 2);
     assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[0].id}/comments`]);
     assertNoRefresh(harness);
 });
@@ -1352,7 +1393,9 @@ async function returnFromDeepLinkWith(control) {
     assert.equal(harness.main.scrollTop, control === 'logo' ? 0 : 51);
     assert.equal(harness.window.history.state.communityView, 'feed');
     assert.equal(harness.window.history.state.communityDetailPostId, null);
-    assert.deepEqual(harness.historyCalls, ['replaceState'], 'do not go back to the external referrer');
+    assert.ok(harness.historyCalls.includes('replaceState'), 'replace the shared detail entry');
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), [], 'do not go back to the external referrer');
+    assert.equal(harness.historyEntries.length, 1, 'return must not add a history entry');
     assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${outsidePost.id}`, `GET /community-api/posts/${outsidePost.id}/comments`]);
     assertNoRefresh(harness);
 }
@@ -1373,7 +1416,9 @@ test('Logo can leave a still-loading deep link without a late response reopening
     await settle();
     assert.deepEqual(harness.feedIds(), feedIds);
     assert.equal(harness.window.location.href, 'https://example.test/community');
-    assert.deepEqual(harness.historyCalls, ['replaceState']);
+    assert.ok(harness.historyCalls.includes('replaceState'));
+    assert.deepEqual(harness.historyCalls.filter(call => call !== 'replaceState'), []);
+    assert.equal(harness.historyEntries.length, 1);
     assert.equal(harness.loading.classList.contains('is-soft-refresh-reverse'), false);
     assert.equal(harness.timers.size, 0);
 
@@ -1395,12 +1440,13 @@ test('interaction lock still prevents Logo navigation from post detail', async (
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
     clickPost(harness, feed[0].id);
     await waitFor(() => harness.detailIds().includes(feed[0].id), 'detail did not open');
+    const historyCallCount = harness.historyCalls.length;
     harness.document.documentElement.classList.add('community-interaction-locked');
     assert.equal(harness.logoImage.click(), false);
     await settle();
     assert.equal(harness.detail.hidden, false);
     assert.equal(harness.window.location.searchParams.get('post'), feed[0].id);
-    assert.deepEqual(harness.historyCalls, ['pushState']);
+    assert.equal(harness.historyCalls.length, historyCallCount, 'a locked Logo must not change history');
     assertNoRefresh(harness);
     harness.document.documentElement.classList.remove('community-interaction-locked');
     assert.equal(harness.logoImage.click(), false);
@@ -1870,3 +1916,462 @@ test('an old list response from a prior visit cannot replace a newer visit to th
     assert.equal(profileMore(harness).hidden, true, 'stale cursor must not replace the current state');
     assert.equal(harness.profileList().getAttribute('aria-busy'), 'false');
 });
+
+// Recreate a document while retaining the tab's real history state and storage.
+// The old document generated the snapshots by navigating, not by fabricating
+// a particular implementation's storage format.
+function reopenCommunityDocument(previous, options = {}) {
+    const historyIndex = options.historyIndex ?? previous.historyIndex();
+    assert.ok(previous.historyEntries[historyIndex], 'the reconstructed entry must exist in the tab history');
+    return createHarness(previous.historyEntries[historyIndex].url, {
+        withLogo: true,
+        ...options,
+        historyEntries: previous.historyEntries.map(entry => ({
+            url: entry.url,
+            state: entry.state == null ? null : structuredClone(entry.state),
+            sameDocument: entry.sameDocument
+        })),
+        historyIndex,
+        sessionStorage: previous.sessionStorage
+    });
+}
+
+function setScroll(harness, position) {
+    harness.window.scrollX = position.windowX ?? 0;
+    harness.window.scrollY = position.windowY ?? 0;
+    harness.main.scrollTop = position.main ?? 0;
+}
+
+function browserScrollSnapshot(harness) {
+    return { windowX: harness.window.scrollX, windowY: harness.window.scrollY, main: harness.main.scrollTop };
+}
+
+function assertScroll(harness, position, message) {
+    assert.deepEqual({
+        windowX: harness.window.scrollX,
+        windowY: harness.window.scrollY,
+        main: harness.main.scrollTop
+    }, { windowX: position.windowX ?? 0, windowY: position.windowY ?? 0, main: position.main ?? 0 }, message);
+}
+
+const scrollLayouts = [
+    ['window', { windowX: 0, windowY: 537, main: 0 }, { windowX: 0, windowY: 183, main: 0 }],
+    ['mainContent', { windowX: 0, windowY: 0, main: 729 }, { windowX: 0, windowY: 0, main: 241 }]
+];
+const scrollTop = { windowX: 0, windowY: 0, main: 0 };
+
+async function openScrolledProfile(position, options = {}) {
+    const harness = createHarness('https://example.test/community?tab=feed', { withLogo: true, ...options });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before entering profile');
+    setScroll(harness, position);
+    assert.equal(harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click(), false);
+    await waitFor(() => harness.profileIds().length === feed.length, 'profile did not load');
+    assert.equal(harness.window.location.pathname, '/community/profile/@author');
+    return harness;
+}
+
+async function returnWith(harness, control, arrived, message) {
+    if (control === 'browser') {
+        harness.window.history.back();
+    } else if (control === 'arrow') {
+        assert.equal(harness.back.click(), false, 'detail arrow must handle navigation in-page');
+    } else {
+        // The Logo intentionally scrolls a scrolled current page first; only
+        // the next click at the top performs the actual return navigation.
+        if (harness.window.scrollY > 0 || harness.main.scrollTop > 0) {
+            const route = harness.window.location.href;
+            assert.equal(harness.logoImage.click(), false);
+            assert.equal(harness.window.location.href, route, 'first Logo click only scrolls the current view');
+        }
+        assert.equal(harness.logoImage.click(), false, 'Logo must handle return in-page');
+    }
+    try {
+        await waitFor(arrived, message);
+    } catch (error) {
+        throw new Error(`${message}; url=${harness.window.location.href}; index=${harness.historyIndex()}; feedConnected=${harness.postsElement.isConnected}; feedCount=${harness.feedIds().length}`, { cause: error });
+    }
+    await settle(); // Include deferred feed loading and requestAnimationFrame scroll restoration.
+    assertNoRefresh(harness);
+}
+
+function atFeed(harness) {
+    return harness.window.location.pathname === '/community'
+        && harness.window.location.searchParams.get('tab') === 'feed'
+        && !harness.window.location.searchParams.has('post')
+        && harness.postsElement.isConnected && harness.feedIds().length === feed.length;
+}
+
+function atProfile(harness) {
+    return harness.window.location.pathname === '/community/profile/@author'
+        && Boolean(harness.main.querySelector('.community-profile-layout'))
+        && harness.profileIds().length === feed.length;
+}
+
+test('a cached feed document discards pre-reload scroll once when restored from BFCache', async () => {
+    const storage = createSessionStorage();
+    const cached = createHarness('https://example.test/community?tab=feed', { sessionStorage: storage });
+    await waitFor(() => atFeed(cached), 'cached feed did not load');
+    setScroll(cached, { windowY: 540, main: 230 });
+    const refreshed = createHarness('https://example.test/community/profile/@author?tag=feed', {
+        navigationType: 'reload', sessionStorage: storage
+    });
+    await waitFor(() => atProfile(refreshed), 'refreshed profile did not load');
+    cached.window.dispatchEvent({ type: 'pageshow', persisted: true });
+    await settle();
+    assertScroll(cached, scrollTop, 'an earlier document must not restore pre-reload scroll');
+    setScroll(cached, { windowY: 170, main: 90 });
+    cached.window.dispatchEvent({ type: 'pageshow', persisted: true });
+    await settle();
+    assertScroll(cached, { windowY: 170, main: 90 }, 'the same epoch must not repeatedly reset new scroll');
+});
+
+test('storage failure does not prevent a non-feed reload from resetting its local return scroll', async () => {
+    const storage = {
+        getItem() { throw new Error('storage blocked'); },
+        setItem() { throw new Error('storage blocked'); }
+    };
+    const before = await openScrolledProfile({ windowY: 420 }, { sessionStorage: storage });
+    const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: { windowY: 120 } });
+    await waitFor(() => atProfile(refreshed), 'profile did not load with blocked storage');
+    await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'return did not reach feed with blocked storage');
+    assertScroll(refreshed, scrollTop, 'the current document should still discard stale scroll');
+});
+
+test('a reloaded old history document discards profile scroll from an earlier epoch', async () => {
+    const old = await openScrolledProfile({ windowY: 540 });
+    createHarness('https://example.test/community?tab=group', {
+        navigationType: 'reload', sessionStorage: old.sessionStorage
+    });
+    const restored = reopenCommunityDocument(old, { navigationType: 'back_forward', initialScroll: { windowY: 170 } });
+    await waitFor(() => atProfile(restored), 'history profile did not load');
+    restored.window.dispatchEvent({ type: 'pageshow', persisted: false });
+    await settle();
+    assertScroll(restored, scrollTop, 'a re-created history document should discard old profile scroll');
+    await returnWith(restored, 'browser', () => atFeed(restored), 'history profile did not return to feed');
+    assertScroll(restored, scrollTop, 'the prior feed snapshot must also remain invalid');
+});
+
+for (const [layout, oldFeedScroll, currentScroll] of scrollLayouts) {
+    for (const control of ['browser', 'logo']) {
+        test(`profile reload invalidates old ${layout} feed scroll on ${control} return`, async () => {
+            const before = await openScrolledProfile(oldFeedScroll);
+            before.sessionStorage.setItem('unrelated-preference', 'keep');
+            const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+            await waitFor(() => atProfile(refreshed), 'refreshed profile did not load');
+            await returnWith(refreshed, control, () => atFeed(refreshed), 'profile return did not reach feed');
+            assertScroll(refreshed, scrollTop, 'a pre-reload feed snapshot must not restore on return');
+            assert.equal(refreshed.sessionStorage.getItem('unrelated-preference'), 'keep');
+        });
+    }
+
+    for (const navigationType of ['navigate', 'back_forward', 'prerender', null]) {
+        test(`profile document with ${navigationType ?? 'no'} navigation timing keeps ${layout} feed scroll`, async () => {
+            const before = await openScrolledProfile(oldFeedScroll);
+            const reopened = reopenCommunityDocument(before, { navigationType, initialScroll: currentScroll });
+            await waitFor(() => atProfile(reopened), 'profile document did not load');
+            await returnWith(reopened, 'browser', () => atFeed(reopened), 'profile return did not reach feed');
+            assertScroll(reopened, oldFeedScroll, 'only a reload may invalidate the earlier feed snapshot');
+        });
+    }
+
+    for (const navigationType of [null, '']) {
+        test(`legacy reload indicator clears old ${layout} scroll when modern timing is unavailable (${navigationType === null ? 'missing' : 'empty'} entry)`, async () => {
+            const before = await openScrolledProfile(oldFeedScroll);
+            const reopened = reopenCommunityDocument(before, {
+                navigationType, legacyNavigationType: 1, initialScroll: currentScroll
+            });
+            await waitFor(() => atProfile(reopened), 'profile document did not load');
+            await returnWith(reopened, 'browser', () => atFeed(reopened), 'profile return did not reach feed');
+            assertScroll(reopened, scrollTop, 'the legacy navigation timing API should identify a reload when modern timing is unavailable');
+        });
+    }
+
+    for (const control of ['arrow', 'browser', 'logo']) {
+        test(`feed post reload returns to feed top via ${control} with ${layout} scrolling`, async () => {
+            const before = createHarness('https://example.test/community?tab=feed', { withLogo: true });
+            await waitFor(() => before.feedIds().length === feed.length, 'feed did not load');
+            setScroll(before, oldFeedScroll);
+            clickPost(before, feed[1].id);
+            await waitFor(() => before.detailIds().includes(feed[1].id), 'feed post did not open');
+            const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+            await waitFor(() => refreshed.detailIds().includes(feed[1].id) && !refreshed.detail.hidden, 'refreshed detail did not load');
+            await settle();
+            // A user may scroll the reloaded detail before returning. The
+            // destination must still be top, not that scroll or the old feed.
+            setScroll(refreshed, currentScroll);
+            await returnWith(refreshed, control, () => atFeed(refreshed), 'detail return did not reach feed');
+            assertScroll(refreshed, scrollTop, 'feed must open at top after a detail reload');
+        });
+    }
+
+    for (const detailControl of ['arrow', 'browser', 'logo']) {
+        for (const profileControl of ['browser', 'logo']) {
+            test(`profile post reload: ${detailControl} returns to profile top, then ${profileControl} to feed top (${layout})`, async () => {
+                const before = await openScrolledProfile(oldFeedScroll);
+                setScroll(before, currentScroll);
+                assert.equal(profileCard(before, feed[0].id).querySelector('.community-home-post-open').click(), false);
+                await waitFor(() => before.detailIds().includes(feed[0].id) && !before.detail.hidden, 'profile post did not open');
+                assert.equal(before.window.history.state.communityDetailFromProfile, true);
+                const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+                await waitFor(() => refreshed.detailIds().includes(feed[0].id) && !refreshed.detail.hidden, 'refreshed profile post did not load');
+                await settle();
+                setScroll(refreshed, currentScroll);
+                await returnWith(refreshed, detailControl, () => atProfile(refreshed), 'post return did not reach its profile');
+                assertScroll(refreshed, scrollTop, 'old profile scroll must not survive detail reload');
+                await returnWith(refreshed, profileControl, () => atFeed(refreshed), 'profile return did not reach feed');
+                assertScroll(refreshed, scrollTop, 'old feed scroll must not survive profile-detail reload');
+            });
+        }
+    }
+
+    for (const tab of ['friend', 'group']) {
+        test(`${tab} reload also invalidates the earlier ${layout} profile/feed snapshot`, async () => {
+            const before = await openScrolledProfile(oldFeedScroll);
+            assert.equal(before.tabLinks[tab].click(), false, 'tab navigation should be handled in-page');
+            assert.equal(before.window.location.searchParams.get('tab'), tab);
+            const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+            await returnWith(refreshed, 'browser', () => atProfile(refreshed), 'tab back did not reach the previous profile');
+            assertScroll(refreshed, scrollTop, 'profile reached after tab reload should be at top');
+            await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'profile back did not reach feed');
+            assertScroll(refreshed, scrollTop, 'feed snapshot from before tab reload must be invalid');
+        });
+    }
+
+    test(`a new ${layout} feed scroll snapshot after reload still restores normally`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+        await waitFor(() => atProfile(refreshed), 'refreshed profile did not load');
+        await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'profile did not return to feed');
+        assertScroll(refreshed, scrollTop, 'old scroll must first be invalidated');
+        setScroll(refreshed, currentScroll);
+        clickPost(refreshed, feed[1].id);
+        await waitFor(() => refreshed.detailIds().includes(feed[1].id) && !refreshed.detail.hidden, 'new post did not open');
+        await returnWith(refreshed, 'arrow', () => atFeed(refreshed), 'new post did not return to feed');
+        assertScroll(refreshed, currentScroll, 'newly captured scroll must restore despite the earlier reload');
+    });
+
+    test(`a profile scroll captured after its reload is restored after opening a new post (${layout})`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atProfile(refreshed), 'refreshed profile did not load');
+        setScroll(refreshed, currentScroll);
+        profileCard(refreshed, feed[0].id).querySelector('.community-home-post-open').click();
+        await waitFor(() => refreshed.detailIds().includes(feed[0].id) && !refreshed.detail.hidden, 'new profile post did not open');
+        await returnWith(refreshed, 'browser', () => atProfile(refreshed), 'new profile post did not return');
+        assertScroll(refreshed, currentScroll, 'only pre-reload scroll should be discarded');
+    });
+
+    test(`a new ${layout} profile return snapshot after reload still restores normally`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload', initialScroll: currentScroll });
+        await waitFor(() => atProfile(refreshed), 'refreshed profile did not load');
+        await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'profile did not return to feed');
+        assertScroll(refreshed, scrollTop, 'old scroll must first be invalidated');
+        setScroll(refreshed, currentScroll);
+        assert.equal(refreshed.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click(), false);
+        await waitFor(() => atProfile(refreshed), 'new profile visit did not load');
+        await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'new profile visit did not return');
+        assertScroll(refreshed, currentScroll, 'newly captured profile return scroll must restore after reload');
+    });
+
+    test(`reload on feed home preserves the current ${layout} scroll and session data`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const afterProfileReload = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atProfile(afterProfileReload), 'refreshed profile did not load');
+        await returnWith(afterProfileReload, 'browser', () => atFeed(afterProfileReload), 'profile did not return to feed');
+        setScroll(afterProfileReload, oldFeedScroll);
+        afterProfileReload.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+        await waitFor(() => atProfile(afterProfileReload), 'second profile did not load');
+        await returnWith(afterProfileReload, 'browser', () => atFeed(afterProfileReload), 'second profile did not return to feed');
+        assertScroll(afterProfileReload, oldFeedScroll, 'a fresh post-reload snapshot should already restore');
+        afterProfileReload.sessionStorage.setItem('unrelated-preference', 'keep');
+        const storageBefore = Array.from({ length: afterProfileReload.sessionStorage.length }, (_, index) => {
+            const key = afterProfileReload.sessionStorage.key(index);
+            return [key, afterProfileReload.sessionStorage.getItem(key)];
+        });
+        const refreshedFeed = reopenCommunityDocument(afterProfileReload, { navigationType: 'reload', initialScroll: oldFeedScroll });
+        await waitFor(() => atFeed(refreshedFeed), 'refreshed feed did not load');
+        await settle();
+        assertScroll(refreshedFeed, oldFeedScroll, 'feed home reload must not force a scroll reset');
+        const storageAfter = Array.from({ length: refreshedFeed.sessionStorage.length }, (_, index) => {
+            const key = refreshedFeed.sessionStorage.key(index);
+            return [key, refreshedFeed.sessionStorage.getItem(key)];
+        });
+        assert.deepEqual(storageAfter, storageBefore, 'feed home reload must not invalidate existing session snapshots');
+    });
+}
+// A non-BFCache traversal creates a new document at an existing entry. Copy
+// the history from the *current* document: the intervening reload/navigation
+// may have updated the destination entry's state since it was first visited.
+async function reconstructHistoryEntry(previous, historyIndex, browserRestoredScroll, arrived, message) {
+    const restored = reopenCommunityDocument(previous, {
+        historyIndex,
+        navigationType: 'back_forward',
+        initialScroll: browserRestoredScroll
+    });
+    await waitFor(() => arrived(restored), message);
+    restored.window.dispatchEvent({ type: 'pageshow', persisted: false });
+    await settle();
+    return restored;
+}
+
+function atDetail(harness, id) {
+    return harness.window.location.pathname === '/community'
+        && harness.window.location.searchParams.get('post') === id
+        && !harness.detail.hidden && harness.detailIds().includes(id);
+}
+
+function makeGroupScrollable(harness, layout) {
+    // The miniature DOM has no layout engine. Add enough content to represent
+    // a scrollable group view, then set its corresponding scroll offset as a
+    // browser/user would; the test must not accidentally use an empty tab.
+    const content = harness.document.createElement('div');
+    content.style.height = '2400px';
+    harness.groupPage.append(content);
+    if (layout === 'mainContent') {
+        harness.main.style.height = '400px';
+        harness.main.style.overflowY = 'auto';
+    }
+    assert.equal(harness.groupPage.hidden, false, 'the group tab should be visible before scrolling');
+    assert.equal(harness.groupPage.isConnected, true);
+}
+
+for (const [layout, oldFeedScroll, newScroll] of scrollLayouts) {
+    test(`regression: non-BFCache feed entry without profile return scroll discards an old ${layout} epoch`, async () => {
+        const before = createHarness('https://example.test/community?tab=feed', { withLogo: true });
+        await waitFor(() => atFeed(before), 'initial feed did not load');
+        const feedIndex = before.historyIndex();
+        setScroll(before, oldFeedScroll);
+        const browserSavedFeedScroll = browserScrollSnapshot(before);
+        clickPost(before, feed[0].id);
+        await waitFor(() => atDetail(before, feed[0].id), 'feed detail did not open');
+        // This path never visits a profile: the original feed entry genuinely
+        // has no profile return snapshot, rather than one removed by the test.
+        assert.equal(before.historyEntries[feedIndex].state?.communityProfileReturnScroll ?? null, null);
+
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atDetail(refreshed, feed[0].id), 'detail reload did not finish');
+        await settle();
+        const returned = await reconstructHistoryEntry(refreshed, feedIndex, browserSavedFeedScroll, atFeed, 'feed history entry did not reload');
+        assertScroll(returned, scrollTop, 'an older feed entry must reset even without profile return scroll');
+        assertNoRefresh(returned);
+    });
+
+    test(`regression: detail scroll made after reload survives profile return, but feed stays at top (${layout})`, async () => {
+        const before = createHarness('https://example.test/community?tab=feed', { withLogo: true });
+        await waitFor(() => atFeed(before), 'initial feed did not load');
+        setScroll(before, oldFeedScroll);
+        clickPost(before, feed[0].id);
+        await waitFor(() => atDetail(before, feed[0].id), 'feed detail did not open');
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atDetail(refreshed, feed[0].id), 'detail reload did not finish');
+        await settle();
+        setScroll(refreshed, newScroll);
+        assert.equal(refreshed.detail.querySelector('.community-home-post-avatar-link').click(), false);
+        await waitFor(() => atProfile(refreshed), 'detail author profile did not load');
+        await returnWith(refreshed, 'browser', () => atDetail(refreshed, feed[0].id), 'profile did not return to detail');
+        assertScroll(refreshed, newScroll, 'return to detail should restore the scroll made after its reload');
+        await returnWith(refreshed, 'arrow', () => atFeed(refreshed), 'detail did not return to feed');
+        assertScroll(refreshed, scrollTop, 'the pre-reload feed scroll must remain invalid');
+    });
+
+    test(`regression: non-BFCache profile entry keeps new ${layout} scroll after profile reload and detail visit`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atProfile(refreshed), 'profile reload did not finish');
+        await settle();
+        const profileIndex = refreshed.historyIndex();
+        setScroll(refreshed, newScroll);
+        const browserSavedProfileScroll = browserScrollSnapshot(refreshed);
+        assert.equal(profileCard(refreshed, feed[0].id).querySelector('.community-home-post-open').click(), false);
+        await waitFor(() => atDetail(refreshed, feed[0].id), 'profile post did not open');
+        // Simulate the browser restoring the profile's most recent position on
+        // a non-BFCache history load, using the entry state left by this visit.
+        const returned = await reconstructHistoryEntry(refreshed, profileIndex, browserSavedProfileScroll, atProfile, 'profile history entry did not reload');
+        assertScroll(returned, newScroll, 'the current-epoch profile scroll must not be mistaken for an old feed snapshot');
+        await returnWith(returned, 'browser', () => atFeed(returned), 'profile did not return to feed');
+        assertScroll(returned, scrollTop, 'the old feed scroll must still be invalid after profile reconstruction');
+    });
+
+    test(`regression: group ${layout} scroll after profile reload is never saved as feed scroll`, async () => {
+        const before = await openScrolledProfile(oldFeedScroll);
+        const refreshed = reopenCommunityDocument(before, { navigationType: 'reload' });
+        await waitFor(() => atProfile(refreshed), 'profile reload did not finish');
+        await settle();
+        assert.equal(refreshed.tabLinks.group.click(), false, 'group navigation should be handled in-page');
+        assert.equal(refreshed.window.location.pathname, '/community');
+        assert.equal(refreshed.window.location.searchParams.get('tab'), 'group');
+        makeGroupScrollable(refreshed, layout);
+        setScroll(refreshed, newScroll);
+        assertScroll(refreshed, newScroll, 'the group page is scrolled before returning');
+        await returnWith(refreshed, 'browser', () => atProfile(refreshed), 'group did not return to profile');
+        await returnWith(refreshed, 'browser', () => atFeed(refreshed), 'profile did not return to feed');
+        assertScroll(refreshed, scrollTop, 'neither the group scroll nor the stale feed scroll belongs to the feed');
+    });
+
+    test(`regression: without reload, detail-to-profile return preserves ${layout} detail and feed scroll`, async () => {
+        const harness = createHarness('https://example.test/community?tab=feed', { withLogo: true });
+        await waitFor(() => atFeed(harness), 'initial feed did not load');
+        setScroll(harness, oldFeedScroll);
+        clickPost(harness, feed[0].id);
+        await waitFor(() => atDetail(harness, feed[0].id), 'feed detail did not open');
+        await settle();
+        setScroll(harness, newScroll);
+        assert.equal(harness.detail.querySelector('.community-home-post-avatar-link').click(), false);
+        await waitFor(() => atProfile(harness), 'detail author profile did not load');
+        await returnWith(harness, 'browser', () => atDetail(harness, feed[0].id), 'profile did not return to detail');
+        assertScroll(harness, newScroll, 'normal profile return should restore detail scroll');
+        await returnWith(harness, 'arrow', () => atFeed(harness), 'detail did not return to feed');
+        assertScroll(harness, oldFeedScroll, 'normal detail return should restore feed scroll');
+    });
+
+    test(`regression: without reload, profile-to-detail return preserves ${layout} profile and feed scroll`, async () => {
+        const harness = await openScrolledProfile(oldFeedScroll);
+        await settle();
+        setScroll(harness, newScroll);
+        assert.equal(profileCard(harness, feed[0].id).querySelector('.community-home-post-open').click(), false);
+        await waitFor(() => atDetail(harness, feed[0].id), 'profile post did not open');
+        await returnWith(harness, 'browser', () => atProfile(harness), 'detail did not return to profile');
+        assertScroll(harness, newScroll, 'normal detail return should restore profile scroll');
+        await returnWith(harness, 'browser', () => atFeed(harness), 'profile did not return to feed');
+        assertScroll(harness, oldFeedScroll, 'normal profile return should restore feed scroll');
+    });
+}
+
+for (const [layout, feedScroll, profileScroll] of scrollLayouts) {
+    for (const reloadAfterHide of [false, true]) {
+        test(`WebKit-style pagehide preserves the source entry without overwriting the target (${layout}, ${reloadAfterHide ? 'stale' : 'current'} epoch)`, async () => {
+            const source = await openScrolledProfile(feedScroll);
+            const profileIndex = source.historyIndex();
+            const feedEntry = source.historyEntries[profileIndex - 1];
+            const profileEntry = source.historyEntries[profileIndex];
+            const expectedFeedState = structuredClone(feedEntry.state);
+            const expectedProfileState = structuredClone(profileEntry.state);
+            setScroll(source, profileScroll);
+
+            // WebKit can expose the destination's history.state during the
+            // outgoing document's pagehide, before its location changes.
+            const descriptor = Object.getOwnPropertyDescriptor(source.window.history, 'state');
+            Object.defineProperty(source.window.history, 'state', { configurable: true, get: () => feedEntry.state });
+            source.window.dispatchEvent({ type: 'pagehide', persisted: false });
+            Object.defineProperty(source.window.history, 'state', descriptor);
+            assert.deepEqual(structuredClone(feedEntry.state), expectedFeedState, 'pagehide must not overwrite the destination entry');
+            assert.deepEqual(structuredClone(profileEntry.state), expectedProfileState, 'source state is stored separately when the browser exposes a different entry');
+
+            if (reloadAfterHide) {
+                createHarness('https://example.test/community?tab=group', {
+                    navigationType: 'reload', sessionStorage: source.sessionStorage
+                });
+            }
+            const returned = reopenCommunityDocument(source, { navigationType: 'back_forward' });
+            await waitFor(() => atProfile(returned), 'profile did not reconstruct');
+            returned.window.dispatchEvent({ type: 'pageshow', persisted: false });
+            await settle();
+            assertScroll(returned, reloadAfterHide ? scrollTop : profileScroll,
+                'fallback position must be restored only in its original scroll epoch');
+            await returnWith(returned, 'browser', () => atFeed(returned), 'profile did not return to feed');
+            assertScroll(returned, reloadAfterHide ? scrollTop : feedScroll,
+                'target feed position must remain independently valid');
+        });
+    }
+}
