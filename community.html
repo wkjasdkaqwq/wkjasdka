@@ -940,7 +940,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v6"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v7"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
@@ -1119,6 +1119,10 @@
             }
 
             const currentUrl = new URL(window.location.href);
+            if (/^\/community\/profile\/@[^/]+\/?$/.test(currentUrl.pathname) && !window.communityProfileSpaReady) {
+                window.location.assign('/community');
+                return;
+            }
             const isFeedHome = currentUrl.pathname === '/community'
                 && !currentUrl.searchParams.has('post')
                 && !currentUrl.searchParams.has('tab');

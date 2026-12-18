@@ -75,6 +75,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /id="loadingProgress"/);
     assert.match(home, /id="communityPortalClip"/);
     assert.match(home, /if \(pageScrollTop > 0 \|\| contentScrollTop > 0\) \{[\s\S]*?return;\s*\}\s*\n\s*const currentUrl = new URL\(window\.location\.href\);/);
+    assert.match(home, /!window\.communityProfileSpaReady\) \{\s*window\.location\.assign\('\/community'\);\s*return;\s*\}/);
     assert.match(home, /const isFeedHome = currentUrl\.pathname === '\/community'[\s\S]*?if \(!isFeedHome\) \{[\s\S]*?window\.history\.back\(\);[\s\S]*?window\.location\.assign\('\/community'\);/);
     assert.match(home, /@keyframes community-loader-zoom/);
 });
@@ -261,7 +262,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v6/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v7/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -337,6 +338,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /mainContent\.replaceChildren\(createProfileLayout\(username, avatarUrl\)\)/);
     assert.match(feedScript, /avatarUrl = avatarImage \? avatarImage\.src : null/);
     assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);
+    assert.match(feedScript, /element\.communityAvatarRequest = request/);
+    assert.match(feedScript, /element\.communityAvatarRequest === request && image\.parentElement !== element/);
+    assert.match(feedScript, /image\.addEventListener\('load'/);
+    assert.match(feedScript, /image\.loading = 'eager'/);
+    assert.match(feedScript, /window\.communityProfileSpaReady = true/);
     assert.match(feedScript, /avatarButton\.className = 'community-profile-avatar-trigger'/);
     assert.match(feedScript, /avatarButton\.setAttribute\('aria-haspopup', 'dialog'\)/);
     assert.match(feedScript, /setAvatar\(avatar, username, avatarUrl\)/);

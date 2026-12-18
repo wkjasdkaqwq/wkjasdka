@@ -541,6 +541,8 @@
     function setAvatar(element, author, avatarUrl) {
         const label = typeof author === 'string' ? author.trim() : '';
         const firstCharacter = Array.from(label)[0] || '•';
+        const request = {};
+        element.communityAvatarRequest = request;
         element.textContent = firstCharacter.toLocaleUpperCase();
         const source = safeAvatarUrl(avatarUrl);
         if (!source) return;
@@ -548,14 +550,18 @@
         const image = document.createElement('img');
         image.alt = '';
         image.setAttribute('aria-hidden', 'true');
-        image.loading = 'lazy';
+        image.loading = 'eager';
         image.referrerPolicy = 'no-referrer';
-        image.src = source;
         image.addEventListener('error', () => {
-            image.remove();
-            element.textContent = firstCharacter.toLocaleUpperCase();
+            if (element.communityAvatarRequest === request && image.parentElement === element) {
+                image.remove();
+                element.textContent = firstCharacter.toLocaleUpperCase();
+            }
         }, { once: true });
-        element.replaceChildren(image);
+        image.addEventListener('load', () => {
+            if (element.communityAvatarRequest === request && image.parentElement !== element) element.replaceChildren(image);
+        }, { once: true });
+        image.src = source;
     }
 
     function renderViewer() {
@@ -1938,6 +1944,7 @@
     }
 
     bindUiEvents();
+    window.communityProfileSpaReady = true;
     setRegistrationLinks();
     window.addEventListener('site:languagechange', onLanguageChange);
     if (window.SiteI18n && window.SiteI18n.locale) onLanguageChange();
