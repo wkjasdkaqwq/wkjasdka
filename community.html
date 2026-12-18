@@ -1039,7 +1039,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-personal-info-v22"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-navigation-v23"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
@@ -1218,8 +1218,9 @@
             }
 
             const currentUrl = new URL(window.location.href);
-            if (/^\/community\/profile\/@[^/]+\/?$/.test(currentUrl.pathname) && !window.communityProfileSpaReady) {
-                window.location.assign('/community');
+            if (/^\/community\/profile\/@[^/]+\/?$/.test(currentUrl.pathname)) {
+                if (typeof window.communityReturnFromProfile === 'function') window.communityReturnFromProfile();
+                else window.location.assign('/community?tab=feed');
                 return;
             }
             const activeTab = currentUrl.searchParams.get('tab');

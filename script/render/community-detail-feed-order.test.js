@@ -30,7 +30,7 @@ class EventTarget {
     dispatchEvent(event) {
         event.target = this;
         event.defaultPrevented = false;
-        event.preventDefault = () => { event.defaultPrevented = true; };
+        event.preventDefault = () => { if (event.cancelable !== false) event.defaultPrevented = true; };
         const path = [];
         for (let node = this; node; node = event.bubbles ? node.parentNode : null) path.push(node);
         for (const node of path) {
@@ -318,38 +318,109 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         }
     };
     const entries = options.historyEntries
-        ? options.historyEntries.map(entry => ({ url: entry.url, state: entry.state || null }))
-        : [{ url: window.location.href, state: null }];
-    let historyIndex = entries.length - 1;
+        ? options.historyEntries.map(entry => ({ url: entry.url, state: entry.state || null, sameDocument: entry.sameDocument !== false }))
+        : [{ url: window.location.href, state: null, sameDocument: true }];
+    let historyIndex = options.historyIndex ?? entries.length - 1;
+    assert.ok(historyIndex >= 0 && historyIndex < entries.length, 'history index must point to a fixture entry');
     window.location = makeLocation(entries[historyIndex].url);
     const historyCalls = [];
+    const navigationCalls = [];
+    const entryKeys = new WeakMap();
+    let nextKey = 0;
+    const keyFor = entry => {
+        if (!entryKeys.has(entry)) entryKeys.set(entry, `entry-${++nextKey}`);
+        return entryKeys.get(entry);
+    };
+
+    // This optional mock implements the traversal subset of the Navigation API:
+    // navigate fires before the current entry changes, and popstate after it.
+    // History API state is intentionally NOT NavigationHistoryEntry.getState().
+    const navigation = options.navigationApi ? new EventTarget() : null;
+    const visibleEntries = () => {
+        const origin = new URL(entries[historyIndex].url).origin;
+        let start = historyIndex;
+        let end = historyIndex + 1;
+        while (start > 0 && new URL(entries[start - 1].url).origin === origin) start -= 1;
+        while (end < entries.length && new URL(entries[end].url).origin === origin) end += 1;
+        return entries.slice(start, end);
+    };
+    const navigationEntry = entry => ({
+        key: keyFor(entry),
+        id: keyFor(entry),
+        index: visibleEntries().indexOf(entry),
+        url: entry.url,
+        sameDocument: entry.sameDocument,
+        getState: () => undefined
+    });
+    if (navigation) {
+        navigation.entries = () => visibleEntries().map(navigationEntry);
+        Object.defineProperty(navigation, 'currentEntry', { get: () => navigationEntry(entries[historyIndex]) });
+        window.navigation = navigation;
+    }
+    const performTraversal = target => {
+        const destination = entries[target];
+        if (navigation) {
+            navigation.dispatchEvent({
+                type: 'navigate', navigationType: 'traverse', destination: navigationEntry(destination),
+                canIntercept: true, cancelable: false, hashChange: false, userInitiated: true
+            });
+        }
+        historyIndex = target;
+        window.location = makeLocation(destination.url);
+        window.dispatchEvent({ type: 'popstate', bubbles: false, state: destination.state });
+    };
+    if (navigation) {
+        navigation.traverseTo = key => {
+            const destination = visibleEntries().find(entry => keyFor(entry) === key);
+            if (!destination) throw new Error(`Unknown navigation key: ${key}`);
+            navigationCalls.push({ type: 'traverseTo', key, url: destination.url });
+            let resolveCommitted;
+            let resolveFinished;
+            const committed = new Promise(resolve => { resolveCommitted = resolve; });
+            const finished = new Promise(resolve => { resolveFinished = resolve; });
+            queueMicrotask(() => {
+                performTraversal(entries.indexOf(destination));
+                resolveCommitted(navigation.currentEntry);
+                resolveFinished(navigation.currentEntry);
+            });
+            return { committed, finished };
+        };
+    }
     window.history = {
         get state() { return entries[historyIndex].state; },
         pushState(state, _unused, url) {
             historyCalls.push('pushState');
             entries.splice(historyIndex + 1);
-            entries.push({ state, url: new URL(url, window.location.href).href });
+            entries.push({ state, url: new URL(url, window.location.href).href, sameDocument: true });
             historyIndex += 1;
             window.location = makeLocation(entries[historyIndex].url);
         },
         replaceState(state, _unused, url) {
             historyCalls.push('replaceState');
-            entries[historyIndex] = { state, url: new URL(url, window.location.href).href };
+            const previous = entries[historyIndex];
+            entries[historyIndex] = { state, url: new URL(url, window.location.href).href, sameDocument: previous.sameDocument };
+            entryKeys.set(entries[historyIndex], keyFor(previous));
             window.location = makeLocation(entries[historyIndex].url);
         },
         back() {
             historyCalls.push('back');
-            if (historyIndex === 0) throw new Error('No previous history entry');
-            historyIndex -= 1;
-            window.location = makeLocation(entries[historyIndex].url);
-            queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false }));
+            if (historyIndex === 0) return;
+            if (navigation) queueMicrotask(() => performTraversal(historyIndex - 1));
+            else {
+                historyIndex -= 1;
+                window.location = makeLocation(entries[historyIndex].url);
+                queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false, state: entries[historyIndex].state }));
+            }
         },
         forward() {
             historyCalls.push('forward');
-            if (historyIndex >= entries.length - 1) throw new Error('No next history entry');
-            historyIndex += 1;
-            window.location = makeLocation(entries[historyIndex].url);
-            queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false }));
+            if (historyIndex >= entries.length - 1) return;
+            if (navigation) queueMicrotask(() => performTraversal(historyIndex + 1));
+            else {
+                historyIndex += 1;
+                window.location = makeLocation(entries[historyIndex].url);
+                queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false, state: entries[historyIndex].state }));
+            }
         }
     };
 
@@ -374,7 +445,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
             data = {
                 success: true,
-                username: 'author',
+                username: decodeURIComponent(url.pathname.split('/').at(-1)),
                 nickname: 'A community member',
                 description: '',
                 avatarUrl: 'https://example.test/profile-avatar.webp',
@@ -440,7 +511,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
-        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses, observers,
+        requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses, observers,
+        historyIndex: () => historyIndex,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
         profileList: () => main.querySelector('.community-profile-posts'),
         profileIds: () => main.querySelector('.community-profile-posts') ? cardIds(main.querySelector('.community-profile-posts')) : []
@@ -634,6 +706,253 @@ test('Logo returns directly to feed after repeated profile tab switches', async 
     await waitFor(() => harness.window.location.pathname === '/community' && harness.feedIds().length === feed.length, 'Logo should return to the dynamic feed, not the prior profile tab');
     assert.equal(new URL(harness.window.location.href).searchParams.get('tab'), 'feed');
     assert.deepEqual(harness.navigations, [], 'Logo return should not reload or leave the SPA');
+});
+
+const legacyFeedUrl = 'https://example.test/community?tab=feed';
+const legacyProfileUrl = tag => `https://example.test/community/profile/@author?tag=${tag}`;
+const legacyProfileState = () => ({
+    communityView: 'profile',
+    communityProfileReturnScroll: { windowX: 0, windowY: 0, mainContentScrollTop: 0 }
+});
+// These are already-existing entries, not tab clicks in the current version:
+// every old profile tab was pushed with communityView === 'profile'.
+const legacyProfileEntries = () => [
+    { url: legacyFeedUrl, state: { communityView: 'feed' } },
+    ...['feed', 'badge', 'description'].map(tag => ({ url: legacyProfileUrl(tag), state: legacyProfileState() }))
+];
+
+async function loadedProfileHarness(historyEntries, options = {}) {
+    const harness = createHarness(historyEntries.at(-1).url, { ...options, historyEntries });
+    await waitFor(() => harness.profileIds().length === feed.length, 'legacy profile did not load');
+    return harness;
+}
+
+async function assertFeedReturned(harness, message) {
+    await waitFor(() => harness.window.location.pathname === '/community'
+        && harness.window.location.searchParams.get('tab') === 'feed'
+        && harness.postsElement.isConnected && harness.feedIds().length === feed.length, message);
+    assert.deepEqual(harness.feedIds(), feedIds);
+    assert.equal(harness.main.querySelector('.community-profile-layout'), null);
+    assert.deepEqual(harness.navigations, [], 'return should remain in the SPA without a reload or external navigation');
+}
+
+test('without Navigation API, one browser back from an old profile tab stack safely replaces the reached tab with feed', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries());
+    assert.equal(harness.window.navigation, undefined);
+    assert.equal(harness.window.location.href, legacyProfileUrl('description'));
+    assert.deepEqual(harness.historyEntries.slice(1).map(entry => entry.state.communityView), ['profile', 'profile', 'profile']);
+
+    harness.window.history.back();
+    await assertFeedReturned(harness, 'browser back left the old badge tab visible instead of returning to feed');
+    assert.equal(harness.historyIndex(), 2, 'the fallback must replace the reached entry rather than assume it can inspect the stack');
+    assert.equal(harness.historyEntries[0].url, legacyFeedUrl, 'the original feed entry must remain intact');
+    assert.equal(harness.historyEntries[1].url, legacyProfileUrl('feed'));
+    assert.equal(harness.historyEntries[2].url, legacyFeedUrl, 'the reached legacy badge entry becomes feed');
+    assert.equal(harness.historyEntries[3].url, legacyProfileUrl('description'));
+    assert.equal(harness.window.history.state?.communityView, 'feed');
+    assert.deepEqual(harness.historyCalls, ['back', 'replaceState']);
+});
+
+test('without Navigation API, Logo at the top of an old profile tab stack returns to the rendered feed', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { withLogo: true });
+    assert.equal(harness.window.navigation, undefined);
+    assert.equal(harness.logoImage.click(), false, 'Logo should be handled in-page');
+    await assertFeedReturned(harness, 'Logo left an old profile tab visible instead of returning to feed');
+    assert.equal(harness.historyEntries.length, 4, 'returning to feed should not push an extra entry');
+    assert.equal(harness.historyCalls.includes('pushState'), false);
+    assertNoRefresh(harness);
+});
+
+test('without Navigation API, back to the same profile and same tag is not mistaken for an old tab change', async () => {
+    const entries = [legacyProfileEntries()[0], ...['badge', 'badge'].map(tag => ({
+        url: legacyProfileUrl(tag), state: legacyProfileState()
+    }))];
+    const harness = await loadedProfileHarness(entries);
+    harness.window.history.back();
+    await settle();
+    assert.equal(harness.historyIndex(), 1);
+    assert.equal(harness.window.location.href, legacyProfileUrl('badge'));
+    assert.ok(harness.main.querySelector('.community-profile-layout'));
+    assert.deepEqual(harness.historyCalls, ['back'], 'same-tag traversal should not replace the profile');
+});
+
+test('without Navigation API, a different profile query is not mistaken for a tab switch', async () => {
+    const previous = 'https://example.test/community/profile/@author?source=other&tag=badge';
+    const harness = await loadedProfileHarness([
+        legacyProfileEntries()[0],
+        { url: previous, state: legacyProfileState() },
+        { url: legacyProfileUrl('description'), state: legacyProfileState() }
+    ]);
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.href === previous, 'back should preserve the previous query');
+    assert.ok(harness.main.querySelector('.community-profile-layout'));
+    assert.deepEqual(harness.historyCalls, ['back']);
+});
+
+test('without Navigation API, back to a different author remains a profile navigation', async () => {
+    const entries = [legacyProfileEntries()[0],
+        { url: 'https://example.test/community/profile/@other?tag=badge', state: legacyProfileState() },
+        { url: legacyProfileUrl('description'), state: legacyProfileState() }];
+    const harness = await loadedProfileHarness(entries);
+    harness.window.history.back();
+    await waitFor(() => harness.main.querySelector('.community-profile-username')?.textContent === '@other', 'previous author profile did not render');
+    assert.equal(harness.window.location.href, entries[1].url);
+    assert.deepEqual(harness.historyCalls, ['back'], 'a different profile must not be replaced with feed');
+});
+
+for (const navigationApi of [false, true]) {
+    for (const priorEntry of [null, { url: 'https://outside.test/referrer', state: null }]) {
+        for (const state of [null, legacyProfileState()]) {
+            const label = `${navigationApi ? 'with' : 'without'} Navigation API, ${priorEntry ? 'external previous entry' : 'no previous entry'}, ${state ? 'legacy profile state' : 'null state'}`;
+            test(`Logo on a directly opened profile uses SPA replace rather than back: ${label}`, async () => {
+                const historyEntries = [
+                    ...(priorEntry ? [priorEntry] : []),
+                    { url: legacyProfileUrl('description'), state }
+                ];
+                const harness = await loadedProfileHarness(historyEntries, { withLogo: true, navigationApi });
+                const originalIndex = harness.historyIndex();
+                assert.equal(harness.logoImage.click(), false, 'Logo should be handled in-page');
+                assert.equal(harness.historyCalls.includes('back'), false, 'an unknown referrer must never be navigated back to');
+                await assertFeedReturned(harness, 'direct profile Logo did not render the feed');
+                assert.equal(harness.historyCalls.includes('back'), false, 'an unknown referrer must never be navigated back to');
+                assert.equal(harness.historyCalls.includes('pushState'), false, 'use replace, not an additional history entry');
+                assert.equal(harness.historyIndex(), originalIndex);
+                assert.equal(harness.historyEntries.length, historyEntries.length);
+                assert.equal(harness.historyEntries[originalIndex].url, legacyFeedUrl);
+                assert.equal(harness.window.history.state?.communityView, 'feed');
+                assert.deepEqual(harness.navigationCalls, []);
+                if (priorEntry) assert.equal(harness.historyEntries[0].url, priorEntry.url);
+                assertNoRefresh(harness);
+            });
+        }
+    }
+}
+
+test('Navigation API skips the proven old profile chain only on one-step back, not forward', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { navigationApi: true });
+    const before = harness.historyEntries.map(({ url, state }) => ({ url, state: structuredClone(state) }));
+    const feedKey = harness.window.navigation.entries()[0].key;
+    assert.equal(harness.window.navigation.currentEntry.index, 3);
+    assert.equal(harness.window.navigation.currentEntry.getState(), undefined, 'History state is distinct from Navigation API state');
+
+    harness.window.history.back();
+    await assertFeedReturned(harness, 'one back did not skip the proven old profile chain');
+    assert.equal(harness.historyIndex(), 0, 'the original feed entry should be reached, not a replacement');
+    assert.deepEqual(harness.navigationCalls, [{ type: 'traverseTo', key: feedKey, url: legacyFeedUrl }]);
+    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state })), before, 'traversal must not rewrite the legacy entries');
+
+    for (const tag of ['feed', 'badge', 'description']) {
+        harness.window.history.forward();
+        await waitFor(() => harness.window.location.href === legacyProfileUrl(tag)
+            && harness.main.querySelectorAll('.community-profile-example-button')
+                .some(button => button.dataset.profileTag === tag && button.getAttribute('aria-selected') === 'true'),
+        `forward should restore the ${tag} profile entry`);
+    }
+    assert.equal(harness.historyIndex(), 3);
+    assert.equal(harness.navigationCalls.length, 1, 'forward traversal must not trigger a skip back to feed');
+});
+
+test('Navigation API does not skip an otherwise identical same-tag profile entry', async () => {
+    const entries = [legacyProfileEntries()[0], ...['badge', 'badge'].map(tag => ({
+        url: legacyProfileUrl(tag), state: legacyProfileState()
+    }))];
+    const harness = await loadedProfileHarness(entries, { navigationApi: true });
+    harness.window.history.back();
+    await waitFor(() => harness.historyIndex() === 1, 'same-tag back did not finish');
+    assert.equal(harness.window.location.href, legacyProfileUrl('badge'));
+    assert.deepEqual(harness.navigationCalls, []);
+});
+
+test('Navigation API lets Logo traverse directly to the proven feed entry before an old profile chain', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { navigationApi: true, withLogo: true });
+    const before = harness.historyEntries.map(({ url, state }) => ({ url, state: structuredClone(state) }));
+    const feedKey = harness.window.navigation.entries()[0].key;
+    assert.equal(harness.logoImage.click(), false);
+    await assertFeedReturned(harness, 'Logo did not skip the proven old profile chain');
+    assert.equal(harness.historyIndex(), 0);
+    assert.deepEqual(harness.navigationCalls, [{ type: 'traverseTo', key: feedKey, url: legacyFeedUrl }]);
+    assert.deepEqual(harness.historyEntries.map(({ url, state }) => ({ url, state })), before);
+    assertNoRefresh(harness);
+});
+
+test('Logo falls back to the feed when a proven history traversal fails', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { navigationApi: true, withLogo: true });
+    harness.window.navigation.traverseTo = () => {
+        const failed = Promise.reject(new Error('traversal failed'));
+        return { committed: failed, finished: failed };
+    };
+    harness.logoImage.click();
+    await assertFeedReturned(harness, 'a failed Logo traversal should fall back to feed');
+});
+
+test('a failed Logo traversal does not overwrite a newer user navigation', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { navigationApi: true, withLogo: true });
+    let rejectTraversal;
+    const pending = new Promise((_resolve, reject) => { rejectTraversal = reject; });
+    harness.window.navigation.traverseTo = () => ({ committed: pending, finished: pending });
+    harness.logoImage.click();
+    harness.window.history.pushState({ communityView: 'group' }, '', '/community?tab=group');
+    harness.window.dispatchEvent({ type: 'popstate', bubbles: false });
+    rejectTraversal(new Error('traversal was interrupted'));
+    await settle();
+    assert.equal(harness.window.location.href, 'https://example.test/community?tab=group');
+    assert.equal(harness.window.history.state.communityView, 'group');
+});
+
+test('Navigation API does not interpret a multi-entry traversal as one browser back', async () => {
+    const harness = await loadedProfileHarness(legacyProfileEntries(), { navigationApi: true });
+    const firstProfile = harness.window.navigation.entries()[1];
+    await harness.window.navigation.traverseTo(firstProfile.key).finished;
+    await waitFor(() => harness.window.location.href === legacyProfileUrl('feed')
+        && harness.main.querySelectorAll('.community-profile-example-button')
+            .some(button => button.dataset.profileTag === 'feed' && button.getAttribute('aria-selected') === 'true'),
+    'explicit non-adjacent traversal should show its requested profile entry');
+    assert.equal(harness.historyIndex(), 1);
+    assert.deepEqual(harness.navigationCalls, [{ type: 'traverseTo', key: firstProfile.key, url: firstProfile.url }]);
+});
+
+for (const [boundary, entry] of [
+    ['another author', { url: 'https://example.test/community/profile/@other?tag=feed', state: legacyProfileState() }],
+    ['post detail', { url: `https://example.test/community?tab=feed&post=${feed[0].id}`, state: { communityView: 'detail' } }],
+    ['different profile query', { url: 'https://example.test/community/profile/@author?source=other&tag=feed', state: legacyProfileState() }],
+    ['cross-document profile', { url: legacyProfileUrl('feed'), state: legacyProfileState(), sameDocument: false }]
+]) {
+    for (const control of ['browser back', 'Logo']) {
+        test(`Navigation API never jumps across ${boundary} when using ${control}`, async () => {
+            const historyEntries = [legacyProfileEntries()[0], entry, ...legacyProfileEntries().slice(1)];
+            const harness = await loadedProfileHarness(historyEntries, { navigationApi: true, withLogo: true });
+            if (control === 'browser back') {
+                harness.window.history.back();
+                await waitFor(() => harness.window.location.href === legacyProfileUrl('badge')
+                    && harness.main.querySelectorAll('.community-profile-example-button')
+                        .some(button => button.dataset.profileTag === 'badge' && button.getAttribute('aria-selected') === 'true'),
+                'back across an unproven profile chain should show the immediately preceding tab');
+                assert.equal(harness.historyIndex(), 3);
+            } else {
+                assert.equal(harness.logoImage.click(), false);
+                await assertFeedReturned(harness, 'Logo should safely replace the current profile with feed');
+                assert.equal(harness.historyIndex(), 4);
+                assert.equal(harness.historyCalls.includes('back'), false);
+            }
+            assert.deepEqual(harness.navigationCalls, [], 'do not traverse past the intervening route');
+            assert.equal(harness.historyEntries[1].url, entry.url);
+        });
+    }
+}
+
+test('Navigation API preserves clean feed to profile back and forward navigation', async () => {
+    const harness = createHarness(legacyFeedUrl, { navigationApi: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+    await waitFor(() => harness.profileIds().length === feed.length, 'profile did not load');
+    assert.equal(harness.window.location.href, legacyProfileUrl('feed'));
+    harness.window.history.back();
+    await assertFeedReturned(harness, 'clean single-step back did not return to feed');
+    harness.window.history.forward();
+    await waitFor(() => harness.window.location.href === legacyProfileUrl('feed')
+        && harness.main.querySelector('.community-profile-layout'), 'clean forward did not restore the profile');
+    assert.equal(harness.historyIndex(), 1);
+    assert.deepEqual(harness.navigationCalls, [], 'normal back/forward should not require a skip');
 });
 
 test('personal information displays birthday and gender when the profile endpoint supplies them', async () => {

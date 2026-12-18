@@ -128,6 +128,7 @@
         exampleActions.setAttribute('role', 'tablist');
         exampleActions.setAttribute('aria-label', translate('communityProfileSections'));
         exampleActions.setAttribute('data-i18n-aria-label', 'communityProfileSections');
+        activeProfileHistoryUrl = window.location.href;
         const activeTag = profileTagFromLocation();
         const exampleTabs = [
             { tag: 'feed', icon: 'card-heading', label: 'communityProfileTabFeed' },
@@ -2209,9 +2210,135 @@
         return /^\/community\/profile\/@[^/]+\/?$/.test(pathname);
     }
 
+    let pendingLegacyProfileTraversal = null;
+    let activeProfileHistoryUrl = null;
+
+    function matchingProfileHistoryUrl(value, current) {
+        try {
+            const url = new URL(value, window.location.href);
+            if (url.origin !== current.origin || url.pathname !== current.pathname) return false;
+            const tag = url.searchParams.get('tag');
+            if (tag && !['feed', 'badge', 'description'].includes(tag)) return false;
+            const base = new URL(current.href);
+            url.searchParams.delete('tag');
+            base.searchParams.delete('tag');
+            return url.search === base.search;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    // The old tab implementation added history entries. Only traverse past
+    // them when the Navigation API proves that a feed entry precedes the
+    // uninterrupted same-profile chain; never jump across another page.
+    function feedBeforeProfileHistory(navigation, current) {
+        if (!navigation || typeof navigation.entries !== 'function' || !navigation.currentEntry) return null;
+        const entries = navigation.entries();
+        for (let index = navigation.currentEntry.index - 1; index >= 0; index -= 1) {
+            const entry = entries[index];
+            if (!entry || !entry.sameDocument || !entry.url) return null;
+            if (matchingProfileHistoryUrl(entry.url, current)) continue;
+            const url = new URL(entry.url, current.href);
+            return url.origin === current.origin && url.pathname === '/community'
+                && !url.searchParams.has('post')
+                && (!url.searchParams.has('tab') || url.searchParams.get('tab') === 'feed')
+                ? entry : null;
+        }
+        return null;
+    }
+
+    function traverseToCommunityEntry(navigation, entry, onFailure) {
+        try {
+            const result = navigation.traverseTo(entry.key);
+            result.committed.catch(() => {});
+            result.finished.catch(onFailure);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function replaceProfileWithFeed() {
+        try {
+            window.history.replaceState(historyStateWith({
+                communityView: 'feed', communityTab: 'feed', communityDetailPostId: null,
+                communityDetailFromProfile: false, communityProfileFromFeed: false
+            }), '', '/community?tab=feed');
+            syncCommunityRouteWithLocation();
+        } catch (_) {
+            window.location.replace('/community?tab=feed');
+        }
+    }
+
+    function returnFromProfileToFeed() {
+        const navigation = window.navigation;
+        const current = new URL(window.location.href);
+        let feedEntry = null;
+        try { feedEntry = feedBeforeProfileHistory(navigation, current); } catch (_) {}
+        const currentKey = navigation?.currentEntry?.key;
+        if (feedEntry && typeof navigation.traverseTo === 'function'
+            && traverseToCommunityEntry(navigation, feedEntry, () => {
+                if (navigation.currentEntry?.key === currentKey && isCommunityProfilePath(window.location.pathname)) replaceProfileWithFeed();
+            })) return;
+        // A marker written only when this version enters a profile from feed
+        // identifies the normal one-entry path even without Navigation API.
+        if (!navigation && window.history.state?.communityProfileFromFeed === true) {
+            window.history.back();
+            return;
+        }
+        replaceProfileWithFeed();
+    }
+
+    function trackLegacyProfileTraversal(event) {
+        pendingLegacyProfileTraversal = null;
+        const navigation = window.navigation;
+        if (!navigation || event.navigationType !== 'traverse' || !navigation.currentEntry
+            || !event.destination || event.destination.index !== navigation.currentEntry.index - 1
+            || !event.destination.sameDocument) return;
+        try {
+            const current = new URL(navigation.currentEntry.url);
+            if (!isCommunityProfilePath(current.pathname)
+                || !matchingProfileHistoryUrl(event.destination.url, current)) return;
+            const destination = new URL(event.destination.url, current.href);
+            if ((destination.searchParams.get('tag') || 'feed') === (current.searchParams.get('tag') || 'feed')) return;
+            const feedEntry = feedBeforeProfileHistory(navigation, current);
+            if (feedEntry) pendingLegacyProfileTraversal = { incomingKey: event.destination.key, feedEntry };
+        } catch (_) {}
+    }
+
+    function handleCommunityPopstate() {
+        const navigation = window.navigation;
+        if (pendingLegacyProfileTraversal) {
+            const pending = pendingLegacyProfileTraversal;
+            pendingLegacyProfileTraversal = null;
+            if (navigation && navigation.currentEntry?.key === pending.incomingKey
+                && traverseToCommunityEntry(navigation, pending.feedEntry, syncCommunityRouteWithLocation)) return;
+        }
+        // Older browsers cannot expose history direction or enumerate entries.
+        // If a legacy profile-tab entry is reached from the same profile,
+        // replace that entry with the feed instead of showing an old tab.
+        if ((!navigation || typeof navigation.entries !== 'function') && profileViewActive
+            && isCommunityProfilePath(window.location.pathname) && window.history.state?.communityView === 'profile') {
+            const handle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+            let username = handle ? handle[1] : '';
+            try { username = decodeURIComponent(username); } catch (_) {}
+            const layout = mainContent && mainContent.querySelector('.community-profile-layout');
+            const selected = layout && Array.from(layout.querySelectorAll('.community-profile-example-button'))
+                .find(button => button.getAttribute('aria-selected') === 'true');
+            if (username.toLocaleLowerCase() === profilePostsUsername.toLocaleLowerCase()
+                && activeProfileHistoryUrl && matchingProfileHistoryUrl(window.location.href, new URL(activeProfileHistoryUrl))
+                && selected && selected.dataset.profileTag !== profileTagFromLocation()) {
+                replaceProfileWithFeed();
+                return;
+            }
+        }
+        syncCommunityRouteWithLocation();
+    }
+
     function syncProfileTabView() {
         const layout = mainContent && mainContent.querySelector('.community-profile-layout');
         if (!layout) return;
+        activeProfileHistoryUrl = window.location.href;
         const activeTag = profileTagFromLocation();
         for (const button of layout.querySelectorAll('.community-profile-example-button')) {
             const isSelected = button.dataset.profileTag === activeTag;
@@ -2241,7 +2368,7 @@
                 communityProfileReturnScroll: profileFeedScrollPosition
             }), '', `${destination.pathname}${destination.search}`);
         } catch (_) {
-            window.location.assign(destination.href);
+            window.location.replace(destination.href);
             return;
         }
         syncProfileTabView();
@@ -2284,6 +2411,8 @@
         event.preventDefault();
         if (profileViewActive && destination.pathname === window.location.pathname) return;
         destination.searchParams.set('tag', 'feed');
+        const fromFeed = !profileViewActive && window.location.pathname === '/community'
+            && communityTabFromLocation() === 'feed' && !postIdFromLocation();
         if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
         pendingProfileNavigation = {
             pathname: destination.pathname,
@@ -2294,7 +2423,8 @@
         };
         window.history.pushState(historyStateWith({
             communityView: 'profile',
-            communityProfileReturnScroll: profileFeedScrollPosition
+            communityProfileReturnScroll: profileFeedScrollPosition,
+            communityProfileFromFeed: fromFeed
         }), '', `${destination.pathname}${destination.search}${destination.hash}`);
         syncCommunityRouteWithLocation();
     }
@@ -2352,6 +2482,7 @@
                 mainContent.replaceChildren(...suspended.nodes);
                 renderProfilePosts();
                 if (!profileDataLoaded) loadProfileAvatar(mainContent, username);
+                activeProfileHistoryUrl = window.location.href;
                 restoreFeedScrollPosition(suspended.scroll);
                 return;
             }
@@ -2590,7 +2721,8 @@
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
-        window.addEventListener('popstate', syncCommunityRouteWithLocation);
+        window.addEventListener('popstate', handleCommunityPopstate);
+        window.navigation?.addEventListener('navigate', trackLegacyProfileTraversal);
         window.addEventListener('pageshow', event => {
             if (event.persisted) syncCommunityRouteWithLocation();
         });
@@ -2755,6 +2887,7 @@
         loadProfileAvatar(mainContent, initialProfileUsername);
         startProfilePosts(initialProfileUsername);
     }
+    window.communityReturnFromProfile = returnFromProfileToFeed;
     window.communityProfileSpaReady = true;
     setRegistrationLinks();
     window.addEventListener('site:languagechange', onLanguageChange);
