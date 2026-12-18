@@ -262,7 +262,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v8/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v9/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -335,9 +335,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
     assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncProfileViewWithLocation\)/);
-    assert.match(feedScript, /historyStateWith\(\{ communityView: 'profile' \}\)/);
-    assert.match(feedScript, /profileMain\.replaceChildren\(createProfileLayout\(username, null\)\)/);
-    assert.match(feedScript, /profileMain\.classList\.add\('community-profile-view'\)/);
+    assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
+    assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
+    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, null\)\);/);
     assert.match(feedScript, /mainContent\.replaceChildren\(createProfileLayout\(username, avatarUrl\)\)/);
     assert.match(feedScript, /avatarUrl = avatarImage \? avatarImage\.src : null/);
     assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);

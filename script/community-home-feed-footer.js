@@ -25,6 +25,10 @@
         return layout;
     }
 
+    const initialProfileMatch = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+    let initialProfileUsername = initialProfileMatch ? initialProfileMatch[1] : '';
+    try { initialProfileUsername = decodeURIComponent(initialProfileUsername); } catch (_) {}
+
     function loadProfileAvatar(profileMain, username) {
         if (!username) return;
         fetch(`/community-api/posts/profile/${encodeURIComponent(username)}`, {
@@ -41,19 +45,6 @@
             const avatar = profileMain.querySelector('.community-profile-avatar');
             if (avatar) setAvatar(avatar, username, data.avatarUrl);
         }).catch(() => {});
-    }
-
-    if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
-        const profileMain = document.getElementById('mainContent');
-        if (profileMain) {
-            profileMain.classList.add('community-profile-view');
-            const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
-            let username = profileHandle ? profileHandle[1] : '';
-            try { username = decodeURIComponent(username); } catch (_) {}
-            profileMain.replaceChildren(createProfileLayout(username, null));
-            loadProfileAvatar(profileMain, username);
-        }
-        return;
     }
 
     const endpoint = '/community-api/posts';
@@ -150,8 +141,18 @@
     let detailLoadSequence = 0;
     let feedScrollPosition = null;
     let savedFeedView = [];
-    let profileFeedScrollPosition = null;
-    let profileViewActive = false;
+    const storedProfileScroll = window.history.state && window.history.state.communityProfileReturnScroll;
+    let profileFeedScrollPosition = storedProfileScroll
+        && Number.isFinite(storedProfileScroll.windowX)
+        && Number.isFinite(storedProfileScroll.windowY)
+        && Number.isFinite(storedProfileScroll.mainContentScrollTop)
+        ? {
+            windowX: storedProfileScroll.windowX,
+            windowY: storedProfileScroll.windowY,
+            mainContentScrollTop: storedProfileScroll.mainContentScrollTop
+        }
+        : null;
+    let profileViewActive = Boolean(initialProfileMatch);
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
         communityPostAction: 'Post',
@@ -1703,7 +1704,10 @@
         const avatarImage = link.querySelector('.community-home-avatar img');
         const avatarUrl = avatarImage ? avatarImage.src : null;
         if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
-        window.history.pushState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
+        window.history.pushState(historyStateWith({
+            communityView: 'profile',
+            communityProfileReturnScroll: profileFeedScrollPosition
+        }), '', `${destination.pathname}${destination.search}${destination.hash}`);
         if (!profileViewActive) {
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
@@ -1969,6 +1973,12 @@
     }
 
     bindUiEvents();
+    if (initialProfileMatch) {
+        savedFeedView = [...mainContent.childNodes];
+        mainContent.classList.add('community-profile-view');
+        mainContent.replaceChildren(createProfileLayout(initialProfileUsername, null));
+        loadProfileAvatar(mainContent, initialProfileUsername);
+    }
     window.communityProfileSpaReady = true;
     setRegistrationLinks();
     window.addEventListener('site:languagechange', onLanguageChange);
