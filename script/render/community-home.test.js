@@ -139,9 +139,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-bottom-nav \{ position: fixed;[^}]*bottom: 0;[^}]*env\(safe-area-inset-bottom/);
     assert.match(home, /\.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*background: rgba\(255,255,255,\.94\)/);
-    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 54px;/);
+    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 64px;/);
+    assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*width: 36px; height: 36px; border-radius: 50%;/);
+    assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \{[^}]*background: transparent;/);
+    assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon \{[^}]*background: #e98232;/);
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav-inner \{[^}]*background: rgba\(12,31,48,\.94\)/);
+    assert.match(home, /html\.dark-mode \.community-home-bottom-nav-icon \{[^}]*background: rgba\(169,185,196,\.1\)/);
+    assert.match(home, /html\.dark-mode \.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon \{[^}]*background: #d9772b;/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]/);
     for (const icon of ["house-fill", "person-workspace"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/fontawesome/users.svg"), "utf8"), /<svg/);
@@ -663,7 +668,7 @@ test("Community feed, friend, and group tabs have direct URLs, SPA routing, and 
         assert.match(home, new RegExp(`href="/community\\?tab=${tab}" data-community-tab="${tab}"`));
         if (viewId) assert.match(home, new RegExp(`id="${viewId}"[^>]*hidden`));
     }
-    assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 24px;[^}]*backdrop-filter: blur\(18px\)/);
+    assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
