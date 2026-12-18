@@ -103,7 +103,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-layout \{ display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch;/);
     assert.match(home, /\.community-profile-cover \{ position: relative; box-sizing: border-box; flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; background-color: #dfe5e9; \}/);
     assert.match(home, /\.community-profile-cover::after \{ position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: '';/);
-    assert.match(home, /\.community-profile-avatar-row \{ position: relative; z-index: 1; box-sizing: border-box; margin-top: -32px; padding: 0 20px; \}/);
+    assert.match(home, /\.community-profile-avatar-row \{ position: relative; z-index: 1; box-sizing: border-box; margin-top: -22px; padding: 0 20px; \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
     assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
