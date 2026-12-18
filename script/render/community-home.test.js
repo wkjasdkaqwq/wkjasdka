@@ -367,9 +367,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function syncCommunityRouteWithLocation\(\) \{\s*syncProfileViewWithLocation\(\);\s*ensureFeedLoaded\(\);\s*syncViewWithLocation\(\);/);
     assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
-    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, null\)\);/);
+    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
     assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
-    assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);
+    assert.match(feedScript, /function createProfileLayout\(username, profile\)/);
+    assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /layout\.append\(cover, avatarRow, description\)/);
     assert.match(feedScript, /descriptionElement\.textContent = profileDescription/);
@@ -387,10 +388,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menuToggle\.setAttribute\('data-i18n-aria-label', 'communityPostOptions'\)/);
     assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
     assert.match(feedScript, /if \(profileViewActive && mainContent\) targets\.add\(mainContent\)/);
-    assert.match(feedScript, /setAvatar\(avatar, username, avatarUrl\)/);
-    assert.match(feedScript, /displayName\.textContent = username/);
-    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
+    assert.match(feedScript, /setAvatar\(avatar, canonicalUsername, cachedProfile\.avatarUrl\)/);
+    assert.match(feedScript, /displayName\.textContent = typeof cachedProfile\.nickname === 'string' \? cachedProfile\.nickname : ''/);
+    assert.match(feedScript, /displayName\.hidden = !displayName\.textContent/);
+    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{canonicalUsername\}`/);
     assert.match(feedScript, /nameElement\.textContent = displayName/);
+    assert.match(feedScript, /nameElement\.hidden = !displayName/);
     assert.match(feedScript, /handleElement\.textContent = `@\$\{canonicalUsername\}`/);
     assert.match(avatarPreviewScript, /dialog\.showModal\(\)/);
     assert.match(avatarPreviewScript, /dialog\.addEventListener\('cancel'/);

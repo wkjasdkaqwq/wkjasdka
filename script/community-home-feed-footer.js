@@ -1,7 +1,11 @@
 (function () {
     'use strict';
 
-    function createProfileLayout(username, avatarUrl) {
+    function createProfileLayout(username, profile) {
+        const cachedProfile = profile && typeof profile === 'object' ? profile : {};
+        const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
+            ? cachedProfile.username.trim()
+            : username;
         const layout = document.createElement('div');
         layout.className = 'community-profile-layout';
         const cover = document.createElement('div');
@@ -18,16 +22,17 @@
         const avatar = document.createElement('div');
         avatar.className = 'community-home-avatar community-profile-avatar';
         avatar.setAttribute('aria-hidden', 'true');
-        setAvatar(avatar, username, avatarUrl);
+        setAvatar(avatar, canonicalUsername, cachedProfile.avatarUrl);
         avatarButton.append(avatar);
         const identity = document.createElement('div');
         identity.className = 'community-profile-identity';
         const displayName = document.createElement('div');
         displayName.className = 'community-profile-name';
-        displayName.textContent = username;
+        displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
+        displayName.hidden = !displayName.textContent;
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
-        usernameHandle.textContent = `@${username}`;
+        usernameHandle.textContent = `@${canonicalUsername}`;
         identity.append(displayName, usernameHandle);
         const identityGroup = document.createElement('div');
         identityGroup.className = 'community-profile-identity-group';
@@ -90,7 +95,10 @@
             const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
             const nameElement = profileMain.querySelector('.community-profile-name');
             const handleElement = profileMain.querySelector('.community-profile-username');
-            if (nameElement) nameElement.textContent = displayName;
+            if (nameElement) {
+                nameElement.textContent = displayName;
+                nameElement.hidden = !displayName;
+            }
             if (handleElement) handleElement.textContent = `@${canonicalUsername}`;
             const descriptionElement = profileMain.querySelector('.community-profile-description');
             const profileDescription = typeof data.description === 'string' ? data.description.trim() : '';
@@ -160,6 +168,25 @@
     const requestedPostId = new URL(window.location.href).searchParams.get('post');
     const initialDetailPostId = normalizePostId(requestedPostId);
     let posts = [];
+    function findCachedCommunityProfile(username) {
+        const normalizedUsername = String(username || '').trim().replace(/^@+/, '').toLocaleLowerCase();
+        if (!normalizedUsername) return null;
+        const matchingPosts = posts.filter(post => typeof post.username === 'string'
+            && post.username.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername);
+        if (!matchingPosts.length) return null;
+        const nicknamePost = matchingPosts.find(post => {
+            const author = typeof post.author === 'string' ? post.author.trim() : '';
+            const postUsername = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
+            return author && postUsername && author.toLocaleLowerCase() !== postUsername.toLocaleLowerCase();
+        }) || matchingPosts[0];
+        const canonicalUsername = typeof nicknamePost.username === 'string' && nicknamePost.username.trim()
+            ? nicknamePost.username.trim().replace(/^@+/, '')
+            : String(username || '').trim().replace(/^@+/, '');
+        const author = typeof nicknamePost.author === 'string' ? nicknamePost.author.trim() : '';
+        const nickname = author && author.toLocaleLowerCase() !== canonicalUsername.toLocaleLowerCase() ? author : '';
+        const avatarPost = matchingPosts.find(post => safeAvatarUrl(post.avatarUrl)) || nicknamePost;
+        return { username: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl) };
+    }
     let nextCursor = null;
     let currentViewer = null;
     let generatedViewTooltipId = 0;
@@ -1847,7 +1874,7 @@
             const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
             let username = profileHandle ? profileHandle[1] : '';
             try { username = decodeURIComponent(username); } catch (_) {}
-            mainContent.replaceChildren(createProfileLayout(username, null));
+            mainContent.replaceChildren(createProfileLayout(username, findCachedCommunityProfile(username)));
             loadProfileAvatar(mainContent, username);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
@@ -2116,7 +2143,7 @@
     if (initialProfileMatch) {
         savedFeedView = [...mainContent.childNodes];
         mainContent.classList.add('community-profile-view');
-        mainContent.replaceChildren(createProfileLayout(initialProfileUsername, null));
+        mainContent.replaceChildren(createProfileLayout(initialProfileUsername, findCachedCommunityProfile(initialProfileUsername)));
         loadProfileAvatar(mainContent, initialProfileUsername);
     }
     window.communityProfileSpaReady = true;

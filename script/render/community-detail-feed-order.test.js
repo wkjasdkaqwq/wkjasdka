@@ -300,7 +300,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             data = {
                 success: true,
                 username: 'author',
-                nickname: 'Author',
+                nickname: 'A community member',
                 description: '',
                 avatarUrl: 'https://example.test/profile-avatar.webp'
             };
@@ -405,6 +405,35 @@ function assertOnlyRequests(harness, expectedPaths) {
 }
 
 const listRequest = 'GET /community-api/posts';
+
+test('profile navigation immediately reuses the author nickname and handle from the loaded feed', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before opening profile');
+    const profileLink = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    assert.ok(profileLink, 'expected a feed avatar link to a profile');
+    assert.equal(profileLink.click(), false, 'profile navigation should be handled in-page');
+
+    const name = harness.main.querySelector('.community-profile-name');
+    const handle = harness.main.querySelector('.community-profile-username');
+    assert.ok(name && handle, 'profile identity should render');
+    assert.equal(name.textContent, 'A community member', 'cached feed nickname should be shown immediately');
+    assert.equal(name.hidden, false);
+    assert.equal(handle.textContent, '@author', 'the username should remain in the handle row');
+    await waitFor(() => name.textContent === 'A community member', 'profile response did not preserve the nickname');
+    assertOnlyRequests(harness, [listRequest, 'GET /community-api/posts/profile/author']);
+});
+
+test('a refreshed profile hides the username placeholder until profile nickname data is available', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author');
+    const name = harness.main.querySelector('.community-profile-name');
+    const handle = harness.main.querySelector('.community-profile-username');
+    assert.ok(name && handle, 'direct profile route should render its identity layout');
+    assert.equal(name.textContent, '', 'do not flash the username as a temporary nickname');
+    assert.equal(name.hidden, true);
+    assert.equal(handle.textContent, '@author');
+    await waitFor(() => name.textContent === 'A community member' && !name.hidden, 'profile nickname did not appear');
+    assertOnlyRequests(harness, ['GET /community-api/posts/profile/author']);
+});
 
 test('comment action opens the independent post detail and scrolls to its inline comments', async () => {
     const harness = createHarness();
