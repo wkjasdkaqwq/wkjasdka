@@ -390,6 +390,35 @@
         html.dark-mode .community-profile-cover { border-bottom-color: #344958; background-color: #263541; }
         .community-profile-avatar-row { box-sizing: border-box; margin-top: 12px; padding: 0 20px; }
         .community-profile-avatar { width: 30px; height: 30px; font-size: .92rem; }
+        .community-profile-avatar-trigger { display: block; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .community-profile-avatar-trigger:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .community-profile-avatar-trigger:active .community-profile-avatar { transform: translateY(2px) scale(.98); filter: brightness(50%); }
+        .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
+        .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
+        .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
+        .account-avatar-preview-dialog::backdrop { background: transparent; }
+        .account-avatar-preview-backdrop { position: absolute; inset: 0; z-index: 0; background: rgba(0,0,0,.94); transition: background-color .2s ease; }
+        .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-backdrop { background-color: transparent; transition: background-color .2s ease-in; }
+        .account-avatar-preview-stage { position: absolute; inset: 16px 16px 88px; display: grid; place-items: center; overflow: visible; touch-action: none; }
+        .account-avatar-preview-surface { position: relative; z-index: 1; display: grid; place-items: center; width: max-content; height: max-content; max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); transform: translate3d(var(--account-avatar-pan-x, 0px), var(--account-avatar-pan-y, 0px), 0) scale(calc(var(--account-avatar-zoom, 1) * var(--account-avatar-dismiss-scale, 1))); filter: grayscale(var(--account-avatar-dismiss-gray, 0%)) brightness(var(--account-avatar-dismiss-brightness, 100%)); transform-origin: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; will-change: transform; }
+        .account-avatar-preview-surface.is-zoom-animating { transition: transform .28s cubic-bezier(.22,.61,.36,1); }
+        .account-avatar-preview-image, .account-avatar-preview-placeholder { display: block; width: min(70vw, 420px); height: min(70vw, 420px); max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); border: 1px solid rgba(255,255,255,.28); border-radius: 50%; object-fit: cover; }
+        .account-avatar-preview-image[hidden], .account-avatar-preview-placeholder[hidden] { display: none; }
+        .account-avatar-preview-placeholder { display: grid; place-items: center; background: rgba(255,128,0,.22); color: #fff; font-size: clamp(4rem,18vw,8rem); font-weight: 800; }
+        .account-avatar-preview-dialog[open] .account-avatar-preview-image, .account-avatar-preview-dialog[open] .account-avatar-preview-placeholder { animation: account-avatar-preview-image-in .26s cubic-bezier(.2,.8,.2,1) both; }
+        .account-avatar-preview-dialog[open].is-closing .account-avatar-preview-image, .account-avatar-preview-dialog[open].is-closing .account-avatar-preview-placeholder { animation: account-avatar-preview-image-out .18s ease-in both; }
+        .account-avatar-preview-dialog.is-gesture-dragging .account-avatar-preview-surface { transition: none; }
+        .account-avatar-preview-dialog.is-gesture-settling .account-avatar-preview-surface { transition: filter .22s cubic-bezier(.2,.8,.2,1), transform .22s cubic-bezier(.2,.8,.2,1); }
+        .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-surface { transition: filter .36s cubic-bezier(.4,0,.2,1), transform .36s cubic-bezier(.4,0,.2,1); }
+        .account-avatar-preview-toolbar { position: absolute; right: 0; bottom: max(16px,env(safe-area-inset-bottom)); left: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; }
+        .account-avatar-preview-dialog.is-gesture-dismissing .account-avatar-preview-toolbar { opacity: 0; transition: opacity .16s ease-in; }
+        .account-avatar-preview-toolbar-track { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 6px 12px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; background: rgba(28,32,36,.78); box-shadow: 0 8px 28px rgba(0,0,0,.28); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: auto; }
+        .account-avatar-preview-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255,255,255,.45); border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; font: inherit; font-size: 28px; line-height: 1; -webkit-tap-highlight-color: transparent; }
+        .account-avatar-preview-close:active { transform: translateY(2px) scale(.98); }
+        @keyframes account-avatar-preview-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes account-avatar-preview-fade-out { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes account-avatar-preview-image-in { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes account-avatar-preview-image-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(4px) scale(.97); } }
         @media (max-width: 600px) { #mainContent.community-profile-view { padding: 0; } }
         .community-home-compose-avatar { width: 48px; height: 48px; }
         .community-home-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -896,7 +925,20 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v5"></script>
+<dialog class="account-avatar-preview-dialog" id="communityAvatarPreviewDialog" aria-label="Avatar preview">
+    <div class="account-avatar-preview-backdrop" id="communityAvatarPreviewBackdrop" aria-hidden="true"></div>
+    <div class="account-avatar-preview-stage" id="communityAvatarPreviewStage">
+        <div class="account-avatar-preview-surface" id="communityAvatarPreviewSurface">
+            <img class="account-avatar-preview-image" id="communityAvatarPreviewImage" alt="Profile avatar preview" draggable="false" hidden>
+            <span class="account-avatar-preview-placeholder" id="communityAvatarPreviewPlaceholder" aria-hidden="true">•</span>
+        </div>
+    </div>
+    <div class="account-avatar-preview-toolbar" role="toolbar" aria-label="Image preview controls">
+        <div class="account-avatar-preview-toolbar-track"><button class="account-avatar-preview-close" id="communityAvatarPreviewClose" type="button" aria-label="Close image preview" title="Close preview">&times;</button></div>
+    </div>
+</dialog>
+<script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v6"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

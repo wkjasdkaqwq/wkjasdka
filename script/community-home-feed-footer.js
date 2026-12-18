@@ -9,11 +9,18 @@
         cover.setAttribute('aria-hidden', 'true');
         const avatarRow = document.createElement('div');
         avatarRow.className = 'community-profile-avatar-row';
+        const avatarButton = document.createElement('button');
+        avatarButton.type = 'button';
+        avatarButton.className = 'community-profile-avatar-trigger';
+        avatarButton.setAttribute('aria-label', 'Preview profile avatar');
+        avatarButton.setAttribute('aria-haspopup', 'dialog');
+        avatarButton.setAttribute('aria-controls', 'communityAvatarPreviewDialog');
         const avatar = document.createElement('div');
         avatar.className = 'community-home-avatar community-profile-avatar';
         avatar.setAttribute('aria-hidden', 'true');
         setAvatar(avatar, username, avatarUrl);
-        avatarRow.append(avatar);
+        avatarButton.append(avatar);
+        avatarRow.append(avatarButton);
         layout.append(cover, avatarRow);
         return layout;
     }
