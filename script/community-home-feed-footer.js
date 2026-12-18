@@ -531,7 +531,11 @@
 
     function renderViewer() {
         if (!viewerAvatar || !currentViewer || typeof currentViewer.username !== 'string') return;
-        setAvatar(viewerAvatar, currentViewer.username, currentViewer.avatarUrl);
+        const username = currentViewer.username.trim().replace(/^@+/, '');
+        if (!username) return;
+        viewerAvatar.href = `/community/profile/@${encodeURIComponent(username)}`;
+        viewerAvatar.setAttribute('aria-label', `${username} profile`);
+        setAvatar(viewerAvatar, username, currentViewer.avatarUrl);
     }
 
     function formatDate(value) {

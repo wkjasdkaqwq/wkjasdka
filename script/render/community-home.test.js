@@ -152,6 +152,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-post-menu::before \{ border-color: rgba\(255,153,102,\.7\); background: #2d211c; \}/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
+    assert.match(home, /<a class="community-home-avatar community-home-compose-avatar community-home-post-avatar-link" id="communityViewerAvatar" aria-label="Your profile">•<\/a>/);
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px;\s*\}/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
@@ -243,7 +244,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v2/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -310,6 +311,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
     assert.match(feedScript, /function isCommunityProfilePath\(pathname\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleProfileNavigation\)/);
+    assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
+    assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncProfileViewWithLocation\)/);
     assert.match(feedScript, /historyStateWith\(\{ communityView: 'profile' \}\)/);
     assert.match(feedScript, /mainContent\.replaceChildren\(\.\.\.savedFeedView\)/);
