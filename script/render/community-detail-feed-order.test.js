@@ -704,8 +704,9 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.ok(identityGroup.classList.contains('has-organization-badge'));
     assert.equal(organizationLogoContainer.dataset.organizationBadge, 'echo');
     assert.equal(organizationLogoContainer.querySelector('.community-profile-organization-logo').getAttribute('src'), '/resource/echo%20logo.png');
-    assert.ok(identityGroup.children.indexOf(organizationLogoContainer) > identityGroup.children.indexOf(verified.main.querySelector('.community-profile-identity')));
-    assert.ok(identityGroup.children.indexOf(organizationLogoContainer) < identityGroup.children.indexOf(verified.main.querySelector('.community-profile-menu-toggle')));
+    const profileNameRow = verified.main.querySelector('.community-profile-name-row');
+    assert.equal(organizationLogoContainer.parentElement, profileNameRow);
+    assert.ok(profileNameRow.children.indexOf(organizationLogoContainer) < profileNameRow.children.indexOf(verified.main.querySelector('.community-profile-name')));
     const avatarBadgeSlot = verified.main.querySelector('.community-profile-avatar-badge-slot');
     assert.ok(avatarBadgeSlot, 'the avatar should have a fixed badge slot');
     assert.equal(avatarBadgeSlot.hidden, false);

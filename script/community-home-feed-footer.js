@@ -150,14 +150,18 @@
         avatarButton.append(avatarBadgeSlot);
         const identity = document.createElement('div');
         identity.className = 'community-profile-identity';
+        const nameRow = document.createElement('div');
+        nameRow.className = 'community-profile-name-row';
         const displayName = document.createElement('div');
         displayName.className = 'community-profile-name';
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
         displayName.hidden = !displayName.textContent;
+        if (hasEchoBadge) nameRow.append(createEchoOrganizationBadge());
+        nameRow.append(displayName);
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
         usernameHandle.textContent = `@${canonicalUsername}`;
-        identity.append(displayName, usernameHandle);
+        identity.append(nameRow, usernameHandle);
         const identityGroup = document.createElement('div');
         identityGroup.className = 'community-profile-identity-group';
         const menuToggle = document.createElement('button');
@@ -174,7 +178,7 @@
         menuToggle.append(menuIcon);
         if (hasEchoBadge) {
             identityGroup.classList.add('has-organization-badge');
-            identityGroup.append(identity, createEchoOrganizationBadge(), menuToggle);
+            identityGroup.append(identity, menuToggle);
         } else {
             identityGroup.append(identity, menuToggle);
         }
