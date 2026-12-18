@@ -2236,7 +2236,7 @@
             return;
         }
         try {
-            window.history.pushState(historyStateWith({
+            window.history.replaceState(historyStateWith({
                 communityView: 'profile',
                 communityProfileReturnScroll: profileFeedScrollPosition
             }), '', `${destination.pathname}${destination.search}`);

@@ -569,8 +569,13 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
-test('profile action tabs map to feed, badges, and personal information and follow SPA history', async () => {
-    const harness = createHarness('https://example.test/community/profile/@author');
+test('profile tab switches replace current history so browser back returns to feed', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before opening profile');
+    const profileLink = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    assert.ok(profileLink, 'expected a feed avatar link to a profile');
+    assert.equal(profileLink.click(), false, 'profile navigation should be handled in-page');
+
     const buttons = harness.main.querySelectorAll('.community-profile-example-button');
     const feedPanel = harness.main.querySelector('.community-profile-posts-section');
     const badgePanel = harness.main.querySelector('.community-profile-badges-panel');
@@ -599,11 +604,36 @@ test('profile action tabs map to feed, badges, and personal information and foll
     assert.deepEqual(descriptionPanel.querySelectorAll('[data-profile-info]').map(value => value.textContent), ['Not provided', 'Not provided']);
     assert.equal(badgePanel.hidden, true);
 
+    for (const tag of ['feed', 'badge', 'description']) {
+        buttons.find(button => button.dataset.profileTag === tag).click();
+    }
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'description');
+    assert.equal(harness.historyCalls.filter(call => call === 'pushState').length, 1, 'only entering the profile should add a history entry');
+    assert.ok(harness.historyCalls.filter(call => call === 'replaceState').length >= 5, 'tag changes should replace the current history entry');
+
     harness.window.history.back();
-    await waitFor(() => new URL(harness.window.location.href).searchParams.get('tag') === 'badge' && !badgePanel.hidden, 'back should restore the badge tab');
-    harness.window.history.back();
-    await waitFor(() => new URL(harness.window.location.href).searchParams.get('tag') === 'feed' && !feedPanel.hidden, 'back should restore the feed tab');
+    await waitFor(() => harness.window.location.pathname === '/community' && harness.feedIds().length === feed.length, 'one browser back should return to the dynamic feed');
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tab'), 'feed');
+    assert.equal(harness.main.querySelector('.community-profile-layout'), null, 'the profile view should be replaced with the feed');
     assert.deepEqual(harness.navigations, [], 'switching profile tabs should not reload or leave the SPA');
+});
+
+test('Logo returns directly to feed after repeated profile tab switches', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { withLogo: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before opening profile');
+    const profileLink = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    assert.ok(profileLink, 'expected a feed avatar link to a profile');
+    profileLink.click();
+    const buttons = harness.main.querySelectorAll('.community-profile-example-button');
+    for (const tag of ['badge', 'description', 'feed', 'badge', 'description']) {
+        buttons.find(button => button.dataset.profileTag === tag).click();
+    }
+
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'description');
+    assert.equal(harness.logoImage.click(), false, 'Logo should be handled by the SPA');
+    await waitFor(() => harness.window.location.pathname === '/community' && harness.feedIds().length === feed.length, 'Logo should return to the dynamic feed, not the prior profile tab');
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tab'), 'feed');
+    assert.deepEqual(harness.navigations, [], 'Logo return should not reload or leave the SPA');
 });
 
 test('personal information displays birthday and gender when the profile endpoint supplies them', async () => {
