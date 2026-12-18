@@ -103,11 +103,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-layout \{ display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch;/);
     assert.match(home, /\.community-profile-cover \{[^}]*height: 160px; min-height: 160px;[^}]*-webkit-mask-image: radial-gradient\(circle 38px at 52px calc\(100% \+ 20px\), transparent 0 37px, #000 38px\); mask-image: radial-gradient\(circle 38px at 52px calc\(100% \+ 20px\), transparent 0 37px, #000 38px\); \}/);
     assert.match(home, /\.community-profile-cover::after \{ position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: '';/);
-    assert.match(home, /\.community-profile-avatar-row \{ position: relative; z-index: 1; box-sizing: border-box; margin-top: -12px; padding: 0 20px; \}/);
+    assert.match(home, /\.community-profile-avatar-row \{ position: relative; z-index: 1; display: flex; align-items: center; gap: 16px; box-sizing: border-box; margin-top: -12px; padding: 0 20px; \}/);
     assert.match(home, /\.community-profile-avatar-row::before \{ position: absolute; z-index: 2; top: -6px; right: 0; left: 0; height: 18px; background: radial-gradient\(circle 38px at 52px 38px, transparent 0 37px, #d2dbe1 37px 38px, transparent 38px\);/);
     assert.match(home, /html\.dark-mode \.community-profile-avatar-row::before \{ background: radial-gradient\(circle 38px at 52px 38px, transparent 0 37px, #344958 37px 38px, transparent 38px\); \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
     assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
+    assert.match(home, /\.community-profile-name \{[^}]*font-size: 1\.05rem; font-weight: 600;/);
+    assert.match(home, /\.community-profile-username \{[^}]*font-size: \.875rem; font-weight: 400;/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
     assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
@@ -267,7 +269,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v10/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v11/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -356,6 +358,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /avatarButton\.className = 'community-profile-avatar-trigger'/);
     assert.match(feedScript, /avatarButton\.setAttribute\('aria-haspopup', 'dialog'\)/);
     assert.match(feedScript, /setAvatar\(avatar, username, avatarUrl\)/);
+    assert.match(feedScript, /displayName\.textContent = username/);
+    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
+    assert.match(feedScript, /nameElement\.textContent = displayName/);
+    assert.match(feedScript, /handleElement\.textContent = `@\$\{canonicalUsername\}`/);
     assert.match(avatarPreviewScript, /dialog\.showModal\(\)/);
     assert.match(avatarPreviewScript, /dialog\.addEventListener\('cancel'/);
     assert.match(avatarPreviewScript, /backdrop\.addEventListener\('click'/);

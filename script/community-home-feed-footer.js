@@ -20,7 +20,16 @@
         avatar.setAttribute('aria-hidden', 'true');
         setAvatar(avatar, username, avatarUrl);
         avatarButton.append(avatar);
-        avatarRow.append(avatarButton);
+        const identity = document.createElement('div');
+        identity.className = 'community-profile-identity';
+        const displayName = document.createElement('div');
+        displayName.className = 'community-profile-name';
+        displayName.textContent = username;
+        const usernameHandle = document.createElement('div');
+        usernameHandle.className = 'community-profile-username';
+        usernameHandle.textContent = `@${username}`;
+        identity.append(displayName, usernameHandle);
+        avatarRow.append(avatarButton, identity);
         layout.append(cover, avatarRow);
         return layout;
     }
@@ -38,12 +47,18 @@
             headers: { Accept: 'application/json' }
         }).then(response => response.json()).then(data => {
             const currentHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
-            if (!data || data.success !== true || !data.avatarUrl || !currentHandle || profileMain !== document.getElementById('mainContent')) return;
+            if (!data || data.success !== true || !currentHandle || profileMain !== document.getElementById('mainContent')) return;
             let currentUsername = currentHandle[1];
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
             const avatar = profileMain.querySelector('.community-profile-avatar');
-            if (avatar) setAvatar(avatar, username, data.avatarUrl);
+            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl);
+            const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;
+            const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
+            const nameElement = profileMain.querySelector('.community-profile-name');
+            const handleElement = profileMain.querySelector('.community-profile-username');
+            if (nameElement) nameElement.textContent = displayName;
+            if (handleElement) handleElement.textContent = `@${canonicalUsername}`;
         }).catch(() => {});
     }
 

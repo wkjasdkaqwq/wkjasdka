@@ -141,7 +141,7 @@ test("profile avatar lookup validates the username and signs the profile image",
     const harness = createHarness({
         async query(sql, values) {
             statements.push({ sql, values });
-            return { rows: [{ uid: "uid-7", username: USER, avatar_key: "avatars/alice.webp" }] };
+            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", avatar_key: "avatars/alice.webp" }] };
         }
     });
     const response = await harness.call("GET", { profileUsername: USER });
@@ -149,6 +149,7 @@ test("profile avatar lookup validates the username and signs the profile image",
     assert.deepEqual(response.body, {
         success: true,
         username: USER,
+        nickname: "Alice A",
         avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
     });
     assert.equal(response.headers["Cache-Control"], "no-store");

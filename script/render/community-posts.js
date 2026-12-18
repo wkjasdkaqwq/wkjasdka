@@ -103,7 +103,7 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT profile.uid, profile.username, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                `SELECT profile.uid, profile.username, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key
                  FROM account_profiles profile
                  WHERE LOWER(profile.username) = LOWER($1)
                  LIMIT 1`,
@@ -111,7 +111,12 @@ function registerCommunityPostRoutes(app, {
             );
             if (!result.rows.length) return jsonError(res, 404, "The profile was not found.");
             const avatarUrl = await avatarUrlFor(result.rows[0], getAvatarReadUrl, new Map());
-            return res.status(200).json({ success: true, username: result.rows[0].username, avatarUrl });
+            return res.status(200).json({
+                success: true,
+                username: result.rows[0].username,
+                nickname: result.rows[0].nickname,
+                avatarUrl
+            });
         } catch (error) {
             console.error("Community profile avatar could not be loaded:", error.message);
             return jsonError(res, 503, "The profile avatar could not be loaded right now.");

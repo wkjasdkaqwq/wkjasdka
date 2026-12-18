@@ -390,13 +390,18 @@
         .community-profile-cover::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: ''; pointer-events: none; }
         html.dark-mode .community-profile-cover { background-color: #263541; }
         html.dark-mode .community-profile-cover::after { background: #344958; }
-        .community-profile-avatar-row { position: relative; z-index: 1; box-sizing: border-box; margin-top: -12px; padding: 0 20px; }
+        .community-profile-avatar-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 16px; box-sizing: border-box; margin-top: -12px; padding: 0 20px; }
         .community-profile-avatar-row::before { position: absolute; z-index: 2; top: -6px; right: 0; left: 0; height: 18px; background: radial-gradient(circle 38px at 52px 38px, transparent 0 37px, #d2dbe1 37px 38px, transparent 38px); content: ''; pointer-events: none; }
         html.dark-mode .community-profile-avatar-row::before { background: radial-gradient(circle 38px at 52px 38px, transparent 0 37px, #344958 37px 38px, transparent 38px); }
         .community-profile-avatar { width: 64px; height: 64px; font-size: 1.2rem; }
         .community-profile-avatar-trigger { position: relative; z-index: 1; display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: 0 0 0 6px #f5f7f9; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         html.dark-mode .community-profile-avatar-trigger { box-shadow: 0 0 0 6px #0C1F30; }
         .community-profile-avatar-trigger:active .community-profile-avatar { transform: translate(2px, 2px); filter: brightness(.5); }
+        .community-profile-identity { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+        .community-profile-name { overflow: hidden; color: #23313d; font-size: 1.05rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+        .community-profile-username { overflow: hidden; color: #82909a; font-size: .875rem; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+        html.dark-mode .community-profile-name { color: #e6edf2; }
+        html.dark-mode .community-profile-username { color: #91a3af; }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
@@ -945,7 +950,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v10"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v11"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
