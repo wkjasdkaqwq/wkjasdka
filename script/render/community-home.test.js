@@ -288,7 +288,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v15/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-reuse-v16/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -369,7 +369,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
     assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
     assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
-    assert.match(feedScript, /function createProfileLayout\(username, profile\)/);
+    assert.match(feedScript, /function createProfileLayout\(username, profile, sourceAvatar\)/);
     assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /layout\.append\(cover, avatarRow, description\)/);

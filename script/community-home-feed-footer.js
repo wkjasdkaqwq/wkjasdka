@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    function createProfileLayout(username, profile) {
+    function createProfileLayout(username, profile, sourceAvatar) {
         const cachedProfile = profile && typeof profile === 'object' ? profile : {};
         const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
             ? cachedProfile.username.trim()
@@ -22,7 +22,14 @@
         const avatar = document.createElement('div');
         avatar.className = 'community-home-avatar community-profile-avatar';
         avatar.setAttribute('aria-hidden', 'true');
-        setAvatar(avatar, canonicalUsername, cachedProfile.avatarUrl);
+        const existingImage = sourceAvatar && sourceAvatar.querySelector('img');
+        if (existingImage) {
+            borrowedProfileAvatar = { sourceAvatar, image: existingImage, request: sourceAvatar.communityAvatarRequest };
+            avatar.replaceChildren(existingImage);
+        } else {
+            setAvatar(avatar, canonicalUsername, cachedProfile.avatarUrl);
+            if (sourceAvatar && sourceAvatar.textContent.trim()) avatar.textContent = sourceAvatar.textContent;
+        }
         avatarButton.append(avatar);
         const identity = document.createElement('div');
         identity.className = 'community-profile-identity';
@@ -78,6 +85,7 @@
 
     function loadProfileAvatar(profileMain, username) {
         if (!username) return;
+        const requestSequence = ++profileLoadSequence;
         fetch(`/community-api/posts/profile/${encodeURIComponent(username)}`, {
             method: 'GET',
             credentials: 'include',
@@ -85,12 +93,12 @@
             headers: { Accept: 'application/json' }
         }).then(response => response.json()).then(data => {
             const currentHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
-            if (!data || data.success !== true || !currentHandle || profileMain !== document.getElementById('mainContent')) return;
+            if (requestSequence !== profileLoadSequence || !data || data.success !== true || !currentHandle || profileMain !== document.getElementById('mainContent')) return;
             let currentUsername = currentHandle[1];
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
             const avatar = profileMain.querySelector('.community-profile-avatar');
-            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl);
+            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true });
             const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;
             const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
             const nameElement = profileMain.querySelector('.community-profile-name');
@@ -171,19 +179,26 @@
     function findCachedCommunityProfile(username) {
         const normalizedUsername = String(username || '').trim().replace(/^@+/, '').toLocaleLowerCase();
         if (!normalizedUsername) return null;
-        const matchingPosts = posts.filter(post => typeof post.username === 'string'
+        const availablePosts = detailOnlyPost ? [...posts, detailOnlyPost] : posts;
+        const matchingPosts = availablePosts.filter(post => typeof post.username === 'string'
             && post.username.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername);
-        if (!matchingPosts.length) return null;
+        if (!matchingPosts.length) {
+            if (currentViewer && typeof currentViewer.username === 'string'
+                && currentViewer.username.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername) {
+                return { username: currentViewer.username.trim().replace(/^@+/, ''), avatarUrl: currentViewer.avatarUrl };
+            }
+            return null;
+        }
         const nicknamePost = matchingPosts.find(post => {
             const author = typeof post.author === 'string' ? post.author.trim() : '';
             const postUsername = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
-            return author && postUsername && author.toLocaleLowerCase() !== postUsername.toLocaleLowerCase();
+            return author && postUsername && author !== postUsername;
         }) || matchingPosts[0];
         const canonicalUsername = typeof nicknamePost.username === 'string' && nicknamePost.username.trim()
             ? nicknamePost.username.trim().replace(/^@+/, '')
             : String(username || '').trim().replace(/^@+/, '');
         const author = typeof nicknamePost.author === 'string' ? nicknamePost.author.trim() : '';
-        const nickname = author && author.toLocaleLowerCase() !== canonicalUsername.toLocaleLowerCase() ? author : '';
+        const nickname = author && author !== canonicalUsername ? author : '';
         const avatarPost = matchingPosts.find(post => safeAvatarUrl(post.avatarUrl)) || nicknamePost;
         return { username: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl) };
     }
@@ -239,6 +254,9 @@
         : null;
     let profileFeedScrollRestorePending = false;
     let profileViewActive = Boolean(initialProfileMatch);
+    let pendingProfileNavigation = null;
+    let borrowedProfileAvatar = null;
+    let profileLoadSequence = 0;
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
         communityPostAction: 'Post',
@@ -645,13 +663,26 @@
         return null;
     }
 
-    function setAvatar(element, author, avatarUrl) {
+    function sameAvatarResource(first, second) {
+        const firstUrl = safeAvatarUrl(first);
+        const secondUrl = safeAvatarUrl(second);
+        if (!firstUrl || !secondUrl) return false;
+        if (firstUrl === secondUrl) return true;
+        const a = new URL(firstUrl);
+        const b = new URL(secondUrl);
+        const isSigned = url => Array.from(url.searchParams.keys()).some(key => key.toLowerCase() === 'x-amz-signature');
+        return a.origin === b.origin && a.pathname === b.pathname && isSigned(a) && isSigned(b);
+    }
+
+    function setAvatar(element, author, avatarUrl, options = {}) {
         const label = typeof author === 'string' ? author.trim() : '';
         const firstCharacter = Array.from(label)[0] || '•';
+        const source = safeAvatarUrl(avatarUrl);
+        const currentImage = options.preserveExisting ? element.querySelector('img') : null;
         const request = {};
         element.communityAvatarRequest = request;
-        element.textContent = firstCharacter.toLocaleUpperCase();
-        const source = safeAvatarUrl(avatarUrl);
+        if (currentImage && sameAvatarResource(currentImage.currentSrc || currentImage.src, source)) return;
+        if (!currentImage) element.textContent = firstCharacter.toLocaleUpperCase();
         if (!source) return;
 
         const image = document.createElement('img');
@@ -1329,6 +1360,11 @@
         if (username) {
             avatarLink.href = `/community/profile/@${encodeURIComponent(username)}`;
             avatarLink.setAttribute('aria-label', `${authorName} profile`);
+            avatarLink.communityProfileSeed = {
+                username,
+                nickname: authorName !== username ? authorName : '',
+                avatarUrl: post.avatarUrl
+            };
         }
         avatarLink.append(avatar);
 
@@ -1847,6 +1883,22 @@
         return /^\/community\/profile\/@[^/]+\/?$/.test(pathname);
     }
 
+    function profileNavigationFromRenderedLinks(pathname) {
+        const links = Array.from(mainContent.querySelectorAll('.community-home-post-avatar-link'));
+        const candidates = links.filter(link => {
+            if (!link.href) return false;
+            try { return new URL(link.href, window.location.href).pathname === pathname; } catch (_) { return false; }
+        }).map(link => ({
+            pathname,
+            profile: link.communityProfileSeed || null,
+            sourceAvatar: link.classList.contains('community-home-avatar')
+                ? link
+                : link.querySelector('.community-home-avatar')
+        }));
+        return candidates.find(candidate => candidate.sourceAvatar && candidate.sourceAvatar.querySelector('img'))
+            || candidates[0] || null;
+    }
+
     function handleProfileNavigation(event) {
         const target = event.target;
         const link = target instanceof Element ? target.closest('.community-home-post-avatar-link') : null;
@@ -1856,6 +1908,13 @@
         event.preventDefault();
         if (profileViewActive && destination.pathname === window.location.pathname) return;
         if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
+        pendingProfileNavigation = {
+            pathname: destination.pathname,
+            profile: link.communityProfileSeed || null,
+            sourceAvatar: link.classList.contains('community-home-avatar')
+                ? link
+                : link.querySelector('.community-home-avatar')
+        };
         window.history.pushState(historyStateWith({
             communityView: 'profile',
             communityProfileReturnScroll: profileFeedScrollPosition
@@ -1874,10 +1933,26 @@
             const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
             let username = profileHandle ? profileHandle[1] : '';
             try { username = decodeURIComponent(username); } catch (_) {}
-            mainContent.replaceChildren(createProfileLayout(username, findCachedCommunityProfile(username)));
+            const navigation = pendingProfileNavigation && pendingProfileNavigation.pathname === window.location.pathname
+                ? pendingProfileNavigation
+                : profileNavigationFromRenderedLinks(window.location.pathname);
+            pendingProfileNavigation = null;
+            const cachedProfile = findCachedCommunityProfile(username);
+            const profile = navigation && navigation.profile
+                ? { ...cachedProfile, ...navigation.profile, nickname: navigation.profile.nickname || cachedProfile?.nickname || '' }
+                : cachedProfile;
+            mainContent.replaceChildren(createProfileLayout(username, profile, navigation && navigation.sourceAvatar));
             loadProfileAvatar(mainContent, username);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
+            profileLoadSequence += 1;
+            if (borrowedProfileAvatar) {
+                const { sourceAvatar, image, request } = borrowedProfileAvatar;
+                if (sourceAvatar.communityAvatarRequest === request && !sourceAvatar.querySelector('img')) {
+                    sourceAvatar.replaceChildren(image);
+                }
+                borrowedProfileAvatar = null;
+            }
             mainContent.replaceChildren(...savedFeedView);
             savedFeedView = [];
             profileViewActive = false;

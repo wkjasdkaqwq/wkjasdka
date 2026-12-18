@@ -51,6 +51,7 @@ class Element extends EventTarget {
         this.ownerDocument = ownerDocument;
         this.parentNode = null;
         this.children = [];
+        this._textContent = '';
         this.className = '';
         this.dataset = {};
         this.attributes = new Map();
@@ -77,6 +78,12 @@ class Element extends EventTarget {
     get parentElement() { return this.parentNode instanceof Element ? this.parentNode : null; }
     get childNodes() { return this.children; }
     get isConnected() { return this.ownerDocument.documentElement.contains(this); }
+    get textContent() { return this._textContent + this.children.map(child => child.textContent).join(''); }
+    set textContent(value) {
+        for (const child of this.children) child.parentNode = null;
+        this.children = [];
+        this._textContent = String(value ?? '');
+    }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
     getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
     removeAttribute(name) { this.attributes.delete(name); }
@@ -90,6 +97,7 @@ class Element extends EventTarget {
     replaceChildren(...children) {
         for (const child of this.children) child.parentNode = null;
         this.children = [];
+        this._textContent = '';
         this.append(...children);
     }
     remove() {
@@ -102,6 +110,7 @@ class Element extends EventTarget {
         if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
         const action = selector.match(/^\[data-post-action="([^"]+)"\]$/);
         if (action) return this.dataset.postAction === action[1];
+        if (/^[a-z][a-z0-9-]*$/i.test(selector)) return this.tagName === selector.toUpperCase();
         throw new Error(`Unsupported test DOM selector: ${selector}`);
     }
     querySelectorAll(selector) {
@@ -197,9 +206,10 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         'communityDeleteConfirmClose', 'communityDeleteConfirmCancel', 'communityDeleteConfirmSubmit',
         'communityDeleteConfirmStatus', 'communityPostSubmit', 'communityPostStatus',
         'communityPostStatusMessage', 'communityPostRegistrationLink', 'communityPostDialogStatus',
-        'communityViewerAvatar', 'communityPostsStatus', 'communityPostsStatusMessage',
+        'communityPostsStatus', 'communityPostsStatusMessage',
         'communityPostsRegistrationLink'
     ]) document.add(id, main);
+    document.add('communityViewerAvatar', main, 'a', 'community-home-avatar community-home-compose-avatar community-home-post-avatar-link');
     const detail = document.add('communityPostDetail', main, 'section');
     detail.hidden = true;
     const back = document.add('communityPostDetailBack', detail, 'a');
@@ -287,37 +297,49 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             historyIndex -= 1;
             window.location = makeLocation(entries[historyIndex].url);
             queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false }));
+        },
+        forward() {
+            historyCalls.push('forward');
+            if (historyIndex >= entries.length - 1) throw new Error('No next history entry');
+            historyIndex += 1;
+            window.location = makeLocation(entries[historyIndex].url);
+            queueMicrotask(() => window.dispatchEvent({ type: 'popstate', bubbles: false }));
         }
     };
 
     const requests = [];
+    const pendingProfileResponses = [];
     const viewerAvatarUrl = options.viewerAvatarUrl || null;
-    const fetch = async (input, options = {}) => {
+    const fetch = async (input, requestOptions = {}) => {
         const url = new URL(input, window.location.origin);
-        requests.push({ path: url.pathname, method: options.method || 'GET' });
+        requests.push({ path: url.pathname, method: requestOptions.method || 'GET' });
         let data;
-        if (url.pathname.startsWith('/community-api/posts/profile/') && options.method === 'GET') {
+        if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
             data = {
                 success: true,
                 username: 'author',
                 nickname: 'A community member',
                 description: '',
-                avatarUrl: 'https://example.test/profile-avatar.webp'
+                avatarUrl: 'https://example.test/profile-avatar.webp',
+                ...options.profileResponse
             };
-        } else if (url.pathname === '/community-api/posts' && options.method === 'GET') {
+            if (options.deferProfileResponses) {
+                data = await new Promise(resolve => pendingProfileResponses.push(resolve));
+            }
+        } else if (url.pathname === '/community-api/posts' && requestOptions.method === 'GET') {
             data = {
                 success: true,
-                posts: structuredClone(feed),
+                posts: structuredClone(options.feedPosts || feed),
                 viewer: { username: 'viewer', avatarUrl: viewerAvatarUrl },
                 nextCursor: null
             };
-        } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && options.method === 'GET') {
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && requestOptions.method === 'GET') {
             data = { success: true, comments: [], hasMore: false, commentCount: 0 };
-        } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && options.method === 'GET') {
+        } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && requestOptions.method === 'GET') {
             if (deferredDetail) await deferredDetail.promise;
-            data = { success: true, post: structuredClone(outsidePost) };
+            data = { success: true, post: structuredClone(options.outsidePost || outsidePost) };
         } else {
-            throw new Error(`Unexpected request: ${options.method} ${url.pathname}`);
+            throw new Error(`Unexpected request: ${requestOptions.method} ${url.pathname}`);
         }
         return { ok: true, status: 200, async json() { return data; } };
     };
@@ -333,7 +355,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
-        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail,
+        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
     };
 }
@@ -433,6 +455,145 @@ test('a refreshed profile hides the username placeholder until profile nickname 
     assert.equal(handle.textContent, '@author');
     await waitFor(() => name.textContent === 'A community member' && !name.hidden, 'profile nickname did not appear');
     assertOnlyRequests(harness, ['GET /community-api/posts/profile/author']);
+});
+
+test('the displayed feed avatar is the same image in the profile and restored on return even if its signature changes', async () => {
+    const feedUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=old';
+    const profileUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=new';
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: feed.map(item => ({ ...item, avatarUrl: feedUrl })),
+        profileResponse: { avatarUrl: profileUrl, description: 'Profile loaded' }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const link = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    const sourceAvatar = link.querySelector('.community-home-avatar');
+    const image = harness.images.find(item => item.src === feedUrl);
+    assert.ok(image, 'feed should request its avatar');
+    image.dispatchEvent({ type: 'load' });
+    assert.equal(sourceAvatar.querySelector('img'), image);
+    const originalRequests = harness.images.filter(item => item.src === feedUrl || item.src === profileUrl).length;
+    link.click();
+    const profileAvatar = harness.main.querySelector('.community-profile-avatar');
+    assert.equal(profileAvatar.querySelector('img'), image, 'the already rendered image must be moved, not recreated');
+    assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'A community member');
+    await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    assert.equal(profileAvatar.querySelector('img'), image, 'new signature for same avatar must not reset the image');
+    assert.equal(harness.images.filter(item => item.src === feedUrl || item.src === profileUrl).length, originalRequests, 'do not request the same avatar again');
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.pathname === '/community' && sourceAvatar.isConnected, 'feed did not return');
+    assert.equal(sourceAvatar.querySelector('img'), image, 'the original image should be restored to the feed');
+    harness.window.history.forward();
+    await waitFor(() => Boolean(harness.main.querySelector('.community-profile-avatar')), 'history forward did not reopen profile');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image, 'history forward should also reuse the image');
+    assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'A community member');
+});
+
+test('when the actual avatar changes, the existing image remains until the new one has loaded', async () => {
+    const oldUrl = 'https://avatar.test/avatars/1/old.webp?X-Amz-Signature=old';
+    const newUrl = 'https://avatar.test/avatars/1/new.webp?X-Amz-Signature=new';
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: feed.map(item => ({ ...item, avatarUrl: oldUrl })),
+        profileResponse: { avatarUrl: newUrl, description: 'Profile loaded' }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const link = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    const image = harness.images.find(item => item.src === oldUrl);
+    image.dispatchEvent({ type: 'load' });
+    link.click();
+    const profileAvatar = harness.main.querySelector('.community-profile-avatar');
+    await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    const newImage = harness.images.find(item => item.src === newUrl);
+    assert.ok(newImage, 'changed avatar should load in the background');
+    assert.equal(profileAvatar.querySelector('img'), image, 'do not clear the visible image while loading');
+    newImage.dispatchEvent({ type: 'load' });
+    assert.equal(profileAvatar.querySelector('img'), newImage, 'replace only after the changed avatar finishes loading');
+});
+
+test('an unavailable new avatar does not remove the already visible image', async () => {
+    const oldUrl = 'https://avatar.test/avatars/1/old.webp';
+    const newUrl = 'https://avatar.test/avatars/1/new.webp';
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: feed.map(item => ({ ...item, avatarUrl: oldUrl })),
+        profileResponse: { avatarUrl: newUrl, description: 'Profile loaded' }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const image = harness.images.find(item => item.src === oldUrl);
+    image.dispatchEvent({ type: 'load' });
+    harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+    const profileAvatar = harness.main.querySelector('.community-profile-avatar');
+    await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    const newImage = harness.images.find(item => item.src === newUrl);
+    assert.ok(newImage);
+    newImage.dispatchEvent({ type: 'error' });
+    assert.equal(profileAvatar.querySelector('img'), image, 'failed replacement should leave the visible avatar intact');
+});
+
+test('profile without an avatar reuses the displayed feed initial instead of changing initials', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: feed.map(item => ({ ...item, author: 'Zoe' })),
+        profileResponse: { nickname: 'Zoe', avatarUrl: null }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const link = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    assert.equal(link.querySelector('.community-home-avatar').textContent, 'Z');
+    link.click();
+    assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'Zoe');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').textContent, 'Z');
+});
+
+test('own profile immediately reuses the composer avatar even without a matching feed post', async () => {
+    const avatarUrl = 'https://avatar.test/avatars/viewer.webp';
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        viewerAvatarUrl: avatarUrl,
+        profileResponse: { username: 'viewer', nickname: 'Viewer Name', avatarUrl, description: 'Profile loaded' }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const image = harness.images.find(item => item.src === avatarUrl);
+    assert.ok(image, 'viewer avatar should be requested');
+    image.dispatchEvent({ type: 'load' });
+    assert.equal(harness.viewerAvatar.querySelector('img'), image);
+    harness.viewerAvatar.click();
+    const profileAvatar = harness.main.querySelector('.community-profile-avatar');
+    assert.equal(profileAvatar.querySelector('img'), image, 'reuse the already visible composer image');
+    assert.equal(harness.main.querySelector('.community-profile-name').hidden, true, 'unknown nickname must not flash the username');
+    await waitFor(() => harness.main.querySelector('.community-profile-name')?.textContent === 'Viewer Name', 'viewer nickname did not load');
+    assert.equal(profileAvatar.querySelector('img'), image);
+});
+
+test('a deep-linked post outside the feed provides its own nickname and loaded avatar to the profile', async () => {
+    const avatarUrl = 'https://avatar.test/avatars/other.webp';
+    const externalPost = { ...outsidePost, username: 'outside', author: 'Outside Nickname', avatarUrl };
+    const harness = createHarness(`https://example.test/community?tab=feed&post=${outsidePost.id}`, {
+        outsidePost: externalPost,
+        profileResponse: { username: 'outside', nickname: 'Outside Nickname', avatarUrl }
+    });
+    await waitFor(() => harness.detailIds().includes(outsidePost.id), 'outside post did not load');
+    const link = harness.detail.querySelector('.community-home-post-avatar-link');
+    const image = harness.images.find(item => item.src === avatarUrl);
+    assert.ok(link && image, 'outside post should render an avatar link');
+    image.dispatchEvent({ type: 'load' });
+    link.click();
+    assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'Outside Nickname');
+    assert.equal(harness.main.querySelector('.community-profile-username').textContent, '@outside');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image);
+});
+
+test('an outdated profile response cannot overwrite a newer visit to the same profile', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { deferProfileResponses: true });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const link = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    link.click();
+    await waitFor(() => harness.pendingProfileResponses.length === 1, 'first profile request did not start');
+    harness.window.history.back();
+    await waitFor(() => link.isConnected, 'feed did not return');
+    link.click();
+    await waitFor(() => harness.pendingProfileResponses.length === 2, 'second profile request did not start');
+    const name = harness.main.querySelector('.community-profile-name');
+    harness.pendingProfileResponses[0]({ success: true, username: 'author', nickname: 'Outdated Name', avatarUrl: null });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(name.textContent, 'A community member', 'the old response must not change the current profile');
+    harness.pendingProfileResponses[1]({ success: true, username: 'author', nickname: 'Current Name', avatarUrl: null });
+    await waitFor(() => name.textContent === 'Current Name', 'the current profile response did not update the nickname');
 });
 
 test('comment action opens the independent post detail and scrolls to its inline comments', async () => {
