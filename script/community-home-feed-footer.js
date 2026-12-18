@@ -91,12 +91,19 @@
         return container;
     }
 
-    function appendCommunityIdentityBadges(parent, username) {
+    function createCommunityAvatarBadgeSlot(username) {
+        if (!hasEchoOrganizationBadge(username)) return null;
+        const slot = document.createElement('span');
+        slot.className = 'community-home-avatar-badge-slot';
+        slot.dataset.badgeCategory = 'official';
+        slot.setAttribute('aria-hidden', 'true');
+        slot.append(createOfficialVerificationBadge());
+        return slot;
+    }
+
+    function appendEchoOrganizationBadge(parent, username) {
         if (!parent || !hasEchoOrganizationBadge(username)) return;
-        parent.append(
-            createOfficialVerificationBadge('community-inline-official-badge'),
-            createEchoOrganizationBadge('community-inline-organization-badge')
-        );
+        parent.append(createEchoOrganizationBadge('community-inline-organization-badge'));
     }
 
     function profileTagFromLocation() {
@@ -1470,6 +1477,11 @@
                 commentAvatar.className = 'community-home-comment-avatar';
                 commentAvatar.setAttribute('aria-hidden', 'true');
                 setAvatar(commentAvatar, comment.username || comment.author, comment.avatarUrl);
+                const commentAvatarWrap = document.createElement('span');
+                commentAvatarWrap.className = 'community-home-comment-avatar-wrap';
+                commentAvatarWrap.append(commentAvatar);
+                const commentAvatarBadgeSlot = createCommunityAvatarBadgeSlot(comment.username);
+                if (commentAvatarBadgeSlot) commentAvatarWrap.append(commentAvatarBadgeSlot);
                 const commentContent = document.createElement('div');
                 commentContent.className = 'community-home-comment-content';
                 const meta = document.createElement('div');
@@ -1478,7 +1490,7 @@
                 author.textContent = comment.author || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
                 meta.append(author);
-                appendCommunityIdentityBadges(meta, comment.username);
+                appendEchoOrganizationBadge(meta, comment.username);
                 const time = document.createElement('time');
                 time.className = 'community-home-comment-time';
                 const createdAt = new Date(comment.createdAt);
@@ -1489,7 +1501,7 @@
                 content.className = 'community-home-comment-body';
                 content.textContent = comment.content || '';
                 commentContent.append(meta, content);
-                item.append(commentAvatar, commentContent);
+                item.append(commentAvatarWrap, commentContent);
                 list.append(item);
             }
         }
@@ -1746,6 +1758,8 @@
             };
         }
         avatarLink.append(avatar);
+        const avatarBadgeSlot = createCommunityAvatarBadgeSlot(username);
+        if (avatarBadgeSlot) avatarLink.append(avatarBadgeSlot);
 
         const meta = document.createElement('div');
         meta.className = 'community-home-post-meta';
@@ -1761,7 +1775,7 @@
             usernameHandle.textContent = `@${username}`;
             nameRow.append(usernameHandle);
         }
-        appendCommunityIdentityBadges(nameRow, username);
+        appendEchoOrganizationBadge(nameRow, username);
         const time = document.createElement('time');
         const date = new Date(post.createdAt);
         if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();

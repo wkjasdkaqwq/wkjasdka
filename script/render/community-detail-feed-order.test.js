@@ -746,12 +746,14 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     await waitFor(() => outsideProfile.feedIds().length === 2, 'the external feed did not render both fixture posts');
     const targetCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === targetPost.id);
     const targetNameRow = targetCard.querySelector('.community-home-post-name-row');
-    const inlineOfficial = targetNameRow.querySelector('.community-inline-official-badge');
     const inlineOrganization = targetNameRow.querySelector('.community-inline-organization-badge');
-    assert.ok(inlineOfficial && inlineOrganization, 'both badges should appear beside the target author outside their profile');
-    assert.ok(targetNameRow.children.indexOf(inlineOfficial) < targetNameRow.children.indexOf(inlineOrganization));
+    assert.equal(targetNameRow.querySelector('.community-inline-official-badge'), null, 'the verified badge should no longer be beside the author name');
+    assert.ok(inlineOrganization, 'the Echo organization logo should remain beside the target author outside their profile');
+    const targetAvatarLink = targetCard.querySelector('.community-home-post-avatar-link');
+    const targetAvatarBadgeSlot = targetAvatarLink.querySelector('.community-home-avatar-badge-slot');
+    assert.ok(targetAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the verified badge should appear at the target avatar corner');
     const regularCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === regularPost.id);
-    assert.equal(regularCard.querySelector('.community-inline-official-badge'), null);
+    assert.equal(regularCard.querySelector('.community-home-avatar-badge-slot'), null);
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
 
     const outsideComment = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
@@ -765,8 +767,11 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     });
     await waitFor(() => Boolean(outsideComment.main.querySelector('.community-home-comment')), 'the target account comment did not render');
     const commentMeta = outsideComment.main.querySelector('.community-home-comment-meta');
-    assert.ok(commentMeta.querySelector('.community-inline-official-badge'));
+    assert.equal(commentMeta.querySelector('.community-inline-official-badge'), null);
     assert.ok(commentMeta.querySelector('.community-inline-organization-badge'));
+    const commentAvatarWrap = outsideComment.main.querySelector('.community-home-comment-avatar-wrap');
+    const commentAvatarBadgeSlot = commentAvatarWrap.querySelector('.community-home-avatar-badge-slot');
+    assert.ok(commentAvatarBadgeSlot?.querySelector('.community-profile-badge-official'));
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {
