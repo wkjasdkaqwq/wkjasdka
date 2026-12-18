@@ -104,6 +104,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-cover \{[^}]*height: 160px; min-height: 160px;[^}]*-webkit-mask-image: radial-gradient\(circle 38px at 52px calc\(100% \+ 32px\), transparent 0 37px, #000 38px\); mask-image: radial-gradient\(circle 38px at 52px calc\(100% \+ 32px\), transparent 0 37px, #000 38px\); \}/);
     assert.match(home, /\.community-profile-cover::after \{ position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: '';/);
     assert.match(home, /\.community-profile-avatar-row \{ position: relative; z-index: 1; box-sizing: border-box; margin-top: 0; padding: 0 20px; \}/);
+    assert.match(home, /\.community-profile-avatar-row::before \{ position: absolute; z-index: 2; top: -6px; right: 0; left: 0; height: 6px; background: radial-gradient\(circle 38px at 52px 38px, transparent 0 37px, #d2dbe1 37px 38px, transparent 38px\);/);
+    assert.match(home, /html\.dark-mode \.community-profile-avatar-row::before \{ background: radial-gradient\(circle 38px at 52px 38px, transparent 0 37px, #344958 37px 38px, transparent 38px\); \}/);
     assert.match(home, /\.community-profile-avatar \{ width: 64px; height: 64px; font-size: 1\.2rem; \}/);
     assert.match(home, /\.community-profile-avatar-trigger \{[^}]*width: 64px; height: 64px;/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
