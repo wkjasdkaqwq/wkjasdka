@@ -75,6 +75,7 @@ class Element extends EventTarget {
         this.className = [...classes].join(' ');
     }
     get parentElement() { return this.parentNode instanceof Element ? this.parentNode : null; }
+    get childNodes() { return this.children; }
     get isConnected() { return this.ownerDocument.documentElement.contains(this); }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
     getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
@@ -170,6 +171,13 @@ const feedIds = feed.map(item => item.id);
 
 function createHarness(initialUrl = 'https://example.test/community', options = {}) {
     const document = new Document();
+    const images = [];
+    const createElement = document.createElement.bind(document);
+    document.createElement = tag => {
+        const element = createElement(tag);
+        if (String(tag).toLowerCase() === 'img') images.push(element);
+        return element;
+    };
     const logo = document.add('communityLogoLink', document.body, 'a');
     logo.setAttribute('href', '/community');
     const logoImage = document.add('communityLogoImage', logo, 'img');
@@ -253,8 +261,11 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             timer.callback();
         }
     };
-    const entries = [{ url: window.location.href, state: null }];
-    let historyIndex = 0;
+    const entries = options.historyEntries
+        ? options.historyEntries.map(entry => ({ url: entry.url, state: entry.state || null }))
+        : [{ url: window.location.href, state: null }];
+    let historyIndex = entries.length - 1;
+    window.location = makeLocation(entries[historyIndex].url);
     const historyCalls = [];
     window.history = {
         get state() { return entries[historyIndex].state; },
@@ -280,12 +291,26 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
 
     const requests = [];
+    const viewerAvatarUrl = options.viewerAvatarUrl || null;
     const fetch = async (input, options = {}) => {
         const url = new URL(input, window.location.origin);
         requests.push({ path: url.pathname, method: options.method || 'GET' });
         let data;
-        if (url.pathname === '/community-api/posts' && options.method === 'GET') {
-            data = { success: true, posts: structuredClone(feed), viewer: { username: 'viewer' }, nextCursor: null };
+        if (url.pathname.startsWith('/community-api/posts/profile/') && options.method === 'GET') {
+            data = {
+                success: true,
+                username: 'author',
+                nickname: 'Author',
+                description: '',
+                avatarUrl: 'https://example.test/profile-avatar.webp'
+            };
+        } else if (url.pathname === '/community-api/posts' && options.method === 'GET') {
+            data = {
+                success: true,
+                posts: structuredClone(feed),
+                viewer: { username: 'viewer', avatarUrl: viewerAvatarUrl },
+                nextCursor: null
+            };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && options.method === 'GET') {
             data = { success: true, comments: [], hasMore: false, commentCount: 0 };
         } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && options.method === 'GET') {
@@ -307,6 +332,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
+        viewerAvatar: document.getElementById('communityViewerAvatar'), images,
         requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
     };
@@ -401,6 +427,38 @@ test('browser history back also returns an opened existing post to the original 
     assert.equal(harness.window.location.searchParams.has('post'), false);
     assert.deepEqual(harness.feedIds(), feedIds);
     assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[2].id}/comments`]);
+});
+
+test('browser back after refreshing a profile reloads the feed and viewer avatar', async () => {
+    const profileUrl = 'https://example.test/community/profile/@author';
+    const harness = createHarness(profileUrl, {
+        historyEntries: [
+            { url: 'https://example.test/community?tab=feed', state: { communityView: 'feed', communityTab: 'feed' } },
+            {
+                url: profileUrl,
+                state: {
+                    communityView: 'profile',
+                    communityProfileReturnScroll: { windowX: 0, windowY: 560, mainContentScrollTop: 0 }
+                }
+            }
+        ],
+        viewerAvatarUrl: 'https://example.test/viewer-avatar.webp'
+    });
+    await waitFor(
+        () => harness.requests.some(request => request.path === '/community-api/posts/profile/author'),
+        'refreshed profile did not load its profile data'
+    );
+    assert.deepEqual(harness.feedIds(), [], 'a direct profile refresh should not eagerly render the hidden feed');
+
+    harness.window.history.back();
+    await waitFor(() => harness.feedIds().length === feed.length, 'browser back did not load the hidden feed after profile refresh');
+
+    assert.deepEqual(harness.feedIds(), feedIds);
+    const avatar = harness.images.find(image => image.src === 'https://example.test/viewer-avatar.webp');
+    assert.ok(avatar, 'the returned feed should request the viewer avatar image');
+    avatar.dispatchEvent({ type: 'load' });
+    assert.equal(harness.viewerAvatar.children[0], avatar, 'the loaded viewer avatar should replace its placeholder');
+    assertOnlyRequests(harness, ['GET /community-api/posts/profile/author', listRequest]);
 });
 
 async function settle() {

@@ -1852,6 +1852,9 @@
             applyCurrentCommunityTranslations();
             restoreFeedScrollPosition(profileFeedScrollPosition);
             profileFeedScrollPosition = null;
+            if (communityTabFromLocation() === 'feed' && !hasLoaded && !isLoading) {
+                loadPosts({ append: false }).then(syncViewWithLocation);
+            }
         }
     }
 
