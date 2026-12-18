@@ -222,7 +222,8 @@
     dialog.addEventListener('close', () => {
         clearTimeout(closeTimer); closeTimer = 0; resetState();
         image.removeAttribute('src'); image.hidden = true; placeholder.hidden = false;
-        if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
+        if (returnFocus && returnFocus.isConnected && document.activeElement === returnFocus) returnFocus.blur();
+        returnFocus = null;
     });
     surface.addEventListener('transitionend', event => {
         if (event.target === surface && event.propertyName === 'transform') surface.classList.remove('is-zoom-animating');

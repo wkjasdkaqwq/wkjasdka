@@ -112,7 +112,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
     assert.match(home, /id="communityAvatarPreviewDialog"/);
-    assert.match(home, /community-avatar-preview\.js\?v=20261218-avatar-preview-v1/);
+    assert.match(home, /community-avatar-preview\.js\?v=20261218-avatar-preview-v2/);
     assert.match(home, /\.account-avatar-preview-close:focus-visible \{ outline: 3px solid #fff; outline-offset: 3px; \}/);
     assert.match(home, /\.account-avatar-preview-close:hover \{ transform: scale\(1\.12\); border-color: #FF9966; background: #FFE4C4; color: #E67E22;/);
     assert.match(home, /\.account-avatar-preview-close:active \{ transform: scale\(1\.08\); border-color: #FF9C5A; background: #FFC38D; color: #E67E22;/);
@@ -365,6 +365,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(avatarPreviewScript, /current\?\.type === 'pan'/);
     assert.match(avatarPreviewScript, /dismissThreshold = 120/);
     assert.match(avatarPreviewScript, /closeButton\.addEventListener\('click', closePreview\)/);
+    assert.match(avatarPreviewScript, /document\.activeElement === returnFocus\) returnFocus\.blur\(\)/);
+    assert.doesNotMatch(avatarPreviewScript, /returnFocus\.focus\(/);
+    assert.match(home, /\.account-avatar-preview-close:focus-visible \{ outline: 3px solid #fff; outline-offset: 3px; \}/);
     assert.doesNotThrow(() => new vm.Script(avatarPreviewScript));
     assert.match(feedScript, /mainContent\.classList\.remove\('community-profile-view'\)/);
     assert.match(feedScript, /mainContent\.replaceChildren\(\.\.\.savedFeedView\)/);
