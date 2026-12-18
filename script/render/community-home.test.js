@@ -139,7 +139,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-bottom-nav \{ position: fixed;[^}]*bottom: 0;[^}]*env\(safe-area-inset-bottom/);
     assert.match(home, /\.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*background: rgba\(255,255,255,\.94\)/);
-    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 64px;/);
+    assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*padding: 4px 8px;[^}]*border-radius: 999px;/);
+    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 48px;/);
+    assert.match(home, /\.community-home-bottom-nav-item > span\[data-i18n\] \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);/);
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*width: 36px; height: 36px; border-radius: 50%;/);
     assert.match(home, /\.community-home-bottom-nav-icon, \.community-home-bottom-nav-icon img \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/);
     assert.match(home, /\.community-home-bottom-nav-icon img \{[^}]*-webkit-user-drag: none;/);
