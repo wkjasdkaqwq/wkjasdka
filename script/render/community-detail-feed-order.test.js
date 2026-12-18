@@ -691,12 +691,13 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
-test('only @wkjasdka receives the orange official verification badge', async () => {
-    const verified = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge', {
-        profileResponse: { username: 'wkjasdka', nickname: 'Wkjasdka' }
+test('only @wkjasdkaqwq receives the orange official verification badge', async () => {
+    const verified = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=badge', {
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
     });
     const verifiedBadge = verified.main.querySelector('.community-profile-badge-official');
     assert.ok(verifiedBadge, 'the verified user should receive an official badge');
+    await waitFor(() => verified.main.querySelector('.community-profile-name')?.textContent === 'cwkjasdka', 'the verified account nickname did not load');
     assert.equal(verifiedBadge.dataset.badgeCategory, 'official');
     assert.equal(verifiedBadge.getAttribute('role'), 'img');
     assert.equal(verifiedBadge.getAttribute('aria-label'), 'Officially verified');
@@ -717,6 +718,10 @@ test('only @wkjasdka receives the orange official verification badge', async () 
     const regular = createHarness('https://example.test/community/profile/@author?tag=badge');
     assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
     assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
+
+    const formerTarget = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge');
+    assert.equal(formerTarget.main.querySelector('.community-profile-badge-official'), null, 'the previously mistyped username must not receive the badge');
+    assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {

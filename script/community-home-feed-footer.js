@@ -208,7 +208,7 @@
         badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
         badgesPanel.hidden = activeTag !== 'badge';
         const officialVerificationLabel = translate('communityProfileBadgeOfficialVerified');
-        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdka') {
+        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq') {
             const officialBadge = document.createElement('span');
             officialBadge.className = 'community-profile-badge community-profile-badge-official';
             officialBadge.dataset.badgeCategory = 'official';
