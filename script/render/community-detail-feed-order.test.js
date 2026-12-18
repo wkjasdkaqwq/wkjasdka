@@ -691,6 +691,34 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
+test('only @wkjasdka receives the orange official verification badge', async () => {
+    const verified = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge', {
+        profileResponse: { username: 'wkjasdka', nickname: 'Wkjasdka' }
+    });
+    const verifiedBadge = verified.main.querySelector('.community-profile-badge-official');
+    assert.ok(verifiedBadge, 'the verified user should receive an official badge');
+    assert.equal(verifiedBadge.dataset.badgeCategory, 'official');
+    assert.equal(verifiedBadge.getAttribute('role'), 'img');
+    assert.equal(verifiedBadge.getAttribute('aria-label'), 'Officially verified');
+    const badgeIcon = verifiedBadge.querySelector('.community-profile-badge-icon');
+    assert.ok(badgeIcon, 'the official badge should contain its icon');
+    assert.equal(badgeIcon.style.maskImage, 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")');
+    assert.equal(badgeIcon.style.webkitMaskImage, badgeIcon.style.maskImage);
+    assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
+
+    verified.window.SiteI18n = {
+        locale: 'zh-cn',
+        translate(key) { return key === 'communityProfileBadgeOfficialVerified' ? '官方认证' : key; }
+    };
+    verified.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(verifiedBadge.getAttribute('aria-label'), '官方认证');
+    assert.equal(verifiedBadge.title, '官方认证');
+
+    const regular = createHarness('https://example.test/community/profile/@author?tag=badge');
+    assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
+    assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
+});
+
 test('profile tab switches replace current history so browser back returns to feed', async () => {
     const harness = createHarness('https://example.test/community?tab=feed');
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before opening profile');

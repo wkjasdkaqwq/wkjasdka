@@ -207,11 +207,29 @@
         badgesPanel.setAttribute('aria-labelledby', 'communityProfileTab-badge');
         badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
         badgesPanel.hidden = activeTag !== 'badge';
-        const badgesEmptyState = document.createElement('p');
-        badgesEmptyState.className = 'community-profile-badges-empty';
-        badgesEmptyState.setAttribute('data-i18n', 'communityProfileNoBadges');
-        badgesEmptyState.textContent = translate('communityProfileNoBadges');
-        badgesPanel.append(badgesEmptyState);
+        const officialVerificationLabel = translate('communityProfileBadgeOfficialVerified');
+        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdka') {
+            const officialBadge = document.createElement('span');
+            officialBadge.className = 'community-profile-badge community-profile-badge-official';
+            officialBadge.dataset.badgeCategory = 'official';
+            officialBadge.setAttribute('role', 'img');
+            officialBadge.setAttribute('aria-label', officialVerificationLabel);
+            officialBadge.title = officialVerificationLabel;
+            const badgeIcon = document.createElement('span');
+            badgeIcon.className = 'community-profile-badge-icon';
+            badgeIcon.setAttribute('aria-hidden', 'true');
+            const badgeIconMask = 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")';
+            badgeIcon.style.maskImage = badgeIconMask;
+            badgeIcon.style.webkitMaskImage = badgeIconMask;
+            officialBadge.append(badgeIcon);
+            badgesPanel.append(officialBadge);
+        } else {
+            const badgesEmptyState = document.createElement('p');
+            badgesEmptyState.className = 'community-profile-badges-empty';
+            badgesEmptyState.setAttribute('data-i18n', 'communityProfileNoBadges');
+            badgesEmptyState.textContent = translate('communityProfileNoBadges');
+            badgesPanel.append(badgesEmptyState);
+        }
         const postsSection = document.createElement('section');
         postsSection.className = 'community-profile-tab-panel community-profile-posts-section';
         postsSection.id = 'communityProfilePanel-feed';
@@ -526,6 +544,7 @@
         communityProfileGenderPreferNotToSay: 'Prefer not to say',
         communityProfileNotProvided: 'Not provided',
         communityProfileNoBadges: 'No badges yet.',
+        communityProfileBadgeOfficialVerified: 'Officially verified',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -3209,6 +3228,11 @@
                 }
                 const badgesEmptyState = profileLayout.querySelector('.community-profile-badges-empty');
                 if (badgesEmptyState) badgesEmptyState.textContent = translate('communityProfileNoBadges');
+                const officialVerificationLabel = translate('communityProfileBadgeOfficialVerified');
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-official')) {
+                    badge.setAttribute('aria-label', officialVerificationLabel);
+                    badge.title = officialVerificationLabel;
+                }
             }
             const description = mainContent.querySelector('.community-profile-description');
             if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') setProfileDescription(description, '');
