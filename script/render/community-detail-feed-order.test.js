@@ -525,7 +525,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             }
             data = { viewer, ...data, posts: snapshotPosts(data.posts || []) };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && requestOptions.method === 'GET') {
-            data = { success: true, comments: [], hasMore: false, commentCount: 0 };
+            data = options.commentsResponse || { success: true, comments: [], hasMore: false, commentCount: 0 };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/reaction$/.test(url.pathname) && requestOptions.method === 'PUT') {
             const id = url.pathname.split('/')[3];
             const reaction = request.body.reaction;
@@ -701,6 +701,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const identityGroup = verified.main.querySelector('.community-profile-identity-group');
     const organizationLogoContainer = verified.main.querySelector('.community-profile-organization-logo-container');
     assert.ok(organizationLogoContainer, 'the Echo organization logo should be shown for the target account');
+    assert.ok(identityGroup.classList.contains('has-organization-badge'));
     assert.equal(organizationLogoContainer.dataset.organizationBadge, 'echo');
     assert.equal(organizationLogoContainer.querySelector('.community-profile-organization-logo').getAttribute('src'), '/resource/echo%20logo.png');
     assert.ok(identityGroup.children.indexOf(organizationLogoContainer) > identityGroup.children.indexOf(verified.main.querySelector('.community-profile-identity')));
@@ -738,6 +739,34 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.equal(formerTarget.main.querySelector('.community-profile-organization-logo-container'), null, 'the previously mistyped username must not receive the Echo organization logo');
     assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
+
+    const targetPost = { ...post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Target account outside its profile'), username: 'wkjasdkaqwq', author: 'cwkjasdka' };
+    const regularPost = { ...post('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Regular account'), username: 'author', author: 'A community member' };
+    const outsideProfile = createHarness('https://example.test/community?tab=feed', { feedPosts: [targetPost, regularPost] });
+    await waitFor(() => outsideProfile.feedIds().length === 2, 'the external feed did not render both fixture posts');
+    const targetCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === targetPost.id);
+    const targetNameRow = targetCard.querySelector('.community-home-post-name-row');
+    const inlineOfficial = targetNameRow.querySelector('.community-inline-official-badge');
+    const inlineOrganization = targetNameRow.querySelector('.community-inline-organization-badge');
+    assert.ok(inlineOfficial && inlineOrganization, 'both badges should appear beside the target author outside their profile');
+    assert.ok(targetNameRow.children.indexOf(inlineOfficial) < targetNameRow.children.indexOf(inlineOrganization));
+    const regularCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === regularPost.id);
+    assert.equal(regularCard.querySelector('.community-inline-official-badge'), null);
+    assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
+
+    const outsideComment = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
+        outsidePost: { ...outsidePost, commentCount: 1 },
+        commentsResponse: {
+            success: true,
+            comments: [{ id: 'comment-echo', username: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A community comment', createdAt: '2026-12-18T12:00:00Z' }],
+            hasMore: false,
+            commentCount: 1
+        }
+    });
+    await waitFor(() => Boolean(outsideComment.main.querySelector('.community-home-comment')), 'the target account comment did not render');
+    const commentMeta = outsideComment.main.querySelector('.community-home-comment-meta');
+    assert.ok(commentMeta.querySelector('.community-inline-official-badge'));
+    assert.ok(commentMeta.querySelector('.community-inline-organization-badge'));
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {

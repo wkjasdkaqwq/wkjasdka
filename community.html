@@ -404,7 +404,8 @@
         .community-profile-avatar-trigger:active .community-profile-avatar { transform: translate(2px, 2px); filter: brightness(.5); }
         .community-profile-identity-group { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 8px; }
         .community-profile-identity { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 3px; transform: translateY(3px); }
-        .community-profile-organization-logo-container { display: grid; flex: 0 0 36px; place-items: center; box-sizing: border-box; width: 36px; height: 36px; padding: 4px; overflow: hidden; border: 1px solid #dce3e8; border-radius: 9px; background-color: #fff; }
+        .community-profile-identity-group.has-organization-badge .community-profile-identity { flex: 0 1 auto; }
+        .community-profile-organization-logo-container { display: grid; flex: 0 0 28px; place-items: center; box-sizing: border-box; width: 28px; height: 28px; padding: 3px; overflow: hidden; border: 1px solid #dce3e8; border-radius: 7px; background-color: #fff; }
         .community-profile-organization-logo { display: block; width: 100%; height: 100%; object-fit: contain; }
         .community-profile-menu-toggle { position: relative; z-index: 3; display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #82909a; cursor: pointer; -webkit-tap-highlight-color: transparent; transform: translateY(3px); transition: background-color .12s ease, transform .12s ease; }
         .community-profile-menu-toggle img { display: block; width: 19px; height: 19px; opacity: .72; }
@@ -564,6 +565,9 @@
         .community-home-post-name-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
         .community-home-post-author { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #283641; font-size: .96rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
         .community-home-post-username { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #83909a; font-size: .6rem; font-weight: 350; text-overflow: ellipsis; white-space: nowrap; }
+        .community-inline-official-badge { flex: 0 0 16px; width: 16px; height: 16px; align-self: center; }
+        .community-inline-official-badge .community-profile-badge-icon { width: 15px; height: 15px; }
+        .community-inline-organization-badge { flex: 0 0 20px; width: 20px; height: 20px; padding: 2px; border-radius: 5px; align-self: center; }
         .community-home-post time { color: #83909a; font-size: .79rem; }
         .community-home-post-content { position: relative; margin: 5px 0 0 var(--community-home-post-content-offset); padding-bottom: 9px; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
         .community-home-post-content:not(.community-home-post-open)::after { position: absolute; right: 0; bottom: -.5px; left: 0; height: 2px; border-radius: 999px; background: var(--community-home-divider-color); content: ''; pointer-events: none; }
@@ -812,6 +816,8 @@
         .community-home-comment-content { flex: 1 1 auto; min-width: 0; }
         .community-home-comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; min-height: 22px; }
         .community-home-comment-meta strong { overflow: hidden; color: #333; font-size: .94rem; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
+        .community-home-comment-meta .community-inline-official-badge { flex-basis: 16px; }
+        .community-home-comment-meta .community-inline-organization-badge { flex-basis: 20px; }
         .community-home-comment-meta time { flex: 0 0 auto; color: var(--comment-muted); font-size: .78rem; }
         .community-home-comment > .community-home-comment-content > p { margin: 7px 0 0; color: #505050; font-size: .93rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
         .community-home-comment-form { display: flex; align-items: flex-start; gap: 13px; box-sizing: border-box; flex: 0 0 auto; margin: 0; padding: 15px; border: 1px solid var(--comment-border); border-radius: 16px; background: var(--comment-surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .045); }
@@ -1048,7 +1054,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-echo-organization-badge-v29"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-echo-organization-badge-v30"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
