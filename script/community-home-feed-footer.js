@@ -275,7 +275,12 @@
         if (hasEchoBadge) {
             avatarBadgeSlot.hidden = false;
             avatarBadgeSlot.append(createOfficialVerificationBadge());
-            badgesPanel.append(createOfficialVerificationBadge());
+            badgesPanel.classList.add('has-badges');
+            const organizationBadge = document.createElement('span');
+            organizationBadge.className = 'community-profile-badge community-profile-badge-organization';
+            organizationBadge.dataset.badgeCategory = 'organization';
+            organizationBadge.append(createEchoOrganizationBadge('community-profile-badge-organization-icon'));
+            badgesPanel.append(organizationBadge, createOfficialVerificationBadge());
         } else {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';

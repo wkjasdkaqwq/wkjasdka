@@ -719,7 +719,12 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.equal(badgeIcon.style.maskImage, 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")');
     assert.equal(badgeIcon.style.webkitMaskImage, badgeIcon.style.maskImage);
     assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
-    assert.equal(verified.main.querySelector('.community-profile-badges-panel').querySelectorAll('.community-profile-badge-official').length, 1, 'the Badge tab should retain its badge entry');
+    const badgesPanel = verified.main.querySelector('.community-profile-badges-panel');
+    assert.ok(badgesPanel.classList.contains('has-badges'), 'a populated badge list should use its horizontal layout');
+    assert.deepEqual(badgesPanel.children.map(badge => badge.dataset.badgeCategory), ['organization', 'official'], 'the organization badge should precede the official verification badge');
+    assert.equal(badgesPanel.children[0].querySelector('.community-profile-organization-logo-container').dataset.organizationBadge, 'echo');
+    assert.equal(badgesPanel.children[1].className.includes('community-profile-badge-official'), true);
+    assert.equal(badgesPanel.querySelectorAll('.community-profile-badge-official').length, 1, 'the Badge tab should retain its official badge entry');
 
     verified.window.SiteI18n = {
         locale: 'zh-cn',

@@ -295,7 +295,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-echo-organization-badge-v34/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-row-v1/);
+    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; \}/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
