@@ -113,21 +113,6 @@
         return container;
     }
 
-    function createCommunityAvatarBadgeSlot(username) {
-        if (!hasEchoOrganizationBadge(username)) return null;
-        const slot = document.createElement('span');
-        slot.className = 'community-home-avatar-badge-slot';
-        slot.dataset.badgeCategory = 'official';
-        slot.setAttribute('aria-hidden', 'true');
-        slot.append(createOfficialVerificationBadge());
-        return slot;
-    }
-
-    function appendEchoOrganizationBadge(parent, username) {
-        if (!parent || !hasEchoOrganizationBadge(username)) return;
-        parent.append(createEchoOrganizationBadge('community-inline-organization-badge'));
-    }
-
     function profileTagFromLocation() {
         const requestedTag = new URL(window.location.href).searchParams.get('tag');
         return ['feed', 'badge', 'description'].includes(requestedTag) ? requestedTag : 'feed';
@@ -165,12 +150,6 @@
             if (sourceAvatar && sourceAvatar.textContent.trim()) avatar.textContent = sourceAvatar.textContent;
         }
         avatarButton.append(avatar);
-        const avatarBadgeSlot = document.createElement('span');
-        avatarBadgeSlot.className = 'community-profile-avatar-badge-slot';
-        avatarBadgeSlot.dataset.profileBadgeSlot = 'official';
-        avatarBadgeSlot.setAttribute('aria-hidden', 'true');
-        avatarBadgeSlot.hidden = true;
-        avatarButton.append(avatarBadgeSlot);
         const identity = document.createElement('div');
         identity.className = 'community-profile-identity';
         const nameRow = document.createElement('div');
@@ -179,7 +158,6 @@
         displayName.className = 'community-profile-name';
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
         displayName.hidden = !displayName.textContent;
-        if (hasEchoBadge) nameRow.append(createEchoOrganizationBadge());
         nameRow.append(displayName);
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
@@ -199,12 +177,7 @@
         menuIcon.alt = '';
         menuIcon.setAttribute('aria-hidden', 'true');
         menuToggle.append(menuIcon);
-        if (hasEchoBadge) {
-            identityGroup.classList.add('has-organization-badge');
-            identityGroup.append(identity, menuToggle);
-        } else {
-            identityGroup.append(identity, menuToggle);
-        }
+        identityGroup.append(identity, menuToggle);
         avatarRow.append(avatarButton, identityGroup);
         const description = document.createElement('p');
         description.className = 'community-profile-description';
@@ -298,8 +271,6 @@
         if (hasEchoBadge || hasCommunityHeart) {
             badgesPanel.classList.add('has-badges');
             if (hasEchoBadge) {
-                avatarBadgeSlot.hidden = false;
-                avatarBadgeSlot.append(createOfficialVerificationBadge());
                 const officialBadgesRow = document.createElement('div');
                 officialBadgesRow.className = 'community-profile-badges-row community-profile-badges-official-row';
                 officialBadgesRow.dataset.badgeCategoryRow = 'official';
@@ -1526,8 +1497,6 @@
                 const commentAvatarWrap = document.createElement('span');
                 commentAvatarWrap.className = 'community-home-comment-avatar-wrap';
                 commentAvatarWrap.append(commentAvatar);
-                const commentAvatarBadgeSlot = createCommunityAvatarBadgeSlot(comment.username);
-                if (commentAvatarBadgeSlot) commentAvatarWrap.append(commentAvatarBadgeSlot);
                 const commentContent = document.createElement('div');
                 commentContent.className = 'community-home-comment-content';
                 const meta = document.createElement('div');
@@ -1536,7 +1505,6 @@
                 author.textContent = comment.author || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
                 meta.append(author);
-                appendEchoOrganizationBadge(meta, comment.username);
                 const time = document.createElement('time');
                 time.className = 'community-home-comment-time';
                 const createdAt = new Date(comment.createdAt);
@@ -1804,8 +1772,6 @@
             };
         }
         avatarLink.append(avatar);
-        const avatarBadgeSlot = createCommunityAvatarBadgeSlot(username);
-        if (avatarBadgeSlot) avatarLink.append(avatarBadgeSlot);
 
         const meta = document.createElement('div');
         meta.className = 'community-home-post-meta';
@@ -1814,7 +1780,6 @@
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
-        appendEchoOrganizationBadge(nameRow, username);
         nameRow.append(author);
         if (username) {
             const usernameHandle = document.createElement('span');
