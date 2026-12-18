@@ -287,7 +287,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v14/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v15/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -361,12 +361,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /document\.addEventListener\('click', handleProfileNavigation\)/);
     assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
     assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
-    assert.match(feedScript, /window\.addEventListener\('popstate', syncProfileViewWithLocation\)/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncCommunityRouteWithLocation\)/);
+    assert.match(feedScript, /if \(event\.persisted\) syncCommunityRouteWithLocation\(\)/);
+    assert.match(feedScript, /function syncCommunityRouteWithLocation\(\) \{\s*syncProfileViewWithLocation\(\);\s*ensureFeedLoaded\(\);\s*syncViewWithLocation\(\);/);
     assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
     assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, null\)\);/);
-    assert.match(feedScript, /mainContent\.replaceChildren\(createProfileLayout\(username, avatarUrl\)\)/);
-    assert.match(feedScript, /avatarUrl = avatarImage \? avatarImage\.src : null/);
+    assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
     assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /layout\.append\(cover, avatarRow, description\)/);
@@ -495,7 +496,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function handlePostContentKeydown\(event\)[\s\S]*?event\.key !== 'Enter'[\s\S]*?navigateToPost\(content\.dataset\.postId\)/);
     assert.match(feedScript, /window\.history\.pushState\(state, '',/);
     assert.match(feedScript, /postDetailBack\.addEventListener\('click', handlePostDetailBack\)/);
-    assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncCommunityRouteWithLocation\)/);
     assert.match(feedScript, /function showUpdatesView\(focusPostId = null\)/);
     assert.match(feedScript, /function showUpdatesView\(focusPostId = null\) \{[\s\S]*?renderPosts\(\);\s*focusPostContent\(focusPostId\);\s*restoreFeedScrollPosition\(\);/);
     assert.match(feedScript, /function restoreFeedScrollPosition\(savedPosition = feedScrollPosition\)/);
@@ -691,7 +692,7 @@ test("Community feed, friend, and group tabs have direct URLs, SPA routing, and 
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
-    assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncCommunityRouteWithLocation\)/);
 
     const routeSource = feedScript.match(/function communityTabFromLocation\(\) \{[\s\S]*?\n    \}/);
     assert.ok(routeSource, "tab route parser should exist");

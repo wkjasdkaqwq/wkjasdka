@@ -332,7 +332,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        viewerAvatar: document.getElementById('communityViewerAvatar'), images,
+        viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
     };
@@ -344,6 +344,44 @@ async function waitFor(predicate, message) {
         await new Promise(resolve => setImmediate(resolve));
     }
     assert.fail(message);
+}
+
+async function createReloadedProfileHarness(options = {}) {
+    const feedUrl = 'https://example.test/community?tab=feed';
+    const viewerAvatarUrl = 'https://example.test/viewer-avatar.webp';
+    const beforeRefresh = createHarness(feedUrl, { viewerAvatarUrl });
+    await waitFor(() => beforeRefresh.feedIds().length === feed.length, 'initial feed did not load before profile navigation');
+    const profileLink = beforeRefresh.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
+    assert.ok(profileLink, 'expected a feed avatar link to a profile');
+    profileLink.click();
+    const profileUrl = beforeRefresh.window.location.href;
+    assert.equal(new URL(profileUrl).pathname, '/community/profile/@author');
+    const historyEntries = beforeRefresh.historyEntries.map(entry => ({
+        url: entry.url,
+        state: entry.state ? structuredClone(entry.state) : null
+    }));
+
+    const afterRefresh = createHarness(profileUrl, {
+        historyEntries,
+        viewerAvatarUrl,
+        withLogo: options.withLogo === true
+    });
+    await waitFor(
+        () => afterRefresh.requests.some(request => request.path === '/community-api/posts/profile/author'),
+        'refreshed profile did not load its profile data'
+    );
+    assert.deepEqual(afterRefresh.feedIds(), [], 'a direct profile refresh should not render hidden feed posts yet');
+    return afterRefresh;
+}
+
+function assertReturnedFeedAndAvatar(harness) {
+    assert.equal(new URL(harness.window.location.href).pathname, '/community');
+    assert.equal(new URL(harness.window.location.href).searchParams.get('tab'), 'feed');
+    assert.deepEqual(harness.feedIds(), feedIds);
+    const avatar = harness.images.find(image => image.src === 'https://example.test/viewer-avatar.webp');
+    assert.ok(avatar, 'the returned feed should request the viewer avatar image');
+    avatar.dispatchEvent({ type: 'load' });
+    assert.equal(harness.viewerAvatar.children[0], avatar, 'the loaded viewer avatar should replace its placeholder');
 }
 
 function clickPost(harness, id) {
@@ -429,35 +467,19 @@ test('browser history back also returns an opened existing post to the original 
     assertOnlyRequests(harness, [listRequest, `GET /community-api/posts/${feed[2].id}/comments`]);
 });
 
-test('browser back after refreshing a profile reloads the feed and viewer avatar', async () => {
-    const profileUrl = 'https://example.test/community/profile/@author';
-    const harness = createHarness(profileUrl, {
-        historyEntries: [
-            { url: 'https://example.test/community?tab=feed', state: { communityView: 'feed', communityTab: 'feed' } },
-            {
-                url: profileUrl,
-                state: {
-                    communityView: 'profile',
-                    communityProfileReturnScroll: { windowX: 0, windowY: 560, mainContentScrollTop: 0 }
-                }
-            }
-        ],
-        viewerAvatarUrl: 'https://example.test/viewer-avatar.webp'
-    });
-    await waitFor(
-        () => harness.requests.some(request => request.path === '/community-api/posts/profile/author'),
-        'refreshed profile did not load its profile data'
-    );
-    assert.deepEqual(harness.feedIds(), [], 'a direct profile refresh should not eagerly render the hidden feed');
-
+test('browser back after entering and refreshing a profile reloads the feed and viewer avatar', async () => {
+    const harness = await createReloadedProfileHarness();
     harness.window.history.back();
     await waitFor(() => harness.feedIds().length === feed.length, 'browser back did not load the hidden feed after profile refresh');
+    assertReturnedFeedAndAvatar(harness);
+    assertOnlyRequests(harness, ['GET /community-api/posts/profile/author', listRequest]);
+});
 
-    assert.deepEqual(harness.feedIds(), feedIds);
-    const avatar = harness.images.find(image => image.src === 'https://example.test/viewer-avatar.webp');
-    assert.ok(avatar, 'the returned feed should request the viewer avatar image');
-    avatar.dispatchEvent({ type: 'load' });
-    assert.equal(harness.viewerAvatar.children[0], avatar, 'the loaded viewer avatar should replace its placeholder');
+test('Logo after entering and refreshing a profile returns to and reloads the feed', async () => {
+    const harness = await createReloadedProfileHarness({ withLogo: true });
+    harness.logo.click();
+    await waitFor(() => harness.feedIds().length === feed.length, 'Logo return did not reload the hidden feed after profile refresh');
+    assertReturnedFeedAndAvatar(harness);
     assertOnlyRequests(harness, ['GET /community-api/posts/profile/author', listRequest]);
 });
 

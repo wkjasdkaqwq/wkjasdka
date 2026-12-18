@@ -210,6 +210,7 @@
             mainContentScrollTop: storedProfileScroll.mainContentScrollTop
         }
         : null;
+    let profileFeedScrollRestorePending = false;
     let profileViewActive = Boolean(initialProfileMatch);
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -1621,6 +1622,11 @@
         } finally {
             isLoading = false;
             postsElement.setAttribute('aria-busy', 'false');
+            if (profileFeedScrollRestorePending && !profileViewActive && communityTabFromLocation() === 'feed') {
+                profileFeedScrollRestorePending = false;
+                restoreFeedScrollPosition(profileFeedScrollPosition);
+                profileFeedScrollPosition = null;
+            }
         }
     }
 
@@ -1702,7 +1708,7 @@
         destination.searchParams.delete('post');
         destination.hash = '';
         if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash === window.location.hash) {
-            syncCommunityTabViewWithLocation();
+            syncCommunityRouteWithLocation();
             return;
         }
         try {
@@ -1711,10 +1717,8 @@
             window.location.assign(destination.href);
             return;
         }
-        syncProfileViewWithLocation();
-        syncViewWithLocation();
+        syncCommunityRouteWithLocation();
         scrollToPageTop();
-        if (tab === 'feed' && !hasLoaded && !isLoading) loadPosts({ append: false }).then(syncViewWithLocation);
     }
 
     async function showPostDetail(postId) {
@@ -1755,9 +1759,11 @@
     }
 
     function syncViewWithLocation() {
+        if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return;
         const activeTab = syncCommunityTabViewWithLocation();
         const postId = postIdFromLocation();
         if (postId && activeTab === 'feed') {
+            if (!hasLoaded && isLoading) return;
             showPostDetail(postId);
         } else if (activeDetailPostId) {
             const previousPostId = activeDetailPostId;
@@ -1769,6 +1775,17 @@
                 renderPosts();
             }
         }
+    }
+
+    function ensureFeedLoaded() {
+        if (profileViewActive || communityTabFromLocation() !== 'feed' || hasLoaded || isLoading) return;
+        loadPosts({ append: false }).then(syncViewWithLocation);
+    }
+
+    function syncCommunityRouteWithLocation() {
+        syncProfileViewWithLocation();
+        ensureFeedLoaded();
+        syncViewWithLocation();
     }
 
     function navigateToPost(postId) {
@@ -1811,23 +1828,12 @@
         if (destination.origin !== window.location.origin || !isCommunityProfilePath(destination.pathname)) return;
         event.preventDefault();
         if (profileViewActive && destination.pathname === window.location.pathname) return;
-        const profileHandle = destination.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
-        let username = profileHandle ? profileHandle[1] : '';
-        try { username = decodeURIComponent(username); } catch (_) {}
-        const avatarImage = link.querySelector('.community-home-avatar img');
-        const avatarUrl = avatarImage ? avatarImage.src : null;
         if (!profileViewActive) profileFeedScrollPosition = captureFeedScrollPosition();
         window.history.pushState(historyStateWith({
             communityView: 'profile',
             communityProfileReturnScroll: profileFeedScrollPosition
         }), '', `${destination.pathname}${destination.search}${destination.hash}`);
-        if (!profileViewActive) {
-            savedFeedView = [...mainContent.childNodes];
-            profileViewActive = true;
-        }
-        mainContent.classList.add('community-profile-view');
-        mainContent.replaceChildren(createProfileLayout(username, avatarUrl));
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        syncCommunityRouteWithLocation();
     }
 
     function syncProfileViewWithLocation() {
@@ -1850,10 +1856,12 @@
             profileViewActive = false;
             mainContent.classList.remove('community-profile-view');
             applyCurrentCommunityTranslations();
-            restoreFeedScrollPosition(profileFeedScrollPosition);
-            profileFeedScrollPosition = null;
-            if (communityTabFromLocation() === 'feed' && !hasLoaded && !isLoading) {
-                loadPosts({ append: false }).then(syncViewWithLocation);
+            if (communityTabFromLocation() === 'feed' && !hasLoaded) {
+                profileFeedScrollRestorePending = Boolean(profileFeedScrollPosition);
+            } else {
+                restoreFeedScrollPosition(profileFeedScrollPosition);
+                profileFeedScrollPosition = null;
+                profileFeedScrollRestorePending = false;
             }
         }
     }
@@ -1974,7 +1982,10 @@
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
-        window.addEventListener('popstate', syncProfileViewWithLocation);
+        window.addEventListener('popstate', syncCommunityRouteWithLocation);
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) syncCommunityRouteWithLocation();
+        });
         document.addEventListener('click', event => {
             const target = event.target;
             if (target instanceof Element && target.closest('.community-home-post-meta-tooltip')) return;
@@ -2015,7 +2026,6 @@
         mainContent?.addEventListener('click', handlePostContentNavigation);
         mainContent?.addEventListener('keydown', handlePostContentKeydown);
         postDetailBack.addEventListener('click', handlePostDetailBack);
-        window.addEventListener('popstate', syncViewWithLocation);
         composeTrigger.addEventListener('click', openComposer);
         composerCloseButton.addEventListener('click', () => closeComposer());
         composerModal.addEventListener('pointerdown', event => {
@@ -2087,8 +2097,7 @@
         if (!started) {
             started = true;
             updateComposer();
-            if (!profileViewActive && communityTabFromLocation() === 'feed') loadPosts({ append: false }).then(syncViewWithLocation);
-            else syncViewWithLocation();
+            syncCommunityRouteWithLocation();
             return;
         }
 
@@ -2100,7 +2109,7 @@
         if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
         renderPosts();
-        syncViewWithLocation();
+        syncCommunityRouteWithLocation();
     }
 
     bindUiEvents();
