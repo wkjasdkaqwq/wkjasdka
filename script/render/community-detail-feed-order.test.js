@@ -431,14 +431,22 @@ async function returnFromFeedWith(control, position) {
     assert.equal(harness.main.scrollTop, 0, 'opening detail resets the content scroller');
     assert.equal(harness.document.activeElement, harness.back, 'opening detail focuses the back link');
 
-    // Even if the detail itself has been scrolled, Logo must return immediately,
-    // rather than taking the homepage-only scroll-to-top branch.
+    // Logo first takes a scrolled detail to the top. A second click at the top
+    // returns to the feed; the dedicated back link remains an immediate return.
     harness.window.scrollY = 80;
     harness.main.scrollTop = 45;
     const before = harness.scrollCalls.length;
     assert.equal((control === 'logo' ? harness.logoImage : harness.back).click(), false, `${control} should prevent default navigation`);
-    assert.equal(harness.detail.hidden, true, `${control} returns without waiting for an animation`);
-    assert.equal(harness.scrollCalls.length, before, 'return must not scroll the detail to the top first');
+    if (control === 'logo') {
+        assert.equal(harness.detail.hidden, false, 'the first Logo click only scrolls to the top');
+        assert.ok(harness.scrollCalls.length > before, 'Logo should initiate scrolling to the top');
+        harness.window.scrollY = 0;
+        harness.main.scrollTop = 0;
+        assert.equal(harness.logoImage.click(), false, 'Logo at the top should return to the feed');
+    } else {
+        assert.equal(harness.detail.hidden, true, 'the back link returns immediately');
+        assert.equal(harness.scrollCalls.length, before, 'the back link must not scroll before returning');
+    }
     await settle();
     assert.equal(harness.window.location.pathname, '/community');
     assert.equal(harness.window.location.search, '?tab=updates&source=feed');
@@ -493,13 +501,20 @@ async function returnFromDeepLinkWith(control) {
     harness.window.scrollY = 100;
     harness.main.scrollTop = 51;
     assert.equal((control === 'logo' ? harness.logoImage : harness.back).click(), false);
-    assert.equal(harness.detail.hidden, true);
+    if (control === 'logo') {
+        assert.equal(harness.detail.hidden, false, 'the first Logo click only scrolls the shared detail to the top');
+        harness.window.scrollY = 0;
+        harness.main.scrollTop = 0;
+        assert.equal(harness.logoImage.click(), false, 'Logo at the top should return to the Community feed');
+    } else {
+        assert.equal(harness.detail.hidden, true);
+    }
     await settle();
     assert.equal(harness.window.location.href, 'https://example.test/community?campaign=share#comments');
     assert.equal(harness.document.documentElement.classList.contains('community-post-detail-mode'), false);
     assert.deepEqual(harness.feedIds(), feedIds, 'a shared post outside the feed must not be inserted into the list');
-    assert.equal(harness.window.scrollY, 100, 'without saved feed position, match the existing back behavior');
-    assert.equal(harness.main.scrollTop, 51);
+    assert.equal(harness.window.scrollY, control === 'logo' ? 0 : 100, 'Logo returns from the top; the back link preserves the current position');
+    assert.equal(harness.main.scrollTop, control === 'logo' ? 0 : 51);
     assert.equal(harness.window.history.state.communityView, 'feed');
     assert.equal(harness.window.history.state.communityDetailPostId, null);
     assert.deepEqual(harness.historyCalls, ['replaceState'], 'do not go back to the external referrer');
@@ -507,7 +522,7 @@ async function returnFromDeepLinkWith(control) {
     assertNoRefresh(harness);
 }
 
-test('Logo returns from an external shared deep link exactly like the detail back link', async () => {
+test('Logo scrolls an external shared deep link to the top before returning to the Community feed', async () => {
     await returnFromDeepLinkWith('back');
     await returnFromDeepLinkWith('logo');
 });

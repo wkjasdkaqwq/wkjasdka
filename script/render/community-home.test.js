@@ -73,6 +73,8 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /id="loadingTexts"/);
     assert.match(home, /id="loadingProgress"/);
     assert.match(home, /id="communityPortalClip"/);
+    assert.match(home, /if \(pageScrollTop > 0 \|\| contentScrollTop > 0\) \{[\s\S]*?return;\s*\}\s*\n\s*const currentUrl = new URL\(window\.location\.href\);/);
+    assert.match(home, /const isFeedHome = currentUrl\.pathname === '\/community'[\s\S]*?if \(!isFeedHome\) \{[\s\S]*?window\.history\.back\(\);[\s\S]*?window\.location\.assign\('\/community'\);/);
     assert.match(home, /@keyframes community-loader-zoom/);
 });
 

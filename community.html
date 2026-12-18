@@ -1054,16 +1054,30 @@
         logoLink?.addEventListener('click', event => {
             event.preventDefault();
             if (document.documentElement.classList.contains('community-interaction-locked') || softRefreshInProgress) return;
-            if (document.documentElement.classList.contains('community-post-detail-mode') && postDetailBack) {
-                postDetailBack.click();
-                return;
-            }
-
             const pageScrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
             const contentScrollTop = main ? main.scrollTop : 0;
             if (pageScrollTop > 0 || contentScrollTop > 0) {
                 const scroller = contentScrollTop > 0 ? main : window;
                 scroller.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                return;
+            }
+
+            if (document.documentElement.classList.contains('community-post-detail-mode') && postDetailBack) {
+                postDetailBack.click();
+                return;
+            }
+
+            const currentUrl = new URL(window.location.href);
+            const isFeedHome = currentUrl.pathname === '/community'
+                && !currentUrl.searchParams.has('post')
+                && !currentUrl.searchParams.has('tab');
+            if (!isFeedHome) {
+                const state = window.history.state;
+                if (state && typeof state === 'object' && ['profile', 'detail'].includes(state.communityView)) {
+                    window.history.back();
+                } else {
+                    window.location.assign('/community');
+                }
                 return;
             }
 
