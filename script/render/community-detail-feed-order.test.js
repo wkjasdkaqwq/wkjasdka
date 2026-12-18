@@ -562,6 +562,26 @@ test('an empty profile description shows a localized prompt and updates when the
     assert.equal(description.hidden, false);
 });
 
+test('profile description divider contains three button.html example buttons with the same feedback', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author');
+    const divider = harness.main.querySelector('.community-profile-posts-divider');
+    assert.ok(divider, 'profile should render the divider below the description');
+    const buttons = divider.querySelectorAll('.community-profile-example-button');
+    assert.equal(buttons.length, 3);
+    for (const [index, button] of buttons.entries()) {
+        assert.equal(button.type, 'button');
+        assert.equal(button.textContent, 'Example');
+        assert.equal(button.getAttribute('aria-label'), `Example button ${index + 1}`);
+    }
+
+    buttons[0].click();
+    assert.equal(buttons[0].classList.contains('is-highlighted'), true, 'click should retain the example highlight');
+    buttons[1].dispatchEvent({ type: 'touchstart' });
+    assert.equal(buttons[1].classList.contains('is-touch-pressed'), true, 'touch should show the pressed state');
+    harness.document.dispatchEvent({ type: 'touchend' });
+    assert.equal(buttons[1].classList.contains('is-touch-pressed'), false, 'touch release should clear the pressed state');
+});
+
 test('the displayed feed avatar is the same image in the profile and restored on return even if its signature changes', async () => {
     const feedUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=old';
     const profileUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=new';

@@ -415,7 +415,10 @@
         html.dark-mode .community-profile-description { color: #aebdc7; }
         .community-profile-layout { --community-home-divider-color: #e8edf1; }
         html.dark-mode .community-profile-layout { --community-home-divider-color: #193246; }
-        .community-profile-posts-divider { flex: 0 0 1px; height: 1px; margin: 16px 0 0; border: 0; background: var(--community-home-divider-color); }
+        .community-profile-posts-divider { position: relative; display: flex; flex: 0 0 40px; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 40px; margin: 16px 0 0; }
+        .community-profile-posts-divider::before { position: absolute; top: 50%; right: 0; left: 0; height: 1px; transform: translateY(-50%); background: var(--community-home-divider-color); content: ''; pointer-events: none; }
+        .community-profile-example-actions { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: min(100%, 360px); padding: 0 12px; }
+        .community-profile-example-button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 8px; font-size: .82rem; white-space: nowrap; }
         .community-profile-posts-section { box-sizing: border-box; width: min(100%, 800px); margin: 16px auto 0; padding: 0 20px 104px; color: #23313d; }
         html.dark-mode .community-profile-posts-section { color: #e2eaf0; }
         .community-profile-posts-status { margin: 0; color: #788690; font-size: .9rem; }
@@ -1019,7 +1022,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-description-i18n-v18"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-example-buttons-v19"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

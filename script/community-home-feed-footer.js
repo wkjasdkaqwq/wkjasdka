@@ -73,9 +73,22 @@
         const description = document.createElement('p');
         description.className = 'community-profile-description';
         setProfileDescription(description, cachedProfile.description);
-        const divider = document.createElement('hr');
+        const divider = document.createElement('div');
         divider.className = 'community-profile-posts-divider';
-        divider.setAttribute('aria-hidden', 'true');
+        const exampleActions = document.createElement('div');
+        exampleActions.className = 'community-profile-example-actions';
+        exampleActions.setAttribute('role', 'group');
+        exampleActions.setAttribute('aria-label', 'Profile action examples');
+        for (let index = 1; index <= 3; index += 1) {
+            const exampleButton = document.createElement('button');
+            exampleButton.type = 'button';
+            exampleButton.className = 'community-home-button community-home-example-button community-profile-example-button';
+            exampleButton.textContent = 'Example';
+            exampleButton.setAttribute('aria-label', `Example button ${index}`);
+            bindExampleButtonFeedback(exampleButton);
+            exampleActions.append(exampleButton);
+        }
+        divider.append(exampleActions);
         const postsSection = document.createElement('section');
         postsSection.className = 'community-profile-posts-section';
         postsSection.setAttribute('aria-label', translate('communityUpdatesLabel'));
@@ -2304,30 +2317,42 @@
         }
     }
 
+    const exampleButtonPressedPointers = new Map();
+    const exampleButtonPressedTouches = new Set();
+    let exampleButtonDocumentListenersBound = false;
+
     function bindExampleButtonFeedback(button) {
-        let pressedPointer = null;
         button.addEventListener('pointerdown', event => {
             if (event.pointerType === 'mouse') return;
-            pressedPointer = event.pointerId;
+            exampleButtonPressedPointers.set(event.pointerId, button);
             button.classList.add('is-touch-pressed');
         }, { capture: true });
         button.addEventListener('touchstart', () => {
-            pressedPointer = null;
+            exampleButtonPressedTouches.add(button);
             button.classList.add('is-touch-pressed');
         }, { capture: true, passive: true });
+        button.addEventListener('click', () => button.classList.add('is-highlighted'));
+        if (exampleButtonDocumentListenersBound) return;
+        exampleButtonDocumentListenersBound = true;
         ['pointerup', 'pointercancel'].forEach(type => {
             document.addEventListener(type, event => {
-                if (event.pointerId !== pressedPointer) return;
-                button.classList.remove('is-touch-pressed');
-                pressedPointer = null;
+                const pressedButton = exampleButtonPressedPointers.get(event.pointerId);
+                if (!pressedButton) return;
+                pressedButton.classList.remove('is-touch-pressed');
+                exampleButtonPressedPointers.delete(event.pointerId);
             });
         });
         ['touchend', 'touchcancel'].forEach(type => {
-            document.addEventListener(type, () => button.classList.remove('is-touch-pressed'), { capture: true, passive: true });
+            document.addEventListener(type, () => {
+                for (const pressedButton of exampleButtonPressedTouches) pressedButton.classList.remove('is-touch-pressed');
+                exampleButtonPressedTouches.clear();
+            }, { capture: true, passive: true });
         });
-        button.addEventListener('click', () => button.classList.add('is-highlighted'));
         document.addEventListener('pointerdown', event => {
-            if (!button.contains(event.target)) button.classList.remove('is-highlighted');
+            const targetButton = event.target instanceof Element ? event.target.closest('.community-home-example-button') : null;
+            for (const candidate of document.querySelectorAll('.community-home-example-button')) {
+                if (candidate !== targetButton) candidate.classList.remove('is-highlighted');
+            }
         });
     }
 
