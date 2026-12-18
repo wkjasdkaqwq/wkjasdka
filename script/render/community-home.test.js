@@ -271,6 +271,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-detail-back:hover \{ color: #d96f16; \}/);
     assert.match(home, /\.community-home-post-detail-back:active \{ transform: translate\(2px, 2px\); \}/);
     assert.match(home, /html\.dark-mode \.community-home-post-detail-back,[\s\S]*?html\.dark-mode \.community-home-post-detail-back:hover \{ color: #d96f16; \}/);
+    assert.match(home, /\.community-profile-menu-toggle \{[^}]*transform: translateY\(3px\)/);
+    assert.match(home, /\.community-profile-menu-toggle img \{ display: block; width: 19px; height: 19px;/);
+    assert.match(home, /\.community-profile-menu-toggle:active \{ transform: translate\(2px, 5px\); \}/);
     assert.match(home, /html\.community-post-detail-mode \.community-home-page \{ gap: 0; \}/);
     assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 12px\); \}/);
     assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;[^}]*\}\s*html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
