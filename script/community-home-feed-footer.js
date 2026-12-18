@@ -92,6 +92,12 @@
             if (sourceAvatar && sourceAvatar.textContent.trim()) avatar.textContent = sourceAvatar.textContent;
         }
         avatarButton.append(avatar);
+        const avatarBadgeSlot = document.createElement('span');
+        avatarBadgeSlot.className = 'community-profile-avatar-badge-slot';
+        avatarBadgeSlot.dataset.profileBadgeSlot = 'official';
+        avatarBadgeSlot.setAttribute('aria-hidden', 'true');
+        avatarBadgeSlot.hidden = true;
+        avatarButton.append(avatarBadgeSlot);
         const identity = document.createElement('div');
         identity.className = 'community-profile-identity';
         const displayName = document.createElement('div');
@@ -208,7 +214,7 @@
         badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
         badgesPanel.hidden = activeTag !== 'badge';
         const officialVerificationLabel = translate('communityProfileBadgeOfficialVerified');
-        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq') {
+        const createOfficialBadge = () => {
             const officialBadge = document.createElement('span');
             officialBadge.className = 'community-profile-badge community-profile-badge-official';
             officialBadge.dataset.badgeCategory = 'official';
@@ -222,7 +228,12 @@
             badgeIcon.style.maskImage = badgeIconMask;
             badgeIcon.style.webkitMaskImage = badgeIconMask;
             officialBadge.append(badgeIcon);
-            badgesPanel.append(officialBadge);
+            return officialBadge;
+        };
+        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq') {
+            avatarBadgeSlot.hidden = false;
+            avatarBadgeSlot.append(createOfficialBadge());
+            badgesPanel.append(createOfficialBadge());
         } else {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';

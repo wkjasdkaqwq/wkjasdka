@@ -698,6 +698,10 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const verifiedBadge = verified.main.querySelector('.community-profile-badge-official');
     assert.ok(verifiedBadge, 'the verified user should receive an official badge');
     await waitFor(() => verified.main.querySelector('.community-profile-name')?.textContent === 'cwkjasdka', 'the verified account nickname did not load');
+    const avatarBadgeSlot = verified.main.querySelector('.community-profile-avatar-badge-slot');
+    assert.ok(avatarBadgeSlot, 'the avatar should have a fixed badge slot');
+    assert.equal(avatarBadgeSlot.hidden, false);
+    assert.equal(avatarBadgeSlot.querySelectorAll('.community-profile-badge-official').length, 1);
     assert.equal(verifiedBadge.dataset.badgeCategory, 'official');
     assert.equal(verifiedBadge.getAttribute('role'), 'img');
     assert.equal(verifiedBadge.getAttribute('aria-label'), 'Officially verified');
@@ -706,6 +710,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.equal(badgeIcon.style.maskImage, 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")');
     assert.equal(badgeIcon.style.webkitMaskImage, badgeIcon.style.maskImage);
     assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
+    assert.equal(verified.main.querySelector('.community-profile-badges-panel').querySelectorAll('.community-profile-badge-official').length, 1, 'the Badge tab should retain its badge entry');
 
     verified.window.SiteI18n = {
         locale: 'zh-cn',
@@ -717,10 +722,12 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
 
     const regular = createHarness('https://example.test/community/profile/@author?tag=badge');
     assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
+    assert.equal(regular.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 
     const formerTarget = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge');
     assert.equal(formerTarget.main.querySelector('.community-profile-badge-official'), null, 'the previously mistyped username must not receive the badge');
+    assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 });
 
