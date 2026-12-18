@@ -114,7 +114,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-description \{[^}]*margin: 16px 20px 0;/);
     assert.match(home, /html\.dark-mode \.community-profile-description \{[^}]*color:/);
     assert.match(home, /\.community-profile-posts-divider::before \{[^}]*background: var\(--community-home-divider-color\);/);
-    assert.match(home, /\.community-profile-example-actions \{[^}]*justify-content: flex-start; gap: 11px;[^}]*width: 100%; padding: 0 12px;/);
+    assert.match(home, /\.community-profile-example-actions \{[^}]*justify-content: flex-end; gap: 11px;[^}]*width: 100%; padding: 0 12px;/);
     assert.match(home, /\.community-profile-example-icon \{[^}]*background-color: currentColor;[^}]*mask-size: contain;/);
     assert.match(home, /\.community-home-button\.community-profile-example-button \{[^}]*width: 42px; height: 42px;[^}]*border-radius: 50%;[^}]*background-color 0s, border-color 0s, color 0s/);
     assert.match(home, /html\.dark-mode \.community-home-button\.community-profile-example-button:active[^}]*transition-duration: \.4s, \.4s, 0s, 0s, 0s;/);
