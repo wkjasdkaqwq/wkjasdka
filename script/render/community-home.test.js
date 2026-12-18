@@ -141,6 +141,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*background: rgba\(255,255,255,\.94\)/);
     assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 64px;/);
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*width: 36px; height: 36px; border-radius: 50%;/);
+    assert.match(home, /\.community-home-bottom-nav-icon, \.community-home-bottom-nav-icon img \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/);
+    assert.match(home, /\.community-home-bottom-nav-icon img \{[^}]*-webkit-user-drag: none;/);
+    assert.equal((home.match(/<span class="community-home-bottom-nav-icon" aria-hidden="true"><img[^>]*draggable="false">/g) || []).length, 3);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \{[^}]*background: transparent;/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon \{[^}]*background: #e98232;/);
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);

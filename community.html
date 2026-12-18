@@ -613,6 +613,8 @@
         .community-home-bottom-nav-item { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 64px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: #73828c; font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s ease, transform .14s ease; }
         .community-home-bottom-nav-icon { display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(115,130,140,.09); transition: background-color .2s ease, box-shadow .2s ease, transform .2s cubic-bezier(.2,.8,.2,1); }
         .community-home-bottom-nav-item img { display: block; width: 20px; height: 20px; object-fit: contain; opacity: .76; transition: opacity .18s ease, filter .18s ease, transform .18s ease; }
+        .community-home-bottom-nav-icon, .community-home-bottom-nav-icon img { -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .community-home-bottom-nav-icon img { -webkit-user-drag: none; }
         .community-home-bottom-nav-item[aria-current="page"] { color: #c96312; background: transparent; }
         .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: scale(1.06); background: #e98232; box-shadow: 0 4px 12px rgba(201,99,18,.24); }
         .community-home-bottom-nav-item[aria-current="page"] img { opacity: 1; filter: brightness(0) invert(1); }
@@ -970,15 +972,15 @@
 <nav class="community-home-bottom-nav" aria-label="Community navigation">
     <div class="community-home-bottom-nav-inner">
         <a class="community-home-bottom-nav-item" href="/community?tab=feed" data-community-tab="feed" aria-current="page">
-            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/house-fill.svg" alt=""></span>
+            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/house-fill.svg" alt="" draggable="false"></span>
             <span data-i18n="communityNavUpdates">动态</span>
         </a>
         <a class="community-home-bottom-nav-item" href="/community?tab=friend" data-community-tab="friend">
-            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/person-workspace.svg" alt=""></span>
+            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/person-workspace.svg" alt="" draggable="false"></span>
             <span data-i18n="communityNavFriends">好友</span>
         </a>
         <a class="community-home-bottom-nav-item" href="/community?tab=group" data-community-tab="group">
-            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt=""></span>
+            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt="" draggable="false"></span>
             <span data-i18n="communityNavGroups">小组</span>
         </a>
     </div>
