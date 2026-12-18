@@ -98,7 +98,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
     assert.match(home, /\.community-home-post-avatar-link:active \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /#mainContent\.community-profile-view \{ justify-content: flex-start; padding: var\(--community-navbar-height\) 0 0; \}/);
+    assert.match(home, /\.community-profile-layout \{ display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch;/);
     assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; border-bottom: 1px solid #d2dbe1;/);
+    assert.match(home, /\.community-profile-avatar-row \{ box-sizing: border-box; margin-top: 12px; padding: 0 20px; \}/);
+    assert.match(home, /\.community-profile-avatar \{ width: 96px; height: 96px; font-size: 2rem; \}/);
     assert.match(home, /@media \(max-width: 600px\) \{ #mainContent\.community-profile-view \{ padding: 0; \} \}/);
     assert.match(home, /html\.dark-mode \.community-profile-cover \{ border-bottom-color: #344958; background-color:/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
@@ -248,7 +251,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v4/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v5/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -319,10 +322,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
     assert.match(feedScript, /window\.addEventListener\('popstate', syncProfileViewWithLocation\)/);
     assert.match(feedScript, /historyStateWith\(\{ communityView: 'profile' \}\)/);
-    assert.match(feedScript, /profileMain\.replaceChildren\(profileCover\)/);
+    assert.match(feedScript, /profileMain\.replaceChildren\(createProfileLayout\(username, null\)\)/);
     assert.match(feedScript, /profileMain\.classList\.add\('community-profile-view'\)/);
-    assert.match(feedScript, /mainContent\.replaceChildren\(profileCover\)/);
-    assert.match(feedScript, /profileCover\.className = 'community-profile-cover'/);
+    assert.match(feedScript, /mainContent\.replaceChildren\(createProfileLayout\(username, avatarUrl\)\)/);
+    assert.match(feedScript, /avatarUrl = avatarImage \? avatarImage\.src : null/);
+    assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);
+    assert.match(feedScript, /setAvatar\(avatar, username, avatarUrl\)/);
     assert.match(feedScript, /mainContent\.classList\.remove\('community-profile-view'\)/);
     assert.match(feedScript, /mainContent\.replaceChildren\(\.\.\.savedFeedView\)/);
     assert.match(feedScript, /meta\.append\(nameRow, time\)/);

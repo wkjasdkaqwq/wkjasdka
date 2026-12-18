@@ -1,14 +1,31 @@
 (function () {
     'use strict';
 
+    function createProfileLayout(username, avatarUrl) {
+        const layout = document.createElement('div');
+        layout.className = 'community-profile-layout';
+        const cover = document.createElement('div');
+        cover.className = 'community-profile-cover';
+        cover.setAttribute('aria-hidden', 'true');
+        const avatarRow = document.createElement('div');
+        avatarRow.className = 'community-profile-avatar-row';
+        const avatar = document.createElement('div');
+        avatar.className = 'community-home-avatar community-profile-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        setAvatar(avatar, username, avatarUrl);
+        avatarRow.append(avatar);
+        layout.append(cover, avatarRow);
+        return layout;
+    }
+
     if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
         const profileMain = document.getElementById('mainContent');
         if (profileMain) {
             profileMain.classList.add('community-profile-view');
-            const profileCover = document.createElement('div');
-            profileCover.className = 'community-profile-cover';
-            profileCover.setAttribute('aria-hidden', 'true');
-            profileMain.replaceChildren(profileCover);
+            const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+            let username = profileHandle ? profileHandle[1] : '';
+            try { username = decodeURIComponent(username); } catch (_) {}
+            profileMain.replaceChildren(createProfileLayout(username, null));
         }
         return;
     }
@@ -108,10 +125,6 @@
     let feedScrollPosition = null;
     let savedFeedView = [];
     let profileViewActive = false;
-    const profileCover = document.createElement('div');
-    profileCover.className = 'community-profile-cover';
-    profileCover.setAttribute('aria-hidden', 'true');
-
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
         communityPostAction: 'Post',
@@ -1651,13 +1664,18 @@
         if (destination.origin !== window.location.origin || !isCommunityProfilePath(destination.pathname)) return;
         event.preventDefault();
         if (profileViewActive && destination.pathname === window.location.pathname) return;
+        const profileHandle = destination.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+        let username = profileHandle ? profileHandle[1] : '';
+        try { username = decodeURIComponent(username); } catch (_) {}
+        const avatarImage = link.querySelector('.community-home-avatar img');
+        const avatarUrl = avatarImage ? avatarImage.src : null;
         window.history.pushState(historyStateWith({ communityView: 'profile' }), '', `${destination.pathname}${destination.search}${destination.hash}`);
         if (!profileViewActive) {
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
         }
         mainContent.classList.add('community-profile-view');
-        mainContent.replaceChildren(profileCover);
+        mainContent.replaceChildren(createProfileLayout(username, avatarUrl));
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -1668,7 +1686,10 @@
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
             mainContent.classList.add('community-profile-view');
-            mainContent.replaceChildren(profileCover);
+            const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+            let username = profileHandle ? profileHandle[1] : '';
+            try { username = decodeURIComponent(username); } catch (_) {}
+            mainContent.replaceChildren(createProfileLayout(username, null));
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
             mainContent.replaceChildren(...savedFeedView);
