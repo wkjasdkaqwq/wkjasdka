@@ -98,9 +98,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
     assert.match(home, /\.community-home-post-avatar-link:active \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /#mainContent\.community-profile-view \{ justify-content: flex-start; padding: var\(--community-navbar-height\) 0 0; \}/);
-    assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0;/);
+    assert.match(home, /\.community-profile-cover \{[^}]*flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; border-bottom: 1px solid #d2dbe1;/);
     assert.match(home, /@media \(max-width: 600px\) \{ #mainContent\.community-profile-view \{ padding: 0; \} \}/);
-    assert.match(home, /html\.dark-mode \.community-profile-cover \{ background-color:/);
+    assert.match(home, /html\.dark-mode \.community-profile-cover \{ border-bottom-color: #344958; background-color:/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
     assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
     assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
