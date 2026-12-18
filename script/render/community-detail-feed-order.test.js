@@ -749,6 +749,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const inlineOrganization = targetNameRow.querySelector('.community-inline-organization-badge');
     assert.equal(targetNameRow.querySelector('.community-inline-official-badge'), null, 'the verified badge should no longer be beside the author name');
     assert.ok(inlineOrganization, 'the Echo organization logo should remain beside the target author outside their profile');
+    assert.ok(targetNameRow.children.indexOf(inlineOrganization) < targetNameRow.children.indexOf(targetNameRow.querySelector('.community-home-post-author')), 'the Echo organization logo should precede the nickname on the feed');
     const targetAvatarLink = targetCard.querySelector('.community-home-post-avatar-link');
     const targetAvatarBadgeSlot = targetAvatarLink.querySelector('.community-home-avatar-badge-slot');
     assert.ok(targetAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the verified badge should appear at the target avatar corner');

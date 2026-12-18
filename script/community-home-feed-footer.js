@@ -1768,6 +1768,7 @@
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
+        appendEchoOrganizationBadge(nameRow, username);
         nameRow.append(author);
         if (username) {
             const usernameHandle = document.createElement('span');
@@ -1775,7 +1776,6 @@
             usernameHandle.textContent = `@${username}`;
             nameRow.append(usernameHandle);
         }
-        appendEchoOrganizationBadge(nameRow, username);
         const time = document.createElement('time');
         const date = new Date(post.createdAt);
         if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
