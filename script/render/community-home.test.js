@@ -656,6 +656,46 @@ test("all homepage inline JavaScript parses successfully", () => {
     assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
 });
 
+test("copying the profile username includes the @ prefix when word selection omits it", () => {
+    assert.match(home, /\.community-profile-username \{[^}]*-webkit-user-select: text; user-select: text;/);
+    const handlerSource = feedScript.match(/function preserveProfileHandlePrefixOnCopy\(event\) \{[\s\S]*?\n    \}/);
+    assert.ok(handlerSource, "profile handle copy handler should exist");
+
+    const textNode = {};
+    const handle = {
+        textContent: "@alice",
+        contains: node => node === textNode
+    };
+    const selection = {
+        isCollapsed: false,
+        anchorNode: textNode,
+        focusNode: textNode,
+        toString: () => "alice"
+    };
+    const copyHandler = vm.runInNewContext(`(${handlerSource[0]})`, {
+        window: { getSelection: () => selection },
+        document: { querySelector: selector => selector === ".community-profile-username" ? handle : null }
+    });
+    let clipboardText = null;
+    let defaultPrevented = false;
+    copyHandler({
+        clipboardData: { setData: (type, value) => { if (type === "text/plain") clipboardText = value; } },
+        preventDefault: () => { defaultPrevented = true; }
+    });
+    assert.equal(clipboardText, "@alice");
+    assert.equal(defaultPrevented, true);
+
+    selection.toString = () => "lic";
+    clipboardText = null;
+    defaultPrevented = false;
+    copyHandler({
+        clipboardData: { setData: (type, value) => { if (type === "text/plain") clipboardText = value; } },
+        preventDefault: () => { defaultPrevented = true; }
+    });
+    assert.equal(clipboardText, null, "partial username selections remain unchanged");
+    assert.equal(defaultPrevented, false);
+});
+
 
 test("zero post counters are hidden and comment loading has no visible prompt", () => {
     assert.match(feedScript, /countElement\.hidden = !hasCount/);

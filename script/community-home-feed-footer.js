@@ -34,6 +34,21 @@
         return layout;
     }
 
+    function preserveProfileHandlePrefixOnCopy(event) {
+        const selection = window.getSelection && window.getSelection();
+        const handle = document.querySelector('.community-profile-username');
+        if (!selection || selection.isCollapsed || !handle || !event.clipboardData) return;
+        if (!handle.contains(selection.anchorNode) || !handle.contains(selection.focusNode)) return;
+
+        const fullHandle = (handle.textContent || '').trim();
+        if (!fullHandle.startsWith('@') || selection.toString() !== fullHandle.slice(1)) return;
+        try {
+            event.clipboardData.setData('text/plain', fullHandle);
+            event.preventDefault();
+        } catch (_) {}
+    }
+    document.addEventListener('copy', preserveProfileHandlePrefixOnCopy);
+
     const initialProfileMatch = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
     let initialProfileUsername = initialProfileMatch ? initialProfileMatch[1] : '';
     try { initialProfileUsername = decodeURIComponent(initialProfileUsername); } catch (_) {}
