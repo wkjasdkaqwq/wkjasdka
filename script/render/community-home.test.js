@@ -193,6 +193,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
     assert.match(home, /<a class="community-home-avatar community-home-compose-avatar community-home-post-avatar-link" id="communityViewerAvatar" aria-label="Your profile">•<\/a>/);
+    assert.match(home, /\.community-home-post-avatar-link \{ display: inline-grid;[^}]*place-items: center;/);
     assert.match(home, /\.community-home-compose-row\s*\{\s*display: flex; align-items: center; gap: 12px/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 48px; height: 48px;\s*\}/);
     assert.match(home, /\.community-home-compose-avatar\s*\{\s*width: 44px; height: 44px;\s*\}/);
@@ -606,6 +607,7 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.match(home, /loading\.classList\.add\('is-soft-refresh-logo-visible'\)/);
     assert.match(home, /community-loader-zoom-reverse/);
     assert.match(home, /community-loader-logo-reverse/);
+    assert.match(home, /const activeTab = currentUrl\.searchParams\.get\('tab'\);\s*const isFeedHome = currentUrl\.pathname === '\/community'\s*&& !currentUrl\.searchParams\.has\('post'\)\s*&& \(!currentUrl\.searchParams\.has\('tab'\) \|\| activeTab === 'feed'\);/);
     assert.match(home, /destination\.location\.reload\(\)/);
     assert.doesNotMatch(home, /community-api\/community-page/);
 });
