@@ -5,17 +5,28 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const page = fs.readFileSync(path.join(__dirname, "..", "..", "community.html"), "utf8");
-const authBootstrap = [...page.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
-    .map(match => match[1])
-    .find(script => script.includes("const apiUrl = '/community-api/session';"));
+const protectedPage = fs.readFileSync(path.join(__dirname, "_protected", "community.html"), "utf8");
+function getAuthBootstrap(source) {
+    return [...source.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
+        .map(match => match[1])
+        .find(script => script.includes("const apiUrl = '/community-api/session';"));
+}
+const authBootstraps = [
+    ["root Community page", getAuthBootstrap(page)],
+    ["protected Community page", getAuthBootstrap(protectedPage)]
+];
 const pendingPostKey = "community-pending-detail-post";
+const pendingReturnLocationKey = "community-pending-return-location";
 const postId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-function runAuthPage({ href, pendingPostId = null, sessionValid = true }) {
-    assert.ok(authBootstrap, "Community auth bootstrap should exist");
+function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, bootstrap = authBootstraps[0][1] }) {
+    assert.ok(bootstrap, "Community auth bootstrap should exist");
     let currentUrl = new URL(href);
     let redirectedTo = null;
-    const values = new Map(pendingPostId ? [[pendingPostKey, pendingPostId]] : []);
+    const initialValues = [];
+    if (pendingPostId) initialValues.push([pendingPostKey, pendingPostId]);
+    if (pendingReturnLocation) initialValues.push([pendingReturnLocationKey, pendingReturnLocation]);
+    const values = new Map(initialValues);
     const sessionStorage = {
         getItem(key) { return values.has(key) ? values.get(key) : null; },
         setItem(key, value) { values.set(key, String(value)); },
@@ -52,12 +63,13 @@ function runAuthPage({ href, pendingPostId = null, sessionValid = true }) {
         ? { ok: true, async json() { return { success: true, expiresAt: new Date(Date.now() + 60_000).toISOString() }; } }
         : { ok: false, status: 401 };
 
-    vm.runInNewContext(authBootstrap, { window, document, URL, Date, fetch }, { filename: "community-auth-bootstrap.js" });
+    vm.runInNewContext(bootstrap, { window, document, URL, Date, fetch }, { filename: "community-auth-bootstrap.js" });
     return {
         window,
         get href() { return currentUrl.href; },
         get redirectedTo() { return redirectedTo; },
-        get pendingPostId() { return values.get(pendingPostKey) || null; }
+        get pendingPostId() { return values.get(pendingPostKey) || null; },
+        get pendingReturnLocation() { return values.get(pendingReturnLocationKey) || null; }
     };
 }
 
@@ -98,4 +110,54 @@ test("an explicit post in the return URL takes precedence over a pending SSO con
     assert.equal(new URL(returningPage.href).searchParams.get("post"), postId);
     assert.equal(returningPage.pendingPostId, null);
     await returningPage.window.communityAuthReady;
+});
+
+for (const [pageName, bootstrap] of authBootstraps) {
+    for (const [description, originalUrl] of [
+        ["a profile route", "/community/profile/@alice?tag=description&from=avatar#birthday"],
+        ["the Friend tab", "/community?tab=friend&filter=recent#member-list"],
+        ["the Group tab", "/community?tab=group&sort=active#groups"]
+    ]) {
+        test(`${pageName}: an expired session restores ${description} with its complete URL once`, async () => {
+            const expiredPage = runAuthPage({
+                href: `https://example.test${originalUrl}`,
+                sessionValid: false,
+                bootstrap
+            });
+            await assert.rejects(expiredPage.window.communityAuthReady);
+            await new Promise(resolve => setImmediate(resolve));
+
+            assert.equal(expiredPage.redirectedTo, "https://example.test/community/sso/start");
+            const saved = JSON.parse(expiredPage.pendingReturnLocation);
+            assert.equal(saved.url, originalUrl);
+            assert.ok(Number.isFinite(saved.savedAt));
+
+            const returningPage = runAuthPage({
+                href: "https://example.test/community?tab=feed",
+                pendingReturnLocation: JSON.stringify(saved),
+                bootstrap
+            });
+            assert.equal(returningPage.href, `https://example.test${originalUrl}`);
+            assert.equal(returningPage.pendingReturnLocation, null, "the URL continuation should be consumed once");
+            await returningPage.window.communityAuthReady;
+        });
+    }
+}
+
+test("pending Community continuations reject cross-origin and SSO destinations", async () => {
+    const externalContinuation = JSON.stringify({ url: "https://attacker.test/community/profile/@attacker", savedAt: Date.now() });
+    const ssoContinuation = JSON.stringify({ url: "/community/sso/start?next=https://attacker.test", savedAt: Date.now() });
+    for (const pendingReturnLocation of [externalContinuation, ssoContinuation]) {
+        const returningPage = runAuthPage({
+            href: "https://example.test/community?tab=feed",
+            pendingReturnLocation
+        });
+        assert.equal(returningPage.href, "https://example.test/community?tab=feed");
+        assert.equal(returningPage.pendingReturnLocation, null);
+        await returningPage.window.communityAuthReady;
+    }
+});
+
+test("protected-page soft-refresh 401 saves the current Community URL before SSO", () => {
+    assert.match(protectedPage, /response\.status === 401[\s\S]*?rememberCommunityReturnLocationForSso\?\.\(\)[\s\S]*?location\.replace\(ssoStartUrl\.href\)/);
 });

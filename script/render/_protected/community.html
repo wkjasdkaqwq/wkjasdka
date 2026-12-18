@@ -9,13 +9,54 @@
             const apiUrl = '/community-api/session';
             const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
             const sessionSyncStorageKey = 'specialgo-auth-session-sync';
+            const pendingReturnLocationStorageKey = 'community-pending-return-location';
+            const pendingReturnLocationTtlMs = 12 * 60 * 60 * 1000;
             let expiryTimer = 0;
             let sessionSyncChannel = null;
             try {
                 if ('BroadcastChannel' in window) sessionSyncChannel = new BroadcastChannel('specialgo-auth-session');
             } catch (_) {}
 
+            function safeCommunityReturnLocation(value) {
+                try {
+                    const current = new URL(window.location.href);
+                    const destination = new URL(value, current.origin);
+                    if (destination.origin !== current.origin
+                        || !(destination.pathname === '/community' || destination.pathname.startsWith('/community/'))
+                        || destination.pathname.startsWith('/community/sso/')
+                        || `${destination.pathname}${destination.search}${destination.hash}`.length > 4096) return null;
+                    return `${destination.pathname}${destination.search}${destination.hash}`;
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            function restorePendingCommunityLocation() {
+                if (!['/community', '/community.html'].includes(window.location.pathname)) return;
+                try {
+                    const raw = window.sessionStorage.getItem(pendingReturnLocationStorageKey);
+                    window.sessionStorage.removeItem(pendingReturnLocationStorageKey);
+                    if (!raw) return;
+                    const pending = JSON.parse(raw);
+                    if (!pending || !Number.isFinite(pending.savedAt)
+                        || Date.now() - pending.savedAt > pendingReturnLocationTtlMs) return;
+                    const destination = safeCommunityReturnLocation(pending.url);
+                    if (destination) window.history.replaceState(window.history.state, '', destination);
+                } catch (_) {}
+            }
+
+            function rememberCommunityReturnLocationForSso() {
+                try {
+                    const url = safeCommunityReturnLocation(window.location.href);
+                    if (url) window.sessionStorage.setItem(pendingReturnLocationStorageKey, JSON.stringify({ url, savedAt: Date.now() }));
+                } catch (_) {}
+            }
+
+            restorePendingCommunityLocation();
+            window.rememberCommunityReturnLocationForSso = rememberCommunityReturnLocationForSso;
+
             function redirectToSso() {
+                rememberCommunityReturnLocationForSso();
                 const destination = window.top !== window.self ? window.top : window;
                 destination.location.replace(ssoStartUrl.href);
             }
@@ -6118,6 +6159,7 @@
                     });
                     if (response.status === 401) {
                         const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
+                        window.rememberCommunityReturnLocationForSso?.();
                         const destination = window.top !== window.self ? window.top : window;
                         destination.location.replace(ssoStartUrl.href);
                         return;
