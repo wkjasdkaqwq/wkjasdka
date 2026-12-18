@@ -386,11 +386,11 @@
         .community-home-post-avatar-link:active { transform: translate(2px, 2px); filter: brightness(.5); background: transparent; }
         #mainContent.community-profile-view { justify-content: flex-start; padding: var(--community-navbar-height) 0 0; }
         .community-profile-layout { display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch; box-sizing: border-box; width: 100%; min-width: 0; }
-        .community-profile-cover { position: relative; box-sizing: border-box; flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; background-color: #dfe5e9; }
+        .community-profile-cover { position: relative; box-sizing: border-box; flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; background-color: #dfe5e9; -webkit-mask-image: radial-gradient(circle 38px at 52px calc(100% + 32px), transparent 0 37px, #000 38px); mask-image: radial-gradient(circle 38px at 52px calc(100% + 32px), transparent 0 37px, #000 38px); }
         .community-profile-cover::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: ''; pointer-events: none; }
         html.dark-mode .community-profile-cover { background-color: #263541; }
         html.dark-mode .community-profile-cover::after { background: #344958; }
-        .community-profile-avatar-row { position: relative; z-index: 1; box-sizing: border-box; margin-top: 4px; padding: 0 20px; }
+        .community-profile-avatar-row { position: relative; z-index: 1; box-sizing: border-box; margin-top: 0; padding: 0 20px; }
         .community-profile-avatar { width: 64px; height: 64px; font-size: 1.2rem; }
         .community-profile-avatar-trigger { position: relative; z-index: 1; display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: 0 0 0 6px #f5f7f9; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         html.dark-mode .community-profile-avatar-trigger { box-shadow: 0 0 0 6px #0C1F30; }
