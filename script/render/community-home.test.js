@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-reload-scroll-v24/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-post-avatars-v25/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -399,7 +399,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /element\.removeAttribute\('data-i18n'\)/);
     assert.doesNotMatch(feedScript, /descriptionElement\.innerHTML/);
     assert.match(feedScript, /element\.communityAvatarRequest = request/);
-    assert.match(feedScript, /element\.communityAvatarRequest === request && image\.parentElement !== element/);
+    assert.match(feedScript, /image\.addEventListener\('load', \(\) => \{\s*if \(element\.communityAvatarRequest !== request\) return;[\s\S]*?if \(image\.parentElement !== element\)/);
     assert.match(feedScript, /image\.addEventListener\('load'/);
     assert.match(feedScript, /image\.loading = 'eager'/);
     assert.match(feedScript, /window\.communityProfileSpaReady = true/);

@@ -150,6 +150,21 @@ class Element extends EventTarget {
         }
         return null;
     }
+    cloneNode(deep = false) {
+        // A cloned, already-loaded <img> can be displayed without a second
+        // synthetic load event. Event listeners are not copied by the DOM.
+        const clone = this.ownerDocument.createElement(this.tagName);
+        clone.className = this.className;
+        clone.dataset = { ...this.dataset };
+        clone.attributes = new Map(this.attributes);
+        clone.style = { ...this.style };
+        clone._textContent = this._textContent;
+        for (const name of ['id', 'src', 'alt', 'loading', 'referrerPolicy', 'href']) {
+            if (name in this) clone[name] = this[name];
+        }
+        if (deep) clone.append(...this.children.map(child => child.cloneNode(true)));
+        return clone;
+    }
     contains(other) {
         for (let node = other; node; node = node.parentNode) if (node === this) return true;
         return false;
@@ -476,6 +491,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         let data;
         let status = 200;
         if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
+            if (options.profileRequestError) throw new Error('Simulated profile network failure');
             data = {
                 success: true,
                 username: decodeURIComponent(url.pathname.split('/').at(-1)),
@@ -1069,7 +1085,6 @@ test('the displayed feed avatar is the same image in the profile and restored on
     assert.ok(image, 'feed should request its avatar');
     image.dispatchEvent({ type: 'load' });
     assert.equal(sourceAvatar.querySelector('img'), image);
-    const originalImages = new Set(harness.images);
     link.click();
     const profileAvatar = harness.main.querySelector('.community-profile-avatar');
     assert.equal(profileAvatar.querySelector('img'), image, 'the already rendered image must be moved, not recreated');
@@ -1077,12 +1092,10 @@ test('the displayed feed avatar is the same image in the profile and restored on
     await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
     await waitFor(() => harness.profileIds().length === feed.length, 'profile posts did not load');
     assert.equal(profileAvatar.querySelector('img'), image, 'new signature for same avatar must not reset the image');
-    const cardImages = harness.images.filter(item => !originalImages.has(item) && item.src === profileUrl);
-    assert.equal(cardImages.length, feed.length, 'new-signature requests belong only to the new profile cards, not the profile avatar');
-    cardImages.forEach(item => item.dispatchEvent({ type: 'load' }));
     const renderedImages = harness.profileList().querySelectorAll('.community-home-avatar').map(avatar => avatar.querySelector('img'));
-    assert.equal(new Set(renderedImages).size, feed.length, 'profile cards have distinct avatar image nodes');
-    assert.ok(renderedImages.every(item => cardImages.includes(item) && item !== image));
+    assert.equal(renderedImages.length, feed.length);
+    assert.ok(renderedImages.every(item => item && item.src === image.src),
+        'each card should already display the loaded profile avatar without a separate load event or a default-initial flash');
     harness.window.history.back();
     await waitFor(() => harness.window.location.pathname === '/community' && sourceAvatar.isConnected, 'feed did not return');
     assert.equal(sourceAvatar.querySelector('img'), image, 'the original image should be restored to the feed');
@@ -1106,11 +1119,19 @@ test('when the actual avatar changes, the existing image remains until the new o
     link.click();
     const profileAvatar = harness.main.querySelector('.community-profile-avatar');
     await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    await waitFor(() => harness.profileIds().length === feed.length, 'profile posts did not load');
     const newImage = harness.images.find(item => item.src === newUrl);
     assert.ok(newImage, 'changed avatar should load in the background');
     assert.equal(profileAvatar.querySelector('img'), image, 'do not clear the visible image while loading');
+    for (const avatar of harness.profileList().querySelectorAll('.community-home-avatar')) {
+        assert.equal(avatar.querySelector('img')?.src, oldUrl, 'posts should retain the visible old avatar while its replacement loads');
+    }
     newImage.dispatchEvent({ type: 'load' });
     assert.equal(profileAvatar.querySelector('img'), newImage, 'replace only after the changed avatar finishes loading');
+    await settle();
+    for (const avatar of harness.profileList().querySelectorAll('.community-home-avatar')) {
+        assert.equal(avatar.querySelector('img')?.src, newUrl, 'rendered posts should follow the new profile avatar without waiting for another load');
+    }
 });
 
 test('an unavailable new avatar does not remove the already visible image', async () => {
@@ -1126,10 +1147,15 @@ test('an unavailable new avatar does not remove the already visible image', asyn
     harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
     const profileAvatar = harness.main.querySelector('.community-profile-avatar');
     await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    await waitFor(() => harness.profileIds().length === feed.length, 'profile posts did not load');
     const newImage = harness.images.find(item => item.src === newUrl);
     assert.ok(newImage);
     newImage.dispatchEvent({ type: 'error' });
     assert.equal(profileAvatar.querySelector('img'), image, 'failed replacement should leave the visible avatar intact');
+    await settle();
+    for (const avatar of harness.profileList().querySelectorAll('.community-home-avatar')) {
+        assert.equal(avatar.querySelector('img')?.src, oldUrl, 'a failed replacement must not erase the avatar already shown by a post');
+    }
 });
 
 test('profile without an avatar reuses the displayed feed initial instead of changing initials', async () => {
@@ -1573,6 +1599,170 @@ function assertVisibleInDocument(element) {
     }
 }
 
+test('a profile avatar loaded after its posts is propagated without waiting for any post image to load', async () => {
+    const avatarUrl = 'https://avatar.test/avatars/zoe.webp';
+    const first = { ...profileOnly, author: 'Zoe', avatarUrl: null };
+    const second = { ...profileSecond, author: 'Zoe', avatarUrl: null };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [first], deferProfileResponses: true,
+        profilePages: { author: { '': profilePage([first, second]) } }
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    cardIn(harness.postsElement, first.id).querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().length === 2 && harness.pendingProfileResponses.length === 1, 'profile posts did not arrive before the profile');
+    const header = harness.main.querySelector('.community-profile-avatar');
+    assert.equal(header.textContent, 'Z');
+    for (const id of [first.id, second.id]) {
+        const avatar = profileCard(harness, id).querySelector('.community-home-avatar');
+        assert.equal(avatar.textContent, 'Z', 'use the author initial while the profile avatar has not loaded');
+        assert.equal(avatar.querySelector('img'), null);
+    }
+
+    harness.pendingProfileResponses[0]({ success: true, username: 'author', nickname: 'Zoe', avatarUrl });
+    await waitFor(() => harness.images.some(image => image.src === avatarUrl), 'profile avatar was not requested');
+    const headerImage = harness.images.find(image => image.src === avatarUrl);
+    assert.equal(header.querySelector('img'), null, 'keep the initial until the header image actually loads');
+    headerImage.dispatchEvent({ type: 'load' });
+    assert.equal(header.querySelector('img'), headerImage);
+    await settle();
+    for (const id of [first.id, second.id]) {
+        assert.equal(profileCard(harness, id).querySelector('.community-home-avatar').querySelector('img')?.src, avatarUrl,
+            'already-rendered cards should show the loaded header avatar without firing their own load events');
+    }
+});
+
+for (const hasBrokenAvatar of [false, true]) {
+    test(`profile posts retain the author's initial when the avatar is ${hasBrokenAvatar ? 'unavailable' : 'unset'}, not another user's image`, async () => {
+        const otherUrl = 'https://avatar.test/avatars/other.webp';
+        const viewerUrl = 'https://avatar.test/avatars/viewer.webp';
+        const brokenUrl = 'https://avatar.test/avatars/missing.webp';
+        const zoe = { ...profileOnly, author: 'Zoe', avatarUrl: null };
+        const other = { ...otherAuthorPost, avatarUrl: otherUrl };
+        const harness = createHarness('https://example.test/community?tab=feed', {
+            feedPosts: [zoe, other], viewerAvatarUrl: viewerUrl,
+            profileResponse: { nickname: 'Zoe', avatarUrl: hasBrokenAvatar ? brokenUrl : null, description: 'Profile loaded' },
+            profilePages: { author: { '': profilePage([zoe, other]) } }
+        });
+        await waitFor(() => harness.feedIds().length === 2, 'feed did not load');
+        for (const url of [otherUrl, viewerUrl]) {
+            const image = harness.images.find(item => item.src === url);
+            assert.ok(image, `expected another user's ${url} image`);
+            image.dispatchEvent({ type: 'load' });
+        }
+        cardIn(harness.postsElement, zoe.id).querySelector('.community-home-post-avatar-link').click();
+        await waitFor(() => harness.profileIds().length === 1 && harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile did not load');
+        assert.deepEqual(harness.profileIds(), [zoe.id], 'a different author must not enter this profile list');
+        const header = harness.main.querySelector('.community-profile-avatar');
+        const avatar = profileCard(harness, zoe.id).querySelector('.community-home-avatar');
+        assert.equal(header.textContent, 'Z');
+        assert.equal(avatar.textContent, 'Z');
+        assert.equal(avatar.querySelector('img'), null, 'another user’s previously loaded image must not be used');
+        if (hasBrokenAvatar) {
+            const image = harness.images.find(item => item.src === brokenUrl);
+            assert.ok(image, 'the profile avatar should be attempted');
+            image.dispatchEvent({ type: 'error' });
+            await settle();
+            assert.equal(header.textContent, 'Z');
+            assert.equal(profileCard(harness, zoe.id).querySelector('.community-home-avatar').textContent, 'Z');
+            assert.equal(profileCard(harness, zoe.id).querySelector('.community-home-avatar').querySelector('img'), null);
+        }
+    });
+}
+
+test('direct profile posts with no avatar keep the post author initial even when the username starts differently', async () => {
+    const zoe = { ...profileOnly, author: 'Zoe', avatarUrl: null };
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profileResponse: { nickname: 'Zoe', avatarUrl: null },
+        profilePages: { author: { '': profilePage([zoe]) } }
+    });
+    await waitFor(() => harness.profileIds().length === 1 && harness.main.querySelector('.community-profile-name')?.textContent === 'Zoe', 'profile did not load');
+    const avatar = profileCard(harness, zoe.id).querySelector('.community-home-avatar');
+    assert.equal(avatar.querySelector('img'), null);
+    assert.equal(avatar.textContent, 'Z', 'the fallback must use the displayed post author, not the unrelated username initial');
+});
+
+for (const profileResult of ['no avatar', 'failure response', 'network failure']) {
+    for (const imageResult of ['load', 'error']) {
+        test(`direct profile uses a post avatar when profile data has ${profileResult}; image ${imageResult} does not trigger repeated loads`, async () => {
+            const avatarUrl = 'https://avatar.test/avatars/alice.webp';
+            const first = { ...profileOnly, author: 'Alice', avatarUrl };
+            const second = { ...profileSecond, author: 'Alice', avatarUrl };
+            const harness = createHarness('https://example.test/community/profile/@author', {
+                profileRequestError: profileResult === 'network failure',
+                profileResponse: profileResult === 'failure response'
+                    ? { success: false, avatarUrl: null }
+                    : { nickname: 'Alice', avatarUrl: null },
+                profilePages: { author: { '': profilePage([first], 'next'), next: profilePage([second]) } }
+            });
+            const sourceImages = () => harness.images.filter(image => image.src === avatarUrl);
+            await waitFor(() => harness.profileIds().length === 1 && sourceImages().length > 0, 'profile did not try the post avatar');
+            const header = harness.main.querySelector('.community-profile-avatar');
+            assert.equal(sourceImages().length, 1, 'the post avatar should be loaded once for the profile, not separately per card');
+            assert.equal(header.querySelector('img'), null);
+            const sourceImage = sourceImages()[0];
+            sourceImage.dispatchEvent({ type: imageResult });
+            await settle();
+            if (imageResult === 'load') {
+                assert.equal(header.querySelector('img'), sourceImage, 'a post-provided image should become the profile avatar');
+                assert.equal(profileCard(harness, first.id).querySelector('.community-home-avatar').querySelector('img')?.src, avatarUrl,
+                    'already-rendered cards should immediately follow the loaded profile avatar');
+            } else {
+                assert.equal(header.querySelector('img'), null);
+                assert.equal(profileCard(harness, first.id).querySelector('.community-home-avatar').textContent, 'A');
+            }
+
+            profileMore(harness).click();
+            await waitFor(() => harness.profileIds().length === 2, 'profile pagination did not finish');
+            harness.window.dispatchEvent({ type: 'site:languagechange' });
+            await settle();
+            for (const id of [first.id, second.id]) {
+                const avatar = profileCard(harness, id).querySelector('.community-home-avatar');
+                if (imageResult === 'load') assert.equal(avatar.querySelector('img')?.src, avatarUrl);
+                else {
+                    assert.equal(avatar.querySelector('img'), null);
+                    assert.equal(avatar.textContent, 'A');
+                }
+            }
+            if (imageResult === 'error') {
+                assert.equal(sourceImages().length, 1, 'a failed URL must not be retried on pagination or rerender');
+            }
+        });
+    }
+}
+
+test('a previous profile avatar finishing late cannot change another profile or its posts', async () => {
+    const firstUrl = 'https://avatar.test/avatars/first.webp';
+    const secondUrl = 'https://avatar.test/avatars/second.webp';
+    const first = { ...profileOnly, author: 'Alice', avatarUrl: null };
+    const second = { ...otherAuthorPost, author: 'Bella', avatarUrl: null };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [first, second], deferProfileResponses: true,
+        profilePages: { author: { '': profilePage([first]) }, other: { '': profilePage([second]) } }
+    });
+    await waitFor(() => harness.feedIds().length === 2, 'feed did not load');
+    cardIn(harness.postsElement, first.id).querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().includes(first.id) && harness.pendingProfileResponses.length === 1, 'first profile did not load');
+    harness.pendingProfileResponses[0]({ success: true, username: 'author', nickname: 'Alice', avatarUrl: firstUrl });
+    await waitFor(() => harness.images.some(image => image.src === firstUrl), 'first avatar request did not start');
+    const firstImage = harness.images.find(image => image.src === firstUrl);
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.pathname === '/community' && harness.postsElement.isConnected, 'feed did not return');
+    cardIn(harness.postsElement, second.id).querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().includes(second.id) && harness.pendingProfileResponses.length === 2, 'second profile did not load');
+    harness.pendingProfileResponses[1]({ success: true, username: 'other', nickname: 'Bella', avatarUrl: secondUrl });
+    await waitFor(() => harness.images.some(image => image.src === secondUrl), 'second avatar request did not start');
+    const secondImage = harness.images.find(image => image.src === secondUrl);
+    secondImage.dispatchEvent({ type: 'load' });
+    await settle();
+    assert.equal(profileCard(harness, second.id).querySelector('.community-home-avatar').querySelector('img')?.src, secondUrl);
+    firstImage.dispatchEvent({ type: 'load' });
+    await settle();
+    assert.equal(harness.window.location.pathname, '/community/profile/@other');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img')?.src, secondUrl);
+    assert.equal(profileCard(harness, second.id).querySelector('.community-home-avatar').querySelector('img')?.src, secondUrl,
+        'a stale load must not leak the first author’s avatar into the active profile');
+});
+
  test('direct profile requests only that author and renders posts absent from the global feed', async () => {
     const harness = createHarness('https://example.test/community/profile/@author', {
         profilePages: { author: { '': profilePage([profileOnly, profileSecond]) } }
@@ -1834,28 +2024,34 @@ test('interactions on an author profile remain visible when returning to an alre
     assert.equal(action(returnedCard, 'save').getAttribute('aria-pressed'), 'true', 'feed must reflect profile bookmark');
 });
 
- test('own composer avatar returns as the same image after profile posts finish loading', async () => {
+ test('own profile posts reuse the composer avatar immediately, including later pages, and return it to the composer', async () => {
     const avatarUrl = 'https://avatar.test/avatars/viewer.webp?X-Amz-Signature=unchanged';
     const harness = createHarness('https://example.test/community?tab=feed', {
         viewerAvatarUrl: avatarUrl,
         profileResponse: { username: 'viewer', nickname: 'Viewer', avatarUrl },
-        profilePages: { viewer: { '': profilePage([ownPost]) } }
+        profilePages: { viewer: { '': profilePage([ownPost], 'next'), next: profilePage([ownSecond]) } }
     });
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
     const image = harness.images.find(item => item.src === avatarUrl);
     assert.ok(image, 'composer avatar should be requested');
     image.dispatchEvent({ type: 'load' });
     assert.equal(harness.viewerAvatar.querySelector('img'), image);
-    const countBefore = harness.images.filter(item => item.src === avatarUrl).length;
     harness.viewerAvatar.click();
     assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image);
     await waitFor(() => harness.profileIds().includes(ownPost.id), 'own profile posts did not finish loading');
     assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image, 'profile keeps the borrowed composer image after the list response');
+    assert.equal(profileCard(harness, ownPost.id).querySelector('.community-home-avatar').querySelector('img')?.src, avatarUrl,
+        'a post without an avatar URL should show the loaded profile avatar immediately');
+    profileMore(harness).click();
+    await waitFor(() => harness.profileIds().includes(ownSecond.id), 'the next page did not load');
+    for (const id of [ownPost.id, ownSecond.id]) {
+        assert.equal(profileCard(harness, id).querySelector('.community-home-avatar').querySelector('img')?.src, avatarUrl,
+            'all pages should display the profile avatar without per-card load events');
+    }
     harness.window.history.back();
     await waitFor(() => harness.window.location.pathname === '/community' && harness.viewerAvatar.isConnected, 'feed did not return');
     await settle();
     assert.equal(harness.viewerAvatar.querySelector('img'), image, 'the original image node must return to the composer');
-    assert.equal(harness.images.filter(item => item.src === avatarUrl).length, countBefore, 'the borrowed composer avatar must not be requested again');
 });
 
  test('IntersectionObserver auto-loads profile pages and exposes manual retry after failure', async () => {

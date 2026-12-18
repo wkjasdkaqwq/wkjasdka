@@ -273,7 +273,7 @@
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
             const avatar = profileMain.querySelector('.community-profile-avatar');
-            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true });
+            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true, preserveInitial: true });
             const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;
             const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
             const nameElement = profileMain.querySelector('.community-profile-name');
@@ -920,25 +920,89 @@
         const currentImage = options.preserveExisting ? element.querySelector('img') : null;
         const request = {};
         element.communityAvatarRequest = request;
+        element.communityAvatarPending = null;
         if (currentImage && sameAvatarResource(currentImage.currentSrc || currentImage.src, source)) return;
-        if (!currentImage) element.textContent = firstCharacter.toLocaleUpperCase();
+        if (!currentImage && !(options.preserveInitial && element.textContent.trim())) element.textContent = firstCharacter.toLocaleUpperCase();
         if (!source) return;
 
+        element.communityAvatarPending = source;
         const image = document.createElement('img');
         image.alt = '';
         image.setAttribute('aria-hidden', 'true');
         image.loading = 'eager';
         image.referrerPolicy = 'no-referrer';
         image.addEventListener('error', () => {
-            if (element.communityAvatarRequest === request && image.parentElement === element) {
+            if (element.communityAvatarRequest !== request) return;
+            element.communityAvatarPending = null;
+            if (element.classList.contains('community-profile-avatar')) {
+                (element.communityAvatarFailedSources ||= new Set()).add(source);
+            }
+            if (image.parentElement === element) {
                 image.remove();
                 element.textContent = firstCharacter.toLocaleUpperCase();
             }
+            if (element.classList.contains('community-profile-avatar')) {
+                syncProfilePostAvatars(element);
+                ensureProfileAvatarFromPosts(element);
+            }
         }, { once: true });
         image.addEventListener('load', () => {
-            if (element.communityAvatarRequest === request && image.parentElement !== element) element.replaceChildren(image);
+            if (element.communityAvatarRequest !== request) return;
+            element.communityAvatarPending = null;
+            if (image.parentElement !== element) {
+                element.replaceChildren(image);
+                if (element.classList.contains('community-profile-avatar')) syncProfilePostAvatars(element);
+            }
         }, { once: true });
         image.src = source;
+    }
+
+    function copyProfileAvatar(element, profileAvatar, author) {
+        const sourceImage = profileAvatar.querySelector('img');
+        const currentImage = element.querySelector('img');
+        if (sourceImage) {
+            if (currentImage && currentImage.communityProfileAvatarSource === sourceImage) return;
+            element.communityAvatarRequest = {};
+            // Cloning the displayed image reuses its loaded resource. Insert it
+            // immediately rather than displaying an initial until another load.
+            const image = sourceImage.cloneNode(false);
+            image.communityProfileAvatarSource = sourceImage;
+            image.addEventListener('error', () => {
+                if (image.parentElement === element) {
+                    const initial = Array.from(String(author || '').trim())[0] || '•';
+                    element.textContent = initial.toLocaleUpperCase();
+                }
+            }, { once: true });
+            element.replaceChildren(image);
+        } else {
+            const initial = Array.from(String(author || '').trim())[0] || '•';
+            const label = initial.toLocaleUpperCase();
+            if (currentImage || element.textContent !== label) {
+                element.communityAvatarRequest = {};
+                element.textContent = label;
+            }
+        }
+    }
+
+    function ensureProfileAvatarFromPosts(profileAvatar) {
+        if (!profileAvatar || mainContent.querySelector('.community-profile-avatar') !== profileAvatar
+            || profileAvatar.querySelector('img') || profileAvatar.communityAvatarPending) return;
+        const post = profilePosts.find(item => {
+            const source = safeAvatarUrl(item.avatarUrl);
+            return source && !profileAvatar.communityAvatarFailedSources?.has(source);
+        });
+        if (post) setAvatar(profileAvatar, profilePostsUsername, post.avatarUrl, { preserveInitial: true });
+    }
+
+    function syncProfilePostAvatars(profileAvatar) {
+        if (!mainContent || mainContent.querySelector('.community-profile-avatar') !== profileAvatar) return;
+        const list = mainContent.querySelector('.community-profile-posts');
+        if (!list) return;
+        for (const card of list.querySelectorAll('.community-home-post')) {
+            const avatar = card.querySelector('.community-home-avatar');
+            const author = card.querySelector('.community-home-post-author');
+            if (avatar) copyProfileAvatar(avatar, profileAvatar, author && author.textContent);
+        }
     }
 
     function renderViewer() {
@@ -1590,7 +1654,7 @@
         navigateToPost(post.id);
     }
 
-    function createPostCard(post) {
+    function createPostCard(post, profileAvatar = null) {
         const article = document.createElement('article');
         article.className = 'community-home-post';
         article.id = `community-post-${post.id}`;
@@ -1605,7 +1669,8 @@
             ? post.author.trim()
             : (typeof post.username === 'string' && post.username.trim() ? post.username.trim() : translate('communityMember'));
         const username = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
-        setAvatar(avatar, authorName, post.avatarUrl);
+        if (profileAvatar) copyProfileAvatar(avatar, profileAvatar, authorName);
+        else setAvatar(avatar, authorName, post.avatarUrl);
         const avatarLink = document.createElement('a');
         avatarLink.className = 'community-home-post-avatar-link';
         if (username) {
@@ -1804,9 +1869,14 @@
         if (!list) return;
         const status = mainContent.querySelector('.community-profile-posts-status');
         const more = mainContent.querySelector('.community-profile-posts-more');
+        const profileAvatar = mainContent.querySelector('.community-profile-avatar');
+        ensureProfileAvatarFromPosts(profileAvatar);
         const existingCards = options.recreate ? new Map() : new Map(Array.from(list.querySelectorAll('.community-home-post')).map(card => [card.dataset.postId, card]));
         const cards = profilePosts.map(post => {
-            const card = existingCards.get(post.id) || createPostCard(post);
+            const card = existingCards.get(post.id) || createPostCard(post, profileAvatar);
+            const avatar = card.querySelector('.community-home-avatar');
+            const author = card.querySelector('.community-home-post-author');
+            if (avatar && profileAvatar) copyProfileAvatar(avatar, profileAvatar, author && author.textContent);
             syncPostFooter(post, card);
             card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
             return card;
