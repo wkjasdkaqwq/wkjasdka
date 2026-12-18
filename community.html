@@ -397,7 +397,16 @@
         .community-profile-avatar-trigger { position: relative; z-index: 1; display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: 0 0 0 6px #f5f7f9; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         html.dark-mode .community-profile-avatar-trigger { box-shadow: 0 0 0 6px #0C1F30; }
         .community-profile-avatar-trigger:active .community-profile-avatar { transform: translate(2px, 2px); filter: brightness(.5); }
-        .community-profile-identity { display: flex; min-width: 0; flex-direction: column; gap: 3px; transform: translateY(3px); }
+        .community-profile-identity-group { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 8px; }
+        .community-profile-identity { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 3px; transform: translateY(3px); }
+        .community-profile-menu-toggle { position: relative; z-index: 3; display: grid; flex: 0 0 36px; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #82909a; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .12s ease, transform .12s ease; }
+        .community-profile-menu-toggle img { display: block; width: 16px; height: 16px; opacity: .72; }
+        .community-profile-menu-toggle:hover { background: #eaf0f4; }
+        .community-profile-menu-toggle:active { transform: translate(2px, 2px); }
+        .community-profile-menu-toggle:focus-visible { outline: 2px solid #d96f16; outline-offset: 2px; }
+        html.dark-mode .community-profile-menu-toggle { color: #bbc9d2; }
+        html.dark-mode .community-profile-menu-toggle img { filter: invert(.78); }
+        html.dark-mode .community-profile-menu-toggle:hover { background: #20394b; }
         .community-profile-name { overflow: hidden; color: #23313d; font-size: 1.05rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; transform: translateY(3px); }
         .community-profile-username { overflow: hidden; color: #82909a; font-size: .875rem; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
         html.dark-mode .community-profile-name { color: #e6edf2; }
@@ -999,7 +1008,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v12"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v13"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

@@ -282,7 +282,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v12/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v13/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -370,6 +370,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /window\.communityProfileSpaReady = true/);
     assert.match(feedScript, /avatarButton\.className = 'community-profile-avatar-trigger'/);
     assert.match(feedScript, /avatarButton\.setAttribute\('aria-haspopup', 'dialog'\)/);
+    assert.match(feedScript, /identityGroup\.className = 'community-profile-identity-group'/);
+    assert.match(feedScript, /menuToggle\.className = 'community-profile-menu-toggle'/);
+    assert.match(feedScript, /menuToggle\.setAttribute\('data-i18n-aria-label', 'communityPostOptions'\)/);
+    assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
+    assert.match(feedScript, /if \(profileViewActive && mainContent\) targets\.add\(mainContent\)/);
     assert.match(feedScript, /setAvatar\(avatar, username, avatarUrl\)/);
     assert.match(feedScript, /displayName\.textContent = username/);
     assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);

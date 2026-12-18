@@ -29,7 +29,22 @@
         usernameHandle.className = 'community-profile-username';
         usernameHandle.textContent = `@${username}`;
         identity.append(displayName, usernameHandle);
-        avatarRow.append(avatarButton, identity);
+        const identityGroup = document.createElement('div');
+        identityGroup.className = 'community-profile-identity-group';
+        const menuToggle = document.createElement('button');
+        menuToggle.type = 'button';
+        menuToggle.className = 'community-profile-menu-toggle';
+        menuToggle.setAttribute('data-i18n-aria-label', 'communityPostOptions');
+        menuToggle.setAttribute('aria-label', window.SiteI18n && typeof window.SiteI18n.translate === 'function'
+            ? window.SiteI18n.translate('communityPostOptions', undefined, 'community')
+            : 'More options');
+        const menuIcon = document.createElement('img');
+        menuIcon.src = '/resource/icon/bootstrap-icons/three-dots-vertical.svg';
+        menuIcon.alt = '';
+        menuIcon.setAttribute('aria-hidden', 'true');
+        menuToggle.append(menuIcon);
+        identityGroup.append(identity, menuToggle);
+        avatarRow.append(avatarButton, identityGroup);
         layout.append(cover, avatarRow);
         return layout;
     }
@@ -1834,7 +1849,8 @@
     function applyCurrentCommunityTranslations() {
         const i18n = window.SiteI18n;
         if (!i18n || typeof i18n.apply !== 'function') return;
-        const targets = profileViewActive && savedFeedView.length ? savedFeedView : [mainContent];
+        const targets = new Set(profileViewActive && savedFeedView.length ? savedFeedView : [mainContent]);
+        if (profileViewActive && mainContent) targets.add(mainContent);
         for (const target of targets) {
             if (target && target.nodeType === 1) i18n.apply(target, { namespace: 'community' });
         }
