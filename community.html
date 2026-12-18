@@ -596,12 +596,26 @@
         .community-home-comment-submit, .community-home-comments-retry { flex: 0 0 auto; min-height: 34px; padding: 0 12px; border: 1px solid #ffb380; border-radius: 999px; background: #ffdab9; color: #a65313; font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer; }
         .community-home-comment-submit:disabled { opacity: .55; cursor: wait; }
         .community-home-comments-retry { margin-top: 6px; }
-        .community-home-bottom-nav { position: fixed; z-index: 9000; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; box-sizing: border-box; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #dce3e8; background: #fff; box-shadow: 0 -4px 18px rgba(30,48,60,.08); }
-        .community-home-bottom-nav-inner { display: flex; align-items: stretch; justify-content: space-around; gap: 12px; width: min(100%, 520px); }
-        .community-home-bottom-nav-item { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 43px; padding: 2px 8px; border: 0; border-radius: 12px; background: transparent; color: #73828c; font: inherit; font-size: .72rem; font-weight: 550; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .16s ease, background-color .16s ease, transform .12s ease; }
-        .community-home-bottom-nav-item img { display: block; width: 20px; height: 20px; object-fit: contain; opacity: .8; }
-        .community-home-bottom-nav-item[aria-current="page"] { color: #d96f16; background: #fff3e8; }
-        .community-home-bottom-nav-item[aria-current="page"] img { opacity: 1; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
+        .community-tab-page { display: grid; align-content: start; gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; min-height: min(560px, calc(100dvh - 220px)); margin: 0 auto; padding: 0 0 116px; color: #23313d; }
+        .community-tab-page[hidden], .community-home-page[hidden] { display: none !important; }
+        .community-tab-page-header { display: flex; align-items: center; gap: 15px; box-sizing: border-box; padding: 20px; border: 1px solid #e0e7ec; border-radius: 22px; background: #fff; box-shadow: 0 8px 26px rgba(30,48,60,.045); }
+        .community-tab-page-header-icon { display: grid; flex: 0 0 48px; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #fff0e2; }
+        .community-tab-page-header-icon img { display: block; width: 23px; height: 23px; object-fit: contain; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
+        .community-tab-page-header h1 { margin: 0; color: #23313d; font-size: 1.18rem; font-weight: 700; line-height: 1.25; }
+        .community-tab-page-header p { margin: 5px 0 0; color: #778691; font-size: .88rem; line-height: 1.45; }
+        .community-tab-empty-state { display: grid; align-content: center; justify-items: center; box-sizing: border-box; min-height: 300px; padding: 34px 24px; border: 1px dashed #d2dce3; border-radius: 24px; background: linear-gradient(155deg, #fff 0%, #f8fafc 100%); text-align: center; }
+        .community-tab-empty-icon { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 15px; border: 1px solid #f0ddcc; border-radius: 24px; background: #fff3e8; }
+        .community-tab-empty-icon img { display: block; width: 31px; height: 31px; object-fit: contain; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
+        .community-tab-empty-state h2 { margin: 0; color: #34444f; font-size: 1.05rem; font-weight: 650; line-height: 1.35; }
+        .community-tab-empty-state p { max-width: 34rem; margin: 8px 0 0; color: #7d8b95; font-size: .9rem; line-height: 1.55; }
+        .community-home-bottom-nav { position: fixed; z-index: 9000; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; box-sizing: border-box; padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, rgba(245,247,249,.72), rgba(245,247,249,0)); pointer-events: none; }
+        .community-home-bottom-nav-inner { display: flex; align-items: stretch; justify-content: space-around; gap: 7px; box-sizing: border-box; width: min(100%, 460px); padding: 6px; border: 1px solid rgba(214,224,231,.9); border-radius: 24px; background: rgba(255,255,255,.94); box-shadow: 0 8px 30px rgba(28,48,62,.16), 0 1px 3px rgba(28,48,62,.08); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); pointer-events: auto; }
+        .community-home-bottom-nav-item { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 54px; padding: 5px 8px 4px; border: 0; border-radius: 17px; background: transparent; color: #73828c; font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s ease, background-color .18s ease, transform .14s ease; }
+        .community-home-bottom-nav-item::before { position: absolute; top: 4px; left: 50%; width: 18px; height: 3px; transform: translateX(-50%) scaleX(.35); border-radius: 999px; background: transparent; content: ''; transition: background-color .18s ease, transform .18s ease; }
+        .community-home-bottom-nav-item img { display: block; width: 20px; height: 20px; object-fit: contain; opacity: .76; transition: opacity .18s ease, filter .18s ease, transform .18s ease; }
+        .community-home-bottom-nav-item[aria-current="page"] { color: #c96312; background: #fff1e3; }
+        .community-home-bottom-nav-item[aria-current="page"]::before { transform: translateX(-50%) scaleX(1); background: #e78a3f; }
+        .community-home-bottom-nav-item[aria-current="page"] img { opacity: 1; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); transform: translateY(-1px); }
         .community-home-bottom-nav-item:active { transform: translateY(1px) scale(.97); }
         .community-home-bottom-nav-item:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-status { margin: 12px 0 0; color: #9b4e15; font-size: .88rem; line-height: 1.45; }
@@ -664,9 +678,17 @@
         html.dark-mode .community-home-comment-input { border-color: #355064; background: #0e2434; color: #e4edf3; }
         html.dark-mode .community-home-comment-input:focus { border-color: #e99a50; }
         html.dark-mode .community-home-comment-submit, html.dark-mode .community-home-comments-retry { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
-        html.dark-mode .community-home-bottom-nav { border-top-color: #2a4051; background: #0c1f30; box-shadow: 0 -4px 18px rgba(0,0,0,.22); }
+        html.dark-mode .community-tab-page { color: #e2eaf0; }
+        html.dark-mode .community-tab-page-header { border-color: #2a4051; background: #11283a; box-shadow: 0 8px 26px rgba(0,0,0,.14); }
+        html.dark-mode .community-tab-page-header-icon, html.dark-mode .community-tab-empty-icon { border-color: #5b4434; background: #34291f; }
+        html.dark-mode .community-tab-page-header h1, html.dark-mode .community-tab-empty-state h2 { color: #e2eaf0; }
+        html.dark-mode .community-tab-page-header p, html.dark-mode .community-tab-empty-state p { color: #9dafbb; }
+        html.dark-mode .community-tab-empty-state { border-color: #385064; background: linear-gradient(155deg, #102638 0%, #0e2232 100%); }
+        html.dark-mode .community-home-bottom-nav { background: linear-gradient(to top, rgba(7,18,28,.82), rgba(7,18,28,0)); }
+        html.dark-mode .community-home-bottom-nav-inner { border-color: rgba(52,73,88,.92); background: rgba(12,31,48,.94); box-shadow: 0 8px 30px rgba(0,0,0,.38), 0 1px 3px rgba(0,0,0,.22); }
         html.dark-mode .community-home-bottom-nav-item { color: #a9b9c4; }
         html.dark-mode .community-home-bottom-nav-item[aria-current="page"] { color: #ffc08a; background: #3b3028; }
+        html.dark-mode .community-home-bottom-nav-item[aria-current="page"]::before { background: #e99a50; }
         html.dark-mode .community-home-bottom-nav-item:not([aria-current="page"]) img { filter: invert(.75); }
         html.dark-mode .community-home-status { color: #f0ad70; }
         html.dark-mode .community-home-hide-confirm-description { color: #c4d1d9; }
@@ -919,19 +941,41 @@
             <p class="community-home-feed-status" id="communityPostsStatus" role="status" aria-live="polite" hidden><span id="communityPostsStatusMessage"></span><a class="community-home-registration-link" id="communityPostsRegistrationLink" href="https://connect.specialgo.net" data-i18n="communityRegistrationLink" hidden>Register for Community</a></p>
             <div class="community-home-posts" id="communityPosts" role="feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false"></div>
         </section>
-    </div>
+</div>
+    <section class="community-tab-page" id="communityFriendTabView" aria-labelledby="communityFriendTabHeading" hidden>
+        <header class="community-tab-page-header">
+            <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/person-workspace.svg" alt=""></span>
+            <div><h1 id="communityFriendTabHeading" data-i18n="communityNavFriends">Friends</h1><p data-i18n="communityFriendPageDescription">Keep up with the people you connect with in the community.</p></div>
+        </header>
+        <div class="community-tab-empty-state" role="status">
+            <span class="community-tab-empty-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/people.svg" alt=""></span>
+            <h2 data-i18n="communityFriendEmptyTitle">Your friend list is empty for now</h2>
+            <p data-i18n="communityFriendEmptyDescription">Friends you connect with will appear here.</p>
+        </div>
+    </section>
+    <section class="community-tab-page" id="communityGroupTabView" aria-labelledby="communityGroupTabHeading" hidden>
+        <header class="community-tab-page-header">
+            <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt=""></span>
+            <div><h1 id="communityGroupTabHeading" data-i18n="communityNavGroups">Groups</h1><p data-i18n="communityGroupPageDescription">A shared space for groups and the people in them.</p></div>
+        </header>
+        <div class="community-tab-empty-state" role="status">
+            <span class="community-tab-empty-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt=""></span>
+            <h2 data-i18n="communityGroupEmptyTitle">No groups yet</h2>
+            <p data-i18n="communityGroupEmptyDescription">Groups you join will appear here.</p>
+        </div>
+    </section>
 </main>
 <nav class="community-home-bottom-nav" aria-label="Community navigation">
     <div class="community-home-bottom-nav-inner">
-        <a class="community-home-bottom-nav-item" href="/community#communityPosts" aria-current="page">
+        <a class="community-home-bottom-nav-item" href="/community?tab=feed" data-community-tab="feed" aria-current="page">
             <img src="/resource/icon/bootstrap-icons/house-fill.svg" alt="" aria-hidden="true">
             <span data-i18n="communityNavUpdates">动态</span>
         </a>
-        <a class="community-home-bottom-nav-item" href="/community?tab=friends">
+        <a class="community-home-bottom-nav-item" href="/community?tab=friend" data-community-tab="friend">
             <img src="/resource/icon/bootstrap-icons/person-workspace.svg" alt="" aria-hidden="true">
             <span data-i18n="communityNavFriends">好友</span>
         </a>
-        <a class="community-home-bottom-nav-item" href="/community?tab=groups">
+        <a class="community-home-bottom-nav-item" href="/community?tab=group" data-community-tab="group">
             <img src="/resource/icon/fontawesome/users.svg" alt="" aria-hidden="true">
             <span data-i18n="communityNavGroups">小组</span>
         </a>
@@ -950,7 +994,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v11"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v12"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

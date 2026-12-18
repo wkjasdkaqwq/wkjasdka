@@ -82,6 +82,10 @@
     const pageSize = 20;
     const form = document.getElementById('communityPostForm');
     const mainContent = document.getElementById('mainContent');
+    const communityFeedPage = mainContent && mainContent.querySelector('.community-home-page');
+    const communityFriendTabPage = document.getElementById('communityFriendTabView');
+    const communityGroupTabPage = document.getElementById('communityGroupTabView');
+    const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
     const composerModal = document.getElementById('communityPostDialog');
@@ -1641,6 +1645,54 @@
         restoreFeedScrollPosition();
     }
 
+    function communityTabFromLocation() {
+        const requestedTab = new URL(window.location.href).searchParams.get('tab');
+        if (requestedTab === 'friend' || requestedTab === 'friends') return 'friend';
+        if (requestedTab === 'group' || requestedTab === 'groups') return 'group';
+        return 'feed';
+    }
+
+    function syncCommunityTabViewWithLocation() {
+        if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
+        const activeTab = communityTabFromLocation();
+        if (communityFeedPage) communityFeedPage.hidden = activeTab !== 'feed';
+        if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
+        if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
+        for (const link of communityBottomTabLinks) {
+            if (link.dataset.communityTab === activeTab) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+        if (mainContent) mainContent.dataset.communityTab = activeTab;
+        return activeTab;
+    }
+
+    function handleCommunityTabNavigation(event) {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('.community-home-bottom-nav-item[data-community-tab]') : null;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+        const tab = link.dataset.communityTab;
+        if (!['feed', 'friend', 'group'].includes(tab)) return;
+        event.preventDefault();
+        const destination = new URL(link.href, window.location.href);
+        destination.searchParams.set('tab', tab);
+        destination.searchParams.delete('post');
+        destination.hash = '';
+        if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash === window.location.hash) {
+            syncCommunityTabViewWithLocation();
+            return;
+        }
+        try {
+            window.history.pushState(historyStateWith({ communityView: tab, communityTab: tab, communityDetailPostId: null }), '', `${destination.pathname}${destination.search}`);
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        syncProfileViewWithLocation();
+        syncViewWithLocation();
+        scrollToPageTop();
+        if (tab === 'feed' && !hasLoaded && !isLoading) loadPosts({ append: false }).then(syncViewWithLocation);
+    }
+
     async function showPostDetail(postId) {
         const requestSequence = ++detailLoadSequence;
         activeDetailPostId = postId;
@@ -1679,12 +1731,19 @@
     }
 
     function syncViewWithLocation() {
+        const activeTab = syncCommunityTabViewWithLocation();
         const postId = postIdFromLocation();
-        if (postId) {
+        if (postId && activeTab === 'feed') {
             showPostDetail(postId);
         } else if (activeDetailPostId) {
             const previousPostId = activeDetailPostId;
-            showUpdatesView(previousPostId);
+            if (activeTab === 'feed') showUpdatesView(previousPostId);
+            else {
+                detailLoadSequence += 1;
+                activeDetailPostId = null;
+                postDetailStatusKey = null;
+                renderPosts();
+            }
         }
     }
 
@@ -1886,6 +1945,7 @@
 
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
+        document.addEventListener('click', handleCommunityTabNavigation);
         window.addEventListener('popstate', syncProfileViewWithLocation);
         document.addEventListener('click', event => {
             const target = event.target;
@@ -1999,7 +2059,8 @@
         if (!started) {
             started = true;
             updateComposer();
-            loadPosts({ append: false }).then(syncViewWithLocation);
+            if (!profileViewActive && communityTabFromLocation() === 'feed') loadPosts({ append: false }).then(syncViewWithLocation);
+            else syncViewWithLocation();
             return;
         }
 
@@ -2011,6 +2072,7 @@
         if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
         renderPosts();
+        syncViewWithLocation();
     }
 
     bindUiEvents();

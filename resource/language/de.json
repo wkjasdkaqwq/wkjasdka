@@ -221,7 +221,13 @@
     "communityPostDetailBack": "Beitrag",
     "communityPostDetailBackToFeed": "Zurück zu den Beiträgen",
     "communityNavFriends": "Freunde",
-    "communityNavGroups": "Gruppen"
+    "communityNavGroups": "Gruppen",
+    "communityFriendPageDescription": "Bleib mit den Menschen verbunden, die du in der Community kennenlernst.",
+    "communityFriendEmptyTitle": "Deine Freundesliste ist noch leer",
+    "communityFriendEmptyDescription": "Freunde, mit denen du dich verbindest, erscheinen hier.",
+    "communityGroupPageDescription": "Ein gemeinsamer Ort für Gruppen und ihre Mitglieder.",
+    "communityGroupEmptyTitle": "Noch keine Gruppen",
+    "communityGroupEmptyDescription": "Gruppen, denen du beitrittst, erscheinen hier."
   },
   "home": {
     "documentTitle": "Offizielle Website von W.K.Jasdka",

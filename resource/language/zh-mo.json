@@ -221,7 +221,13 @@
     "communityPostDetailBack": "貼文",
     "communityPostDetailBackToFeed": "返回貼文",
     "communityNavFriends": "好友",
-    "communityNavGroups": "小組"
+    "communityNavGroups": "小組",
+    "communityFriendPageDescription": "與社群中認識的人保持聯繫。",
+    "communityFriendEmptyTitle": "好友列表暫時為空",
+    "communityFriendEmptyDescription": "加入的好友會顯示在這裡。",
+    "communityGroupPageDescription": "這裡匯集小組及其成員。",
+    "communityGroupEmptyTitle": "暫時還沒有小組",
+    "communityGroupEmptyDescription": "加入的小組會顯示在這裡。"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",

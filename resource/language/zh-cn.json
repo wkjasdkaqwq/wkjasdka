@@ -221,7 +221,13 @@
     "communityPostDetailBack": "帖子",
     "communityPostDetailBackToFeed": "返回帖子",
     "communityNavFriends": "好友",
-    "communityNavGroups": "小组"
+    "communityNavGroups": "小组",
+    "communityFriendPageDescription": "与社区中认识的人保持联系。",
+    "communityFriendEmptyTitle": "好友列表暂时为空",
+    "communityFriendEmptyDescription": "添加好友后，他们会显示在这里。",
+    "communityGroupPageDescription": "这里汇集小组及其成员。",
+    "communityGroupEmptyTitle": "暂时还没有小组",
+    "communityGroupEmptyDescription": "加入的小组会显示在这里。"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方网站",

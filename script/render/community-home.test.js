@@ -134,12 +134,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-footer-icon \{ display: inline-block; flex: 0 0 20px; width: 20px; height: 20px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 9px; width: 9px; height: 9px; \}/);
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 20px; border-radius: 999px; background: var\(--community-home-divider-color\); \}/);
-    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/community#communityPosts" aria-current="page"[\s\S]*house-fill\.svg[\s\S]*data-i18n="communityNavUpdates"[\s\S]*href="\/community\?tab=friends"[\s\S]*person-workspace\.svg[\s\S]*data-i18n="communityNavFriends"[\s\S]*href="\/community\?tab=groups"[\s\S]*fontawesome\/users\.svg[\s\S]*data-i18n="communityNavGroups"[\s\S]*<\/nav>/);
+    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/community\?tab=feed" data-community-tab="feed" aria-current="page"[\s\S]*house-fill\.svg[\s\S]*data-i18n="communityNavUpdates"[\s\S]*href="\/community\?tab=friend" data-community-tab="friend"[\s\S]*person-workspace\.svg[\s\S]*data-i18n="communityNavFriends"[\s\S]*href="\/community\?tab=group" data-community-tab="group"[\s\S]*fontawesome\/users\.svg[\s\S]*data-i18n="communityNavGroups"[\s\S]*<\/nav>/);
     assert.match(home, /\.community-home-page \{[^}]*padding-bottom: 104px;/);
     assert.match(home, /\.community-home-bottom-nav \{ position: fixed;[^}]*bottom: 0;[^}]*env\(safe-area-inset-bottom/);
-    assert.match(home, /\.community-home-bottom-nav \{[^}]*background: #fff;/);
-    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 43px;/);
-    assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: #0c1f30;/);
+    assert.match(home, /\.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
+    assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*background: rgba\(255,255,255,\.94\)/);
+    assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 54px;/);
+    assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
+    assert.match(home, /html\.dark-mode \.community-home-bottom-nav-inner \{[^}]*background: rgba\(12,31,48,\.94\)/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]/);
     for (const icon of ["house-fill", "person-workspace"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/fontawesome/users.svg"), "utf8"), /<svg/);
@@ -270,7 +272,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v11/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v12/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -655,6 +657,41 @@ test("all homepage inline JavaScript parses successfully", () => {
     }
     assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
 });
+
+test("Community feed, friend, and group tabs have direct URLs, SPA routing, and localized empty states", () => {
+    for (const [tab, viewId] of [["feed", null], ["friend", "communityFriendTabView"], ["group", "communityGroupTabView"]]) {
+        assert.match(home, new RegExp(`href="/community\\?tab=${tab}" data-community-tab="${tab}"`));
+        if (viewId) assert.match(home, new RegExp(`id="${viewId}"[^>]*hidden`));
+    }
+    assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 24px;[^}]*backdrop-filter: blur\(18px\)/);
+    assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
+    assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
+    assert.match(feedScript, /window\.addEventListener\('popstate', syncViewWithLocation\)/);
+
+    const routeSource = feedScript.match(/function communityTabFromLocation\(\) \{[\s\S]*?\n    \}/);
+    assert.ok(routeSource, "tab route parser should exist");
+    const mockWindow = { location: { href: "https://example.test/community?tab=feed" } };
+    const routeParser = vm.runInNewContext(`(${routeSource[0]})`, { URL, window: mockWindow });
+    for (const [query, expected] of [
+        ["?tab=feed", "feed"], ["?tab=friend", "friend"], ["?tab=group", "group"],
+        ["?tab=friends", "friend"], ["?tab=groups", "group"], ["", "feed"]
+    ]) {
+        mockWindow.location.href = `https://example.test/community${query}`;
+        assert.equal(routeParser(), expected);
+    }
+
+    const localeFiles = fs.readdirSync(path.join(root, "resource/language")).filter(file => file.endsWith(".json"));
+    assert.equal(localeFiles.length, 8);
+    const emptyStateKeys = [
+        "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
+        "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription"
+    ];
+    for (const file of localeFiles) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
+        for (const key of emptyStateKeys) assert.ok(dictionary.community[key], `${file} is missing ${key}`);
+    }
+});
+
 
 test("copying the profile username includes the @ prefix when word selection omits it", () => {
     assert.match(home, /\.community-profile-username \{[^}]*-webkit-user-select: text; user-select: text;/);
