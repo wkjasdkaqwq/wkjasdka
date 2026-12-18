@@ -45,7 +45,10 @@
         menuToggle.append(menuIcon);
         identityGroup.append(identity, menuToggle);
         avatarRow.append(avatarButton, identityGroup);
-        layout.append(cover, avatarRow);
+        const description = document.createElement('p');
+        description.className = 'community-profile-description';
+        description.hidden = true;
+        layout.append(cover, avatarRow, description);
         return layout;
     }
 
@@ -89,6 +92,12 @@
             const handleElement = profileMain.querySelector('.community-profile-username');
             if (nameElement) nameElement.textContent = displayName;
             if (handleElement) handleElement.textContent = `@${canonicalUsername}`;
+            const descriptionElement = profileMain.querySelector('.community-profile-description');
+            const profileDescription = typeof data.description === 'string' ? data.description.trim() : '';
+            if (descriptionElement) {
+                descriptionElement.textContent = profileDescription;
+                descriptionElement.hidden = !profileDescription;
+            }
         }).catch(() => {});
     }
 

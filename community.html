@@ -411,6 +411,8 @@
         .community-profile-username { overflow: hidden; color: #82909a; font-size: .875rem; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
         html.dark-mode .community-profile-name { color: #e6edf2; }
         html.dark-mode .community-profile-username { color: #91a3af; }
+        .community-profile-description { box-sizing: border-box; margin: 16px 20px 0; color: #526573; font-size: .94rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+        html.dark-mode .community-profile-description { color: #aebdc7; }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
@@ -1008,7 +1010,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v13"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v14"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

@@ -111,6 +111,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-name \{[^}]*font-size: 1\.05rem; font-weight: 600;[^}]*transform: translateY\(3px\);/);
     assert.match(home, /\.community-profile-username \{[^}]*font-size: \.875rem; font-weight: 400;/);
     assert.match(home, /\.community-profile-identity \{[^}]*transform: translateY\(3px\);/);
+    assert.match(home, /\.community-profile-description \{[^}]*margin: 16px 20px 0;/);
+    assert.match(home, /html\.dark-mode \.community-profile-description \{[^}]*color:/);
     assert.match(home, /\.community-profile-avatar-trigger:active \.community-profile-avatar \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); \}/);
     assert.doesNotMatch(home, /\.community-profile-avatar-trigger(?::hover|:focus-visible)/);
     assert.match(home, /\.account-avatar-preview-dialog\[open\] \{ display: grid; animation: account-avatar-preview-fade-in/);
@@ -285,7 +287,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v13/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-spa-v14/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -366,6 +368,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /mainContent\.replaceChildren\(createProfileLayout\(username, avatarUrl\)\)/);
     assert.match(feedScript, /avatarUrl = avatarImage \? avatarImage\.src : null/);
     assert.match(feedScript, /function createProfileLayout\(username, avatarUrl\)/);
+    assert.match(feedScript, /description\.className = 'community-profile-description'/);
+    assert.match(feedScript, /layout\.append\(cover, avatarRow, description\)/);
+    assert.match(feedScript, /descriptionElement\.textContent = profileDescription/);
+    assert.match(feedScript, /descriptionElement\.hidden = !profileDescription/);
+    assert.doesNotMatch(feedScript, /descriptionElement\.innerHTML/);
     assert.match(feedScript, /element\.communityAvatarRequest = request/);
     assert.match(feedScript, /element\.communityAvatarRequest === request && image\.parentElement !== element/);
     assert.match(feedScript, /image\.addEventListener\('load'/);

@@ -136,12 +136,12 @@ test("feed rejects invalid cursors before querying the database", async () => {
     assert.equal(queryCount, 0);
 });
 
-test("profile avatar lookup validates the username and signs the profile image", async () => {
+test("profile lookup returns the description and signs the profile image", async () => {
     const statements = [];
     const harness = createHarness({
         async query(sql, values) {
             statements.push({ sql, values });
-            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", avatar_key: "avatars/alice.webp" }] };
+            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", description: "保持好奇，慢慢前进。", avatar_key: "avatars/alice.webp" }] };
         }
     });
     const response = await harness.call("GET", { profileUsername: USER });
@@ -150,9 +150,11 @@ test("profile avatar lookup validates the username and signs the profile image",
         success: true,
         username: USER,
         nickname: "Alice A",
+        description: "保持好奇，慢慢前进。",
         avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
     });
     assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.match(statements[0].sql, /profile\.description/);
     assert.match(statements[0].sql, /LOWER\(profile\.username\) = LOWER\(\$1\)/);
     assert.deepEqual(statements[0].values, [USER]);
 });

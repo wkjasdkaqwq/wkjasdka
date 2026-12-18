@@ -103,7 +103,8 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT profile.uid, profile.username, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                `SELECT profile.uid, profile.username, profile.nickname, profile.description,
+                        to_jsonb(profile)->>'avatar_key' AS avatar_key
                  FROM account_profiles profile
                  WHERE LOWER(profile.username) = LOWER($1)
                  LIMIT 1`,
@@ -115,6 +116,7 @@ function registerCommunityPostRoutes(app, {
                 success: true,
                 username: result.rows[0].username,
                 nickname: result.rows[0].nickname,
+                description: typeof result.rows[0].description === "string" ? result.rows[0].description : "",
                 avatarUrl
             });
         } catch (error) {

@@ -72,6 +72,7 @@ const {
 const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./language-sync");
 const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
+const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
 
 const app = express();
 const pool = new Pool({
@@ -1105,9 +1106,14 @@ async function initializeDatabase() {
             nickname TEXT NOT NULL,
             birth_date DATE NOT NULL,
             gender TEXT NOT NULL CHECK (gender IN ('male', 'female', 'prefer-not-to-say')),
+            description TEXT,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    const profileDescriptionMigration = await ensureProfileDescriptionMigration(pool);
+    if (profileDescriptionMigration.applied) {
+        console.info(`Generated descriptions for ${profileDescriptionMigration.updatedRows} account profiles.`);
+    }
     await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS account_profiles_email_case_insensitive_idx
         ON account_profiles (LOWER(email))
