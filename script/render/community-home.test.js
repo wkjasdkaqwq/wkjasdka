@@ -555,6 +555,8 @@ test("composer trigger reproduces the example button hover, press, and touch fee
     assert.match(home, /community-home-compose-trigger\.is-highlighted/);
     assert.match(home, /community-home-example-button\.is-touch-pressed/);
     assert.match(home, /community-home-example-button\.is-highlighted/);
+    assert.match(home, /community-home-button\.community-home-example-button\.community-profile-example-button\[aria-selected="true"\]:not\(:disabled\) \{ background-color: #FFC38D; border-color: #FF9C5A; color: #E67E22; box-shadow: 0 2px 6px rgba\(255,218,185,\.5\); \}/);
+    assert.match(home, /html\.dark-mode \.community-home-button\.community-home-example-button\.community-profile-example-button\[aria-selected="true"\]:not\(:disabled\) \{ background-color: #FFCF97; border-color: #FF8142; color: #E67E22; box-shadow: 0 2px 6px rgba\(255,218,185,\.5\); \}/);
 });
 
 test("all eight Community language resources include the dynamic composer and feed strings", () => {
