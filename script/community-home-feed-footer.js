@@ -3,7 +3,12 @@
 
     if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
         const profileMain = document.getElementById('mainContent');
-        if (profileMain) profileMain.replaceChildren();
+        if (profileMain) {
+            const profileCover = document.createElement('div');
+            profileCover.className = 'community-profile-cover';
+            profileCover.setAttribute('aria-hidden', 'true');
+            profileMain.replaceChildren(profileCover);
+        }
         return;
     }
 
@@ -102,6 +107,9 @@
     let feedScrollPosition = null;
     let savedFeedView = [];
     let profileViewActive = false;
+    const profileCover = document.createElement('div');
+    profileCover.className = 'community-profile-cover';
+    profileCover.setAttribute('aria-hidden', 'true');
 
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
@@ -1647,7 +1655,7 @@
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
         }
-        mainContent.replaceChildren();
+        mainContent.replaceChildren(profileCover);
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -1657,7 +1665,7 @@
         if (shouldShowProfile) {
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
-            mainContent.replaceChildren();
+            mainContent.replaceChildren(profileCover);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
             mainContent.replaceChildren(...savedFeedView);
