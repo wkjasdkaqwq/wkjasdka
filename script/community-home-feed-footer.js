@@ -4,6 +4,7 @@
     if (/^\/community\/profile\/@[^/]+\/?$/.test(window.location.pathname)) {
         const profileMain = document.getElementById('mainContent');
         if (profileMain) {
+            profileMain.classList.add('community-profile-view');
             const profileCover = document.createElement('div');
             profileCover.className = 'community-profile-cover';
             profileCover.setAttribute('aria-hidden', 'true');
@@ -1655,6 +1656,7 @@
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
         }
+        mainContent.classList.add('community-profile-view');
         mainContent.replaceChildren(profileCover);
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -1665,12 +1667,14 @@
         if (shouldShowProfile) {
             savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
+            mainContent.classList.add('community-profile-view');
             mainContent.replaceChildren(profileCover);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
             mainContent.replaceChildren(...savedFeedView);
             savedFeedView = [];
             profileViewActive = false;
+            mainContent.classList.remove('community-profile-view');
         }
     }
 

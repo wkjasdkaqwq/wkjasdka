@@ -384,8 +384,10 @@
         .community-home-avatar { display: inline-grid; flex: 0 0 auto; place-items: center; box-sizing: border-box; width: 38px; height: 38px; overflow: hidden; border: 1px solid rgba(70, 91, 107, .12); border-radius: 50%; background: #edf1f4; color: #526573; font-size: .92rem; font-weight: 650; }
         .community-home-post-avatar-link { display: inline-flex; flex: 0 0 auto; border-radius: 50%; background: transparent; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, filter .12s ease; }
         .community-home-post-avatar-link:active { transform: translate(2px, 2px); filter: brightness(.5); background: transparent; }
-        .community-profile-cover { box-sizing: border-box; flex: 0 0 64px; width: 100vw; height: 64px; min-height: 64px; margin-left: calc(50% - 50vw); background-color: #dfe5e9; }
+        #mainContent.community-profile-view { justify-content: flex-start; padding: var(--community-navbar-height) 0 0; }
+        .community-profile-cover { box-sizing: border-box; flex: 0 0 64px; width: 100vw; height: 64px; min-height: 64px; margin: 0; background-color: #dfe5e9; }
         html.dark-mode .community-profile-cover { background-color: #263541; }
+        @media (max-width: 600px) { #mainContent.community-profile-view { padding: 0; } }
         .community-home-compose-avatar { width: 48px; height: 48px; }
         .community-home-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
         .community-home-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
@@ -891,7 +893,7 @@
         </a>
     </div>
 </nav>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v3"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-spa-v4"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
