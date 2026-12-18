@@ -61,7 +61,7 @@ async function ensureProfileDescriptionMigration(pool) {
         `UPDATE account_profiles
          SET description = NULL
          WHERE description = ANY($1::text[])`,
-        [...PROFILE_DESCRIPTION_SEEDS, ...LEGACY_PROFILE_DESCRIPTION_SEEDS]
+        [[...PROFILE_DESCRIPTION_SEEDS, ...LEGACY_PROFILE_DESCRIPTION_SEEDS]]
     );
 
     return cleanupMigration;

@@ -45,7 +45,8 @@ test("profile migration clears only known generated descriptions and never seeds
     assert.ok(cleanup);
     assert.match(cleanup.sql, /SET description = NULL\s+WHERE description = ANY\(\$1::text\[\]\)/);
     assert.doesNotMatch(cleanup.sql, /random\(\)|floor\(/i);
-    assert.deepEqual(cleanup.values, [...PROFILE_DESCRIPTION_SEEDS, ...LEGACY_PROFILE_DESCRIPTION_SEEDS]);
+    assert.equal(cleanup.values.length, 1, "the SQL uses one placeholder for the whole text array");
+    assert.deepEqual(cleanup.values, [[...PROFILE_DESCRIPTION_SEEDS, ...LEGACY_PROFILE_DESCRIPTION_SEEDS]]);
     assert.equal(PROFILE_DESCRIPTION_SEEDS.length, 6);
     assert.equal(LEGACY_PROFILE_DESCRIPTION_SEEDS.length, 6);
     assert.equal(calls.filter(call => call.sql === "BEGIN").length, 1);
