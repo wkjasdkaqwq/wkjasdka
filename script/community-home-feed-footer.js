@@ -67,6 +67,7 @@
         const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
             ? cachedProfile.username.trim()
             : username;
+        const hasEchoOrganizationBadge = canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
         const layout = document.createElement('div');
         layout.className = 'community-profile-layout';
         const cover = document.createElement('div');
@@ -122,7 +123,19 @@
         menuIcon.alt = '';
         menuIcon.setAttribute('aria-hidden', 'true');
         menuToggle.append(menuIcon);
-        identityGroup.append(identity, menuToggle);
+        if (hasEchoOrganizationBadge) {
+            const organizationLogoContainer = document.createElement('span');
+            organizationLogoContainer.className = 'community-profile-organization-logo-container';
+            organizationLogoContainer.dataset.organizationBadge = 'echo';
+            const organizationLogo = document.createElement('img');
+            organizationLogo.className = 'community-profile-organization-logo';
+            organizationLogo.setAttribute('src', '/resource/echo%20logo.png');
+            organizationLogo.setAttribute('alt', 'Echo organization logo');
+            organizationLogoContainer.append(organizationLogo);
+            identityGroup.append(identity, organizationLogoContainer, menuToggle);
+        } else {
+            identityGroup.append(identity, menuToggle);
+        }
         avatarRow.append(avatarButton, identityGroup);
         const description = document.createElement('p');
         description.className = 'community-profile-description';
@@ -230,7 +243,7 @@
             officialBadge.append(badgeIcon);
             return officialBadge;
         };
-        if (canonicalUsername.normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq') {
+        if (hasEchoOrganizationBadge) {
             avatarBadgeSlot.hidden = false;
             avatarBadgeSlot.append(createOfficialBadge());
             badgesPanel.append(createOfficialBadge());

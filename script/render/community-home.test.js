@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-avatar-badge-slot-v28/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-echo-organization-badge-v29/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -406,6 +406,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /avatarButton\.className = 'community-profile-avatar-trigger'/);
     assert.match(feedScript, /avatarButton\.setAttribute\('aria-haspopup', 'dialog'\)/);
     assert.match(feedScript, /identityGroup\.className = 'community-profile-identity-group'/);
+    assert.match(feedScript, /hasEchoOrganizationBadge = canonicalUsername\.normalize\('NFKC'\)\.toLocaleLowerCase\(\) === 'wkjasdkaqwq'/);
+    assert.match(feedScript, /organizationLogo\.setAttribute\('src', '\/resource\/echo%20logo\.png'\)/);
+    assert.match(home, /\.community-profile-organization-logo-container \{[^}]*width: 36px; height: 36px;[^}]*border-radius: 9px;/);
+    assert.match(home, /\.community-profile-organization-logo \{[^}]*object-fit: contain;/);
     assert.match(feedScript, /menuToggle\.className = 'community-profile-menu-toggle'/);
     assert.match(feedScript, /menuToggle\.setAttribute\('data-i18n-aria-label', 'communityPostOptions'\)/);
     assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
