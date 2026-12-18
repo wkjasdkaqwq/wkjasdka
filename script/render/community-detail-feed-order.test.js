@@ -49,6 +49,7 @@ class Element extends EventTarget {
         super();
         this.tagName = tagName.toUpperCase();
         this.ownerDocument = ownerDocument;
+        this.nodeType = 1;
         this.parentNode = null;
         this.children = [];
         this._textContent = '';
@@ -59,6 +60,7 @@ class Element extends EventTarget {
         this.value = '';
         this.scrollTop = 0;
         this.hidden = false;
+        this.disabled = false;
         this.classList = {
             contains: name => this.className.split(/\s+/).includes(name),
             add: (...names) => this.setClasses(names, true),
@@ -107,11 +109,22 @@ class Element extends EventTarget {
     }
     scrollIntoView(options) { this.scrollIntoViewOptions = options; }
     matches(selector) {
-        if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
-        const action = selector.match(/^\[data-post-action="([^"]+)"\]$/);
-        if (action) return this.dataset.postAction === action[1];
-        if (/^[a-z][a-z0-9-]*$/i.test(selector)) return this.tagName === selector.toUpperCase();
-        throw new Error(`Unsupported test DOM selector: ${selector}`);
+        if (selector.includes(',')) return selector.split(',').some(part => this.matches(part.trim()));
+        const not = selector.match(/:not\(([^)]+)\)$/);
+        if (not) return this.matches(selector.slice(0, not.index)) && !this.matches(not[1]);
+        const match = selector.match(/^([a-z][a-z0-9-]*)?(\.[a-z0-9_-]+)?(?:\[([a-z0-9_-]+)(?:="([^"]*)")?\])?$/i);
+        if (!match || !match[0]) throw new Error(`Unsupported test DOM selector: ${selector}`);
+        const [, tag, className, attribute, expected] = match;
+        if (tag && this.tagName !== tag.toUpperCase()) return false;
+        if (className && !this.classList.contains(className.slice(1))) return false;
+        if (!attribute) return true;
+        let value;
+        if (attribute === 'hidden' || attribute === 'disabled') value = this[attribute] ? '' : null;
+        else if (attribute.startsWith('data-')) {
+            const key = attribute.slice(5).replace(/-([a-z])/g, (_all, letter) => letter.toUpperCase());
+            value = this.dataset[key] ?? null;
+        } else value = this.getAttribute(attribute);
+        return value !== null && (expected === undefined || value === expected);
     }
     querySelectorAll(selector) {
         const found = [];
@@ -136,7 +149,7 @@ class Element extends EventTarget {
         return false;
     }
     focus() { this.ownerDocument.activeElement = this; }
-    click() { return this.dispatchEvent({ type: 'click', bubbles: true, button: 0 }); }
+    click() { return this.disabled ? true : this.dispatchEvent({ type: 'click', bubbles: true, button: 0 }); }
 }
 
 class Document extends EventTarget {
@@ -194,23 +207,31 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     loading.style.display = options.loadingVisible ? 'flex' : 'none';
     const loadingLogo = document.add('loadingLogo', loading, 'img');
     const main = document.add('mainContent', document.body, 'main');
-    const form = document.add('communityPostForm', main, 'form');
+    const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
+    const composerSection = document.add('testComposerSection', page, 'section', 'community-home-composer');
+    const composer = document.add('communityPostDialog', composerSection, 'div', 'language-modal community-home-post-modal');
+    const composerDialog = document.add('composerDialog', composer, 'section', 'language-dialog');
+    const form = document.add('communityPostForm', composerDialog, 'form');
     document.add('communityPostContent', form, 'textarea');
-    document.add('communityComposeOpen', main, 'button');
-    const composer = document.add('communityPostDialog', main);
-    document.add('composerDialog', composer, 'section', 'language-dialog');
+    document.add('communityComposeOpen', composerSection, 'button');
+    document.add('communityComposeClose', composerDialog, 'button');
+    const hideDialog = document.add('communityHideConfirmDialog', composerSection, 'div', 'language-modal community-home-post-modal');
+    const deleteDialog = document.add('communityDeleteConfirmDialog', composerSection, 'div', 'language-modal community-home-post-modal');
     for (const id of [
-        'communityComposeClose', 'communityHideConfirmDialog', 'communityHideConfirmHeading',
-        'communityHideConfirmDescription', 'communityHideConfirmClose', 'communityHideConfirmCancel',
-        'communityHideConfirmSubmit', 'communityHideConfirmStatus', 'communityDeleteConfirmDialog',
-        'communityDeleteConfirmClose', 'communityDeleteConfirmCancel', 'communityDeleteConfirmSubmit',
-        'communityDeleteConfirmStatus', 'communityPostSubmit', 'communityPostStatus',
+        'communityHideConfirmHeading', 'communityHideConfirmDescription', 'communityHideConfirmClose',
+        'communityHideConfirmCancel', 'communityHideConfirmSubmit', 'communityHideConfirmStatus'
+    ]) document.add(id, hideDialog);
+    for (const id of [
+        'communityDeleteConfirmClose', 'communityDeleteConfirmCancel', 'communityDeleteConfirmSubmit', 'communityDeleteConfirmStatus'
+    ]) document.add(id, deleteDialog);
+    for (const id of [
+        'communityPostSubmit', 'communityPostStatus',
         'communityPostStatusMessage', 'communityPostRegistrationLink', 'communityPostDialogStatus',
         'communityPostsStatus', 'communityPostsStatusMessage',
         'communityPostsRegistrationLink'
-    ]) document.add(id, main);
-    document.add('communityViewerAvatar', main, 'a', 'community-home-avatar community-home-compose-avatar community-home-post-avatar-link');
-    const detail = document.add('communityPostDetail', main, 'section');
+    ]) document.add(id, page);
+    document.add('communityViewerAvatar', composerSection, 'a', 'community-home-avatar community-home-compose-avatar community-home-post-avatar-link');
+    const detail = document.add('communityPostDetail', page, 'section');
     detail.hidden = true;
     const back = document.add('communityPostDetailBack', detail, 'a');
     document.add('communityPostDetailStatus', detail, 'p');
@@ -219,7 +240,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     commentsSection.hidden = true;
     document.add('communityCommentsHeading', commentsSection, 'h3');
     document.add('communityCommentsPanel', commentsSection);
-    const postsElement = document.add('communityPosts', main);
+    const postsElement = document.add('communityPosts', page);
 
     const window = new EventTarget();
     const navigations = [];
@@ -252,6 +273,25 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     window.matchMedia = () => ({ matches: Boolean(options.reducedMotion) });
     window.getSelection = () => ({ isCollapsed: true });
     window.requestAnimationFrame = callback => queueMicrotask(callback);
+    const observers = [];
+    if (options.intersectionObserver) {
+        window.IntersectionObserver = class {
+            constructor(callback, settings = {}) {
+                this.callback = callback;
+                this.settings = settings;
+                this.targets = new Set();
+                this.disconnected = false;
+                observers.push(this);
+            }
+            observe(target) { this.targets.add(target); }
+            unobserve(target) { this.targets.delete(target); }
+            disconnect() { this.disconnected = true; this.targets.clear(); }
+            trigger(target, isIntersecting = true) {
+                assert.ok(!this.disconnected && this.targets.has(target), 'target must be actively observed');
+                this.callback([{ target, isIntersecting, intersectionRatio: isIntersecting ? 1 : 0 }], this);
+            }
+        };
+    }
     // Deterministic animation fallback timers: the tests choose when to run
     // them, so a delayed reload cannot slip past a synchronous assertion.
     const timers = new Map();
@@ -310,10 +350,21 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const requests = [];
     const pendingProfileResponses = [];
     const viewerAvatarUrl = options.viewerAvatarUrl || null;
+    const viewer = { username: options.viewerUsername || 'viewer', avatarUrl: viewerAvatarUrl };
+    const serverInteractions = new Map();
+    const deletedIds = new Set();
+    const snapshotPosts = items => structuredClone(items.filter(item => !deletedIds.has(item.id)))
+        .map(item => Object.assign(item, serverInteractions.get(item.id) || {}));
     const fetch = async (input, requestOptions = {}) => {
         const url = new URL(input, window.location.origin);
-        requests.push({ path: url.pathname, method: requestOptions.method || 'GET' });
+        const request = {
+            url: url.href, path: url.pathname, searchParams: new URLSearchParams(url.searchParams),
+            method: requestOptions.method || 'GET', credentials: requestOptions.credentials,
+            cache: requestOptions.cache, body: requestOptions.body ? JSON.parse(requestOptions.body) : null
+        };
+        requests.push(request);
         let data;
+        let status = 200;
         if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
             data = {
                 success: true,
@@ -327,21 +378,49 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
                 data = await new Promise(resolve => pendingProfileResponses.push(resolve));
             }
         } else if (url.pathname === '/community-api/posts' && requestOptions.method === 'GET') {
-            data = {
-                success: true,
-                posts: structuredClone(options.feedPosts || feed),
-                viewer: { username: 'viewer', avatarUrl: viewerAvatarUrl },
-                nextCursor: null
-            };
+            const author = url.searchParams.get('author');
+            const cursor = url.searchParams.get('cursor');
+            if (author !== null) {
+                const page = options.profilePages?.[author]?.[cursor || ''];
+                const custom = options.profileListResponse && await options.profileListResponse({ author, cursor, request, requests });
+                const result = custom === undefined ? page : custom;
+                if (result && result.response) {
+                    status = result.status || 200;
+                    data = result.response;
+                } else {
+                    data = result || {
+                        success: true,
+                        posts: (options.feedPosts || feed).filter(item => item.username.toLowerCase() === author.toLowerCase()),
+                        nextCursor: null
+                    };
+                }
+            } else {
+                data = { success: true, posts: options.feedPosts || feed, nextCursor: null };
+            }
+            data = { viewer, ...data, posts: snapshotPosts(data.posts || []) };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && requestOptions.method === 'GET') {
             data = { success: true, comments: [], hasMore: false, commentCount: 0 };
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+\/reaction$/.test(url.pathname) && requestOptions.method === 'PUT') {
+            const id = url.pathname.split('/')[3];
+            const reaction = request.body.reaction;
+            data = { success: true, viewerReaction: reaction, likeCount: reaction === 'like' ? 1 : 0, dislikeCount: reaction === 'dislike' ? 1 : 0 };
+            serverInteractions.set(id, { ...serverInteractions.get(id), ...data });
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+\/bookmark$/.test(url.pathname) && requestOptions.method === 'PUT') {
+            const id = url.pathname.split('/')[3];
+            data = { success: true, isSaved: request.body.saved, bookmarkCount: request.body.saved ? 1 : 0 };
+            serverInteractions.set(id, { ...serverInteractions.get(id), ...data });
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+$/.test(url.pathname) && requestOptions.method === 'PATCH') {
+            data = { success: true, isHidden: request.body.isHidden };
+        } else if (/^\/community-api\/posts\/[0-9a-f-]+$/.test(url.pathname) && requestOptions.method === 'DELETE') {
+            deletedIds.add(url.pathname.split('/')[3]);
+            data = { success: true };
         } else if (url.pathname === `/community-api/posts/${outsidePost.id}` && requestOptions.method === 'GET') {
             if (deferredDetail) await deferredDetail.promise;
             data = { success: true, post: structuredClone(options.outsidePost || outsidePost) };
         } else {
             throw new Error(`Unexpected request: ${requestOptions.method} ${url.pathname}`);
         }
-        return { ok: true, status: 200, async json() { return data; } };
+        return { ok: status >= 200 && status < 300, status, async json() { return data; } };
     };
     let resolveDetail;
     const deferredDetail = options.deferDetail ? { promise: new Promise(resolve => { resolveDetail = resolve; }) } : null;
@@ -355,8 +434,10 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
-        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses,
-        feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent)
+        requests, navigations, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses, observers,
+        feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
+        profileList: () => main.querySelector('.community-profile-posts'),
+        profileIds: () => main.querySelector('.community-profile-posts') ? cardIds(main.querySelector('.community-profile-posts')) : []
     };
 }
 
@@ -423,7 +504,10 @@ function clickComment(harness, id) {
 }
 
 function assertOnlyRequests(harness, expectedPaths) {
-    assert.deepEqual(harness.requests.map(request => `${request.method} ${request.path}`), expectedPaths);
+    // Legacy route assertions describe the global feed and detail requests only.
+    assert.deepEqual(harness.requests
+        .filter(request => !(request.method === 'GET' && request.path === '/community-api/posts' && request.searchParams.has('author')))
+        .map(request => `${request.method} ${request.path}`), expectedPaths);
 }
 
 const listRequest = 'GET /community-api/posts';
@@ -462,7 +546,8 @@ test('the displayed feed avatar is the same image in the profile and restored on
     const profileUrl = 'https://avatar.test/avatars/1/photo.webp?X-Amz-Signature=new';
     const harness = createHarness('https://example.test/community?tab=feed', {
         feedPosts: feed.map(item => ({ ...item, avatarUrl: feedUrl })),
-        profileResponse: { avatarUrl: profileUrl, description: 'Profile loaded' }
+        profileResponse: { avatarUrl: profileUrl, description: 'Profile loaded' },
+        profilePages: { author: { '': { success: true, posts: feed.map(item => ({ ...item, avatarUrl: profileUrl })), nextCursor: null } } }
     });
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
     const link = harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0];
@@ -471,14 +556,20 @@ test('the displayed feed avatar is the same image in the profile and restored on
     assert.ok(image, 'feed should request its avatar');
     image.dispatchEvent({ type: 'load' });
     assert.equal(sourceAvatar.querySelector('img'), image);
-    const originalRequests = harness.images.filter(item => item.src === feedUrl || item.src === profileUrl).length;
+    const originalImages = new Set(harness.images);
     link.click();
     const profileAvatar = harness.main.querySelector('.community-profile-avatar');
     assert.equal(profileAvatar.querySelector('img'), image, 'the already rendered image must be moved, not recreated');
     assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'A community member');
     await waitFor(() => harness.main.querySelector('.community-profile-description')?.textContent === 'Profile loaded', 'profile response did not arrive');
+    await waitFor(() => harness.profileIds().length === feed.length, 'profile posts did not load');
     assert.equal(profileAvatar.querySelector('img'), image, 'new signature for same avatar must not reset the image');
-    assert.equal(harness.images.filter(item => item.src === feedUrl || item.src === profileUrl).length, originalRequests, 'do not request the same avatar again');
+    const cardImages = harness.images.filter(item => !originalImages.has(item) && item.src === profileUrl);
+    assert.equal(cardImages.length, feed.length, 'new-signature requests belong only to the new profile cards, not the profile avatar');
+    cardImages.forEach(item => item.dispatchEvent({ type: 'load' }));
+    const renderedImages = harness.profileList().querySelectorAll('.community-home-avatar').map(avatar => avatar.querySelector('img'));
+    assert.equal(new Set(renderedImages).size, feed.length, 'profile cards have distinct avatar image nodes');
+    assert.ok(renderedImages.every(item => cardImages.includes(item) && item !== image));
     harness.window.history.back();
     await waitFor(() => harness.window.location.pathname === '/community' && sourceAvatar.isConnected, 'feed did not return');
     assert.equal(sourceAvatar.querySelector('img'), image, 'the original image should be restored to the feed');
@@ -924,3 +1015,384 @@ for (const [layout, position, reducedMotion] of [
         assert.deepEqual(harness.navigations, [{ type: 'reload', url: 'https://example.test/community' }]);
     });
 }
+
+// Profile-list fixtures intentionally include posts absent from the global feed.
+const profileOnly = { ...post('55555555-5555-4555-8555-555555555555', 'Only in this profile'), username: 'author' };
+const profileSecond = { ...post('66666666-6666-4666-8666-666666666666', 'Another profile post'), username: 'author' };
+const otherAuthorPost = { ...post('77777777-7777-4777-8777-777777777777', 'Different author'), username: 'other', author: 'Other' };
+const ownPost = { ...post('88888888-8888-4888-8888-888888888888', 'My update'), username: 'viewer', author: 'Viewer' };
+const ownSecond = { ...post('99999999-9999-4999-8999-999999999999', 'My other update'), username: 'viewer', author: 'Viewer' };
+const profilePage = (posts, nextCursor = null) => ({ success: true, posts, nextCursor });
+const listRequests = harness => harness.requests.filter(request => request.path === '/community-api/posts' && request.method === 'GET');
+const authorRequests = harness => listRequests(harness).filter(request => request.searchParams.has('author'));
+const profileMore = harness => harness.main.querySelector('.community-profile-posts-more');
+const profileStatus = harness => harness.main.querySelector('.community-profile-posts-status');
+function cardIn(container, id) {
+    const card = container?.querySelectorAll('.community-home-post').find(item => item.dataset.postId === id);
+    assert.ok(card, `expected card ${id}`);
+    return card;
+}
+function profileCard(harness, id) { return cardIn(harness.profileList(), id); }
+function action(card, name) {
+    const button = card.querySelector(`[data-post-action="${name}"]`);
+    assert.ok(button, `expected ${name} action`);
+    return button;
+}
+function deferred() {
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    return { promise, resolve };
+}
+function assertVisibleInDocument(element) {
+    assert.ok(element && element.isConnected, 'confirmation dialog must be connected to the document');
+    assert.equal(element.getAttribute('aria-hidden'), 'false');
+    assert.ok(element.classList.contains('open'), 'confirmation dialog must be open');
+    for (let node = element; node instanceof Element; node = node.parentElement) {
+        assert.equal(node.hidden, false, 'no confirmation dialog ancestor may be hidden');
+        assert.notEqual(node.style.display, 'none', 'no confirmation dialog ancestor may be display:none');
+    }
+}
+
+ test('direct profile requests only that author and renders posts absent from the global feed', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profilePages: { author: { '': profilePage([profileOnly, profileSecond]) } }
+    });
+    await waitFor(() => harness.profileIds().length === 2, 'author posts did not load');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id, profileSecond.id]);
+    assert.deepEqual(harness.feedIds(), []);
+    assert.equal(cardIn(harness.profileList(), profileOnly.id).querySelector('.community-home-post-content').textContent, profileOnly.content);
+    assert.equal(listRequests(harness).length, 1, 'opening a profile must not fetch the global feed');
+    const request = authorRequests(harness)[0];
+    assert.equal(request.searchParams.get('author'), 'author');
+    assert.equal(request.searchParams.get('limit'), '20');
+    assert.equal(request.searchParams.has('cursor'), false);
+    assert.equal(request.credentials, 'include');
+    assert.equal(request.cache, 'no-store');
+    assert.equal(harness.profileList().getAttribute('role'), 'feed');
+    assert.equal(harness.profileList().getAttribute('aria-busy'), 'false');
+    assert.equal(profileMore(harness).hidden, true);
+    assert.equal(profileStatus(harness).hidden, true);
+});
+
+test('author pages use the returned cursor, append in order, and discard duplicates and other authors', async () => {
+    const next = deferred();
+    const cursor = 'cursor with + / and =';
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profileListResponse: ({ author, cursor: requested }) => {
+            assert.equal(author, 'author');
+            return requested === null ? profilePage([profileOnly], cursor) : next.promise;
+        }
+    });
+    await waitFor(() => harness.profileIds().length === 1 && !profileMore(harness).hidden, 'first profile page did not load');
+    profileMore(harness).click();
+    await waitFor(() => authorRequests(harness).length === 2, 'next page request did not start');
+    assert.equal(authorRequests(harness)[1].searchParams.get('cursor'), cursor);
+    assert.equal(authorRequests(harness)[1].searchParams.get('author'), 'author');
+    assert.equal(harness.profileList().getAttribute('aria-busy'), 'true');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id], 'already loaded cards remain during pagination');
+    profileMore(harness).click();
+    assert.equal(authorRequests(harness).length, 2, 'a disabled load-more control must not duplicate a request');
+    next.resolve(profilePage([profileOnly, profileSecond, otherAuthorPost, profileSecond]));
+    await waitFor(() => harness.profileList().getAttribute('aria-busy') === 'false', 'next page did not finish');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id, profileSecond.id]);
+    assert.equal(profileMore(harness).hidden, true);
+});
+
+test('profile initial load and pagination failures expose retry and preserve the correct cursor', async () => {
+    const attempts = new Map();
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profileListResponse: ({ cursor }) => {
+            const key = cursor || '';
+            const count = (attempts.get(key) || 0) + 1;
+            attempts.set(key, count);
+            if (count === 1) return { status: 503, response: { success: false } };
+            return key ? profilePage([profileSecond]) : profilePage([profileOnly], 'next-page');
+        }
+    });
+    await waitFor(() => !profileStatus(harness).hidden, 'initial load error did not appear');
+    assert.match(profileStatus(harness).textContent, /could not be loaded/i);
+    assert.equal(profileMore(harness).hidden, false);
+    assert.match(profileMore(harness).textContent, /retry/i);
+    profileMore(harness).click();
+    await waitFor(() => harness.profileIds().length === 1 && profileStatus(harness).hidden, 'initial retry failed');
+    assert.equal(authorRequests(harness)[1].searchParams.has('cursor'), false);
+    profileMore(harness).click();
+    await waitFor(() => !profileStatus(harness).hidden, 'pagination error did not appear');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id]);
+    assert.match(profileMore(harness).textContent, /retry/i);
+    profileMore(harness).click();
+    await waitFor(() => harness.profileIds().length === 2 && profileStatus(harness).hidden, 'pagination retry failed');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id, profileSecond.id]);
+    assert.deepEqual(authorRequests(harness).map(request => request.searchParams.get('cursor')), [null, null, 'next-page', 'next-page']);
+});
+
+for (const oldResponse of [profilePage([profileOnly]), { status: 503, response: { success: false } }]) {
+    test(`late ${oldResponse.status ? 'failure' : 'success'} from another author cannot overwrite the active profile`, async () => {
+        const first = deferred();
+        const harness = createHarness('https://example.test/community?tab=feed', {
+            feedPosts: [feed[0], otherAuthorPost],
+            profileListResponse: ({ author }) => author === 'author' ? first.promise : profilePage([otherAuthorPost])
+        });
+        await waitFor(() => harness.feedIds().length === 2, 'feed did not load');
+        harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+        await waitFor(() => authorRequests(harness).length === 1, 'first author request did not start');
+        harness.window.history.back();
+        await waitFor(() => harness.window.location.pathname === '/community', 'feed did not return');
+        harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[1].click();
+        await waitFor(() => harness.profileIds().includes(otherAuthorPost.id), 'second author did not load');
+        first.resolve(oldResponse);
+        await settle();
+        assert.equal(harness.window.location.pathname, '/community/profile/@other');
+        assert.deepEqual(harness.profileIds(), [otherAuthorPost.id]);
+        assert.equal(profileStatus(harness).hidden, true);
+        assert.equal(profileMore(harness).hidden, true);
+        assert.deepEqual(authorRequests(harness).map(request => request.searchParams.get('author')), ['author', 'other']);
+    });
+}
+
+test('profile card likes use the authenticated viewer and update selected state and count', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profilePages: { author: { '': profilePage([{ ...profileOnly, viewerReaction: 'like', likeCount: 4 }]) } }
+    });
+    await waitFor(() => harness.profileIds().length === 1, 'profile did not load');
+    const like = action(profileCard(harness, profileOnly.id), 'like');
+    assert.equal(like.getAttribute('aria-pressed'), 'true');
+    assert.equal(like.classList.contains('is-selected'), true);
+    assert.equal(like.querySelector('.community-home-post-action-count').textContent, '4');
+    like.click();
+    await waitFor(() => like.getAttribute('aria-pressed') === 'false', 'unlike did not update the card');
+    assert.deepEqual(harness.requests.find(request => request.path.endsWith('/reaction')).body, { reaction: null });
+    assert.equal(like.querySelector('.community-home-post-action-count').hidden, true);
+    like.click();
+    await waitFor(() => like.getAttribute('aria-pressed') === 'true', 'like did not update the card');
+    assert.equal(like.querySelector('.community-home-post-action-count').textContent, '1');
+});
+
+test('own profile card menu opens connected visible hide/delete confirmations and deletion removes the card', async () => {
+    const harness = createHarness('https://example.test/community/profile/@viewer', {
+        profilePages: { viewer: { '': profilePage([ownPost, ownSecond]) } }
+    });
+    await waitFor(() => harness.profileIds().length === 2, 'own profile posts did not load');
+    let card = profileCard(harness, ownPost.id);
+    card.querySelector('.community-home-post-menu-toggle').click();
+    const menu = card.querySelector('.community-home-post-menu');
+    assert.equal(menu.hidden, false);
+    card.querySelector('.community-home-post-visibility-toggle').click();
+    const hideDialog = harness.document.getElementById('communityHideConfirmDialog');
+    assertVisibleInDocument(hideDialog);
+    assert.equal(harness.requests.some(request => request.method === 'PATCH'), false, 'opening confirmation must not change visibility');
+    harness.document.getElementById('communityHideConfirmSubmit').click();
+    await waitFor(() => !hideDialog.classList.contains('open'), 'hide confirmation did not close');
+    const patch = harness.requests.find(request => request.method === 'PATCH');
+    assert.equal(patch.path, `/community-api/posts/${ownPost.id}`);
+    assert.deepEqual(patch.body, { isHidden: true });
+    assert.match(card.querySelector('.community-home-post-visibility-toggle').textContent, /unhide/i);
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-delete').click();
+    const deleteDialog = harness.document.getElementById('communityDeleteConfirmDialog');
+    assertVisibleInDocument(deleteDialog);
+    assert.equal(harness.requests.some(request => request.method === 'DELETE'), false, 'opening confirmation must not delete');
+    harness.document.getElementById('communityDeleteConfirmSubmit').click();
+    await waitFor(() => !deleteDialog.classList.contains('open'), 'delete confirmation did not close');
+    assert.equal(harness.requests.find(request => request.method === 'DELETE').path, `/community-api/posts/${ownPost.id}`);
+    assert.deepEqual(harness.profileIds(), [ownSecond.id], 'deleted card must disappear without removing other posts');
+});
+
+test('another author’s profile posts have no owner-only menu', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        profilePages: { author: { '': profilePage([profileOnly]) } }
+    });
+    await waitFor(() => harness.profileIds().length === 1, 'other author posts did not load');
+    const card = profileCard(harness, profileOnly.id);
+    assert.equal(card.querySelector('.community-home-post-menu-toggle'), null);
+    assert.equal(card.querySelector('.community-home-post-menu'), null);
+});
+
+for (const trigger of ['content', 'comment']) {
+    for (const control of ['arrow', 'browser', 'logo']) {
+        for (const [layout, position] of [
+            ['window', { windowX: 9, windowY: 487, main: 0 }],
+            ['content', { windowX: 0, windowY: 0, main: 649 }]
+        ]) {
+            test(`profile ${trigger} opens its non-feed post in SPA and ${control} restores ${layout} scroll`, async () => {
+                const profileUrl = 'https://example.test/community/profile/@author?source=profile#section';
+                const harness = createHarness(profileUrl, {
+                    withLogo: true,
+                    profilePages: { author: { '': profilePage([profileOnly, profileSecond]) } }
+                });
+                await waitFor(() => harness.profileIds().length === 2, 'profile did not load');
+                const originalLayout = harness.main.querySelector('.community-profile-layout');
+                harness.window.scrollX = position.windowX;
+                harness.window.scrollY = position.windowY;
+                harness.main.scrollTop = position.main;
+                const card = profileCard(harness, profileOnly.id);
+                if (trigger === 'content') assert.equal(card.querySelector('.community-home-post-open').click(), false);
+                else action(card, 'comment').click();
+                await waitFor(() => harness.detailIds().includes(profileOnly.id) && !harness.detail.hidden, 'profile post did not open in detail');
+                assert.equal(harness.window.location.pathname, '/community');
+                assert.equal(harness.window.location.searchParams.get('post'), profileOnly.id);
+                assert.equal(harness.window.history.state.communityDetailFromProfile, true);
+                assert.equal(harness.window.scrollY, 0);
+                assert.equal(harness.main.scrollTop, 0);
+                assert.equal(harness.commentsSection.hidden, false);
+                if (trigger === 'comment') {
+                    await waitFor(() => Boolean(harness.commentsSection.scrollIntoViewOptions), 'comments were not brought into view');
+                }
+                assert.equal(harness.requests.some(request => request.path === `/community-api/posts/${profileOnly.id}`), false, 'the profile post is already cached');
+                if (control === 'arrow') assert.equal(harness.back.click(), false);
+                else if (control === 'browser') harness.window.history.back();
+                else assert.equal(harness.logoImage.click(), false);
+                await waitFor(() => harness.window.location.href === profileUrl && harness.main.querySelector('.community-profile-layout'), 'did not return to the original profile');
+                await settle();
+                assert.equal(harness.main.querySelector('.community-profile-layout'), originalLayout, 'restore the suspended profile layout');
+                assert.deepEqual(harness.profileIds(), [profileOnly.id, profileSecond.id]);
+                assert.equal(harness.detail.hidden, true);
+                assert.equal(harness.window.scrollX, position.windowX);
+                assert.equal(harness.window.scrollY, position.windowY);
+                assert.equal(harness.main.scrollTop, position.main);
+                assert.equal(authorRequests(harness).length, 1, 'return must not refetch or discard the profile list');
+                assertNoRefresh(harness);
+            });
+        }
+    }
+}
+
+test('opening a profile from post detail allows opening that same post again', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        profilePages: { author: { '': profilePage([feed[0]]) } }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    clickPost(harness, feed[0].id);
+    await waitFor(() => harness.detailIds().includes(feed[0].id), 'initial detail did not load');
+    harness.detail.querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().includes(feed[0].id), 'profile from detail did not load');
+    assert.equal(profileCard(harness, feed[0].id).querySelector('.community-home-post-open').click(), false);
+    await waitFor(() => harness.window.location.searchParams.get('post') === feed[0].id && !harness.detail.hidden, 'the same post could not be opened again');
+    assert.deepEqual(harness.detailIds(), [feed[0].id]);
+    assert.deepEqual(harness.navigations, []);
+});
+
+test('interactions on the feed carry into the author profile', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        profilePages: { author: { '': profilePage([feed[0]]) } }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = cardIn(harness.postsElement, feed[0].id);
+    const like = action(card, 'like');
+    const save = action(card, 'save');
+    like.click();
+    await waitFor(() => like.getAttribute('aria-pressed') === 'true', 'feed like did not finish');
+    save.click();
+    await waitFor(() => save.getAttribute('aria-pressed') === 'true', 'feed save did not finish');
+    card.querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().includes(feed[0].id), 'profile did not load');
+    const profile = profileCard(harness, feed[0].id);
+    assert.equal(action(profile, 'like').getAttribute('aria-pressed'), 'true');
+    assert.equal(action(profile, 'like').querySelector('.community-home-post-action-count').textContent, '1');
+    assert.equal(action(profile, 'save').getAttribute('aria-pressed'), 'true');
+});
+
+test('interactions on an author profile remain visible when returning to an already loaded feed', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        profilePages: { author: { '': profilePage([feed[0]]) } }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    cardIn(harness.postsElement, feed[0].id).querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => harness.profileIds().includes(feed[0].id), 'profile did not load');
+    const card = profileCard(harness, feed[0].id);
+    const like = action(card, 'like');
+    const save = action(card, 'save');
+    like.click();
+    await waitFor(() => like.getAttribute('aria-pressed') === 'true', 'profile like did not finish');
+    save.click();
+    await waitFor(() => save.getAttribute('aria-pressed') === 'true', 'profile save did not finish');
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.pathname === '/community' && harness.postsElement.isConnected, 'feed did not return');
+    const returnedCard = cardIn(harness.postsElement, feed[0].id);
+    assert.equal(action(returnedCard, 'like').getAttribute('aria-pressed'), 'true', 'feed must reflect profile like without a reload');
+    assert.equal(action(returnedCard, 'like').querySelector('.community-home-post-action-count').textContent, '1');
+    assert.equal(action(returnedCard, 'save').getAttribute('aria-pressed'), 'true', 'feed must reflect profile bookmark');
+});
+
+ test('own composer avatar returns as the same image after profile posts finish loading', async () => {
+    const avatarUrl = 'https://avatar.test/avatars/viewer.webp?X-Amz-Signature=unchanged';
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        viewerAvatarUrl: avatarUrl,
+        profileResponse: { username: 'viewer', nickname: 'Viewer', avatarUrl },
+        profilePages: { viewer: { '': profilePage([ownPost]) } }
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const image = harness.images.find(item => item.src === avatarUrl);
+    assert.ok(image, 'composer avatar should be requested');
+    image.dispatchEvent({ type: 'load' });
+    assert.equal(harness.viewerAvatar.querySelector('img'), image);
+    const countBefore = harness.images.filter(item => item.src === avatarUrl).length;
+    harness.viewerAvatar.click();
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image);
+    await waitFor(() => harness.profileIds().includes(ownPost.id), 'own profile posts did not finish loading');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), image, 'profile keeps the borrowed composer image after the list response');
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.pathname === '/community' && harness.viewerAvatar.isConnected, 'feed did not return');
+    await settle();
+    assert.equal(harness.viewerAvatar.querySelector('img'), image, 'the original image node must return to the composer');
+    assert.equal(harness.images.filter(item => item.src === avatarUrl).length, countBefore, 'the borrowed composer avatar must not be requested again');
+});
+
+ test('IntersectionObserver auto-loads profile pages and exposes manual retry after failure', async () => {
+    let nextAttempts = 0;
+    const harness = createHarness('https://example.test/community/profile/@author', {
+        intersectionObserver: true,
+        profileListResponse: ({ cursor }) => {
+            if (!cursor) return profilePage([profileOnly], 'automatic-next');
+            nextAttempts += 1;
+            return nextAttempts === 1
+                ? { status: 503, response: { success: false } }
+                : profilePage([profileSecond]);
+        }
+    });
+    await waitFor(() => harness.profileIds().length === 1 && !profileMore(harness).hidden, 'first profile page did not load');
+    const more = profileMore(harness);
+    assert.equal(more.classList.contains('is-auto-load'), true, 'the observed sentinel must be visually hidden');
+    assert.equal(more.getAttribute('aria-hidden'), 'true');
+    assert.equal(more.tabIndex, -1);
+    const observer = harness.observers.find(item => !item.disconnected && item.targets.has(more));
+    assert.ok(observer, 'the pagination sentinel must be observed');
+    assert.equal(observer.settings.rootMargin, '200px');
+    observer.trigger(more, false);
+    assert.equal(authorRequests(harness).length, 1, 'non-intersecting sentinel does not load the next page');
+    observer.trigger(more);
+    await waitFor(() => !profileStatus(harness).hidden, 'automatic pagination failure did not appear');
+    assert.equal(authorRequests(harness)[1].searchParams.get('cursor'), 'automatic-next');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id]);
+    assert.equal(more.hidden, false);
+    assert.equal(more.classList.contains('is-auto-load'), false, 'a failed request must show its retry control');
+    assert.equal(more.getAttribute('aria-hidden'), 'false');
+    assert.equal(more.tabIndex, 0);
+    assert.match(more.textContent, /retry/i);
+    assert.equal(harness.observers.some(item => !item.disconnected && item.targets.has(more)), false, 'errors must not create an automatic retry loop');
+    more.click();
+    await waitFor(() => harness.profileIds().length === 2 && profileStatus(harness).hidden, 'manual retry did not append the next page');
+    assert.equal(authorRequests(harness)[2].searchParams.get('cursor'), 'automatic-next');
+    assert.deepEqual(harness.profileIds(), [profileOnly.id, profileSecond.id]);
+    assert.equal(more.hidden, true);
+});
+
+test('an old list response from a prior visit cannot replace a newer visit to the same author', async () => {
+    const old = deferred();
+    let calls = 0;
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        profileListResponse: () => ++calls === 1 ? old.promise : profilePage([profileSecond])
+    });
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+    await waitFor(() => authorRequests(harness).length === 1, 'first profile list did not start');
+    harness.window.history.back();
+    await waitFor(() => harness.window.location.pathname === '/community', 'feed did not return');
+    harness.postsElement.querySelectorAll('.community-home-post-avatar-link')[0].click();
+    await waitFor(() => harness.profileIds().includes(profileSecond.id), 'second profile visit did not load');
+    old.resolve(profilePage([profileOnly], 'stale-cursor'));
+    await settle();
+    assert.deepEqual(harness.profileIds(), [profileSecond.id]);
+    assert.equal(profileMore(harness).hidden, true, 'stale cursor must not replace the current state');
+    assert.equal(harness.profileList().getAttribute('aria-busy'), 'false');
+});

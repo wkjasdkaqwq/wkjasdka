@@ -5,6 +5,7 @@ const {
     COMMUNITY_POSTS_PATH,
     encodeCursor,
     normalizeContent,
+    parseAuthor,
     parseCursor,
     parsePageSize,
     registerCommunityPostRoutes
@@ -82,6 +83,17 @@ test("feed limits and cursors reject malformed values and round-trip valid curso
     assert.deepEqual(parseCursor(encodeCursor(row)), { createdAt: "2026-12-01T12:00:00.000Z", id: UUID_A });
 });
 
+test("author names are normalized and reject malformed or oversized values", () => {
+    assert.equal(parseAuthor(undefined), null);
+    assert.equal(parseAuthor("  alice  "), "alice");
+    assert.equal(parseAuthor("Ａｌｉｃｅ"), "Alice");
+    assert.equal(parseAuthor(""), undefined);
+    assert.equal(parseAuthor("../alice"), undefined);
+    assert.equal(parseAuthor("alice/../bob"), undefined);
+    assert.equal(parseAuthor("a".repeat(129)), undefined);
+    assert.equal(parseAuthor(["alice"]), undefined);
+});
+
 test("feed reads recent posts, returns an opaque next cursor, and signs author and viewer avatars", async () => {
     const queries = [];
     const pool = {
@@ -133,6 +145,112 @@ test("feed rejects invalid cursors before querying the database", async () => {
     const harness = createHarness({ async query() { queryCount += 1; return { rows: [] }; } });
     const response = await harness.call("GET", { query: { cursor: "not-a-cursor" } });
     assert.equal(response.statusCode, 400);
+    assert.equal(queryCount, 0);
+});
+
+test("author feed filters by the validated author and preserves the feed response fields", async () => {
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            if (sql.includes("FROM community_posts post")) {
+                return { rows: [{
+                    ...postRow(UUID_A, "Alice", "author post", "2026-12-02T12:00:00.000Z", null, 1, "Alice A"),
+                    is_hidden: false,
+                    like_count: "1", dislike_count: "0", comment_count: "2", bookmark_count: "3", view_count: "4",
+                    viewer_reaction: null, is_saved: false
+                }] };
+            }
+            if (sql.includes("FROM account_profiles profile")) return { rows: [{ uid: 7, avatar_key: null }] };
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    });
+
+    const response = await harness.call("GET", { query: { author: "  ALICE  " } });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.equal(response.body.success, true);
+    assert.deepEqual(Object.keys(response.body).sort(), ["nextCursor", "posts", "success", "viewer"]);
+    assert.equal(response.body.posts.length, 1);
+    assert.equal(response.body.posts[0].username, "Alice");
+    assert.equal(response.body.posts[0].content, "author post");
+    assert.equal(response.body.posts[0].likeCount, 1);
+    assert.match(statements[0].sql, /post\.username = \([\s\S]*FROM login_users account[\s\S]*LOWER\(account\.username\) = LOWER\(\$5\)/);
+    assert.match(statements[0].sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
+    assert.deepEqual(statements[0].values, [null, null, 21, USER, "ALICE"]);
+});
+
+test("author feed hides another user's hidden posts but includes the viewer's own hidden posts", async () => {
+    const hiddenRow = {
+        ...postRow(UUID_A, "alice", "private to alice", "2026-12-02T12:00:00.000Z"),
+        is_hidden: true
+    };
+    async function readAs(username) {
+        let feedStatement;
+        const harness = createHarness({
+            async query(sql, values) {
+                if (sql.includes("FROM community_posts post")) {
+                    feedStatement = { sql, values };
+                    return { rows: username === "alice" ? [hiddenRow] : [] };
+                }
+                if (sql.includes("FROM account_profiles profile")) return { rows: [] };
+                throw new Error(`Unexpected SQL: ${sql}`);
+            }
+        });
+        const response = await harness.call("GET", { username, query: { author: "alice" } });
+        assert.equal(response.statusCode, 200);
+        assert.match(feedStatement.sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
+        assert.match(feedStatement.sql, /post\.username = \([\s\S]*FROM login_users account[\s\S]*LOWER\(account\.username\) = LOWER\(\$5\)/);
+        assert.equal(feedStatement.values[3], username, "visibility is tied to the authenticated viewer, not the requested author");
+        assert.equal(feedStatement.values[4], "alice");
+        return response.body.posts;
+    }
+
+    assert.deepEqual(await readAs("bob"), []);
+    const ownHiddenPosts = await readAs("alice");
+    assert.equal(ownHiddenPosts.length, 1);
+    assert.equal(ownHiddenPosts[0].isHidden, true);
+});
+
+test("author feeds retain bounded limit and descending tuple-cursor pagination", async () => {
+    const cursor = { createdAt: "2026-12-02T12:00:00.000Z", id: UUID_A };
+    const nextRows = [
+        { ...postRow(UUID_B, "bob", "page item", "2026-12-01T12:00:00.000Z"), is_hidden: false },
+        { ...postRow("123e4567-e89b-42d3-a456-426614174002", "bob", "lookahead", "2026-11-30T12:00:00.000Z"), is_hidden: false }
+    ];
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            if (sql.includes("FROM community_posts post")) return { rows: nextRows };
+            if (sql.includes("FROM account_profiles profile")) return { rows: [] };
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    });
+
+    const response = await harness.call("GET", {
+        query: { author: "bob", limit: "1", cursor: encodeCursor({ created_at: cursor.createdAt, id: cursor.id }) }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.posts.length, 1);
+    assert.equal(response.body.posts[0].content, "page item");
+    assert.equal(response.body.nextCursor, encodeCursor(nextRows[0]));
+    assert.deepEqual(statements[0].values, [cursor.createdAt, cursor.id, 2, USER, "bob"]);
+    assert.match(statements[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);
+    assert.match(statements[0].sql, /LIMIT \$3/);
+});
+
+test("author feed rejects invalid authors and page sizes before querying the database", async () => {
+    let queryCount = 0;
+    const harness = createHarness({ async query() { queryCount += 1; return { rows: [] }; } });
+    const invalidAuthor = await harness.call("GET", { query: { author: "../alice" } });
+    const oversizedAuthor = await harness.call("GET", { query: { author: "a".repeat(129) } });
+    const nonStringAuthor = await harness.call("GET", { query: { author: ["alice"] } });
+    const invalidLimit = await harness.call("GET", { query: { author: "alice", limit: "51" } });
+    assert.equal(invalidAuthor.statusCode, 400);
+    assert.equal(oversizedAuthor.statusCode, 400);
+    assert.equal(nonStringAuthor.statusCode, 400);
+    assert.equal(invalidLimit.statusCode, 400);
     assert.equal(queryCount, 0);
 });
 

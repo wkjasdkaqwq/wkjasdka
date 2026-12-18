@@ -288,7 +288,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-reuse-v16/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261218-community-profile-posts-v17/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
@@ -367,12 +367,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function syncCommunityRouteWithLocation\(\) \{\s*syncProfileViewWithLocation\(\);\s*ensureFeedLoaded\(\);\s*syncViewWithLocation\(\);/);
     assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
-    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
+    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mountProfileDialogs\(\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
     assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
     assert.match(feedScript, /function createProfileLayout\(username, profile, sourceAvatar\)/);
     assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
-    assert.match(feedScript, /layout\.append\(cover, avatarRow, description\)/);
+    assert.match(feedScript, /layout\.append\(cover, avatarRow, description, divider, postsSection\)/);
     assert.match(feedScript, /descriptionElement\.textContent = profileDescription/);
     assert.match(feedScript, /descriptionElement\.hidden = !profileDescription/);
     assert.doesNotMatch(feedScript, /descriptionElement\.innerHTML/);
@@ -479,7 +479,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /button\.classList\.add\('is-touch-pressed'\)/);
     assert.match(feedScript, /button\.classList\.add\('is-highlighted'\)/);
     assert.match(feedScript, /textarea\.focus\(\{ preventScroll: true \}\)/);
-    assert.match(feedScript, /function renderViewer\(\) \{\s*if \(!viewerAvatar \|\| !currentViewer/);
+    assert.match(feedScript, /function renderViewer\(\) \{[\s\S]*?if \(!viewerAvatar \|\| !currentViewer/);
     assert.doesNotMatch(feedScript, /communityViewerName|const viewer = document\.getElementById\('communityViewer'\)/);
     assert.match(feedScript, /url\.searchParams\.set\('cursor', nextCursor\)/);
     assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
@@ -811,4 +811,13 @@ test("view count opens a right-pointing localized tooltip and dismisses accessib
     assert.match(feedScript, /target\.closest\('\.community-home-post-meta-tooltip'\)\) return/);
     assert.match(feedScript, /document\.addEventListener\('scroll',[\s\S]*?setPostMetaTooltipOpen\(metric, false\)/);
     assert.match(feedScript, /viewTooltipScrollGestureUntil = target instanceof Element && target\.closest\('\.community-home-post-meta-tooltip'\)/);
+});
+
+
+test("profile post pagination has a visually hidden automatic sentinel and a visible fallback", () => {
+    assert.match(home, /\.community-profile-posts-more\[hidden\]\s*\{\s*display:\s*none;/);
+    assert.match(home, /\.community-profile-posts-more\.is-auto-load\s*\{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none;/);
+    assert.match(feedScript, /className = 'community-profile-posts-status'/);
+    assert.match(feedScript, /className = 'community-home-posts community-profile-posts'/);
+    assert.match(feedScript, /list\.setAttribute\('role', 'feed'\)/);
 });

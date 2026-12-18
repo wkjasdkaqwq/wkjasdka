@@ -60,7 +60,28 @@
         const description = document.createElement('p');
         description.className = 'community-profile-description';
         description.hidden = true;
-        layout.append(cover, avatarRow, description);
+        const divider = document.createElement('hr');
+        divider.className = 'community-profile-posts-divider';
+        divider.setAttribute('aria-hidden', 'true');
+        const postsSection = document.createElement('section');
+        postsSection.className = 'community-profile-posts-section';
+        postsSection.setAttribute('aria-label', translate('communityUpdatesLabel'));
+        const status = document.createElement('p');
+        status.className = 'community-profile-posts-status';
+        status.setAttribute('role', 'status');
+        status.hidden = true;
+        const list = document.createElement('div');
+        list.className = 'community-home-posts community-profile-posts';
+        list.setAttribute('role', 'feed');
+        list.setAttribute('aria-busy', 'false');
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'community-home-button community-home-button-secondary community-profile-posts-more';
+        more.textContent = translate('communityLoadMoreAction');
+        more.hidden = true;
+        more.addEventListener('click', () => loadProfilePosts({ append: profilePostsLoaded }));
+        postsSection.append(status, list, more);
+        layout.append(cover, avatarRow, description, divider, postsSection);
         return layout;
     }
 
@@ -114,6 +135,7 @@
                 descriptionElement.textContent = profileDescription;
                 descriptionElement.hidden = !profileDescription;
             }
+            profileDataLoaded = true;
         }).catch(() => {});
     }
 
@@ -257,6 +279,20 @@
     let pendingProfileNavigation = null;
     let borrowedProfileAvatar = null;
     let profileLoadSequence = 0;
+    let profileDataLoaded = false;
+    let profilePosts = [];
+    let profilePostsUsername = '';
+    let profilePostsCursor = null;
+    let profilePostsLoaded = false;
+    let profilePostsLoading = false;
+    let profilePostsStatusKey = null;
+    let profilePostsSequence = 0;
+    let profilePostsObserver = null;
+    let suspendedProfileView = null;
+    let feedNeedsRenderAfterProfileDetail = false;
+    let viewerRenderPending = false;
+    const profileDialogHomes = [visibilityConfirmationModal, deleteConfirmationModal]
+        .map(element => ({ element, parent: element.parentElement }));
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
         communityPostAction: 'Post',
@@ -306,6 +342,7 @@
         communityPostCommentPublishError: 'Your comment could not be published. Please try again.',
         communityPostCommentRateLimit: 'You have posted several comments recently. Please try again later.',
         communityPostCommentTooLong: 'Please keep your comment to 2,000 characters or fewer.',
+        communityPostRetryComments: 'Retry',
         communityPostShareCopied: 'Link copied.',
         communityPostShareError: 'The link could not be shared or copied.',
         communityMember: 'Community member'
@@ -703,12 +740,17 @@
     }
 
     function renderViewer() {
+        if (profileViewActive || suspendedProfileView) {
+            viewerRenderPending = true;
+            return;
+        }
+        viewerRenderPending = false;
         if (!viewerAvatar || !currentViewer || typeof currentViewer.username !== 'string') return;
         const username = currentViewer.username.trim().replace(/^@+/, '');
         if (!username) return;
         viewerAvatar.href = `/community/profile/@${encodeURIComponent(username)}`;
         viewerAvatar.setAttribute('aria-label', `${username} profile`);
-        setAvatar(viewerAvatar, username, currentViewer.avatarUrl);
+        setAvatar(viewerAvatar, username, currentViewer.avatarUrl, { preserveExisting: Boolean(currentViewer.avatarUrl) });
     }
 
     function formatDate(value) {
@@ -777,12 +819,15 @@
     }
 
     function findPostById(postId) {
-        return posts.find(post => post.id === postId)
+        return profilePosts.find(post => post.id === postId)
+            || posts.find(post => post.id === postId)
             || (detailOnlyPost && detailOnlyPost.id === postId ? detailOnlyPost : null);
     }
 
     function postCardFor(postId) {
-        return [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')]
+        const profileList = profileViewActive && mainContent.querySelector('.community-profile-posts');
+        const profileCards = profileList ? profileList.querySelectorAll('.community-home-post') : [];
+        return [...profileCards, ...postDetailContent.querySelectorAll('.community-home-post'), ...postsElement.querySelectorAll('.community-home-post')]
             .find(card => card.dataset.postId === postId) || null;
     }
 
@@ -1018,7 +1063,11 @@
                 }
             }
         }, { threshold: [0.5] });
-        for (const card of [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')]) postViewObserver.observe(card);
+        const profileList = profileViewActive && mainContent.querySelector('.community-profile-posts');
+        const cards = profileList
+            ? profileList.querySelectorAll('.community-home-post')
+            : [...postsElement.querySelectorAll('.community-home-post'), ...postDetailContent.querySelectorAll('.community-home-post')];
+        for (const card of cards) postViewObserver.observe(card);
     }
 
     function renderCommentsPanel(post, panel) {
@@ -1423,6 +1472,7 @@
                 visibilityIcon.classList.toggle('is-unhidden', isHidden);
                 visibilityLabel.textContent = translate(isHidden ? 'communityUnhidePost' : 'communityHidePost');
             }
+            visibilityButton.communitySyncVisibilityAction = syncVisibilityAction;
             visibilityButton.append(visibilityIcon, visibilityLabel);
             syncVisibilityAction();
             visibilityButton.addEventListener('click', () => {
@@ -1541,6 +1591,105 @@
         return data;
     }
 
+    function reusePostObject(incoming) {
+        if (!incoming || typeof incoming !== 'object' || !incoming.id) return incoming;
+        const existing = findPostById(incoming.id);
+        return existing ? Object.assign(existing, incoming) : incoming;
+    }
+
+    function renderProfilePosts(options = {}) {
+        const list = profileViewActive && mainContent.querySelector('.community-profile-posts');
+        if (!list) return;
+        const status = mainContent.querySelector('.community-profile-posts-status');
+        const more = mainContent.querySelector('.community-profile-posts-more');
+        const existingCards = options.recreate ? new Map() : new Map(Array.from(list.querySelectorAll('.community-home-post')).map(card => [card.dataset.postId, card]));
+        const cards = profilePosts.map(post => {
+            const card = existingCards.get(post.id) || createPostCard(post);
+            syncPostFooter(post, card);
+            card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
+            return card;
+        });
+        list.replaceChildren(...cards);
+        list.setAttribute('aria-busy', String(profilePostsLoading));
+        const message = profilePostsStatusKey || (profilePostsLoaded && !profilePosts.length ? 'communityEmptyPosts' : null);
+        status.hidden = !message;
+        status.textContent = message ? translate(message) : '';
+        more.hidden = !profilePostsStatusKey && !profilePostsCursor;
+        more.disabled = profilePostsLoading;
+        more.textContent = translate(profilePostsStatusKey ? 'communityPostRetryComments' : 'communityLoadMoreAction');
+        const autoLoad = !more.hidden && !profilePostsStatusKey && typeof window.IntersectionObserver === 'function';
+        more.classList.toggle('is-auto-load', autoLoad);
+        more.setAttribute('aria-hidden', String(autoLoad));
+        more.tabIndex = autoLoad ? -1 : 0;
+        if (profilePostsObserver) profilePostsObserver.disconnect();
+        if (autoLoad) {
+            profilePostsObserver = new window.IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) loadProfilePosts({ append: true });
+            }, { rootMargin: '200px' });
+            profilePostsObserver.observe(more);
+        }
+        observePostViews();
+    }
+
+    function startProfilePosts(username) {
+        profilePostsSequence += 1;
+        if (profilePostsObserver) profilePostsObserver.disconnect();
+        profilePostsUsername = username;
+        profilePosts = [];
+        profilePostsCursor = null;
+        profilePostsLoaded = false;
+        profilePostsLoading = false;
+        profilePostsStatusKey = null;
+        renderProfilePosts();
+        loadProfilePosts({ append: false });
+    }
+
+    async function loadProfilePosts(options) {
+        const append = Boolean(options && options.append);
+        if (profilePostsLoading || !profilePostsUsername || (append && !profilePostsCursor)) return;
+        const requestSequence = profilePostsSequence;
+        const username = profilePostsUsername;
+        profilePostsLoading = true;
+        profilePostsStatusKey = null;
+        renderProfilePosts();
+        try {
+            const url = new URL(endpoint, window.location.origin);
+            url.searchParams.set('limit', String(pageSize));
+            url.searchParams.set('author', username);
+            if (append) url.searchParams.set('cursor', profilePostsCursor);
+            const response = await fetch(url.toString(), {
+                method: 'GET', credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' }
+            });
+            const data = await readResponse(response);
+            if (requestSequence !== profilePostsSequence) return;
+            const normalizedUsername = username.normalize('NFKC').toLocaleLowerCase();
+            const incoming = (Array.isArray(data.posts) ? data.posts : [])
+                .filter(post => post && typeof post.username === 'string' && post.username.normalize('NFKC').toLocaleLowerCase() === normalizedUsername)
+                .map(reusePostObject);
+            const existingIds = new Set(append ? profilePosts.map(post => post.id) : []);
+            const distinct = incoming.filter(post => {
+                if (existingIds.has(post.id)) return false;
+                existingIds.add(post.id);
+                return true;
+            });
+            profilePosts = append ? profilePosts.concat(distinct) : distinct;
+            profilePostsCursor = typeof data.nextCursor === 'string' && data.nextCursor ? data.nextCursor : null;
+            profilePostsLoaded = true;
+            if (data.viewer && typeof data.viewer === 'object') {
+                currentViewer = data.viewer;
+                renderViewer();
+            }
+        } catch (error) {
+            if (requestSequence !== profilePostsSequence) return;
+            profilePostsStatusKey = errorMessageKey(error, 'load');
+        } finally {
+            if (requestSequence === profilePostsSequence) {
+                profilePostsLoading = false;
+                renderProfilePosts();
+            }
+        }
+    }
+
     function postInteractionErrorKey(error, fallback) {
         if (error && error.status === 401) return 'communitySessionExpired';
         if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
@@ -1603,26 +1752,39 @@
             });
             await readResponse(response);
             posts = posts.filter(item => item.id !== post.id);
+            profilePosts = profilePosts.filter(item => item.id !== post.id);
             if (detailOnlyPost && detailOnlyPost.id === post.id) detailOnlyPost = null;
             locallyPublishedPosts.delete(post.id);
             interactionStates.delete(post.id);
             requestedViewPostIds.delete(post.id);
             const deletedFromDetail = activeDetailPostId === post.id;
+            const detailFromProfile = Boolean(deletedFromDetail && window.history.state && window.history.state.communityDetailFromProfile);
             if (deletedFromDetail) {
                 detailLoadSequence += 1;
                 activeDetailPostId = null;
                 postDetailStatusKey = null;
-                const returnUrl = new URL(window.location.href);
-                returnUrl.searchParams.delete('post');
-                window.history.replaceState(
-                    historyStateWith({ communityView: 'feed', communityDetailPostId: null }),
-                    '',
-                    `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`
-                );
+                if (detailFromProfile) {
+                    window.history.back();
+                } else {
+                    const returnUrl = new URL(window.location.href);
+                    returnUrl.searchParams.delete('post');
+                    window.history.replaceState(
+                        historyStateWith({ communityView: 'feed', communityDetailPostId: null }),
+                        '',
+                        `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`
+                    );
+                }
             }
             setPostsStatus(null);
-            renderPosts();
-            if (deletedFromDetail) restoreFeedScrollPosition();
+            if (profileViewActive) {
+                const feedCard = Array.from(postsElement.querySelectorAll('.community-home-post')).find(card => card.dataset.postId === post.id);
+                if (feedCard) feedCard.remove();
+                if (!posts.length && hasLoaded) feedNeedsRenderAfterProfileDetail = true;
+                renderProfilePosts();
+            } else {
+                renderPosts();
+            }
+            if (deletedFromDetail && !detailFromProfile) restoreFeedScrollPosition();
             return true;
         } catch (error) {
             setDeleteConfirmationStatus(errorMessageKey(error, 'delete'));
@@ -1652,7 +1814,7 @@
                 headers: { Accept: 'application/json' }
             });
             const data = await readResponse(response);
-            const incomingPosts = Array.isArray(data.posts) ? data.posts : [];
+            const incomingPosts = Array.isArray(data.posts) ? data.posts.map(reusePostObject) : [];
             if (append) {
                 const existingIds = new Set(posts.map(post => post.id));
                 posts = posts.concat(incomingPosts.filter(post => !existingIds.has(post.id)));
@@ -1853,20 +2015,22 @@
 
     function navigateToPost(postId) {
         const normalizedPostId = normalizePostId(postId);
-        if (!normalizedPostId || window.location.pathname !== '/community' || activeDetailPostId === normalizedPostId) return;
+        const fromProfile = profileViewActive && isCommunityProfilePath(window.location.pathname);
+        if (!normalizedPostId || (!fromProfile && window.location.pathname !== '/community') || activeDetailPostId === normalizedPostId) return;
 
-        const destination = new URL(window.location.href);
+        const destination = fromProfile ? new URL('/community?tab=feed', window.location.origin) : new URL(window.location.href);
         destination.searchParams.set('post', normalizedPostId);
         destination.hash = '';
-        if (!activeDetailPostId) feedScrollPosition = captureFeedScrollPosition();
-        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: normalizedPostId });
+        if (!fromProfile && !activeDetailPostId) feedScrollPosition = captureFeedScrollPosition();
+        const state = historyStateWith({ communityView: 'detail', communityDetailPostId: normalizedPostId, communityDetailFromProfile: fromProfile });
         try {
             window.history.pushState(state, '', `${destination.pathname}${destination.search}${destination.hash}`);
         } catch (_) {
             window.location.assign(destination.href);
             return;
         }
-        showPostDetail(normalizedPostId);
+        if (fromProfile) syncCommunityRouteWithLocation();
+        else showPostDetail(normalizedPostId);
     }
 
     function handlePostContentNavigation(event) {
@@ -1922,17 +2086,64 @@
         syncCommunityRouteWithLocation();
     }
 
+    function mountProfileDialogs() {
+        for (const { element } of profileDialogHomes) document.body.append(element);
+    }
+
+    function restoreProfileDialogs() {
+        for (const { element, parent } of profileDialogHomes) if (parent) parent.append(element);
+    }
+
+    function restoreBorrowedProfileAvatar() {
+        if (!borrowedProfileAvatar) return;
+        const { sourceAvatar, image, request } = borrowedProfileAvatar;
+        if (sourceAvatar.communityAvatarRequest === request && !sourceAvatar.querySelector('img')) sourceAvatar.replaceChildren(image);
+        borrowedProfileAvatar = null;
+    }
+
     function syncProfileViewWithLocation() {
         const shouldShowProfile = isCommunityProfilePath(window.location.pathname);
-        if (shouldShowProfile === profileViewActive) return;
+        const profileHandle = shouldShowProfile && window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
+        let username = profileHandle ? profileHandle[1] : '';
+        try { username = decodeURIComponent(username); } catch (_) {}
+        if (shouldShowProfile && profileViewActive && username.toLocaleLowerCase() === profilePostsUsername.toLocaleLowerCase()) return;
+        if (!shouldShowProfile && !profileViewActive) {
+            if (suspendedProfileView && !(postIdFromLocation() && window.history.state?.communityDetailFromProfile)) {
+                restoreBorrowedProfileAvatar();
+                suspendedProfileView = null;
+                profilePostsSequence += 1;
+                if (profilePostsObserver) profilePostsObserver.disconnect();
+                if (viewerRenderPending) renderViewer();
+            }
+            return;
+        }
         if (shouldShowProfile) {
             if (!profileFeedScrollPosition) profileFeedScrollPosition = captureFeedScrollPosition();
-            savedFeedView = [...mainContent.childNodes];
+            if (!profileViewActive) savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
             mainContent.classList.add('community-profile-view');
-            const profileHandle = window.location.pathname.match(/^\/community\/profile\/@([^/]+)\/?$/);
-            let username = profileHandle ? profileHandle[1] : '';
-            try { username = decodeURIComponent(username); } catch (_) {}
+            mountProfileDialogs();
+            if (suspendedProfileView && suspendedProfileView.username.toLocaleLowerCase() === username.toLocaleLowerCase()) {
+                const suspended = suspendedProfileView;
+                suspendedProfileView = null;
+                detailLoadSequence += 1;
+                activeDetailPostId = null;
+                postDetailStatusKey = null;
+                document.documentElement.classList.remove('community-post-detail-mode');
+                postDetailView.hidden = true;
+                commentsSection.hidden = true;
+                mainContent.replaceChildren(...suspended.nodes);
+                renderProfilePosts();
+                if (!profileDataLoaded) loadProfileAvatar(mainContent, username);
+                restoreFeedScrollPosition(suspended.scroll);
+                return;
+            }
+            if (suspendedProfileView) {
+                restoreBorrowedProfileAvatar();
+                suspendedProfileView = null;
+            } else if (profilePostsUsername) {
+                restoreBorrowedProfileAvatar();
+            }
             const navigation = pendingProfileNavigation && pendingProfileNavigation.pathname === window.location.pathname
                 ? pendingProfileNavigation
                 : profileNavigationFromRenderedLinks(window.location.pathname);
@@ -1941,23 +2152,48 @@
             const profile = navigation && navigation.profile
                 ? { ...cachedProfile, ...navigation.profile, nickname: navigation.profile.nickname || cachedProfile?.nickname || '' }
                 : cachedProfile;
+            detailLoadSequence += 1;
+            activeDetailPostId = null;
+            postDetailStatusKey = null;
+            document.documentElement.classList.remove('community-post-detail-mode');
+            postDetailView.hidden = true;
+            commentsSection.hidden = true;
             mainContent.replaceChildren(createProfileLayout(username, profile, navigation && navigation.sourceAvatar));
+            profileDataLoaded = false;
             loadProfileAvatar(mainContent, username);
+            startProfilePosts(username);
             window.scrollTo({ top: 0, behavior: 'instant' });
         } else {
-            profileLoadSequence += 1;
-            if (borrowedProfileAvatar) {
-                const { sourceAvatar, image, request } = borrowedProfileAvatar;
-                if (sourceAvatar.communityAvatarRequest === request && !sourceAvatar.querySelector('img')) {
-                    sourceAvatar.replaceChildren(image);
-                }
-                borrowedProfileAvatar = null;
+            const toProfileDetail = Boolean(postIdFromLocation() && window.history.state?.communityDetailFromProfile);
+            if (toProfileDetail) {
+                suspendedProfileView = { username: profilePostsUsername, nodes: [...mainContent.childNodes], scroll: captureFeedScrollPosition() };
+                feedNeedsRenderAfterProfileDetail = true;
+                if (profilePostsObserver) profilePostsObserver.disconnect();
+            } else {
+                profileLoadSequence += 1;
+                profilePostsSequence += 1;
+                if (profilePostsObserver) profilePostsObserver.disconnect();
+                restoreBorrowedProfileAvatar();
             }
+            restoreProfileDialogs();
             mainContent.replaceChildren(...savedFeedView);
             savedFeedView = [];
             profileViewActive = false;
             mainContent.classList.remove('community-profile-view');
+            if (!toProfileDetail && viewerRenderPending) renderViewer();
             applyCurrentCommunityTranslations();
+            if (toProfileDetail) return;
+            if (feedNeedsRenderAfterProfileDetail) {
+                feedNeedsRenderAfterProfileDetail = false;
+                renderPosts();
+            } else {
+                for (const card of postsElement.querySelectorAll('.community-home-post')) {
+                    const post = posts.find(item => item.id === card.dataset.postId);
+                    if (!post) continue;
+                    syncPostFooter(post, card);
+                    card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
+                }
+            }
             if (communityTabFromLocation() === 'feed' && !hasLoaded) {
                 profileFeedScrollRestorePending = Boolean(profileFeedScrollPosition);
             } else {
@@ -1989,6 +2225,10 @@
     function handlePostDetailBack(event) {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || postDetailBack.target === '_blank') return;
         event.preventDefault();
+        if (window.history.state && window.history.state.communityDetailFromProfile) {
+            window.history.back();
+            return;
+        }
         const previousPostId = activeDetailPostId;
         const destination = new URL(window.location.href);
         destination.searchParams.delete('post');
@@ -2211,6 +2451,7 @@
         if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
         renderPosts();
+        if (profileViewActive) renderProfilePosts({ recreate: true });
         syncCommunityRouteWithLocation();
     }
 
@@ -2218,8 +2459,10 @@
     if (initialProfileMatch) {
         savedFeedView = [...mainContent.childNodes];
         mainContent.classList.add('community-profile-view');
+        mountProfileDialogs();
         mainContent.replaceChildren(createProfileLayout(initialProfileUsername, findCachedCommunityProfile(initialProfileUsername)));
         loadProfileAvatar(mainContent, initialProfileUsername);
+        startProfilePosts(initialProfileUsername);
     }
     window.communityProfileSpaReady = true;
     setRegistrationLinks();

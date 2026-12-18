@@ -19,6 +19,17 @@ function parsePageSize(value) {
         : null;
 }
 
+function parseAuthor(value) {
+    if (value === undefined) return null;
+    if (typeof value !== "string") return undefined;
+    const author = value.trim().normalize("NFKC");
+    const authorLength = Array.from(author).length;
+    if (!authorLength || authorLength > 128 || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(author)) {
+        return undefined;
+    }
+    return author;
+}
+
 function parseCursor(value) {
     if (value === undefined) return null;
     if (typeof value !== "string" || value.length < 1 || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) {
@@ -129,11 +140,19 @@ function registerCommunityPostRoutes(app, {
         res.set("Cache-Control", "no-store");
         const limit = parsePageSize(req.query?.limit);
         if (limit === null) return jsonError(res, 400, `Choose a page size between 1 and ${COMMUNITY_POST_MAX_PAGE_SIZE}.`);
+        const author = parseAuthor(req.query?.author);
+        if (author === undefined) return jsonError(res, 400, "The author name is invalid.");
         const cursor = parseCursor(req.query?.cursor);
         if (cursor === undefined) return jsonError(res, 400, "The feed cursor is invalid.");
 
         try {
             await ensureDatabaseInitialized();
+            const authorFilter = author === null ? "" : ` AND post.username = (
+                       SELECT account.username
+                       FROM login_users account
+                       WHERE LOWER(account.username) = LOWER($5)
+                       LIMIT 1
+                   )`;
             const result = await pool.query(
                 `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
                         profile.uid, profile.nickname,
@@ -149,9 +168,12 @@ function registerCommunityPostRoutes(app, {
                  LEFT JOIN account_profiles profile ON profile.username = post.username
                  WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))
                    AND (post.is_hidden = FALSE OR post.username = $4)
+                   ${authorFilter}
                  ORDER BY post.created_at DESC, post.id DESC
                  LIMIT $3`,
-                [cursor?.createdAt || null, cursor?.id || null, limit + 1, req.communitySession.username]
+                author === null
+                    ? [cursor?.createdAt || null, cursor?.id || null, limit + 1, req.communitySession.username]
+                    : [cursor?.createdAt || null, cursor?.id || null, limit + 1, req.communitySession.username, author]
             );
             const hasMore = result.rows.length > limit;
             const rows = result.rows.slice(0, limit);
@@ -282,6 +304,7 @@ module.exports = {
     COMMUNITY_POSTS_PATH,
     encodeCursor,
     normalizeContent,
+    parseAuthor,
     parseCursor,
     parsePageSize,
     registerCommunityPostRoutes

@@ -413,6 +413,15 @@
         html.dark-mode .community-profile-username { color: #91a3af; }
         .community-profile-description { box-sizing: border-box; margin: 16px 20px 0; color: #526573; font-size: .94rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
         html.dark-mode .community-profile-description { color: #aebdc7; }
+        .community-profile-layout { --community-home-divider-color: #e8edf1; }
+        html.dark-mode .community-profile-layout { --community-home-divider-color: #193246; }
+        .community-profile-posts-divider { flex: 0 0 1px; height: 1px; margin: 8px 0 0; border: 0; background: var(--community-home-divider-color); }
+        .community-profile-posts-section { box-sizing: border-box; width: min(100%, 800px); margin: 8px auto 0; padding: 0 20px 104px; color: #23313d; }
+        html.dark-mode .community-profile-posts-section { color: #e2eaf0; }
+        .community-profile-posts-status { margin: 0; color: #788690; font-size: .9rem; }
+        .community-profile-posts-more { display: block; margin: 24px auto 0; }
+        .community-profile-posts-more[hidden] { display: none; }
+        .community-profile-posts-more.is-auto-load { width: 1px; height: 1px; min-width: 0; min-height: 0; margin: 0 auto; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
@@ -1010,7 +1019,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-reuse-v16"></script>
+<script src="/script/community-home-feed-footer.js?v=20261218-community-profile-posts-v17"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
