@@ -541,12 +541,13 @@ test('a refreshed profile hides the username placeholder until profile nickname 
     assertOnlyRequests(harness, ['GET /community-api/posts/profile/author']);
 });
 
-test('the description profile tab shows a localized prompt and updates when the language changes', async () => {
+test('the bio remains under the profile identity and its empty prompt updates when the language changes', async () => {
     const harness = createHarness('https://example.test/community/profile/@author?tag=description', {
         profileResponse: { username: 'author', nickname: 'Author', avatarUrl: null, description: '' }
     });
     const description = harness.main.querySelector('.community-profile-description');
     assert.ok(description, 'profile should render a description element even when empty');
+    assert.ok(!harness.main.querySelector('.community-profile-info-panel').contains(description), 'bio should not be inside the personal information tab');
     await waitFor(() => description.getAttribute('data-i18n') === 'communityProfileNoDescription', 'empty description should use the localized prompt key');
     assert.equal(description.hidden, false, 'the prompt should remain visible');
 
@@ -562,18 +563,20 @@ test('the description profile tab shows a localized prompt and updates when the 
     assert.equal(description.hidden, false);
 });
 
-test('profile action tabs map to feed, badges, and description and follow SPA history', async () => {
+test('profile action tabs map to feed, badges, and personal information and follow SPA history', async () => {
     const harness = createHarness('https://example.test/community/profile/@author');
     const buttons = harness.main.querySelectorAll('.community-profile-example-button');
     const feedPanel = harness.main.querySelector('.community-profile-posts-section');
     const badgePanel = harness.main.querySelector('.community-profile-badges-panel');
-    const descriptionPanel = harness.main.querySelector('.community-profile-description-panel');
+    const descriptionPanel = harness.main.querySelector('.community-profile-info-panel');
+    const bio = harness.main.querySelector('.community-profile-description');
     assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'feed', 'profiles without a tag should default to feed');
     assert.equal(buttons.length, 3);
     assert.equal(buttons[0].getAttribute('aria-selected'), 'true');
     assert.equal(feedPanel.hidden, false);
     assert.equal(badgePanel.hidden, true);
     assert.equal(descriptionPanel.hidden, true);
+    assert.ok(bio && !descriptionPanel.contains(bio), 'the bio should remain outside all tab panels');
 
     buttons[1].click();
     assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'badge');
@@ -586,6 +589,8 @@ test('profile action tabs map to feed, badges, and description and follow SPA hi
     assert.equal(new URL(harness.window.location.href).searchParams.get('tag'), 'description');
     assert.equal(buttons[2].getAttribute('aria-selected'), 'true');
     assert.equal(descriptionPanel.hidden, false);
+    assert.deepEqual(descriptionPanel.querySelectorAll('.community-profile-info-row').map(row => row.querySelector('dt').textContent), ['Birthday', 'Gender']);
+    assert.deepEqual(descriptionPanel.querySelectorAll('[data-profile-info]').map(value => value.textContent), ['Not provided', 'Not provided']);
     assert.equal(badgePanel.hidden, true);
 
     harness.window.history.back();
@@ -593,6 +598,19 @@ test('profile action tabs map to feed, badges, and description and follow SPA hi
     harness.window.history.back();
     await waitFor(() => new URL(harness.window.location.href).searchParams.get('tag') === 'feed' && !feedPanel.hidden, 'back should restore the feed tab');
     assert.deepEqual(harness.navigations, [], 'switching profile tabs should not reload or leave the SPA');
+});
+
+test('personal information displays birthday and gender when the profile endpoint supplies them', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author?tag=description', {
+        profileResponse: { birthDate: '1995-06-17', gender: 'female' }
+    });
+    const panel = harness.main.querySelector('.community-profile-info-panel');
+    const birthDate = panel.querySelector('[data-profile-info="birthDate"]');
+    const gender = panel.querySelector('[data-profile-info="gender"]');
+    await waitFor(() => birthDate.textContent !== 'Not provided' && gender.textContent === 'Female', 'profile personal information did not load');
+    assert.equal(birthDate.textContent, new Date('1995-06-17T00:00:00Z').toLocaleDateString('en', {
+        year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+    }));
 });
 
 test('profile description divider contains three circular SVG icon buttons with responsive feedback', async () => {
@@ -605,7 +623,7 @@ test('profile description divider contains three circular SVG icon buttons with 
     for (const [index, button] of buttons.entries()) {
         assert.equal(button.type, 'button');
         assert.equal(button.textContent, '');
-        assert.equal(button.getAttribute('aria-label'), ['Feed', 'Badges', 'Description'][index]);
+        assert.equal(button.getAttribute('aria-label'), ['Feed', 'Badges', 'Personal information'][index]);
         const icon = button.querySelector('.community-profile-example-icon');
         assert.ok(icon, 'each round button should contain a masked Bootstrap icon');
         assert.equal(icon.getAttribute('aria-hidden'), 'true');

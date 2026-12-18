@@ -14,6 +14,49 @@
         element.hidden = false;
     }
 
+    function renderProfilePersonalInfo(layout) {
+        if (!layout) return;
+        const birthDateElement = layout.querySelector('[data-profile-info="birthDate"]');
+        const genderElement = layout.querySelector('[data-profile-info="gender"]');
+        const birthDate = birthDateElement && birthDateElement.dataset.profileValue;
+        const gender = genderElement && genderElement.dataset.profileValue;
+        if (birthDateElement) {
+            const match = typeof birthDate === 'string' && birthDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            const date = match ? new Date(`${birthDate}T00:00:00Z`) : null;
+            if (date && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === birthDate) {
+                birthDateElement.removeAttribute('data-i18n');
+                birthDateElement.textContent = date.toLocaleDateString(document.documentElement.lang || 'en-GB', {
+                    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+                });
+            } else {
+                birthDateElement.setAttribute('data-i18n', 'communityProfileNotProvided');
+                birthDateElement.textContent = translate('communityProfileNotProvided');
+            }
+        }
+        if (genderElement) {
+            const genderKeys = {
+                male: 'communityProfileGenderMale',
+                female: 'communityProfileGenderFemale',
+                'prefer-not-to-say': 'communityProfileGenderPreferNotToSay'
+            };
+            const key = Object.prototype.hasOwnProperty.call(genderKeys, gender)
+                ? genderKeys[gender]
+                : 'communityProfileNotProvided';
+            genderElement.setAttribute('data-i18n', key);
+            genderElement.textContent = translate(key);
+        }
+    }
+
+    function setProfilePersonalInfo(layout, profile) {
+        if (!layout) return;
+        const info = profile && typeof profile === 'object' ? profile : {};
+        const birthDateElement = layout.querySelector('[data-profile-info="birthDate"]');
+        const genderElement = layout.querySelector('[data-profile-info="gender"]');
+        if (birthDateElement) birthDateElement.dataset.profileValue = typeof info.birthDate === 'string' ? info.birthDate : '';
+        if (genderElement) genderElement.dataset.profileValue = typeof info.gender === 'string' ? info.gender : '';
+        renderProfilePersonalInfo(layout);
+    }
+
     function profileTagFromLocation() {
         const requestedTag = new URL(window.location.href).searchParams.get('tag');
         return ['feed', 'badge', 'description'].includes(requestedTag) ? requestedTag : 'feed';
@@ -75,6 +118,9 @@
         menuToggle.append(menuIcon);
         identityGroup.append(identity, menuToggle);
         avatarRow.append(avatarButton, identityGroup);
+        const description = document.createElement('p');
+        description.className = 'community-profile-description';
+        setProfileDescription(description, cachedProfile.description);
         const divider = document.createElement('div');
         divider.className = 'community-profile-posts-divider';
         const exampleActions = document.createElement('div');
@@ -125,18 +171,33 @@
             exampleActions.append(exampleButton);
         }
         divider.append(exampleActions);
-        const descriptionPanel = document.createElement('section');
-        descriptionPanel.className = 'community-profile-tab-panel community-profile-description-panel';
-        descriptionPanel.id = 'communityProfilePanel-description';
-        descriptionPanel.dataset.profileTabPanel = 'description';
-        descriptionPanel.setAttribute('role', 'tabpanel');
-        descriptionPanel.setAttribute('aria-labelledby', 'communityProfileTab-description');
-        descriptionPanel.setAttribute('aria-label', translate('communityProfileTabDescription'));
-        descriptionPanel.hidden = activeTag !== 'description';
-        const description = document.createElement('p');
-        description.className = 'community-profile-description';
-        setProfileDescription(description, cachedProfile.description);
-        descriptionPanel.append(description);
+        const personalInfoPanel = document.createElement('section');
+        personalInfoPanel.className = 'community-profile-tab-panel community-profile-info-panel';
+        personalInfoPanel.id = 'communityProfilePanel-description';
+        personalInfoPanel.dataset.profileTabPanel = 'description';
+        personalInfoPanel.setAttribute('role', 'tabpanel');
+        personalInfoPanel.setAttribute('aria-labelledby', 'communityProfileTab-description');
+        personalInfoPanel.setAttribute('aria-label', translate('communityProfileTabDescription'));
+        personalInfoPanel.hidden = activeTag !== 'description';
+        const personalInfoList = document.createElement('dl');
+        personalInfoList.className = 'community-profile-info-list';
+        for (const item of [
+            { field: 'birthDate', label: 'communityProfileBirthday' },
+            { field: 'gender', label: 'communityProfileGender' }
+        ]) {
+            const row = document.createElement('div');
+            row.className = 'community-profile-info-row';
+            const label = document.createElement('dt');
+            label.setAttribute('data-i18n', item.label);
+            label.textContent = translate(item.label);
+            const value = document.createElement('dd');
+            value.dataset.profileInfo = item.field;
+            value.dataset.profileValue = '';
+            row.append(label, value);
+            personalInfoList.append(row);
+        }
+        personalInfoPanel.append(personalInfoList);
+        setProfilePersonalInfo(personalInfoPanel, cachedProfile);
         const badgesPanel = document.createElement('section');
         badgesPanel.className = 'community-profile-tab-panel community-profile-badges-panel';
         badgesPanel.id = 'communityProfilePanel-badge';
@@ -173,7 +234,7 @@
         more.hidden = true;
         more.addEventListener('click', () => loadProfilePosts({ append: profilePostsLoaded }));
         postsSection.append(status, list, more);
-        layout.append(cover, avatarRow, divider, descriptionPanel, badgesPanel, postsSection);
+        layout.append(cover, avatarRow, description, divider, personalInfoPanel, badgesPanel, postsSection);
         return layout;
     }
 
@@ -223,6 +284,7 @@
             if (handleElement) handleElement.textContent = `@${canonicalUsername}`;
             const descriptionElement = profileMain.querySelector('.community-profile-description');
             setProfileDescription(descriptionElement, data.description);
+            setProfilePersonalInfo(profileMain.querySelector('.community-profile-info-panel'), data);
             profileDataLoaded = true;
         }).catch(() => {});
     }
@@ -416,7 +478,13 @@
         communityProfileSections: 'Profile sections',
         communityProfileTabFeed: 'Feed',
         communityProfileTabBadge: 'Badges',
-        communityProfileTabDescription: 'Description',
+        communityProfileTabDescription: 'Personal information',
+        communityProfileBirthday: 'Birthday',
+        communityProfileGender: 'Gender',
+        communityProfileGenderMale: 'Male',
+        communityProfileGenderFemale: 'Female',
+        communityProfileGenderPreferNotToSay: 'Prefer not to say',
+        communityProfileNotProvided: 'Not provided',
         communityProfileNoBadges: 'No badges yet.',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
@@ -2633,9 +2701,8 @@
                 if (badgesEmptyState) badgesEmptyState.textContent = translate('communityProfileNoBadges');
             }
             const description = mainContent.querySelector('.community-profile-description');
-            if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') {
-                setProfileDescription(description, '');
-            }
+            if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') setProfileDescription(description, '');
+            renderProfilePersonalInfo(profileLayout);
             renderProfilePosts({ recreate: true });
         }
         syncCommunityRouteWithLocation();
