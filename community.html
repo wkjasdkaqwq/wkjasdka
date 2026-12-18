@@ -389,10 +389,14 @@
         .community-profile-cover { box-sizing: border-box; flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; border-bottom: 1px solid #d2dbe1; background-color: #dfe5e9; }
         html.dark-mode .community-profile-cover { border-bottom-color: #344958; background-color: #263541; }
         .community-profile-avatar-row { box-sizing: border-box; margin-top: 12px; padding: 0 20px; }
-        .community-profile-avatar { width: 30px; height: 30px; font-size: .92rem; }
-        .community-profile-avatar-trigger { display: block; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .community-profile-avatar-trigger:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
-        .community-profile-avatar-trigger:active .community-profile-avatar { transform: translateY(2px) scale(.98); filter: brightness(50%); }
+        .community-profile-avatar { width: 64px; height: 64px; font-size: 1.2rem; }
+        .community-profile-avatar-trigger { display: block; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; outline: none; background: transparent; box-shadow: 0 0 0 2px #FFB380, 0 4px 12px rgba(255,218,185,.5); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s ease, background-color .4s ease; }
+        .community-profile-avatar-trigger:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 5px rgba(230,126,34,.85), 0 8px 20px rgba(255,218,185,.8); }
+        @media (hover: hover) and (pointer: fine) { .community-profile-avatar-trigger:hover { transform: scale(1.12); background-color: #FFE4C4; box-shadow: 0 0 0 2px #FF9966, 0 8px 20px rgba(255,218,185,.8); } }
+        .community-profile-avatar-trigger:active { transform: translateY(2px) scale(1.08); background-color: #FFC38D; box-shadow: 0 0 0 2px #FF9C5A, 0 2px 6px rgba(255,218,185,.5); transition-duration: .1s; }
+        html.dark-mode .community-profile-avatar-trigger { box-shadow: 0 0 0 2px #a66a3d, 0 4px 12px rgba(0,0,0,.25); }
+        html.dark-mode .community-profile-avatar-trigger:hover { box-shadow: 0 0 0 2px #E67E22, 0 8px 20px rgba(0,0,0,.28); }
+        html.dark-mode .community-profile-avatar-trigger:active { background-color: #FFCF97; box-shadow: 0 0 0 2px #FF8142, 0 2px 6px rgba(255,218,185,.5); }
         .account-avatar-preview-dialog { position: fixed; inset: 0; display: none; place-items: center; box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px 16px 88px; border: 0; overflow: hidden; background: transparent; color: #fff; touch-action: none; }
         .account-avatar-preview-dialog[open] { display: grid; animation: account-avatar-preview-fade-in .22s ease-out both; }
         .account-avatar-preview-dialog[open].is-closing { animation: account-avatar-preview-fade-out .18s ease-in both; }
