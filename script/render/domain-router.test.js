@@ -50,7 +50,38 @@ test("legacy Community .html URLs permanently redirect to the extensionless rout
         "https://liuyanlin.wkjasdka.net/community.html?post=abc123&source=legacy"
     ));
     assert.equal(response.status, 301);
-    assert.equal(response.headers.get("location"), "https://liuyanlin.wkjasdka.net/community?post=abc123&source=legacy");
+    assert.equal(response.headers.get("location"), "https://liuyanlin.wkjasdka.net/community?post=abc123&source=legacy&tab=feed");
+});
+
+test("bare and empty-tab Community URLs redirect away from the legacy layout to the new Feed page", async () => {
+    const worker = await loadWorker();
+    for (const [url, expected] of [
+        ["https://liuyanlin.wkjasdka.net/community", "https://liuyanlin.wkjasdka.net/community?tab=feed"],
+        ["https://liuyanlin.wkjasdka.net/community?source=legacy", "https://liuyanlin.wkjasdka.net/community?source=legacy&tab=feed"],
+        ["https://liuyanlin.wkjasdka.net/community?tab=", "https://liuyanlin.wkjasdka.net/community?tab=feed"],
+        ["https://liuyanlin.wkjasdka.net/community?tab=friends", "https://liuyanlin.wkjasdka.net/community?tab=friend"],
+        ["https://liuyanlin.wkjasdka.net/community?tab=groups", "https://liuyanlin.wkjasdka.net/community?tab=group"]
+    ]) {
+        const response = await worker.fetch(new Request(url));
+        assert.equal(response.status, 302, url);
+        assert.equal(response.headers.get("location"), expected, url);
+        assert.equal(response.headers.get("cache-control"), "no-store", url);
+    }
+});
+
+test("canonical Community tabs are served without redirecting", async t => {
+    const worker = await loadWorker();
+    const proxiedRequests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        proxiedRequests.push(request);
+        return new Response("new Community page", { status: 200 });
+    });
+
+    for (const tab of ["feed", "friend", "group"]) {
+        const response = await worker.fetch(new Request(`https://liuyanlin.wkjasdka.net/community?tab=${tab}`));
+        assert.equal(response.status, 200, tab);
+    }
+    assert.deepEqual(proxiedRequests.map(request => new URL(request.url).searchParams.get("tab")), ["feed", "friend", "group"]);
 });
 
 test("Community profile routes internally serve the Community shell and preserve the profile URL", async t => {

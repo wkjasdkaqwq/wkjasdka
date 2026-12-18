@@ -26,6 +26,12 @@ const SECURITY_VERIFY_TARGETS = new Set([
   "/security/recovery-code",
 ]);
 
+function canonicalCommunityTab(value) {
+  if (value === "friends") return "friend";
+  if (value === "groups") return "group";
+  return ["feed", "friend", "group"].includes(value) ? value : "feed";
+}
+
 function redirectToHttps(url) {
   const secure = new URL(url.href);
   secure.protocol = "https:";
@@ -178,9 +184,26 @@ export default {
         return fetch(new Request(upstream.toString(), request));
       }
 
+      if (
+        incoming.pathname === "/community" &&
+        (request.method === "GET" || request.method === "HEAD") &&
+        incoming.searchParams.get("tab") !== canonicalCommunityTab(incoming.searchParams.get("tab"))
+      ) {
+        const destination = new URL(incoming.href);
+        destination.searchParams.set("tab", canonicalCommunityTab(incoming.searchParams.get("tab")));
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: destination.toString(),
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
       if (incoming.pathname === "/community.html") {
         const destination = new URL(incoming.href);
         destination.pathname = "/community";
+        destination.searchParams.set("tab", canonicalCommunityTab(destination.searchParams.get("tab")));
         return Response.redirect(destination.toString(), 301);
       }
 
