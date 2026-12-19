@@ -220,8 +220,9 @@
                 const placeholder = document.createElement('span');
                 placeholder.className = 'community-profile-badge-detail-placeholder';
                 placeholder.setAttribute('aria-hidden', 'true');
-                placeholder.style.flex = `0 0 ${availableWidth}px`;
-                placeholder.style.width = `${availableWidth}px`;
+                placeholder.style.flex = `0 0 ${badgeRect.width}px`;
+                placeholder.style.width = `${badgeRect.width}px`;
+                placeholder.style.height = `${badgeRect.height}px`;
                 parent.classList.add('has-open-badge-detail');
                 parent.insertBefore(placeholder, badge);
                 const detail = document.createElement('section');
@@ -247,7 +248,6 @@
                 description.dataset.i18n = badge.dataset.badgeDetailDescription;
                 description.textContent = translate(badge.dataset.badgeDetailDescription);
                 detail.append(heading, description);
-                placeholder.style.height = `${detail.offsetHeight}px`;
             }, 180);
         };
         panel.addEventListener('click', event => {

@@ -156,11 +156,12 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
             const membershipBadgeParent = membershipBadge.parentElement;
             const membershipOriginalRect = membershipBadge.getBoundingClientRect();
+            const communityBadge = badge.querySelector('.community-profile-badge-community');
+            const communityBadgeOriginalRect = communityBadge.getBoundingClientRect();
             membershipBadge.click();
             details.push({ kind: 'zoom-before-card', active: membershipBadge.classList.contains('is-detail-active'), cardAbsent: !badge.querySelector('.community-profile-badge-detail') });
             await waitForDetail();
             let detail = badge.querySelector('.community-profile-badge-detail');
-            const communityBadge = badge.querySelector('.community-profile-badge-community');
             const detailRect = detail.getBoundingClientRect();
             const communityBadgeRect = communityBadge.getBoundingClientRect();
             details.push({ kind: 'membership', open: Boolean(detail), title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
@@ -171,7 +172,9 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               detailPosition: [detailRect.left, detailRect.top],
               expectedExpandedPosition: [membershipOriginalRect.left - membershipOriginalRect.width * .175, membershipOriginalRect.top - membershipOriginalRect.height * .175],
               placeholderPosition: (() => { const rect = badge.querySelector('.community-profile-badge-detail-placeholder')?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(),
-              careBadgeBelowCard: communityBadgeRect.top >= detailRect.bottom - 1,
+              careBadgePositionBefore: [communityBadgeOriginalRect.left, communityBadgeOriginalRect.top],
+              careBadgePositionAfter: [communityBadgeRect.left, communityBadgeRect.top],
+              cardOverlaysCareBadge: detailRect.left <= communityBadgeRect.left && detailRect.right >= communityBadgeRect.left && detailRect.top <= communityBadgeRect.top && detailRect.bottom >= communityBadgeRect.top,
               badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
               animationName: getComputedStyle(detail).animationName });
             membershipBadge.click();
@@ -240,7 +243,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
         assert.deepEqual(data.details[0], { kind: 'zoom-before-card', active: true, cardAbsent: true });
-        const { iconSize, position, sameFlowParent, sameBadgeInCard, detailPosition, expectedExpandedPosition, placeholderPosition, careBadgeBelowCard, ...membershipDetails } = data.details[1];
+        const { iconSize, position, sameFlowParent, sameBadgeInCard, detailPosition, expectedExpandedPosition, placeholderPosition, careBadgePositionBefore, careBadgePositionAfter, cardOverlaysCareBadge, ...membershipDetails } = data.details[1];
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
             description: 'This badge recognises this account as a member of the community.',
@@ -250,8 +253,9 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.equal(sameFlowParent, true, 'the detail card should be anchored to the badge layout parent');
         assert.equal(sameBadgeInCard, true, 'the clicked badge itself should move into the card at its upper-left');
         assert.ok(detailPosition.every((value, index) => Math.abs(value - expectedExpandedPosition[index]) < 1), `card should begin exactly at the enlarged badge coordinates: ${detailPosition} versus ${expectedExpandedPosition}`);
-        assert.ok(placeholderPosition?.[0] > 0 && placeholderPosition?.[1] > 0, 'an invisible flow placeholder should reserve room for the card');
-        assert.equal(careBadgeBelowCard, true, 'other badges should flow below the card rather than be covered');
+        assert.deepEqual(placeholderPosition, [24, 24], 'the invisible flow placeholder should preserve only the original badge slot');
+        assert.ok(careBadgePositionAfter.every((value, index) => Math.abs(value - careBadgePositionBefore[index]) < 0.5), 'other badges should keep their original position while the card overlays them');
+        assert.equal(cardOverlaysCareBadge, true, 'the detail card should normally cover badges underneath its anchored area');
         assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
         assert.deepEqual(data.details[2], { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false' });
         assert.equal(data.details[3].kind, 'verified');
