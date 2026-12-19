@@ -335,6 +335,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /communityProfileBadgeCommunityCare/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
+    assert.match(feedScript, /function redirectToCommunityConnectionIfRequired\(error\)/);
+    assert.match(feedScript, /error\.registrationRequired !== true/);
+    assert.match(feedScript, /new URL\(`\/next=\$\{encodeURIComponent\(returnUrl\)\}`, 'https:\/\/connect\.specialgo\.net'\)/);
+    assert.match(feedScript, /if \(redirectToCommunityConnectionIfRequired\(error\)\) return;/);
+    assert.doesNotMatch(feedScript, /registrationRequired\)\s*\{\s*setPostsStatus\('communityRegistrationRequired'\)/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
     assert.match(feedScript, /method: 'POST'/);
     assert.match(feedScript, /method: 'PATCH'/);

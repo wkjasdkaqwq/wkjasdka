@@ -1522,6 +1522,14 @@
         }
     }
 
+    function redirectToCommunityConnectionIfRequired(error) {
+        if (!error || error.registrationRequired !== true) return false;
+        const returnUrl = `${window.location.origin}/community.html`;
+        const destination = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+        window.location.replace(destination.href);
+        return true;
+    }
+
     function closeOpenPostMenus(restoreFocus = false) {
         for (const menu of document.querySelectorAll('.community-home-post-menu')) {
             if (menu.hidden) continue;
@@ -2447,6 +2455,7 @@
             }
         } catch (error) {
             if (requestSequence !== profilePostsSequence) return;
+            if (redirectToCommunityConnectionIfRequired(error)) return;
             profilePostsStatusKey = errorMessageKey(error, 'load');
         } finally {
             if (requestSequence === profilePostsSequence) {
@@ -2459,13 +2468,13 @@
 
     function postInteractionErrorKey(error, fallback) {
         if (error && error.status === 401) return 'communitySessionExpired';
-        if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
+        if (error && error.registrationRequired === true) return 'communityRegistrationRequired';
         return fallback;
     }
 
     function errorMessageKey(error, action) {
         if (error && error.status === 401) return 'communitySessionExpired';
-        if (error && (error.status === 403 || error.registrationRequired)) return 'communityRegistrationRequired';
+        if (error && error.registrationRequired === true) return 'communityRegistrationRequired';
         if (error && error.status === 429) return 'communityPostRateLimit';
         if (error && error.status === 400 && action === 'publish') return 'communityPostTooLong';
         if (action === 'delete') return 'communityDeletePostError';
@@ -2602,14 +2611,11 @@
             setPostsStatus(null);
             renderPosts();
         } catch (error) {
-            registrationRequired = Boolean(error && (error.status === 403 || error.registrationRequired));
+            if (redirectToCommunityConnectionIfRequired(error)) return;
+            registrationRequired = Boolean(error && error.registrationRequired === true);
             textarea.disabled = registrationRequired;
             updateComposer();
-            if (registrationRequired) {
-                setPostsStatus('communityRegistrationRequired');
-            } else {
-                setPostsStatus(errorMessageKey(error, 'load'));
-            }
+            setPostsStatus(errorMessageKey(error, 'load'));
             if (!posts.length) renderPosts();
         } finally {
             isLoading = false;
