@@ -200,7 +200,7 @@ class Document extends EventTarget {
 }
 
 const post = (id, content) => ({
-    id, content, author: 'A community member', username: 'author',
+    id, content, author: 'A community member', username: 'author', handle: 'author',
     createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0,
     commentCount: 0, viewCount: 0
 });
@@ -475,7 +475,11 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const requests = [];
     const pendingProfileResponses = [];
     const viewerAvatarUrl = options.viewerAvatarUrl || null;
-    const viewer = { username: options.viewerUsername || 'viewer', avatarUrl: viewerAvatarUrl };
+    const viewer = {
+        username: options.viewerUsername || 'viewer',
+        handle: options.viewerHandle || options.viewerUsername || 'viewer',
+        avatarUrl: viewerAvatarUrl
+    };
     const serverInteractions = new Map();
     const deletedIds = new Set();
     const snapshotPosts = items => structuredClone(items.filter(item => !deletedIds.has(item.id)))
@@ -495,6 +499,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             data = {
                 success: true,
                 username: decodeURIComponent(url.pathname.split('/').at(-1)),
+                handle: decodeURIComponent(url.pathname.split('/').at(-1)),
                 nickname: 'A community member',
                 description: '',
                 avatarUrl: 'https://example.test/profile-avatar.webp',
@@ -516,7 +521,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
                 } else {
                     data = result || {
                         success: true,
-                        posts: (options.feedPosts || feed).filter(item => item.username.toLowerCase() === author.toLowerCase()),
+                        posts: (options.feedPosts || feed).filter(item => item.handle.toLowerCase() === author.toLowerCase()),
                         nextCursor: null
                     };
                 }
@@ -782,7 +787,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 
-    const targetPost = { ...post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Target account outside its profile'), username: 'wkjasdkaqwq', author: 'cwkjasdka' };
+    const targetPost = { ...post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Target account outside its profile'), username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', author: 'cwkjasdka' };
     const regularPost = { ...post('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Regular account'), username: 'author', author: 'A community member' };
     const outsideProfile = createHarness('https://example.test/community?tab=feed', { feedPosts: [targetPost, regularPost] });
     await waitFor(() => outsideProfile.feedIds().length === 2, 'the external feed did not render both fixture posts');
@@ -935,6 +940,7 @@ test('employee wrench badges appear wherever @h and @channgal names appear in Co
         const employeePost = {
             ...post(`${username === 'h' ? '55555555-5555-4555-8555-555555555555' : '66666666-6666-4666-8666-666666666666'}`, `A post by @${username}`),
             username,
+            handle: username,
             author: `Employee ${username}`
         };
 
@@ -1477,7 +1483,7 @@ test('own profile immediately reuses the composer avatar even without a matching
 
 test('a deep-linked post outside the feed provides its own nickname and loaded avatar to the profile', async () => {
     const avatarUrl = 'https://avatar.test/avatars/other.webp';
-    const externalPost = { ...outsidePost, username: 'outside', author: 'Outside Nickname', avatarUrl };
+    const externalPost = { ...outsidePost, username: 'outside', handle: 'outside', author: 'Outside Nickname', avatarUrl };
     const harness = createHarness(`https://example.test/community?tab=feed&post=${outsidePost.id}`, {
         outsidePost: externalPost,
         profileResponse: { username: 'outside', nickname: 'Outside Nickname', avatarUrl }
@@ -1848,11 +1854,11 @@ for (const [layout, position, reducedMotion] of [
 }
 
 // Profile-list fixtures intentionally include posts absent from the global feed.
-const profileOnly = { ...post('55555555-5555-4555-8555-555555555555', 'Only in this profile'), username: 'author' };
-const profileSecond = { ...post('66666666-6666-4666-8666-666666666666', 'Another profile post'), username: 'author' };
-const otherAuthorPost = { ...post('77777777-7777-4777-8777-777777777777', 'Different author'), username: 'other', author: 'Other' };
-const ownPost = { ...post('88888888-8888-4888-8888-888888888888', 'My update'), username: 'viewer', author: 'Viewer' };
-const ownSecond = { ...post('99999999-9999-4999-8999-999999999999', 'My other update'), username: 'viewer', author: 'Viewer' };
+const profileOnly = { ...post('55555555-5555-4555-8555-555555555555', 'Only in this profile'), username: 'author', handle: 'author' };
+const profileSecond = { ...post('66666666-6666-4666-8666-666666666666', 'Another profile post'), username: 'author', handle: 'author' };
+const otherAuthorPost = { ...post('77777777-7777-4777-8777-777777777777', 'Different author'), username: 'other', handle: 'other', author: 'Other' };
+const ownPost = { ...post('88888888-8888-4888-8888-888888888888', 'My update'), username: 'viewer', handle: 'viewer', author: 'Viewer' };
+const ownSecond = { ...post('99999999-9999-4999-8999-999999999999', 'My other update'), username: 'viewer', handle: 'viewer', author: 'Viewer' };
 const profilePage = (posts, nextCursor = null) => ({ success: true, posts, nextCursor });
 const listRequests = harness => harness.requests.filter(request => request.path === '/community-api/posts' && request.method === 'GET');
 const authorRequests = harness => listRequests(harness).filter(request => request.searchParams.has('author'));

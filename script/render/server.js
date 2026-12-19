@@ -1152,6 +1152,7 @@ async function initializeDatabase() {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS community_profiles (
             username TEXT PRIMARY KEY REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            community_username TEXT,
             uid BIGINT NOT NULL CHECK (uid >= 0),
             nickname TEXT,
             description TEXT,
@@ -1165,6 +1166,7 @@ async function initializeDatabase() {
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS community_username TEXT`);
     const communityProfileDescriptionClient = await pool.connect();
     try {
         await communityProfileDescriptionClient.query("BEGIN");
@@ -1220,6 +1222,57 @@ async function initializeDatabase() {
         throw error;
     } finally {
         communityProfileBackfillClient.release();
+    }
+
+    const communityHandleClient = await pool.connect();
+    try {
+        await communityHandleClient.query("BEGIN");
+        await communityHandleClient.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["community-profile-public-handle-migration-v1"]);
+        const handleMigration = await communityHandleClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('community_profiles_public_username_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (handleMigration.rowCount === 1) {
+            const profiles = await communityHandleClient.query(
+                `SELECT username, uid, COALESCE(NULLIF(BTRIM(community_username), ''), username) AS desired_handle
+                 FROM community_profiles
+                 ORDER BY username
+                 FOR UPDATE`
+            );
+            const reservedHandles = new Set(profiles.rows.map(row => String(row.desired_handle).toLocaleLowerCase()));
+            const assignedHandles = new Set();
+            for (const profile of profiles.rows) {
+                const originalHandle = String(profile.desired_handle);
+                let handle = originalHandle;
+                if (assignedHandles.has(handle.toLocaleLowerCase())) {
+                    const base = `member-${profile.uid}`;
+                    handle = base;
+                    let suffix = 2;
+                    while (reservedHandles.has(handle.toLocaleLowerCase()) || assignedHandles.has(handle.toLocaleLowerCase())) {
+                        handle = `${base}-${suffix}`;
+                        suffix += 1;
+                    }
+                }
+                assignedHandles.add(handle.toLocaleLowerCase());
+                await communityHandleClient.query(
+                    `UPDATE community_profiles SET community_username = $2 WHERE username = $1`,
+                    [profile.username, handle]
+                );
+            }
+        }
+        await communityHandleClient.query(
+            `CREATE UNIQUE INDEX IF NOT EXISTS community_profiles_community_username_ci_idx
+             ON community_profiles (LOWER(community_username))`
+        );
+        await communityHandleClient.query(`ALTER TABLE community_profiles ALTER COLUMN community_username SET NOT NULL`);
+        await communityHandleClient.query("COMMIT");
+    } catch (error) {
+        await communityHandleClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        communityHandleClient.release();
     }
 
     await pool.query(`

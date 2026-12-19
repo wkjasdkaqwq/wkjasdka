@@ -101,13 +101,13 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
             queries.push({ sql, values });
             if (sql.includes("FROM community_posts post")) {
                 return { rowCount: 2, rows: [
-                    { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), is_hidden: true,
+                    { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), community_username: "alice-community", is_hidden: true,
                         like_count: "7", dislike_count: "2", comment_count: "4", bookmark_count: "6", view_count: "19", viewer_reaction: "like", is_saved: true },
                     { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
             if (sql.includes("FROM community_profiles profile")) {
-                return { rowCount: 1, rows: [{ uid: 1, avatar_key: "avatars/1/a.webp" }] };
+                return { rowCount: 1, rows: [{ uid: 1, community_username: "viewer-community", avatar_key: "avatars/1/a.webp" }] };
             }
             throw new Error(`Unexpected SQL: ${sql}`);
         }
@@ -119,10 +119,12 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.equal(response.body.success, true);
     assert.equal(response.body.viewer.username, USER);
+    assert.equal(response.body.viewer.handle, "viewer-community");
     assert.equal(response.body.viewer.avatarUrl, "https://avatar.test/a.webp?signed=1");
     assert.equal(response.body.posts.length, 1);
     assert.equal(response.body.posts[0].author, "Alice A");
     assert.equal(response.body.posts[0].username, "alice");
+    assert.equal(response.body.posts[0].handle, "alice-community");
     assert.equal(response.body.posts[0].content, "latest");
     assert.equal(response.body.posts[0].avatarUrl, "https://avatar.test/a.webp?signed=1");
     assert.equal(response.body.posts[0].likeCount, 7);
@@ -156,7 +158,7 @@ test("author feed filters by the validated author and preserves the feed respons
             statements.push({ sql, values });
             if (sql.includes("FROM community_posts post")) {
                 return { rows: [{
-                    ...postRow(UUID_A, "Alice", "author post", "2026-12-02T12:00:00.000Z", null, 1, "Alice A"),
+                    ...postRow(UUID_A, "Alice", "author post", "2026-12-02T12:00:00.000Z", null, 1, "Alice A"), community_username: "Alice-Community",
                     is_hidden: false,
                     like_count: "1", dislike_count: "0", comment_count: "2", bookmark_count: "3", view_count: "4",
                     viewer_reaction: null, is_saved: false
@@ -167,18 +169,19 @@ test("author feed filters by the validated author and preserves the feed respons
         }
     });
 
-    const response = await harness.call("GET", { query: { author: "  ALICE  " } });
+    const response = await harness.call("GET", { query: { author: "  ALICE-COMMUNITY  " } });
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.equal(response.body.success, true);
     assert.deepEqual(Object.keys(response.body).sort(), ["nextCursor", "posts", "success", "viewer"]);
     assert.equal(response.body.posts.length, 1);
     assert.equal(response.body.posts[0].username, "Alice");
+    assert.equal(response.body.posts[0].handle, "Alice-Community");
     assert.equal(response.body.posts[0].content, "author post");
     assert.equal(response.body.posts[0].likeCount, 1);
-    assert.match(statements[0].sql, /post\.username = \([\s\S]*FROM login_users account[\s\S]*LOWER\(account\.username\) = LOWER\(\$5\)/);
+    assert.match(statements[0].sql, /post\.username = \([\s\S]*FROM community_profiles profile[\s\S]*LOWER\(profile\.community_username\) = LOWER\(\$5\)/);
     assert.match(statements[0].sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
-    assert.deepEqual(statements[0].values, [null, null, 21, USER, "ALICE"]);
+    assert.deepEqual(statements[0].values, [null, null, 21, USER, "ALICE-COMMUNITY"]);
 });
 
 test("author feed hides another user's hidden posts but includes the viewer's own hidden posts", async () => {
@@ -201,7 +204,7 @@ test("author feed hides another user's hidden posts but includes the viewer's ow
         const response = await harness.call("GET", { username, query: { author: "alice" } });
         assert.equal(response.statusCode, 200);
         assert.match(feedStatement.sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
-        assert.match(feedStatement.sql, /post\.username = \([\s\S]*FROM login_users account[\s\S]*LOWER\(account\.username\) = LOWER\(\$5\)/);
+        assert.match(feedStatement.sql, /post\.username = \([\s\S]*FROM community_profiles profile[\s\S]*LOWER\(profile\.community_username\) = LOWER\(\$5\)/);
         assert.equal(feedStatement.values[3], username, "visibility is tied to the authenticated viewer, not the requested author");
         assert.equal(feedStatement.values[4], "alice");
         return response.body.posts;
@@ -260,14 +263,15 @@ test("profile lookup returns the description and signs the profile image", async
     const harness = createHarness({
         async query(sql, values) {
             statements.push({ sql, values });
-            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", description: "保持好奇，慢慢前进。", avatar_key: "avatars/alice.webp" }] };
+            return { rows: [{ uid: "uid-7", username: USER, community_username: "alice-community", nickname: "Alice A", description: "保持好奇，慢慢前进。", avatar_key: "avatars/alice.webp" }] };
         }
     });
-    const response = await harness.call("GET", { profileUsername: USER });
+    const response = await harness.call("GET", { profileUsername: "alice-community" });
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body, {
         success: true,
         username: USER,
+        handle: "alice-community",
         nickname: "Alice A",
         isOwnProfile: true,
         description: "保持好奇，慢慢前进。",
@@ -277,17 +281,17 @@ test("profile lookup returns the description and signs the profile image", async
     assert.match(statements[0].sql, /profile\.description/);
     assert.match(statements[0].sql, /FROM community_profiles profile/);
     assert.doesNotMatch(statements[0].sql, /account_profiles/i);
-    assert.match(statements[0].sql, /LOWER\(profile\.username\) = LOWER\(\$1\)/);
-    assert.deepEqual(statements[0].values, [USER]);
+    assert.match(statements[0].sql, /LOWER\(profile\.community_username\) = LOWER\(\$1\)/);
+    assert.deepEqual(statements[0].values, ["alice-community"]);
 });
 
 test("profile lookup does not grant edit ownership when viewing someone else's profile", async () => {
     const harness = createHarness({
         async query() {
-            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", description: "", avatar_key: null }] };
+            return { rows: [{ uid: "uid-7", username: USER, community_username: "alice-community", nickname: "Alice A", description: "", avatar_key: null }] };
         }
     });
-    const response = await harness.call("GET", { username: "bob", profileUsername: USER });
+    const response = await harness.call("GET", { username: "bob", profileUsername: "alice-community" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.isOwnProfile, false);
 });
@@ -386,7 +390,7 @@ test("publishing stores normalized text for the authenticated Community account"
                 return { rowCount: 1, rows: [postRow(UUID_A, USER, values[1], "2026-12-02T12:00:00.000Z")] };
             }
             if (sql.includes("FROM community_profiles profile")) {
-                return { rowCount: 1, rows: [{ uid: 1, nickname: "Alice A", avatar_key: "avatars/1/a.webp" }] };
+                return { rowCount: 1, rows: [{ uid: 1, community_username: "alice-community", nickname: "Alice A", avatar_key: "avatars/1/a.webp" }] };
             }
             throw new Error(`Unexpected SQL: ${sql}`);
         }
@@ -399,6 +403,7 @@ test("publishing stores normalized text for the authenticated Community account"
     assert.equal(response.body.success, true);
     assert.deepEqual(statements[1].values, [USER, "Hello\nworld"]);
     assert.equal(response.body.post.author, "Alice A");
+    assert.equal(response.body.post.handle, "alice-community");
     assert.equal(response.body.post.content, "Hello\nworld");
     assert.equal(response.body.post.avatarUrl, "https://avatar.test/1/avatars/1/a.webp?signed=1");
 });

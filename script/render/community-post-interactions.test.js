@@ -158,6 +158,28 @@ test("hidden posts cannot be interacted with by other users", async () => {
     assert.equal(writeCount, 0);
 });
 
+test("single-post detail returns the Community handle and profile data without reading SpecialGo profiles", async () => {
+    let statement;
+    const harness = createHarness({
+        async query(sql, values) {
+            statement = { sql, values };
+            if (sql.includes("FROM community_posts post")) {
+                return { rows: [{ id: UUID_A, username: OTHER_USER, community_username: "bob-community", content: "Hello", created_at: "2026-12-16T10:00:00.000Z", is_hidden: false, uid: 22, nickname: "Bob C", avatar_key: null,
+                    like_count: "0", dislike_count: "0", comment_count: "0", bookmark_count: "0", view_count: "0", viewer_reaction: null, is_saved: false }] };
+            }
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    });
+    const response = await harness.call("GET", "/:postId");
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.post.username, OTHER_USER);
+    assert.equal(response.body.post.handle, "bob-community");
+    assert.equal(response.body.post.author, "Bob C");
+    assert.match(statement.sql, /LEFT JOIN community_profiles profile/);
+    assert.doesNotMatch(statement.sql, /account_profiles/i);
+    assert.deepEqual(statement.values, [UUID_A, USER]);
+});
+
 test("bookmarks are stored with a per-account unique key and return the saved state", async () => {
     const statements = [];
     const harness = createHarness({
@@ -206,7 +228,7 @@ test("comment posting stores normalized text under the authenticated account", a
             if (sql.includes("FROM community_posts")) return { rows: [{ id: UUID_A, username: OTHER_USER }] };
             if (sql.includes("COUNT(*)::int AS comment_count")) return { rows: [{ comment_count: 0 }] };
             if (sql.includes("INSERT INTO community_post_comments")) return { rowCount: 1, rows: [{ id: "comment-1", post_id: UUID_A, username: USER, content: values[2], created_at: "2026-12-16T10:00:00.000Z" }] };
-            if (sql.includes("FROM account_profiles profile")) return { rows: [{ uid: null, nickname: "Alice", avatar_key: null }] };
+            if (sql.includes("FROM community_profiles profile")) return { rows: [{ uid: null, community_username: "alice-community", nickname: "Alice", avatar_key: null }] };
             if (sql.includes("like_count")) return { rows: [statsRow({ comment_count: "5" })] };
             throw new Error(`Unexpected SQL: ${sql}`);
         }
@@ -215,6 +237,8 @@ test("comment posting stores normalized text under the authenticated account", a
     assert.equal(response.statusCode, 201);
     assert.equal(response.body.comment.content, "Hello\nworld");
     assert.equal(response.body.comment.author, "Alice");
+    assert.equal(response.body.comment.username, USER);
+    assert.equal(response.body.comment.handle, "alice-community");
     assert.equal(response.body.commentCount, 5);
     const insert = statements.find(item => item.sql.includes("INSERT INTO community_post_comments"));
     assert.deepEqual(insert.values, [UUID_A, USER, "Hello\nworld"]);
@@ -239,7 +263,7 @@ test("comment listing is restricted to visible posts and returns no-store latest
             statements.push({ sql, values });
             if (sql.includes("FROM community_posts")) return { rows: [{ id: UUID_A, username: OTHER_USER }] };
             if (sql.includes("FROM community_post_comments comment")) return { rows: [
-                { id: "comment-1", username: OTHER_USER, nickname: "Bob", content: "Hi", created_at: "2026-12-16T09:00:00.000Z", uid: null, avatar_key: null }
+                { id: "comment-1", username: OTHER_USER, community_username: "bob-community", nickname: "Bob", content: "Hi", created_at: "2026-12-16T09:00:00.000Z", uid: null, avatar_key: null }
             ] };
             if (sql.includes("like_count")) return { rows: [statsRow({ comment_count: "1" })] };
             throw new Error(`Unexpected SQL: ${sql}`);
@@ -249,8 +273,13 @@ test("comment listing is restricted to visible posts and returns no-store latest
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.equal(response.body.comments[0].author, "Bob");
+    assert.equal(response.body.comments[0].username, OTHER_USER);
+    assert.equal(response.body.comments[0].handle, "bob-community");
     assert.equal(response.body.comments[0].content, "Hi");
     assert.equal(response.body.hasMore, false);
     assert.ok(statements.some(item => item.sql.includes("ORDER BY comment.created_at DESC")));
+    const commentSelect = statements.find(item => item.sql.includes("FROM community_post_comments comment"));
+    assert.match(commentSelect.sql, /LEFT JOIN community_profiles profile/);
+    assert.doesNotMatch(commentSelect.sql, /account_profiles/i);
     assert.ok(statements.every(item => !item.values || !item.values.includes("mallory")));
 });

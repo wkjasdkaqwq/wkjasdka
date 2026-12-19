@@ -99,10 +99,10 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         };
         window.fetch = async function(input) {
           const url = new URL(input, location.origin);
-          const post = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', username: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A profile update', createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0, commentCount: 0, viewCount: 0 };
+          const post = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A profile update', createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0, commentCount: 0, viewCount: 0 };
           const data = url.pathname.includes('/posts/profile/')
-            ? { success: true, username: 'wkjasdkaqwq', nickname: 'cwkjasdka', description: '', avatarUrl: null }
-            : { success: true, posts: [post], viewer: { username: 'viewer' }, nextCursor: null };
+            ? { success: true, username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', nickname: 'cwkjasdka', description: '', avatarUrl: null }
+            : { success: true, posts: [post], viewer: { username: 'viewer', handle: 'viewer-community' }, nextCursor: null };
           return { ok: true, status: 200, json: async () => data };
         };
       </script>

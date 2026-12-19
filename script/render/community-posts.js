@@ -78,7 +78,8 @@ function mapPost(row, avatarUrl) {
     return {
         id: row.id,
         username: row.username,
-        author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : row.username,
+        handle: row.community_username || row.handle || row.username,
+        author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : (row.community_username || row.handle || row.username),
         content: row.content,
         createdAt: new Date(row.created_at).toISOString(),
         isHidden: row.is_hidden === true,
@@ -114,10 +115,10 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT profile.uid, profile.username, profile.nickname, profile.description,
+                `SELECT profile.uid, profile.username, profile.community_username, profile.nickname, profile.description,
                         profile.avatar_key
                  FROM community_profiles profile
-                 WHERE LOWER(profile.username) = LOWER($1)
+                 WHERE LOWER(profile.community_username) = LOWER($1)
                  LIMIT 1`,
                 [username]
             );
@@ -126,6 +127,7 @@ function registerCommunityPostRoutes(app, {
             return res.status(200).json({
                 success: true,
                 username: result.rows[0].username,
+                handle: result.rows[0].community_username,
                 nickname: result.rows[0].nickname,
                 isOwnProfile: typeof req.communitySession?.username === "string"
                     && req.communitySession.username.toLocaleLowerCase() === result.rows[0].username.toLocaleLowerCase(),
@@ -150,14 +152,14 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const authorFilter = author === null ? "" : ` AND post.username = (
-                       SELECT account.username
-                       FROM login_users account
-                       WHERE LOWER(account.username) = LOWER($5)
+                       SELECT profile.username
+                       FROM community_profiles profile
+                       WHERE LOWER(profile.community_username) = LOWER($5)
                        LIMIT 1
                    )`;
             const result = await pool.query(
                 `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
-                        profile.uid, profile.nickname,
+                        profile.uid, profile.community_username, profile.nickname,
                         profile.avatar_key,
                         (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'like') AS like_count,
                         (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'dislike') AS dislike_count,
@@ -182,7 +184,7 @@ function registerCommunityPostRoutes(app, {
             const avatarCache = new Map();
             const posts = await Promise.all(rows.map(async row => mapPost(row, await avatarUrlFor(row, getAvatarReadUrl, avatarCache))));
             const viewerProfile = await pool.query(
-                `SELECT profile.uid, profile.avatar_key
+                `SELECT profile.uid, profile.community_username, profile.avatar_key
                  FROM community_profiles profile
                  WHERE profile.username = $1
                  LIMIT 1`,
@@ -191,7 +193,11 @@ function registerCommunityPostRoutes(app, {
             const viewerAvatarUrl = await avatarUrlFor(viewerProfile.rows[0], getAvatarReadUrl, avatarCache);
             return res.status(200).json({
                 success: true,
-                viewer: { username: req.communitySession.username, avatarUrl: viewerAvatarUrl },
+                viewer: {
+                    username: req.communitySession.username,
+                    handle: viewerProfile.rows[0]?.community_username || req.communitySession.username,
+                    avatarUrl: viewerAvatarUrl
+                },
                 posts,
                 nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]) : null
             });
@@ -280,14 +286,14 @@ function registerCommunityPostRoutes(app, {
                 [req.communitySession.username, content]
             );
             const profileResult = await pool.query(
-                `SELECT profile.uid, profile.nickname, profile.avatar_key
+                `SELECT profile.uid, profile.community_username, profile.nickname, profile.avatar_key
                  FROM community_profiles profile
                  WHERE profile.username = $1
                  LIMIT 1`,
                 [req.communitySession.username]
             );
             const profile = profileResult.rows[0] || {};
-            const row = { ...result.rows[0], uid: profile.uid, nickname: profile.nickname, avatar_key: profile.avatar_key };
+            const row = { ...result.rows[0], uid: profile.uid, community_username: profile.community_username, nickname: profile.nickname, avatar_key: profile.avatar_key };
             const avatarUrl = await avatarUrlFor(row, getAvatarReadUrl, new Map());
             return res.status(201).json({ success: true, post: mapPost(row, avatarUrl) });
         } catch (error) {

@@ -405,7 +405,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /className = 'community-home-post-name-row'/);
     assert.match(feedScript, /meta\.append\(nameRow, time\);\s*header\.append\(avatarLink, meta\);/);
     assert.match(feedScript, /const username = typeof post\.username === 'string'/);
-    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{username\}`/);
+    assert.match(feedScript, /usernameHandle\.textContent = `@\$\{handle\}`/);
     assert.match(feedScript, /function isCommunityProfilePath\(pathname\)/);
     assert.match(feedScript, /fetch\(`\/community-api\/posts\/profile\/\$\{encodeURIComponent\(username\)\}`/);
     assert.match(feedScript, /profileFeedScrollPosition = captureFeedScrollPosition\(\)/);
@@ -414,7 +414,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function onLanguageChange\(\) \{\s*applyCurrentCommunityTranslations\(\);/);
     assert.match(feedScript, /document\.addEventListener\('click', handleProfileNavigation\)/);
     assert.match(feedScript, /const link = target instanceof Element \? target\.closest\('\.community-home-post-avatar-link'\) : null/);
-    assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(username\)\}`/);
+    assert.match(feedScript, /viewerAvatar\.href = `\/community\/profile\/@\$\{encodeURIComponent\(handle\)\}`/);
     assert.match(feedScript, /window\.addEventListener\('popstate', handleCommunityPopstate\)/);
     assert.match(feedScript, /function isCurrentScrollEntryStale\(\)/);
     assert.match(feedScript, /const currentEpoch = readScrollEpoch\(\);[\s\S]*?syncCommunityRouteWithLocation\(\);[\s\S]*?restoreHistoryEntryScroll\(\);/);

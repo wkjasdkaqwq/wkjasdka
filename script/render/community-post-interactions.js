@@ -74,10 +74,12 @@ async function mapAvatar(row, getAvatarReadUrl) {
 }
 
 async function mapComment(row, getAvatarReadUrl) {
-    const author = typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : row.username;
+    const handle = row.community_username || row.username;
+    const author = typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : handle;
     return {
         id: row.id,
         username: row.username,
+        handle,
         author,
         content: row.content,
         createdAt: new Date(row.created_at).toISOString(),
@@ -88,6 +90,7 @@ async function mapComment(row, getAvatarReadUrl) {
 async function getFullPost(pool, postId, username, getAvatarReadUrl) {
     const result = await pool.query(
         `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
+                profile.community_username,
                 profile.uid, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key,
                 (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'like') AS like_count,
                 (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'dislike') AS dislike_count,
@@ -97,7 +100,7 @@ async function getFullPost(pool, postId, username, getAvatarReadUrl) {
                 (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $2 LIMIT 1) AS viewer_reaction,
                 EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $2) AS is_saved
          FROM community_posts post
-         LEFT JOIN account_profiles profile ON profile.username = post.username
+         LEFT JOIN community_profiles profile ON profile.username = post.username
          WHERE post.id = $1 AND (post.is_hidden = FALSE OR post.username = $2)
          LIMIT 1`,
         [postId, username]
@@ -108,7 +111,8 @@ async function getFullPost(pool, postId, username, getAvatarReadUrl) {
     return {
         id: row.id,
         username: row.username,
-        author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : row.username,
+        handle: row.community_username || row.username,
+        author: typeof row.nickname === "string" && row.nickname.trim() ? row.nickname.trim() : (row.community_username || row.username),
         content: row.content,
         createdAt: new Date(row.created_at).toISOString(),
         isHidden: row.is_hidden === true,
@@ -232,9 +236,10 @@ function registerCommunityPostInteractionRoutes(app, {
             if (!await ensurePostVisible(pool, postId, req.communitySession.username)) return jsonError(res, 404, "The post was not found.");
             const result = await pool.query(
                 `SELECT comment.id, comment.username, comment.content, comment.created_at,
+                        profile.community_username,
                         profile.uid, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key
                  FROM community_post_comments comment
-                 LEFT JOIN account_profiles profile ON profile.username = comment.username
+                 LEFT JOIN community_profiles profile ON profile.username = comment.username
                  WHERE comment.post_id = $1
                  ORDER BY comment.created_at DESC, comment.id DESC
                  LIMIT ${COMMENT_LIST_LIMIT}`,
@@ -275,8 +280,8 @@ function registerCommunityPostInteractionRoutes(app, {
             );
             const row = inserted.rows[0];
             const profile = await pool.query(
-                `SELECT profile.uid, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key
-                 FROM account_profiles profile WHERE profile.username = $1 LIMIT 1`,
+                `SELECT profile.uid, profile.community_username, profile.nickname, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                 FROM community_profiles profile WHERE profile.username = $1 LIMIT 1`,
                 [req.communitySession.username]
             );
             const comment = await mapComment({ ...row, ...(profile.rows[0] || {}) }, getAvatarReadUrl);

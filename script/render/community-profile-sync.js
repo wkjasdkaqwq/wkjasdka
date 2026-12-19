@@ -10,6 +10,7 @@ const COMMUNITY_PROFILE_BACKFILL_FIELDS = Object.freeze(["name", "avatar"]);
 const COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS = Object.freeze(["name", "avatar"]);
 
 const COMMUNITY_PROFILE_SYNC_FIELD_SET = new Set(COMMUNITY_PROFILE_SYNC_FIELDS);
+const COMMUNITY_HANDLE_ALLOCATION_LOCK = "community-profile-public-handle-allocation-v1";
 
 function normalizeCommunityProfileSyncFields(value) {
     if (value === undefined || value === null) return [];
@@ -25,16 +26,49 @@ function normalizeCommunityConnectionFields(value) {
     return [...new Set([...COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS, ...fields])];
 }
 
+async function initialCommunityUsername(client, username) {
+    const existing = await client.query(
+        `SELECT community_username FROM community_profiles WHERE username = $1 LIMIT 1`,
+        [username]
+    );
+    if (existing.rows[0]?.community_username) return existing.rows[0].community_username;
+
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [COMMUNITY_HANDLE_ALLOCATION_LOCK]);
+    const source = await client.query(`SELECT uid FROM account_profiles WHERE username = $1 LIMIT 1`, [username]);
+    if (!source.rows.length) return null;
+    const isTaken = async candidate => {
+        const result = await client.query(
+            `SELECT 1 FROM community_profiles
+             WHERE LOWER(community_username) = LOWER($1) AND username <> $2
+             LIMIT 1`,
+            [candidate, username]
+        );
+        return result.rowCount > 0;
+    };
+    if (!await isTaken(username)) return username;
+    const base = `member-${source.rows[0].uid}`;
+    let candidate = base;
+    let suffix = 2;
+    while (await isTaken(candidate)) {
+        candidate = `${base}-${suffix}`;
+        suffix += 1;
+    }
+    return candidate;
+}
+
 async function importCommunityProfileFields(client, username, fields) {
     const selectedFields = normalizeCommunityProfileSyncFields(fields);
     if (selectedFields === null) throw new TypeError("The selected Community profile fields are invalid.");
+    const communityUsername = await initialCommunityUsername(client, username);
+    if (!communityUsername) return false;
 
     const result = await client.query(
         `INSERT INTO community_profiles (
-            username, uid, nickname, avatar_key, phone_number,
+            username, community_username, uid, nickname, avatar_key, phone_number,
             email, preferred_locale, appearance_preference, updated_at
          )
          SELECT profile.username,
+                $3,
                 profile.uid,
                 -- Community's name support is the display nickname only; legal names are not imported.
                 CASE WHEN 'name' = ANY($2::text[]) THEN profile.nickname END,
@@ -50,6 +84,7 @@ async function importCommunityProfileFields(client, username, fields) {
          LEFT JOIN account_appearance_preferences appearance ON appearance.username = profile.username
          WHERE profile.username = $1
          ON CONFLICT (username) DO UPDATE SET
+            community_username = COALESCE(community_profiles.community_username, EXCLUDED.community_username),
             uid = EXCLUDED.uid,
             nickname = CASE WHEN 'name' = ANY($2::text[]) THEN EXCLUDED.nickname ELSE community_profiles.nickname END,
             avatar_key = CASE WHEN 'avatar' = ANY($2::text[]) THEN EXCLUDED.avatar_key ELSE community_profiles.avatar_key END,
@@ -59,19 +94,20 @@ async function importCommunityProfileFields(client, username, fields) {
             appearance_preference = CASE WHEN 'appearance' = ANY($2::text[]) THEN EXCLUDED.appearance_preference ELSE community_profiles.appearance_preference END,
             updated_at = NOW()
          RETURNING username`,
-        [username, selectedFields]
+        [username, selectedFields, communityUsername]
     );
     return result.rowCount === 1;
 }
 
 async function backfillLinkedCommunityProfiles(client) {
     const result = await client.query(
-        `INSERT INTO community_profiles (username, uid, nickname, avatar_key, updated_at)
-         SELECT profile.username, profile.uid, profile.nickname,
+        `INSERT INTO community_profiles (username, community_username, uid, nickname, avatar_key, updated_at)
+         SELECT profile.username, profile.username, profile.uid, profile.nickname,
                 to_jsonb(profile)->>'avatar_key', NOW()
          FROM account_profiles profile
          JOIN community_account_links links ON links.username = profile.username
          ON CONFLICT (username) DO UPDATE SET
+            community_username = COALESCE(community_profiles.community_username, EXCLUDED.community_username),
             uid = EXCLUDED.uid,
             nickname = EXCLUDED.nickname,
             avatar_key = EXCLUDED.avatar_key,

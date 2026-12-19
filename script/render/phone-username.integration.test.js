@@ -318,6 +318,19 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
         await addPhone(user.username, verifiedPhone);
         await addPending(user.username, user.token, pendingPhone);
         await db.query("INSERT INTO community_account_links (username, linked_at, link_method) VALUES ($1, $2, 'explicit_confirmation')", [user.username, fixedTime]);
+        const communityHandle = "phone-community-handle";
+        await db.query(
+            "INSERT INTO community_profiles (username, community_username, uid, nickname) VALUES ($1, $2, $3, 'Community nickname')",
+            [user.username, communityHandle, user.uid]
+        );
+        const communityPostId = (await db.query(
+            "INSERT INTO community_posts (username, content) VALUES ($1, 'Community post survives rename') RETURNING id",
+            [user.username]
+        )).rows[0].id;
+        await db.query("INSERT INTO community_post_reactions (post_id, username, reaction) VALUES ($1, $2, 'like')", [communityPostId, user.username]);
+        await db.query("INSERT INTO community_post_bookmarks (post_id, username) VALUES ($1, $2)", [communityPostId, user.username]);
+        await db.query("INSERT INTO community_post_views (post_id, username) VALUES ($1, $2)", [communityPostId, user.username]);
+        await db.query("INSERT INTO community_post_comments (post_id, username, content) VALUES ($1, $2, 'Comment survives rename')", [communityPostId, user.username]);
         const communitySourceSession = await db.query("SELECT token_hash FROM login_sessions WHERE token_hash = $1 AND username = $2", [hash(user.token), user.username]);
         const communityToken = crypto.randomBytes(32).toString("hex");
         const communityTokenHash = hash(communityToken);
@@ -356,6 +369,24 @@ test("phone numbers survive account username changes with isolated PostgreSQL", 
             (await db.query("SELECT token_hash, source_session_hash, expires_at::text AS expires_at, username FROM community_sessions WHERE token_hash = $1", [communityTokenHash])).rows,
             [{ ...communitySessionBefore.rows[0], username: renamed.body.username }]
         );
+        assert.deepEqual(
+            (await db.query("SELECT username, community_username, nickname FROM community_profiles WHERE username = $1", [renamed.body.username])).rows,
+            [{ username: renamed.body.username, community_username: communityHandle, nickname: "Community nickname" }],
+            "the internal Community identity follows the account rename while its public handle remains stable"
+        );
+        for (const table of ["community_posts", "community_post_reactions", "community_post_bookmarks", "community_post_views", "community_post_comments"]) {
+            assert.equal((await db.query(`SELECT username FROM ${table} WHERE ${table === "community_posts" ? "id" : "post_id"} = $1`, [communityPostId])).rows[0]?.username, renamed.body.username,
+                `${table} ownership follows the internal identity key`);
+        }
+        const publicProfile = await communityApi(`/api/community/posts/profile/${encodeURIComponent(communityHandle)}`, communityToken);
+        assert.equal(publicProfile.status, 200);
+        assert.equal(publicProfile.body.username, renamed.body.username);
+        assert.equal(publicProfile.body.handle, communityHandle);
+        assert.equal(publicProfile.body.nickname, "Community nickname");
+        const authorFeed = await communityApi(`/api/community/posts?author=${encodeURIComponent(communityHandle)}`, communityToken);
+        assert.equal(authorFeed.status, 200);
+        assert.equal(authorFeed.body.posts[0].username, renamed.body.username);
+        assert.equal(authorFeed.body.posts[0].handle, communityHandle);
         const communityStatus = await communityApi("/api/community/session", communityToken);
         assert.equal(communityStatus.status, 200);
         assert.equal(communityStatus.body.success, true);

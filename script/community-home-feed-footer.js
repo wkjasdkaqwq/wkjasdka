@@ -443,8 +443,8 @@
 
     function createProfileLayout(username, profile, sourceAvatar) {
         const cachedProfile = profile && typeof profile === 'object' ? profile : {};
-        const canonicalUsername = typeof cachedProfile.username === 'string' && cachedProfile.username.trim()
-            ? cachedProfile.username.trim()
+        const canonicalUsername = typeof cachedProfile.handle === 'string' && cachedProfile.handle.trim()
+            ? cachedProfile.handle.trim()
             : username;
         const hasEchoBadge = hasEchoOrganizationBadge(canonicalUsername);
         const hasMembershipBadge = hasCommunityMembershipBadge(canonicalUsername);
@@ -744,7 +744,7 @@
             }
             const avatar = profileMain.querySelector('.community-profile-avatar');
             if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true, preserveInitial: true });
-            const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;
+            const canonicalUsername = typeof data.handle === 'string' && data.handle.trim() ? data.handle.trim() : username;
             const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
             const nameElement = profileMain.querySelector('.community-profile-name');
             const handleElement = profileMain.querySelector('.community-profile-username');
@@ -823,27 +823,27 @@
         const normalizedUsername = String(username || '').trim().replace(/^@+/, '').toLocaleLowerCase();
         if (!normalizedUsername) return null;
         const availablePosts = detailOnlyPost ? [...posts, detailOnlyPost] : posts;
-        const matchingPosts = availablePosts.filter(post => typeof post.username === 'string'
-            && post.username.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername);
+        const matchingPosts = availablePosts.filter(post => typeof post.handle === 'string'
+            && post.handle.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername);
         if (!matchingPosts.length) {
-            if (currentViewer && typeof currentViewer.username === 'string'
-                && currentViewer.username.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername) {
-                return { username: currentViewer.username.trim().replace(/^@+/, ''), avatarUrl: currentViewer.avatarUrl };
+            if (currentViewer && typeof currentViewer.handle === 'string'
+                && currentViewer.handle.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername) {
+                return { username: currentViewer.username, handle: currentViewer.handle.trim().replace(/^@+/, ''), avatarUrl: currentViewer.avatarUrl };
             }
             return null;
         }
         const nicknamePost = matchingPosts.find(post => {
             const author = typeof post.author === 'string' ? post.author.trim() : '';
-            const postUsername = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
-            return author && postUsername && author !== postUsername;
+            const postHandle = typeof post.handle === 'string' ? post.handle.trim().replace(/^@+/, '') : '';
+            return author && postHandle && author !== postHandle;
         }) || matchingPosts[0];
-        const canonicalUsername = typeof nicknamePost.username === 'string' && nicknamePost.username.trim()
-            ? nicknamePost.username.trim().replace(/^@+/, '')
+        const canonicalUsername = typeof nicknamePost.handle === 'string' && nicknamePost.handle.trim()
+            ? nicknamePost.handle.trim().replace(/^@+/, '')
             : String(username || '').trim().replace(/^@+/, '');
         const author = typeof nicknamePost.author === 'string' ? nicknamePost.author.trim() : '';
         const nickname = author && author !== canonicalUsername ? author : '';
         const avatarPost = matchingPosts.find(post => safeAvatarUrl(post.avatarUrl)) || nicknamePost;
-        return { username: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl) };
+        return { username: nicknamePost.username, handle: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl) };
     }
     let nextCursor = null;
     let currentViewer = null;
@@ -1496,11 +1496,13 @@
         }
         viewerRenderPending = false;
         if (!viewerAvatar || !currentViewer || typeof currentViewer.username !== 'string') return;
-        const username = currentViewer.username.trim().replace(/^@+/, '');
-        if (!username) return;
-        viewerAvatar.href = `/community/profile/@${encodeURIComponent(username)}`;
-        viewerAvatar.setAttribute('aria-label', `${username} profile`);
-        setAvatar(viewerAvatar, username, currentViewer.avatarUrl, { preserveExisting: Boolean(currentViewer.avatarUrl) });
+        const handle = typeof currentViewer.handle === 'string' && currentViewer.handle.trim()
+            ? currentViewer.handle.trim().replace(/^@+/, '')
+            : currentViewer.username.trim().replace(/^@+/, '');
+        if (!handle) return;
+        viewerAvatar.href = `/community/profile/@${encodeURIComponent(handle)}`;
+        viewerAvatar.setAttribute('aria-label', `${handle} profile`);
+        setAvatar(viewerAvatar, handle, currentViewer.avatarUrl, { preserveExisting: Boolean(currentViewer.avatarUrl) });
     }
 
     function formatDate(value) {
@@ -1847,7 +1849,7 @@
         const avatar = document.createElement('div');
         avatar.className = 'community-home-comment-avatar';
         avatar.setAttribute('aria-hidden', 'true');
-        setAvatar(avatar, currentViewer && currentViewer.username, currentViewer && currentViewer.avatarUrl);
+        setAvatar(avatar, currentViewer && (currentViewer.handle || currentViewer.username), currentViewer && currentViewer.avatarUrl);
         const composerBody = document.createElement('div');
         composerBody.className = 'community-home-comment-composer-body';
         const textarea = document.createElement('textarea');
@@ -1900,7 +1902,7 @@
                 const commentAvatar = document.createElement('div');
                 commentAvatar.className = 'community-home-comment-avatar';
                 commentAvatar.setAttribute('aria-hidden', 'true');
-                setAvatar(commentAvatar, comment.username || comment.author, comment.avatarUrl);
+                setAvatar(commentAvatar, comment.handle || comment.username || comment.author, comment.avatarUrl);
                 const commentAvatarWrap = document.createElement('span');
                 commentAvatarWrap.className = 'community-home-comment-avatar-wrap';
                 commentAvatarWrap.append(commentAvatar);
@@ -1911,7 +1913,7 @@
                 const meta = document.createElement('div');
                 meta.className = 'community-home-comment-meta';
                 const author = document.createElement('strong');
-                author.textContent = comment.author || comment.username || translate('communityMember');
+                author.textContent = comment.author || comment.handle || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
                 appendNicknameBadges(meta, comment.username);
                 meta.append(author);
@@ -2164,20 +2166,24 @@
         const avatar = document.createElement('span');
         avatar.className = 'community-home-avatar';
         avatar.setAttribute('aria-hidden', 'true');
+        const handle = typeof post.handle === 'string' && post.handle.trim()
+            ? post.handle.trim().replace(/^@+/, '')
+            : (typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '');
         const authorName = typeof post.author === 'string' && post.author.trim()
             ? post.author.trim()
-            : (typeof post.username === 'string' && post.username.trim() ? post.username.trim() : translate('communityMember'));
+            : (handle || translate('communityMember'));
         const username = typeof post.username === 'string' ? post.username.trim().replace(/^@+/, '') : '';
         if (profileAvatar) copyProfileAvatar(avatar, profileAvatar, authorName);
         else setAvatar(avatar, authorName, post.avatarUrl);
         const avatarLink = document.createElement('a');
         avatarLink.className = 'community-home-post-avatar-link';
-        if (username) {
-            avatarLink.href = `/community/profile/@${encodeURIComponent(username)}`;
+        if (handle) {
+            avatarLink.href = `/community/profile/@${encodeURIComponent(handle)}`;
             avatarLink.setAttribute('aria-label', `${authorName} profile`);
             avatarLink.communityProfileSeed = {
                 username,
-                nickname: authorName !== username ? authorName : '',
+                handle,
+                nickname: authorName !== handle ? authorName : '',
                 avatarUrl: post.avatarUrl
             };
         }
@@ -2194,10 +2200,10 @@
         author.textContent = authorName;
         appendNicknameBadges(nameRow, username);
         nameRow.append(author);
-        if (username) {
+        if (handle) {
             const usernameHandle = document.createElement('span');
             usernameHandle.className = 'community-home-post-username';
-            usernameHandle.textContent = `@${username}`;
+            usernameHandle.textContent = `@${handle}`;
             nameRow.append(usernameHandle);
         }
         const time = document.createElement('time');
@@ -2438,7 +2444,7 @@
             if (requestSequence !== profilePostsSequence) return;
             const normalizedUsername = username.normalize('NFKC').toLocaleLowerCase();
             const incoming = (Array.isArray(data.posts) ? data.posts : [])
-                .filter(post => post && typeof post.username === 'string' && post.username.normalize('NFKC').toLocaleLowerCase() === normalizedUsername)
+                .filter(post => post && typeof post.handle === 'string' && post.handle.normalize('NFKC').toLocaleLowerCase() === normalizedUsername)
                 .map(reusePostObject);
             const existingIds = new Set(append ? profilePosts.map(post => post.id) : []);
             const distinct = incoming.filter(post => {
@@ -3438,7 +3444,7 @@
             hasLoaded = true;
             setPostsStatus(null);
             if (!currentViewer && typeof data.post.username === 'string') {
-                currentViewer = { username: data.post.username, avatarUrl: data.post.avatarUrl || null };
+                currentViewer = { username: data.post.username, handle: data.post.handle, avatarUrl: data.post.avatarUrl || null };
                 renderViewer();
             }
             textarea.value = '';
