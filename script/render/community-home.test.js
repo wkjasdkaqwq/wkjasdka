@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v9/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v10/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -321,7 +321,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
     assert.match(feedScript, /badgeOpeningAnimation = badge\.animate\(/);
-    assert.match(feedScript, /animation\.updatePlaybackRate\(-1\.2\)/);
+    assert.match(feedScript, /playBadgeAnimationFromCurrentFrame\(animation, -1\.2\)/);
     assert.match(feedScript, /document\.addEventListener\('pointerdown', dismissOnOutsidePointer, true\)/);
     assert.match(feedScript, /document\.addEventListener\('focusin', dismissOnOutsideFocus, true\)/);
     assert.match(feedScript, /copy\.style\.setProperty\('--badge-copy-start-right'/);

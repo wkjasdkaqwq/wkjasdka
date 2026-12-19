@@ -612,6 +612,137 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
     }
 });
 
+test('interrupting badge opening reverses from the current frame, including the initial frame', { skip: !browser && 'Chromium is not installed' }, () => {
+    const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-footer.js'), 'utf8');
+    const begin = feedScript.indexOf('    function initializeBadgeDetails(panel) {');
+    const end = feedScript.indexOf('    function createCommunityAvatarBadgeSlot(', begin);
+    assert.ok(begin >= 0 && end > begin, 'expected the actual badge details initializer');
+    const initializer = feedScript.slice(begin, end);
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-badge-interrupted-opening-'));
+    const file = path.join(temp, 'fixture.html');
+    const markup = `<!doctype html><html><head>${styleBlocks}</head><body>
+      <section class="community-profile-badges-panel has-badges"><div class="community-profile-badges-community-row">
+        <span class="community-profile-badge community-profile-badge-membership" data-badge-detail-title="Title" data-badge-detail-description="Description"><span class="community-profile-badge-icon"></span></span>
+        <span class="community-profile-badge community-profile-badge-community" data-badge-detail-title="Other" data-badge-detail-description="Other description"><span class="community-profile-badge-icon"></span></span>
+      </div></section><button id="outside">Outside</button><pre id="result"></pre>
+      <script>
+        function translate(value) { return value; }
+        function setBadgeDescriptionKeys() {}
+        ${initializer}
+        const panel = document.querySelector('.community-profile-badges-panel');
+        const badge = panel.querySelector('.community-profile-badge-membership');
+        const other = panel.querySelector('.community-profile-badge-community');
+        initializeBadgeDetails(panel);
+        const wait = () => new Promise(resolve => setTimeout(resolve, 0));
+        function parts() {
+          const detail = panel.querySelector('.community-profile-badge-detail');
+          return [badge.getAnimations()[0], ...['background', 'title', 'description'].map(name => detail.querySelector('.community-profile-badge-detail-' + name).getAnimations()[0])];
+        }
+        function sample(group) {
+          const detail = panel.querySelector('.community-profile-badge-detail');
+          return { times: group.map(animation => animation.currentTime), rates: group.map(animation => animation.playbackRate),
+            iconWidth: badge.querySelector('.community-profile-badge-icon').getBoundingClientRect().width,
+            backgroundOpacity: Number(getComputedStyle(detail.querySelector('.community-profile-badge-detail-background')).opacity),
+            titleOpacity: Number(getComputedStyle(detail.querySelector('.community-profile-badge-detail-title')).opacity),
+            descriptionOpacity: Number(getComputedStyle(detail.querySelector('.community-profile-badge-detail-description')).opacity) };
+        }
+        async function run() {
+          const cases = [];
+          for (const times of [[0,0,0,0], [1,1,1,1], [16,16,16,16], [80,80,80,80], [150,150,150,150], [300,300,300,300], [0,80,80,80], [80,0,0,0]]) {
+            badge.click();
+            const group = parts();
+            group.forEach((animation, index) => { animation.pause(); animation.currentTime = times[index]; });
+            const before = sample(group);
+            document.getElementById('outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            const after = sample(group);
+            group.forEach(animation => animation.finish());
+            await wait();
+            cases.push({ times, before, after, closed: !panel.querySelector('.community-profile-badge-detail'), restored: badge.parentElement.classList.contains('community-profile-badges-community-row') });
+          }
+          badge.click();
+          const detail = panel.querySelector('.community-profile-badge-detail');
+          document.getElementById('outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          badge.click();
+          const reopened = badge.getAttribute('aria-expanded') === 'true' && panel.querySelector('.community-profile-badge-detail') === detail;
+          await wait();
+          const reopenedSurvived = panel.querySelector('.community-profile-badge-detail') === detail;
+          panel.communityResetBadgeDetails();
+          const reopenCases = [];
+          for (const times of [[300,300,300,300], [300,150,300,150], [150,300,150,300]]) {
+            badge.click();
+            const currentDetail = panel.querySelector('.community-profile-badge-detail');
+            const group = parts();
+            group.forEach((animation, index) => { animation.pause(); animation.currentTime = times[index]; });
+            const before = sample(group);
+            document.getElementById('outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            badge.click();
+            const after = sample(group);
+            await wait();
+            reopenCases.push({ times, before, after, survived: panel.querySelector('.community-profile-badge-detail') === currentDetail });
+            panel.communityResetBadgeDetails();
+          }
+          badge.click();
+          Object.defineProperty(parts()[0], 'currentTime', { configurable: true, get: () => null });
+          document.getElementById('outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          const invalidCloseSafe = !panel.querySelector('.community-profile-badge-detail');
+          badge.click();
+          const interruptedGroup = parts();
+          interruptedGroup.forEach(animation => { animation.pause(); animation.currentTime = 150; });
+          document.getElementById('outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          Object.defineProperty(interruptedGroup[0], 'currentTime', { configurable: true, get: () => null });
+          badge.click();
+          const invalidReopenSafe = !panel.querySelector('.community-profile-badge-detail');
+          await wait();
+          badge.click();
+          other.click();
+          await wait();
+          const switched = panel.querySelector('.community-profile-badge-detail .community-profile-badge') === other;
+          document.getElementById('result').textContent = encodeURIComponent(JSON.stringify({ cases, reopenCases, reopened, reopenedSurvived, invalidCloseSafe, invalidReopenSafe, switched }));
+        }
+        run().catch(error => { document.getElementById('result').textContent = encodeURIComponent(JSON.stringify({ error: String(error.stack || error) })); });
+      </script></body></html>`;
+    try {
+        fs.writeFileSync(file, markup);
+        const result = spawnSync(browser, [
+            '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--virtual-time-budget=3000',
+            `--user-data-dir=${path.join(temp, 'browser')}`, '--dump-dom', pathToFileURL(file).href
+        ], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 });
+        assert.equal(result.status, 0, `Chromium failed: ${result.error || result.stderr}`);
+        const match = result.stdout.match(/<pre id="result">([^<]+)<\/pre>/);
+        assert.ok(match, `browser did not return results: ${result.stderr}`);
+        const data = JSON.parse(decodeURIComponent(match[1]));
+        assert.equal(data.error, undefined, data.error);
+        for (const item of data.cases) {
+            assert.equal(item.closed, true, `card should close at ${item.times}`);
+            assert.equal(item.restored, true, `badge should return at ${item.times}`);
+            for (const [index, time] of item.before.times.entries()) {
+                assert.ok(Math.abs(item.after.times[index] - time) < .1, `animation ${index} must not jump on interruption: ${JSON.stringify(item)}`);
+            }
+            assert.deepEqual(item.after.rates, [-1.2, -1.2, -1.2, -1.2], `closing direction must apply immediately: ${JSON.stringify(item)}`);
+            for (const property of ['iconWidth', 'backgroundOpacity', 'titleOpacity', 'descriptionOpacity']) {
+                assert.ok(Math.abs(item.after[property] - item.before[property]) < .1, `${property} must not jump on interruption: ${JSON.stringify(item)}`);
+            }
+        }
+        for (const item of data.reopenCases) {
+            assert.equal(item.survived, true, 'reopened card must survive the old closing callback');
+            assert.deepEqual(item.after.rates, [1, 1, 1, 1], 'reopening resumes at the original speed');
+            for (const [index, time] of item.before.times.entries()) {
+                assert.ok(Math.abs(item.after.times[index] - time) < .1, `animation ${index} must not rewind when reopening: ${JSON.stringify(item)}`);
+            }
+            for (const property of ['iconWidth', 'backgroundOpacity', 'titleOpacity', 'descriptionOpacity']) {
+                assert.ok(Math.abs(item.after[property] - item.before[property]) < .1, `${property} must not jump when reopening: ${JSON.stringify(item)}`);
+            }
+        }
+        assert.equal(data.reopened, true, 'immediate reopen should resume the same card');
+        assert.equal(data.reopenedSurvived, true, 'an old closing callback must not remove the reopened card');
+        assert.equal(data.invalidCloseSafe, true, 'an inactive animation should close safely');
+        assert.equal(data.invalidReopenSafe, true, 'an inactive animation should not leave a reopened card stuck');
+        assert.equal(data.switched, true, 'immediate switch must still open the new badge');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
 test('badge details respect reduced-motion preferences in a real browser', { skip: !browser && 'Chromium is not installed' }, () => {
     const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-footer.js'), 'utf8');
     const begin = feedScript.indexOf('    function initializeBadgeDetails(panel) {');

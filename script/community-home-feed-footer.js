@@ -232,6 +232,17 @@
             panel.querySelectorAll('.has-open-badge-detail').forEach(element => element.classList.remove('has-open-badge-detail'));
             detailState = null;
         };
+        const playBadgeAnimationFromCurrentFrame = (animation, rate) => {
+            if (!Number.isFinite(animation.currentTime)) throw new Error('Badge animation has no active time');
+            const time = Math.max(0, animation.currentTime);
+            const end = animation.effect?.getComputedTiming?.().endTime;
+            // Freeze the displayed frame before changing direction; playing at an endpoint can auto-rewind.
+            animation.pause();
+            animation.currentTime = time;
+            animation.playbackRate = rate;
+            if ((rate < 0 && time === 0) || (rate > 0 && Number.isFinite(end) && time >= end)) animation.finish();
+            else animation.play();
+        };
         const closeDetails = (nextBadge = null) => {
             pendingBadge = nextBadge;
             const state = detailState;
@@ -250,17 +261,14 @@
                 state.detail.querySelector('.community-profile-badge-detail-title'),
                 state.detail.querySelector('.community-profile-badge-detail-description')];
             const animations = [badgeOpeningAnimation, ...parts.map(part => part?.getAnimations?.()[0])];
-            if (animations.some(animation => !animation || typeof animation.reverse !== 'function')) {
+            if (animations.some(animation => !animation || typeof animation.pause !== 'function'
+                || typeof animation.play !== 'function' || typeof animation.finish !== 'function')) {
                 finishClosing();
                 return;
             }
             state.animations = animations;
             try {
-                animations.forEach(animation => {
-                    animation.reverse();
-                    if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(-1.2);
-                    else animation.playbackRate = -1.2;
-                });
+                animations.forEach(animation => playBadgeAnimationFromCurrentFrame(animation, -1.2));
                 Promise.all(animations.map(animation => animation.finished)).then(finishClosing, finishClosing);
             } catch (_) {
                 finishClosing();
@@ -275,11 +283,11 @@
                     detailState.closing = false;
                     closingVersion++;
                     badge.setAttribute('aria-expanded', 'true');
-                    detailState.animations.forEach(animation => {
-                        animation.reverse();
-                        if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(1);
-                        else animation.playbackRate = 1;
-                    });
+                    try {
+                        detailState.animations.forEach(animation => playBadgeAnimationFromCurrentFrame(animation, 1));
+                    } catch (_) {
+                        restoreDetails(detailState);
+                    }
                 }
                 return;
             }
