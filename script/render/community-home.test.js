@@ -300,7 +300,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
     assert.match(home, /\.community-inline-employee-badge \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
-    assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #f5f7f8 0%, #c1c7cc 48%, #858e96 100%\); \}/);
+    assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #50565d 0%, #9da4aa 48%, #d7dbdf 100%\); \}/);
+    assert.match(home, /html\.dark-mode \.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #f5f7f8 0%, #c1c7cc 48%, #858e96 100%\); \}/);
     assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 32px; text-align: left; \}/);
     assert.match(home, /\.community-profile-badges-community-row \{ display: flex; flex: 0 0 100%; align-items: center; \}/);
     assert.match(home, /\.community-profile-tab-panel\[hidden\] \{ display: none !important; \}/);
