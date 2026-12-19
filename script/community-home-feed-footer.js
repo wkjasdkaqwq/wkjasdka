@@ -179,9 +179,45 @@
         let detailState = null;
         let pendingBadge = null;
         let closingVersion = 0;
+        let internalPointer = false;
+        let internalPointerTimer = 0;
+        const suppressInternalPointerBlur = () => {
+            internalPointer = true;
+            window.clearTimeout(internalPointerTimer);
+            internalPointerTimer = window.setTimeout(() => { internalPointer = false; internalPointerTimer = 0; }, 0);
+        };
+        const stopDismissListeners = () => {
+            document.removeEventListener('pointerdown', dismissOnOutsidePointer, true);
+            document.removeEventListener('focusin', dismissOnOutsideFocus, true);
+            window.clearTimeout(internalPointerTimer);
+            internalPointerTimer = 0;
+            internalPointer = false;
+        };
+        const dismissOnOutsidePointer = event => {
+            const state = detailState;
+            if (!state) return;
+            if (!panel.isConnected) {
+                stopDismissListeners();
+                return;
+            }
+            if (state.detail.contains(event.target)) {
+                suppressInternalPointerBlur();
+                return;
+            }
+            internalPointer = false;
+            closeDetails();
+        };
+        const dismissOnOutsideFocus = event => {
+            const state = detailState;
+            if (!state || internalPointer || state.detail.contains(event.target)) return;
+            if (state.closing) {
+                if (pendingBadge && !pendingBadge.contains(event.target)) pendingBadge = null;
+            } else closeDetails();
+        };
         const restoreDetails = state => {
             const { badge: activeBadge, detail, placeholder } = state;
             const hadFocus = activeBadge && document.activeElement === activeBadge;
+            stopDismissListeners();
             badgeOpeningAnimation?.cancel();
             badgeOpeningAnimation = null;
             if (activeBadge) {
@@ -220,7 +256,11 @@
             }
             state.animations = animations;
             try {
-                animations.forEach(animation => animation.reverse());
+                animations.forEach(animation => {
+                    animation.reverse();
+                    if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(-1.2);
+                    else animation.playbackRate = -1.2;
+                });
                 Promise.all(animations.map(animation => animation.finished)).then(finishClosing, finishClosing);
             } catch (_) {
                 finishClosing();
@@ -235,7 +275,11 @@
                     detailState.closing = false;
                     closingVersion++;
                     badge.setAttribute('aria-expanded', 'true');
-                    detailState.animations.forEach(animation => animation.reverse());
+                    detailState.animations.forEach(animation => {
+                        animation.reverse();
+                        if (typeof animation.updatePlaybackRate === 'function') animation.updatePlaybackRate(1);
+                        else animation.playbackRate = 1;
+                    });
                 }
                 return;
             }
@@ -315,7 +359,18 @@
                 ], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
             }
             detailState = { badge, detail, placeholder, closing: false, animations: null };
+            document.addEventListener('pointerdown', dismissOnOutsidePointer, true);
+            document.addEventListener('focusin', dismissOnOutsideFocus, true);
         };
+        panel.communityResetBadgeDetails = () => {
+            pendingBadge = null;
+            closingVersion++;
+            if (detailState) restoreDetails(detailState);
+        };
+        panel.addEventListener('mousedown', event => {
+            // Touch taps can dispatch their compatibility mousedown in a later task.
+            if (detailState?.detail.contains(event.target)) suppressInternalPointerBlur();
+        }, true);
         panel.addEventListener('click', event => {
             const target = event.target;
             const badge = target instanceof Element ? target.closest('.community-profile-badge[tabindex="0"]') : null;
@@ -330,6 +385,14 @@
                 return;
             }
             if (event.key === 'Escape') closeDetails();
+        });
+        panel.addEventListener('focusout', event => {
+            const state = detailState;
+            if (!state || internalPointer || !state.detail.contains(event.target)) return;
+            if (event.relatedTarget && state.detail.contains(event.relatedTarget)) return;
+            if (state.closing) {
+                if (pendingBadge && (!event.relatedTarget || !pendingBadge.contains(event.relatedTarget))) pendingBadge = null;
+            } else closeDetails();
         });
     }
 
@@ -3016,6 +3079,7 @@
             button.setAttribute('tabindex', isSelected ? '0' : '-1');
         }
         for (const panel of layout.querySelectorAll('[data-profile-tab-panel]')) {
+            if (panel.dataset.profileTabPanel === 'badge' && activeTag !== 'badge') panel.communityResetBadgeDetails?.();
             panel.hidden = panel.dataset.profileTabPanel !== activeTag;
         }
     }
@@ -3143,6 +3207,7 @@
             }
             return;
         }
+        if (profileViewActive) mainContent.querySelector('.community-profile-badges-panel')?.communityResetBadgeDetails?.();
         if (shouldShowProfile) {
             const state = window.history.state || {};
             if (validScrollPosition(state.communityProfileReturnScroll)) {
