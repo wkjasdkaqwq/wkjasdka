@@ -1,0 +1,65 @@
+const COMMUNITY_PROFILE_SYNC_FIELDS = Object.freeze([
+    "name",
+    "avatar",
+    "userId",
+    "phone",
+    "email",
+    "language",
+    "appearance"
+]);
+
+const COMMUNITY_PROFILE_SYNC_FIELD_SET = new Set(COMMUNITY_PROFILE_SYNC_FIELDS);
+
+function normalizeCommunityProfileSyncFields(value) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.length > COMMUNITY_PROFILE_SYNC_FIELDS.length) return null;
+    const fields = [...new Set(value)];
+    if (fields.some(field => typeof field !== "string" || !COMMUNITY_PROFILE_SYNC_FIELD_SET.has(field))) return null;
+    return fields;
+}
+
+async function importCommunityProfileFields(client, username, fields) {
+    const selectedFields = normalizeCommunityProfileSyncFields(fields);
+    if (selectedFields === null) throw new TypeError("The selected Community profile fields are invalid.");
+
+    const result = await client.query(
+        `INSERT INTO community_profiles (
+            username, uid, nickname, avatar_key, specialgo_uid, phone_number,
+            email, preferred_locale, appearance_preference, updated_at
+         )
+         SELECT profile.username,
+                profile.uid,
+                CASE WHEN 'name' = ANY($2::text[]) THEN profile.nickname END,
+                CASE WHEN 'avatar' = ANY($2::text[]) THEN to_jsonb(profile)->>'avatar_key' END,
+                CASE WHEN 'userId' = ANY($2::text[]) THEN profile.uid END,
+                CASE WHEN 'phone' = ANY($2::text[]) THEN phone.phone_number END,
+                CASE WHEN 'email' = ANY($2::text[]) THEN profile.email END,
+                CASE WHEN 'language' = ANY($2::text[]) THEN language.primary_locale END,
+                CASE WHEN 'appearance' = ANY($2::text[]) THEN appearance.appearance_preference END,
+                NOW()
+         FROM account_profiles profile
+         LEFT JOIN account_phone_numbers phone ON phone.username = profile.username
+         LEFT JOIN account_language_preferences language ON language.username = profile.username
+         LEFT JOIN account_appearance_preferences appearance ON appearance.username = profile.username
+         WHERE profile.username = $1
+         ON CONFLICT (username) DO UPDATE SET
+            uid = EXCLUDED.uid,
+            nickname = CASE WHEN 'name' = ANY($2::text[]) THEN EXCLUDED.nickname ELSE community_profiles.nickname END,
+            avatar_key = CASE WHEN 'avatar' = ANY($2::text[]) THEN EXCLUDED.avatar_key ELSE community_profiles.avatar_key END,
+            specialgo_uid = CASE WHEN 'userId' = ANY($2::text[]) THEN EXCLUDED.specialgo_uid ELSE community_profiles.specialgo_uid END,
+            phone_number = CASE WHEN 'phone' = ANY($2::text[]) THEN EXCLUDED.phone_number ELSE community_profiles.phone_number END,
+            email = CASE WHEN 'email' = ANY($2::text[]) THEN EXCLUDED.email ELSE community_profiles.email END,
+            preferred_locale = CASE WHEN 'language' = ANY($2::text[]) THEN EXCLUDED.preferred_locale ELSE community_profiles.preferred_locale END,
+            appearance_preference = CASE WHEN 'appearance' = ANY($2::text[]) THEN EXCLUDED.appearance_preference ELSE community_profiles.appearance_preference END,
+            updated_at = NOW()
+         RETURNING username`,
+        [username, selectedFields]
+    );
+    return result.rowCount === 1;
+}
+
+module.exports = {
+    COMMUNITY_PROFILE_SYNC_FIELDS,
+    importCommunityProfileFields,
+    normalizeCommunityProfileSyncFields
+};

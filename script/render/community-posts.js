@@ -115,8 +115,8 @@ function registerCommunityPostRoutes(app, {
             await ensureDatabaseInitialized();
             const result = await pool.query(
                 `SELECT profile.uid, profile.username, profile.nickname, profile.description,
-                        to_jsonb(profile)->>'avatar_key' AS avatar_key
-                 FROM account_profiles profile
+                        profile.avatar_key
+                 FROM community_profiles profile
                  WHERE LOWER(profile.username) = LOWER($1)
                  LIMIT 1`,
                 [username]
@@ -158,7 +158,7 @@ function registerCommunityPostRoutes(app, {
             const result = await pool.query(
                 `SELECT post.id, post.username, post.content, post.created_at, post.is_hidden,
                         profile.uid, profile.nickname,
-                        to_jsonb(profile)->>'avatar_key' AS avatar_key,
+                        profile.avatar_key,
                         (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'like') AS like_count,
                         (SELECT COUNT(*) FROM community_post_reactions WHERE post_id = post.id AND reaction = 'dislike') AS dislike_count,
                         (SELECT COUNT(*) FROM community_post_comments WHERE post_id = post.id) AS comment_count,
@@ -167,7 +167,7 @@ function registerCommunityPostRoutes(app, {
                         (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $4 LIMIT 1) AS viewer_reaction,
                         EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $4) AS is_saved
                  FROM community_posts post
-                 LEFT JOIN account_profiles profile ON profile.username = post.username
+                 LEFT JOIN community_profiles profile ON profile.username = post.username
                  WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))
                    AND (post.is_hidden = FALSE OR post.username = $4)
                    ${authorFilter}
@@ -182,8 +182,8 @@ function registerCommunityPostRoutes(app, {
             const avatarCache = new Map();
             const posts = await Promise.all(rows.map(async row => mapPost(row, await avatarUrlFor(row, getAvatarReadUrl, avatarCache))));
             const viewerProfile = await pool.query(
-                `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key
-                 FROM account_profiles profile
+                `SELECT profile.uid, profile.avatar_key
+                 FROM community_profiles profile
                  WHERE profile.username = $1
                  LIMIT 1`,
                 [req.communitySession.username]
@@ -280,9 +280,8 @@ function registerCommunityPostRoutes(app, {
                 [req.communitySession.username, content]
             );
             const profileResult = await pool.query(
-                `SELECT profile.uid, profile.nickname,
-                        to_jsonb(profile)->>'avatar_key' AS avatar_key
-                 FROM account_profiles profile
+                `SELECT profile.uid, profile.nickname, profile.avatar_key
+                 FROM community_profiles profile
                  WHERE profile.username = $1
                  LIMIT 1`,
                 [req.communitySession.username]

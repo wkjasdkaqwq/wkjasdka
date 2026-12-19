@@ -106,7 +106,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
                     { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
-            if (sql.includes("FROM account_profiles profile")) {
+            if (sql.includes("FROM community_profiles profile")) {
                 return { rowCount: 1, rows: [{ uid: 1, avatar_key: "avatars/1/a.webp" }] };
             }
             throw new Error(`Unexpected SQL: ${sql}`);
@@ -134,6 +134,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.body.posts[0].isSaved, true);
     assert.ok(response.body.nextCursor);
     assert.equal(signCount, 1, "the same account avatar is signed once within one feed response");
+    assert.doesNotMatch(queries[0].sql, /account_profiles/i, "Community feed profile data comes only from the Community-owned table");
     assert.match(queries[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);
     assert.match(queries[0].sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
     assert.deepEqual(queries[0].values, [null, null, 2, USER]);
@@ -161,7 +162,7 @@ test("author feed filters by the validated author and preserves the feed respons
                     viewer_reaction: null, is_saved: false
                 }] };
             }
-            if (sql.includes("FROM account_profiles profile")) return { rows: [{ uid: 7, avatar_key: null }] };
+            if (sql.includes("FROM community_profiles profile")) return { rows: [{ uid: 7, avatar_key: null }] };
             throw new Error(`Unexpected SQL: ${sql}`);
         }
     });
@@ -193,7 +194,7 @@ test("author feed hides another user's hidden posts but includes the viewer's ow
                     feedStatement = { sql, values };
                     return { rows: username === "alice" ? [hiddenRow] : [] };
                 }
-                if (sql.includes("FROM account_profiles profile")) return { rows: [] };
+                if (sql.includes("FROM community_profiles profile")) return { rows: [] };
                 throw new Error(`Unexpected SQL: ${sql}`);
             }
         });
@@ -223,7 +224,7 @@ test("author feeds retain bounded limit and descending tuple-cursor pagination",
         async query(sql, values) {
             statements.push({ sql, values });
             if (sql.includes("FROM community_posts post")) return { rows: nextRows };
-            if (sql.includes("FROM account_profiles profile")) return { rows: [] };
+            if (sql.includes("FROM community_profiles profile")) return { rows: [] };
             throw new Error(`Unexpected SQL: ${sql}`);
         }
     });
@@ -274,6 +275,8 @@ test("profile lookup returns the description and signs the profile image", async
     });
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.match(statements[0].sql, /profile\.description/);
+    assert.match(statements[0].sql, /FROM community_profiles profile/);
+    assert.doesNotMatch(statements[0].sql, /account_profiles/i);
     assert.match(statements[0].sql, /LOWER\(profile\.username\) = LOWER\(\$1\)/);
     assert.deepEqual(statements[0].values, [USER]);
 });
@@ -382,7 +385,7 @@ test("publishing stores normalized text for the authenticated Community account"
             if (sql.includes("INSERT INTO community_posts")) {
                 return { rowCount: 1, rows: [postRow(UUID_A, USER, values[1], "2026-12-02T12:00:00.000Z")] };
             }
-            if (sql.includes("FROM account_profiles profile")) {
+            if (sql.includes("FROM community_profiles profile")) {
                 return { rowCount: 1, rows: [{ uid: 1, nickname: "Alice A", avatar_key: "avatars/1/a.webp" }] };
             }
             throw new Error(`Unexpected SQL: ${sql}`);

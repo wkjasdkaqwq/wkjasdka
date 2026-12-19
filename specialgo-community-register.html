@@ -488,19 +488,19 @@
               <ul class="community-sharing-fields">
                 <li>
                   <span id="shareNameLabel">Name</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareNameLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="shareNameLabel" data-profile-field="name">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
                 <li>
                   <span id="shareAvatarLabel">Avatar</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareAvatarLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="shareAvatarLabel" data-profile-field="avatar">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
                 <li>
                   <span id="shareUserIdLabel">User ID</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareUserIdLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="shareUserIdLabel" data-profile-field="userId">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
@@ -518,13 +518,13 @@
               <ul class="community-sharing-fields">
                 <li>
                   <span id="sharePhoneNumberLabel">Phone number</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePhoneNumberLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="sharePhoneNumberLabel" data-profile-field="phone">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
                 <li>
                   <span id="shareEmailAddressLabel">Email address</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareEmailAddressLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="shareEmailAddressLabel" data-profile-field="email">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
@@ -542,13 +542,13 @@
               <ul class="community-sharing-fields">
                 <li>
                   <span id="sharePreferredLanguageLabel">Preferred language</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="sharePreferredLanguageLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="sharePreferredLanguageLabel" data-profile-field="language">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
                 <li>
                   <span id="shareAppearanceLabel">Appearance</span>
-                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="true" aria-labelledby="shareAppearanceLabel">
+                  <button class="community-sharing-switch" type="button" role="switch" aria-checked="false" aria-labelledby="shareAppearanceLabel" data-profile-field="appearance">
                     <span class="community-sharing-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </li>
@@ -557,7 +557,7 @@
           </details>
         </div>
         <p class="community-sharing-note">
-          You can manage your <a class="community-sharing-note-link" href="https://account.specialgo.net/security" target="_blank" rel="noopener noreferrer" aria-label="Manage connected accounts in Security">connected accounts</a> through SpecialGo and change their access permissions at any time.
+          You can manage your <a class="community-sharing-note-link" href="https://account.specialgo.net/security" target="_blank" rel="noopener noreferrer" aria-label="Manage connected accounts in Security">connected accounts</a> through SpecialGo. <span>Selected profile information is copied only when you confirm the connection or manually retrieve it.</span>
         </p>
         <hr class="community-divider" aria-hidden="true">
       </div>
@@ -687,6 +687,9 @@
 
       async function registerCommunityAccount() {
         if (!sessionReady || registrationInProgress) return;
+        const selectedProfileFields = Array.from(document.querySelectorAll('.community-sharing-switch[aria-checked="true"]'))
+          .map(toggle => toggle.dataset.profileField)
+          .filter(field => typeof field === 'string' && field);
         registrationInProgress = true;
         confirmButton.disabled = true;
         denyButton.disabled = true;
@@ -697,7 +700,7 @@
             credentials: 'include',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ confirm: true })
+            body: JSON.stringify({ confirm: true, selectedProfileFields })
           });
           if (response.status === 401) {
             window.location.replace(ssoStartUrl.toString());

@@ -268,6 +268,18 @@
     .account-centre-platform-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 14px; }
     .account-centre-platform-pill { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--text); font-size: .85rem; font-weight: 650; }
     .account-centre-platform-pill[hidden] { display: none; }
+    .community-profile-sync-panel { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); }
+    .community-profile-sync-panel[hidden] { display: none; }
+    .community-profile-sync-panel h3 { margin: 0; font-size: .9rem; }
+    .community-profile-sync-panel > p { margin: 6px 0 12px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    .community-profile-sync-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; margin: 0; padding: 0; border: 0; }
+    .community-profile-sync-fields label { display: flex; align-items: center; gap: 8px; min-height: 30px; color: var(--text); font-size: .8rem; cursor: pointer; }
+    .community-profile-sync-fields input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+    .community-profile-sync-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .community-profile-sync-button { min-height: 38px; padding-inline: 15px; }
+    .community-profile-sync-status { margin: 0; color: var(--muted); font-size: .76rem; }
+    .community-profile-sync-status[data-state="success"] { color: #218457; }
+    .community-profile-sync-status[data-state="error"] { color: #c43d3d; }
     .account-sign-in-option-list { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0; padding: 0; list-style: none; }
     .account-sign-in-option-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; text-align: left; text-decoration: none; cursor: pointer; }
     .account-sign-in-option-list > li:first-child .account-sign-in-option-button { border-radius: 27px 27px 4px 4px; }
@@ -1542,6 +1554,23 @@
         <div class="account-centre-platform-list" role="list" aria-label="Connected platforms">
           <div class="account-centre-platform-pill" id="accountCentreCommunityPill" role="listitem" hidden>Community</div>
         </div>
+        <section class="community-profile-sync-panel" id="communityProfileSyncPanel" aria-labelledby="communityProfileSyncTitle" hidden>
+          <h3 id="communityProfileSyncTitle">Community profile information</h3>
+          <p>SpecialGo profile changes are not sent to Community automatically. Select information and retrieve it manually.</p>
+          <fieldset class="community-profile-sync-fields" aria-label="Select profile information to retrieve">
+            <label><input type="checkbox" data-community-sync-field="name"><span>Name</span></label>
+            <label><input type="checkbox" data-community-sync-field="avatar"><span>Avatar</span></label>
+            <label><input type="checkbox" data-community-sync-field="userId"><span>User ID</span></label>
+            <label><input type="checkbox" data-community-sync-field="phone"><span>Phone number</span></label>
+            <label><input type="checkbox" data-community-sync-field="email"><span>Email address</span></label>
+            <label><input type="checkbox" data-community-sync-field="language"><span>Preferred language</span></label>
+            <label><input type="checkbox" data-community-sync-field="appearance"><span>Appearance</span></label>
+          </fieldset>
+          <div class="community-profile-sync-actions">
+            <button class="save-button community-profile-sync-button" id="communityProfileSyncButton" type="button">Retrieve selected information</button>
+            <p class="community-profile-sync-status" id="communityProfileSyncStatus" role="status" aria-live="polite" hidden></p>
+          </div>
+        </section>
       </section>
       <section class="signed-in-devices-card" aria-labelledby="signedInDevicesTitle">
         <h2 id="signedInDevicesTitle">Signed-in Devices</h2>
@@ -3697,6 +3726,10 @@
       const undoProfileButton = document.getElementById('undoProfileButton');
       const saveProfileButton = document.getElementById('saveProfileButton');
       const accountUid = document.getElementById('accountUid');
+      const communityProfileSyncPanel = document.getElementById('communityProfileSyncPanel');
+      const communityProfileSyncButton = document.getElementById('communityProfileSyncButton');
+      const communityProfileSyncStatus = document.getElementById('communityProfileSyncStatus');
+      const communityProfileSyncFields = [...document.querySelectorAll('[data-community-sync-field]')];
       const accountDisplayName = document.getElementById('accountDisplayName');
       const avatar = document.getElementById('accountAvatar');
       const avatarInitial = document.getElementById('accountAvatarInitial');
@@ -6916,6 +6949,67 @@
         updateProfileSaveButton();
       }
 
+      function setCommunityProfileSyncStatus(message, state = '') {
+        if (!communityProfileSyncStatus) return;
+        communityProfileSyncStatus.dataset.i18n = message;
+        communityProfileSyncStatus.textContent = window.SiteI18n?.translate(message) || message;
+        communityProfileSyncStatus.dataset.state = state;
+        communityProfileSyncStatus.hidden = false;
+      }
+
+      function updateCommunityProfileSyncControls(result) {
+        const linked = result.communityLinked === true;
+        communityProfileSyncPanel.hidden = !linked;
+        if (!linked) return;
+        const selected = Array.isArray(result.communityLastManualProfileFields) && result.communityLastManualProfileFields.length
+          ? result.communityLastManualProfileFields
+          : Array.isArray(result.communitySelectedProfileFields) ? result.communitySelectedProfileFields : [];
+        communityProfileSyncFields.forEach(input => {
+          input.checked = selected.includes(input.dataset.communitySyncField);
+        });
+      }
+
+      async function retrieveCommunityProfileFields() {
+        const selectedProfileFields = communityProfileSyncFields
+          .filter(input => input.checked)
+          .map(input => input.dataset.communitySyncField);
+        if (!selectedProfileFields.length) {
+          setCommunityProfileSyncStatus('Select at least one field to retrieve.', 'error');
+          return;
+        }
+        communityProfileSyncButton.disabled = true;
+        communityProfileSyncButton.dataset.i18n = 'Retrieving…';
+        communityProfileSyncButton.textContent = window.SiteI18n?.translate('Retrieving…') || 'Retrieving…';
+        communityProfileSyncStatus.hidden = true;
+        try {
+          const response = await fetch(`${API_BASE}/api/account/community-profile/sync`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            cache: 'no-store',
+            body: JSON.stringify({ selectedProfileFields })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            clearSession();
+            window.location.replace(getLoginUrl());
+            return;
+          }
+          if (!response.ok || result.success !== true) {
+            throw new Error(result.communityLinked === false
+              ? 'Community account is not connected.'
+              : 'Unable to retrieve Community profile information.');
+          }
+          setCommunityProfileSyncStatus('Community profile information retrieved.', 'success');
+        } catch (error) {
+          setCommunityProfileSyncStatus(error.message || 'Unable to retrieve Community profile information.', 'error');
+        } finally {
+          communityProfileSyncButton.disabled = false;
+          communityProfileSyncButton.dataset.i18n = 'Retrieve selected information';
+          communityProfileSyncButton.textContent = window.SiteI18n?.translate('Retrieve selected information') || 'Retrieve selected information';
+        }
+      }
+
       function updateProfile(result) {
         profileUsername.value = result.username;
         profileNickname.value = result.nickname;
@@ -6935,6 +7029,7 @@
         if (communityPlatformPill && typeof result.communityLinked === 'boolean') {
           communityPlatformPill.hidden = !result.communityLinked;
         }
+        updateCommunityProfileSyncControls(result);
         if (Object.prototype.hasOwnProperty.call(result, 'avatarUrl')) {
           savedAvatarUrl = typeof result.avatarUrl === 'string' ? result.avatarUrl : null;
           clearAvatarPreview();
@@ -8108,6 +8203,7 @@
         }
       }
 
+      communityProfileSyncButton.addEventListener('click', retrieveCommunityProfileFields);
       profileForm.addEventListener('input', updateProfileSaveButton);
       profileForm.addEventListener('change', updateProfileSaveButton);
       profileBirthDateInputs.forEach(input => input.addEventListener('input', () => {

@@ -73,6 +73,10 @@ const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./lang
 const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
 const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
+const {
+    importCommunityProfileFields,
+    normalizeCommunityProfileSyncFields
+} = require("./community-profile-sync");
 
 const app = express();
 const pool = new Pool({
@@ -435,6 +439,22 @@ function clearSessionCookie(res) {
 function getSessionCookieToken(req) {
     const value = getRequestCookie(req, SESSION_COOKIE_NAME);
     return /^[a-f0-9]{64}$/i.test(value) ? value : "";
+}
+
+async function deleteAvatarObjectIfUnreferenced(avatarKey, uid) {
+    if (typeof avatarKey !== "string" || !avatarKey || uid === null || uid === undefined
+        || !isAvatarObjectKeyForUser(avatarKey, uid)) return;
+    const references = await pool.query(
+        `SELECT EXISTS (
+                    SELECT 1 FROM account_profiles
+                    WHERE uid = $1 AND avatar_key = $2
+                ) OR EXISTS (
+                    SELECT 1 FROM community_profiles
+                    WHERE uid = $1 AND avatar_key = $2
+                ) AS is_referenced`,
+        [uid, avatarKey]
+    );
+    if (references.rows[0]?.is_referenced !== true) await deleteAvatarObject(avatarKey, uid);
 }
 
 async function requireSession(req, res, next) {
@@ -946,9 +966,17 @@ async function initializeDatabase() {
         CREATE TABLE IF NOT EXISTS community_account_links (
             username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
             linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            link_method TEXT NOT NULL CHECK (link_method IN ('legacy_session', 'explicit_confirmation'))
+            link_method TEXT NOT NULL CHECK (link_method IN ('legacy_session', 'explicit_confirmation')),
+            selected_profile_fields TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+            initial_profile_synced_at TIMESTAMPTZ,
+            manual_profile_synced_at TIMESTAMPTZ,
+            last_manual_profile_fields TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]
         )
     `);
+    await pool.query(`ALTER TABLE community_account_links ADD COLUMN IF NOT EXISTS selected_profile_fields TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`);
+    await pool.query(`ALTER TABLE community_account_links ADD COLUMN IF NOT EXISTS initial_profile_synced_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE community_account_links ADD COLUMN IF NOT EXISTS manual_profile_synced_at TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE community_account_links ADD COLUMN IF NOT EXISTS last_manual_profile_fields TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`);
     await pool.query(`
         CREATE TABLE IF NOT EXISTS community_posts (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1118,6 +1146,47 @@ async function initializeDatabase() {
         CREATE UNIQUE INDEX IF NOT EXISTS account_profiles_email_case_insensitive_idx
         ON account_profiles (LOWER(email))
     `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_profiles (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            uid BIGINT NOT NULL CHECK (uid >= 0),
+            nickname TEXT,
+            description TEXT,
+            avatar_key TEXT,
+            specialgo_uid BIGINT,
+            phone_number TEXT,
+            email TEXT,
+            preferred_locale TEXT,
+            appearance_preference TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    const communityProfileDescriptionClient = await pool.connect();
+    try {
+        await communityProfileDescriptionClient.query("BEGIN");
+        const descriptionSnapshotMigration = await communityProfileDescriptionClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('community_profiles_preserve_existing_community_descriptions_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (descriptionSnapshotMigration.rowCount === 1) {
+            await communityProfileDescriptionClient.query(
+                `INSERT INTO community_profiles (username, uid, description)
+                 SELECT profile.username, profile.uid, profile.description
+                 FROM account_profiles profile
+                 JOIN community_account_links links ON links.username = profile.username
+                 ON CONFLICT (username) DO NOTHING`
+            );
+        }
+        await communityProfileDescriptionClient.query("COMMIT");
+    } catch (error) {
+        await communityProfileDescriptionClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        communityProfileDescriptionClient.release();
+    }
 
     await pool.query(`
         CREATE TABLE IF NOT EXISTS account_email_addresses (
@@ -4716,7 +4785,16 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
                     EXISTS (
                         SELECT 1 FROM community_account_links links
                         WHERE links.username = profile.username
-                    ) AS community_linked
+                    ) AS community_linked,
+                    (SELECT links.selected_profile_fields
+                     FROM community_account_links links
+                     WHERE links.username = profile.username) AS community_selected_profile_fields,
+                    (SELECT COALESCE(links.manual_profile_synced_at, links.initial_profile_synced_at)
+                     FROM community_account_links links
+                     WHERE links.username = profile.username) AS community_profile_synced_at,
+                    (SELECT links.last_manual_profile_fields
+                     FROM community_account_links links
+                     WHERE links.username = profile.username) AS community_last_manual_profile_fields
              FROM account_profiles profile
              WHERE profile.username = $1
              LIMIT 1`,
@@ -4738,6 +4816,15 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
             gender: profile.gender,
             birthDate: profile.birth_date,
             communityLinked: profile.community_linked === true,
+            communitySelectedProfileFields: Array.isArray(profile.community_selected_profile_fields)
+                ? profile.community_selected_profile_fields
+                : [],
+            communityLastManualProfileFields: Array.isArray(profile.community_last_manual_profile_fields)
+                ? profile.community_last_manual_profile_fields
+                : [],
+            communityProfileSyncedAt: profile.community_profile_synced_at
+                ? new Date(profile.community_profile_synced_at).toISOString()
+                : null,
             avatarUrl: profile.avatar_key
                 ? await getAvatarReadUrl(profile.avatar_key, profile.uid)
                 : null
@@ -4745,6 +4832,70 @@ app.get("/api/account/profile", requireSession, async (req, res) => {
     } catch (error) {
         console.error("Account profile read failed:", error.message);
         return res.status(503).json({ success: false, message: "Unable to load your account profile right now." });
+    }
+});
+
+app.post("/api/account/community-profile/sync", requireSession, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const selectedProfileFields = normalizeCommunityProfileSyncFields(req.body?.selectedProfileFields);
+    if (selectedProfileFields === null || selectedProfileFields.length === 0) {
+        return res.status(400).json({ success: false, message: "Select at least one Community profile field to retrieve." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const link = await client.query(
+            `SELECT username
+             FROM community_account_links
+             WHERE username = $1
+             FOR UPDATE`,
+            [req.loginSession.username]
+        );
+        if (link.rowCount !== 1) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, communityLinked: false, message: "Connect your SpecialGo account to Community first." });
+        }
+        let previousCommunityAvatar = null;
+        if (selectedProfileFields.includes("avatar")) {
+            const previousAvatarResult = await client.query(
+                `SELECT profile.uid, community.avatar_key
+                 FROM account_profiles profile
+                 LEFT JOIN community_profiles community ON community.username = profile.username
+                 WHERE profile.username = $1
+                 LIMIT 1`,
+                [req.loginSession.username]
+            );
+            previousCommunityAvatar = previousAvatarResult.rows[0] || null;
+        }
+        const profileSaved = await importCommunityProfileFields(client, req.loginSession.username, selectedProfileFields);
+        if (!profileSaved) throw new Error("The SpecialGo account profile was not found during Community profile retrieval.");
+        await client.query(
+            `UPDATE community_account_links
+             SET manual_profile_synced_at = NOW(), last_manual_profile_fields = $2
+             WHERE username = $1`,
+            [req.loginSession.username, selectedProfileFields]
+        );
+        await client.query("COMMIT");
+        if (previousCommunityAvatar?.avatar_key) {
+            try {
+                await deleteAvatarObjectIfUnreferenced(previousCommunityAvatar.avatar_key, previousCommunityAvatar.uid);
+            } catch (cleanupError) {
+                console.warn("Replaced Community avatar cleanup failed:", cleanupError.name);
+            }
+        }
+        return res.status(200).json({ success: true, syncedFields: selectedProfileFields });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Manual Community profile retrieval failed:", error.message);
+        return res.status(503).json({ success: false, message: "Community profile information could not be retrieved right now." });
+    } finally {
+        if (client) client.release();
     }
 });
 
@@ -4858,7 +5009,7 @@ app.post("/api/account/avatar", requireSession, parseAvatarMultipart, async (req
     if (profile.avatar_key && profile.avatar_key !== objectKey
         && isAvatarObjectKeyForUser(profile.avatar_key, profile.uid)) {
         try {
-            await deleteAvatarObject(profile.avatar_key, profile.uid);
+            await deleteAvatarObjectIfUnreferenced(profile.avatar_key, profile.uid);
         } catch (error) {
             console.warn("Previous avatar cleanup failed:", error.name);
         }
@@ -4941,6 +5092,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE login_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE community_sessions SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE community_account_links SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE community_profiles SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_webauthn_users SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkeys SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_passkey_registration_challenges SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
@@ -5624,21 +5776,50 @@ app.post("/api/community/register", requireCommunitySession, async (req, res) =>
     if (req.body?.confirm !== true) {
         return res.status(400).json({ success: false, message: "Confirm the SpecialGo account to register for Community." });
     }
+    const selectedProfileFields = normalizeCommunityProfileSyncFields(req.body?.selectedProfileFields);
+    if (selectedProfileFields === null) {
+        return res.status(400).json({ success: false, message: "The selected Community profile fields are invalid." });
+    }
+    let client;
     try {
-        await pool.query(
+        client = await pool.connect();
+        await client.query("BEGIN");
+        const linked = await client.query(
             `INSERT INTO community_account_links (username, link_method)
              VALUES ($1, 'explicit_confirmation')
-             ON CONFLICT (username) DO NOTHING`,
+             ON CONFLICT (username) DO NOTHING
+             RETURNING username`,
             [req.communitySession.username]
         );
+        if (linked.rowCount === 1) {
+            await client.query(
+                `UPDATE community_account_links
+                 SET selected_profile_fields = $2
+                 WHERE username = $1`,
+                [req.communitySession.username, selectedProfileFields]
+            );
+            const profileCreated = await importCommunityProfileFields(client, req.communitySession.username, selectedProfileFields);
+            if (!profileCreated) throw new Error("The SpecialGo account profile was not found during Community connection.");
+            await client.query(
+                `UPDATE community_account_links
+                 SET initial_profile_synced_at = NOW()
+                 WHERE username = $1`,
+                [req.communitySession.username]
+            );
+        }
+        await client.query("COMMIT");
         return res.status(200).json({
             success: true,
             username: req.communitySession.username,
-            communityRegistered: true
+            communityRegistered: true,
+            importedFields: linked.rowCount === 1 ? selectedProfileFields : []
         });
     } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
         console.error("Community registration failed:", error.message);
         return res.status(503).json({ success: false, message: "Community registration is temporarily unavailable. Please try again." });
+    } finally {
+        if (client) client.release();
     }
 });
 
