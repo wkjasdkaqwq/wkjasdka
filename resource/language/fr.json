@@ -192,6 +192,8 @@
     "communityProfileGenderPreferNotToSay": "Préfère ne pas répondre",
     "communityProfileNotProvided": "Non renseigné",
     "communityProfileNoBadges": "Aucun badge pour le moment.",
+    "communityProfileBadgeOfficialVerified": "Vérifié officiellement",
+    "communityProfileBadgeCommunity": "Badge communautaire",
     "communityHidePost": "Masquer",
     "communityHideConfirmHeading": "Masquer cette publication ?",
     "communityHideConfirmDescription": "Une fois masquée, cette publication ne sera visible que par vous. Vous pourrez la réafficher à tout moment.",
