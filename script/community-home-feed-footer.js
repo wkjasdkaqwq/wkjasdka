@@ -146,6 +146,11 @@
         parent.append(createEchoOrganizationBadge('community-inline-organization-badge'));
     }
 
+    function appendOfficialEmployeeBadge(parent, username) {
+        if (!parent || !hasOfficialEmployeeBadge(username)) return;
+        parent.append(createOfficialEmployeeBadge('community-inline-employee-badge'));
+    }
+
     function profileTagFromLocation() {
         const requestedTag = new URL(window.location.href).searchParams.get('tag');
         return ['feed', 'badge', 'description'].includes(requestedTag) ? requestedTag : 'feed';
@@ -1553,8 +1558,9 @@
                 const author = document.createElement('strong');
                 author.textContent = comment.author || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
-                meta.append(author);
                 appendEchoOrganizationBadge(meta, comment.username);
+                appendOfficialEmployeeBadge(meta, comment.username);
+                meta.append(author);
                 const time = document.createElement('time');
                 time.className = 'community-home-comment-time';
                 const createdAt = new Date(comment.createdAt);
@@ -1833,6 +1839,7 @@
         author.className = 'community-home-post-author';
         author.textContent = authorName;
         appendEchoOrganizationBadge(nameRow, username);
+        appendOfficialEmployeeBadge(nameRow, username);
         nameRow.append(author);
         if (username) {
             const usernameHandle = document.createElement('span');

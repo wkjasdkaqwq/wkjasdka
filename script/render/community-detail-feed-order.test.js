@@ -875,8 +875,6 @@ test('@h and @channgal receive the official wrench badge before their nickname a
         const avatarBadgeSlot = profile.main.querySelector('.community-profile-avatar-badge-slot');
         assert.equal(avatarBadgeSlot.hidden, true, 'employee icons should not occupy the verified avatar slot');
         assert.equal(avatarBadgeSlot.querySelector('.community-profile-badge-employee'), null);
-        assert.equal(profile.profileList().querySelector('.community-profile-badge-employee'), null, 'employee badges should not appear on profile posts');
-
         profile.window.SiteI18n = {
             locale: 'zh-cn',
             translate(key) { return key === 'communityProfileBadgeOfficialEmployee' ? '官方员工徽标' : key; }
@@ -888,6 +886,52 @@ test('@h and @channgal receive the official wrench badge before their nickname a
 
     const other = createHarness('https://example.test/community/profile/@another-user?tag=badge');
     assert.equal(other.main.querySelector('.community-profile-badge-employee'), null, 'other accounts must not receive the employee badge');
+});
+
+test('employee wrench badges appear wherever @h and @channgal names appear in Community', async () => {
+    for (const username of ['h', 'channgal']) {
+        const employeePost = {
+            ...post(`${username === 'h' ? '55555555-5555-4555-8555-555555555555' : '66666666-6666-4666-8666-666666666666'}`, `A post by @${username}`),
+            username,
+            author: `Employee ${username}`
+        };
+
+        const feedHarness = createHarness('https://example.test/community?tab=feed', { feedPosts: [employeePost] });
+        await waitFor(() => feedHarness.feedIds().length === 1, `@${username}'s feed post did not render`);
+        const feedCard = feedHarness.postsElement.querySelector('.community-home-post');
+        const feedNameRow = feedCard.querySelector('.community-home-post-name-row');
+        const feedEmployeeBadge = feedNameRow.querySelector('.community-inline-employee-badge');
+        const feedNickname = feedNameRow.querySelector('.community-home-post-author');
+        assert.ok(feedEmployeeBadge, `@${username}'s employee badge should appear on a feed post`);
+        assert.ok(feedNameRow.children.indexOf(feedEmployeeBadge) < feedNameRow.children.indexOf(feedNickname));
+        const feedAvatarSlot = feedCard.querySelector('.community-home-avatar-badge-slot');
+        assert.equal(feedAvatarSlot?.querySelector('.community-profile-badge-employee') ?? null, null, 'the employee badge should remain beside the name rather than overlaying the avatar');
+
+        const profileHarness = createHarness(`https://example.test/community/profile/@${username}?tag=feed`, {
+            profileResponse: { username, nickname: `Employee ${username}` },
+            profilePages: { [username]: { '': profilePage([employeePost]) } }
+        });
+        await waitFor(() => profileHarness.profileIds().length === 1, `@${username}'s profile post did not render`);
+        const profileNameRow = profileHarness.profileList().querySelector('.community-home-post-name-row');
+        assert.ok(profileNameRow.querySelector('.community-inline-employee-badge'), `@${username}'s badge should appear on their profile post`);
+        assert.ok(profileNameRow.children.indexOf(profileNameRow.querySelector('.community-inline-employee-badge')) < profileNameRow.children.indexOf(profileNameRow.querySelector('.community-home-post-author')));
+
+        const commentHarness = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
+            outsidePost: { ...outsidePost, commentCount: 1 },
+            commentsResponse: {
+                success: true,
+                comments: [{ id: `employee-${username}`, username, author: `Employee ${username}`, content: 'A comment', createdAt: '2026-12-18T12:00:00Z' }],
+                hasMore: false,
+                commentCount: 1
+            }
+        });
+        await waitFor(() => Boolean(commentHarness.main.querySelector('.community-home-comment')), `@${username}'s comment did not render`);
+        const commentMeta = commentHarness.main.querySelector('.community-home-comment-meta');
+        const commentEmployeeBadge = commentMeta.querySelector('.community-inline-employee-badge');
+        const commentAuthor = commentMeta.querySelector('.community-home-comment-author');
+        assert.ok(commentEmployeeBadge, `@${username}'s badge should appear beside their comment name`);
+        assert.ok(commentMeta.children.indexOf(commentEmployeeBadge) < commentMeta.children.indexOf(commentAuthor));
+    }
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {

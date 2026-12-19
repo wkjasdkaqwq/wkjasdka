@@ -616,6 +616,8 @@
         .community-home-post-author { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: #283641; font-size: .96rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
         .community-home-post-username { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #83909a; font-size: .6rem; font-weight: 350; text-overflow: ellipsis; white-space: nowrap; }
         .community-inline-organization-badge { flex: 0 0 16px; width: 16px; height: 16px; padding: 1px; border-radius: 4px; align-self: center; }
+        .community-inline-employee-badge { flex: 0 0 16px; width: 16px; height: 16px; align-self: center; }
+        .community-inline-employee-badge .community-profile-badge-icon { width: 16px; height: 16px; }
         .community-home-post time { color: #83909a; font-size: .79rem; }
         .community-home-post-content { position: relative; margin: 5px 0 0 var(--community-home-post-content-offset); padding-bottom: 9px; color: #36454f; font-size: .96rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
         .community-home-post-content:not(.community-home-post-open)::after { position: absolute; right: 0; bottom: -.5px; left: 0; height: 2px; border-radius: 999px; background: var(--community-home-divider-color); content: ''; pointer-events: none; }
@@ -1101,7 +1103,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-official-employee-badges-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-official-employee-badges-v3"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
