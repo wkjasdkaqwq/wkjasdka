@@ -453,17 +453,46 @@
         layout.className = 'community-profile-layout';
         const cover = document.createElement('div');
         cover.className = 'community-profile-cover';
-        cover.setAttribute('aria-hidden', 'true');
-        const coverEditControl = document.createElement('span');
+        const coverEditControl = document.createElement('div');
         coverEditControl.className = 'community-profile-cover-edit-control';
-        coverEditControl.setAttribute('aria-hidden', 'true');
+        const coverEditButton = document.createElement('button');
+        coverEditButton.type = 'button';
+        coverEditButton.className = 'community-profile-cover-edit-button';
+        coverEditButton.setAttribute('aria-label', 'Edit profile cover');
+        coverEditButton.setAttribute('aria-expanded', 'false');
+        coverEditButton.disabled = true;
         const coverEditIcon = document.createElement('img');
         coverEditIcon.className = 'community-profile-cover-edit-icon';
         coverEditIcon.src = '/resource/icon/bootstrap-icons/pencil.svg';
         coverEditIcon.alt = '';
         coverEditIcon.setAttribute('aria-hidden', 'true');
         coverEditIcon.draggable = false;
-        coverEditControl.append(coverEditIcon);
+        coverEditButton.append(coverEditIcon);
+        const coverSaveButton = document.createElement('button');
+        coverSaveButton.type = 'button';
+        coverSaveButton.className = 'community-profile-cover-save-button';
+        coverSaveButton.setAttribute('aria-label', 'Confirm profile cover editing');
+        coverSaveButton.disabled = true;
+        coverSaveButton.hidden = true;
+        const coverSaveIcon = document.createElement('img');
+        coverSaveIcon.className = 'community-profile-cover-save-icon';
+        coverSaveIcon.src = '/resource/icon/bootstrap-icons/check2.svg';
+        coverSaveIcon.alt = '';
+        coverSaveIcon.setAttribute('aria-hidden', 'true');
+        coverSaveIcon.draggable = false;
+        coverSaveButton.append(coverSaveIcon);
+        const setCoverEditing = editing => {
+            coverEditControl.classList.toggle('is-editing', editing);
+            coverEditButton.setAttribute('aria-expanded', String(editing));
+            coverEditButton.setAttribute('aria-label', editing ? 'Cancel profile cover editing' : 'Edit profile cover');
+            coverEditIcon.src = editing
+                ? '/resource/icon/bootstrap-icons/x.svg'
+                : '/resource/icon/bootstrap-icons/pencil.svg';
+            coverSaveButton.hidden = !editing;
+        };
+        coverEditButton.addEventListener('click', () => setCoverEditing(!coverEditControl.classList.contains('is-editing')));
+        coverSaveButton.addEventListener('click', () => setCoverEditing(false));
+        coverEditControl.append(coverSaveButton, coverEditButton);
         cover.append(coverEditControl);
         const avatarRow = document.createElement('div');
         avatarRow.className = 'community-profile-avatar-row';
@@ -706,7 +735,13 @@
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
             const profileCover = profileMain.querySelector('.community-profile-cover');
-            if (profileCover) profileCover.classList.toggle('is-own-profile', data.isOwnProfile === true);
+            if (profileCover) {
+                profileCover.classList.toggle('is-own-profile', data.isOwnProfile === true);
+                const editButton = profileCover.querySelector('.community-profile-cover-edit-button');
+                const saveButton = profileCover.querySelector('.community-profile-cover-save-button');
+                if (editButton) editButton.disabled = data.isOwnProfile !== true;
+                if (saveButton) saveButton.disabled = data.isOwnProfile !== true;
+            }
             const avatar = profileMain.querySelector('.community-profile-avatar');
             if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true, preserveInitial: true });
             const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;

@@ -427,10 +427,23 @@
         #mainContent.community-profile-view { justify-content: flex-start; padding: var(--community-navbar-height) 0 0; }
         .community-profile-layout { display: flex; flex: 0 0 100%; flex-direction: column; align-items: stretch; box-sizing: border-box; width: 100%; min-width: 0; }
         .community-profile-cover { position: relative; box-sizing: border-box; flex: 0 0 auto; width: 100vw; height: 160px; min-height: 160px; margin: 0; background-color: #dfe5e9; -webkit-mask-image: radial-gradient(circle 38px at 52px calc(100% + 20px), transparent 0 37px, #000 38px); mask-image: radial-gradient(circle 38px at 52px calc(100% + 20px), transparent 0 37px, #000 38px); }
-        .community-profile-cover-edit-control { position: absolute; top: 8px; right: 12px; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; background-color: rgba(128, 128, 128, .32); opacity: 0; visibility: hidden; pointer-events: none; }
+        .community-profile-cover-edit-control { position: absolute; top: 8px; right: 12px; z-index: 1; display: flex; align-items: center; gap: 8px; opacity: 0; visibility: hidden; pointer-events: none; }
         .community-profile-cover.is-own-profile .community-profile-cover-edit-control { opacity: .72; visibility: visible; }
-        .community-profile-cover-edit-icon { display: block; width: 20px; height: 20px; }
+        .community-profile-cover-edit-control button { display: grid; flex: 0 0 36px; place-items: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background-color: rgba(128, 128, 128, .32); color: #263541; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+        .community-profile-cover-edit-control button:disabled { cursor: default; }
+        .community-profile-cover-edit-icon, .community-profile-cover-save-icon { display: block; width: 20px; height: 20px; }
+        .community-profile-cover-save-button[hidden] { display: none; }
+        .community-profile-cover-edit-control.is-editing .community-profile-cover-save-button { animation: community-profile-check-roll-in .72s cubic-bezier(.2, .72, .28, 1) both; }
+        @keyframes community-profile-check-roll-in {
+            0% { opacity: 0; transform: translateX(calc(100vw + 80px)) rotate(-720deg) scale(.45); }
+            72% { opacity: 1; transform: translateX(-5px) rotate(18deg) scale(1.08); }
+            100% { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .community-profile-cover-edit-control.is-editing .community-profile-cover-save-button { animation-duration: .01ms; }
+        }
         html.dark-mode .community-profile-cover-edit-icon { filter: invert(.84); }
+        html.dark-mode .community-profile-cover-save-icon { filter: invert(.84); }
         .community-profile-cover::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: #d2dbe1; content: ''; pointer-events: none; }
         html.dark-mode .community-profile-cover { background-color: #263541; }
         html.dark-mode .community-profile-cover::after { background: #344958; }
@@ -1134,7 +1147,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-cover-pencil-v3"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-cover-pencil-v4"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
