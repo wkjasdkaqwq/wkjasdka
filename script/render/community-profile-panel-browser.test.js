@@ -150,7 +150,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                 postOrganizationSize: sizeOf(organization) });
             }
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
-            const waitForDetail = () => new Promise(resolve => setTimeout(resolve, 220));
+            const waitForDetail = () => new Promise(resolve => setTimeout(resolve, 520));
             snapshot('initial-feed');
             click('badge'); snapshot('badge');
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
@@ -176,8 +176,13 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               careBadgePositionAfter: [communityBadgeRect.left, communityBadgeRect.top],
               cardOverlaysCareBadge: detailRect.left <= communityBadgeRect.left && detailRect.right >= communityBadgeRect.left && detailRect.top <= communityBadgeRect.top && detailRect.bottom >= communityBadgeRect.top,
               badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
-              animationName: getComputedStyle(detail).animationName });
+              animationName: getComputedStyle(detail).animationName,
+              animationTimingFunction: getComputedStyle(detail).animationTimingFunction,
+              badgeTransitionTimingFunction: getComputedStyle(membershipBadge).transitionTimingFunction });
             membershipBadge.click();
+            const closingDetail = badge.querySelector('.community-profile-badge-detail');
+            details.push({ kind: 'membership-fold', closing: closingDetail.classList.contains('is-closing'), animationName: getComputedStyle(closingDetail).animationName, timing: getComputedStyle(closingDetail).animationTimingFunction });
+            await new Promise(resolve => setTimeout(resolve, 320));
             details.push({ kind: 'membership-close', closed: !badge.querySelector('.community-profile-badge-detail'), restored: membershipBadge.parentElement === membershipBadgeParent, badgeExpanded: membershipBadge.getAttribute('aria-expanded') });
             const verifiedBadge = badge.querySelector('.community-profile-badge-official');
             verifiedBadge.click();
@@ -200,6 +205,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             details.push({ kind: 'care', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
             careBadge.click();
+            await new Promise(resolve => setTimeout(resolve, 320));
             click('description'); snapshot('description');
             click('feed'); snapshot('feed-again');
             document.documentElement.classList.add('dark-mode');
@@ -247,7 +253,8 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
             description: 'This badge recognises this account as a member of the community.',
-            badgeExpanded: 'true', active: true, animationName: 'community-profile-badge-detail-in'
+            badgeExpanded: 'true', active: true, animationName: 'community-profile-badge-detail-in',
+            animationTimingFunction: 'ease-in-out', badgeTransitionTimingFunction: 'ease-in-out'
         });
         assert.equal(position, 'absolute', 'the detail card should be anchored over the clicked badge position');
         assert.equal(sameFlowParent, true, 'the detail card should be anchored to the badge layout parent');
@@ -257,12 +264,13 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.ok(careBadgePositionAfter.every((value, index) => Math.abs(value - careBadgePositionBefore[index]) < 0.5), 'other badges should keep their original position while the card overlays them');
         assert.equal(cardOverlaysCareBadge, true, 'the detail card should normally cover badges underneath its anchored area');
         assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
-        assert.deepEqual(data.details[2], { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false' });
-        assert.equal(data.details[3].kind, 'verified');
-        assert.equal(data.details[3].title, 'Echo Verified');
-        assert.equal(data.details[3].description, 'This account has been officially verified by Echo.');
-        assert.deepEqual(data.details[4], { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.' });
-        assert.deepEqual(data.details[5], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
+        assert.deepEqual(data.details[2], { kind: 'membership-fold', closing: true, animationName: 'community-profile-badge-detail-out', timing: 'ease-in-out' });
+        assert.deepEqual(data.details[3], { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false' });
+        assert.equal(data.details[4].kind, 'verified');
+        assert.equal(data.details[4].title, 'Echo Verified');
+        assert.equal(data.details[4].description, 'This account has been officially verified by Echo.');
+        assert.deepEqual(data.details[5], { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.' });
+        assert.deepEqual(data.details[6], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';

@@ -175,7 +175,9 @@
                 badge.title = translate('communityProfileBadgeDetailOrganizationTitle');
             }
         }
+        const badgeDetailCloseDuration = 280;
         let detailCreationTimer = 0;
+        let detailCloseEndsAt = 0;
         const closeDetails = () => {
             if (detailCreationTimer) {
                 window.clearTimeout(detailCreationTimer);
@@ -189,17 +191,35 @@
                 activeBadge.classList.remove('is-detail-active', 'community-profile-badge-detail-art');
                 activeBadge.setAttribute('aria-expanded', 'false');
             }
-            detail?.remove();
             placeholder?.remove();
+            if (detail) {
+                if (!detail.classList.contains('is-closing')) {
+                    detail.classList.add('is-closing');
+                    detail.setAttribute('aria-hidden', 'true');
+                    detail.inert = true;
+                    detailCloseEndsAt = Date.now() + badgeDetailCloseDuration;
+                    window.setTimeout(() => {
+                        const detailParent = detail.parentElement;
+                        detail.remove();
+                        detailParent?.classList.remove('has-open-badge-detail');
+                        panel.classList.remove('has-open-badge-detail');
+                        panel.querySelectorAll('.has-open-badge-detail').forEach(element => element.classList.remove('has-open-badge-detail'));
+                        detailCloseEndsAt = 0;
+                    }, badgeDetailCloseDuration);
+                    return badgeDetailCloseDuration;
+                }
+                return Math.max(0, detailCloseEndsAt - Date.now());
+            }
             panel.classList.remove('has-open-badge-detail');
             panel.querySelectorAll('.has-open-badge-detail').forEach(element => element.classList.remove('has-open-badge-detail'));
+            return 0;
         };
         const openDetails = badge => {
             if (badge.getAttribute('aria-expanded') === 'true') {
                 closeDetails();
                 return;
             }
-            closeDetails();
+            const closeDelay = closeDetails();
             const parent = badge.parentElement;
             if (!parent) return;
             const badgeRect = badge.getBoundingClientRect();
@@ -248,7 +268,7 @@
                 description.dataset.i18n = badge.dataset.badgeDetailDescription;
                 description.textContent = translate(badge.dataset.badgeDetailDescription);
                 detail.append(heading, description);
-            }, 180);
+            }, closeDelay + 180);
         };
         panel.addEventListener('click', event => {
             const target = event.target;
