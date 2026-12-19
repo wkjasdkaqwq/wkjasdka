@@ -160,6 +160,8 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const communityBadgeOriginalRect = communityBadge.getBoundingClientRect();
             membershipBadge.click();
             details.push({ kind: 'zoom-before-card', active: membershipBadge.classList.contains('is-detail-active'), cardAbsent: !badge.querySelector('.community-profile-badge-detail') });
+            await new Promise(resolve => setTimeout(resolve, 110));
+            if (!badge.querySelector('.community-profile-badge-detail')) throw new Error('badge detail should begin appearing before the initial 180ms zoom finishes');
             await waitForDetail();
             let detail = badge.querySelector('.community-profile-badge-detail');
             const detailRect = detail.getBoundingClientRect();

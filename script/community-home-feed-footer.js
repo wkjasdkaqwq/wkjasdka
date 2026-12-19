@@ -248,7 +248,7 @@
                 description.dataset.i18n = badge.dataset.badgeDetailDescription;
                 description.textContent = translate(badge.dataset.badgeDetailDescription);
                 detail.append(heading, description);
-            }, 180);
+            }, 80);
         };
         panel.addEventListener('click', event => {
             const target = event.target;
