@@ -514,7 +514,7 @@
         .community-profile-badge-detail-description { position: relative; margin: 0; color: #657581; font-size: .9rem; line-height: 1.55; animation: community-profile-badge-detail-copy-in .3s cubic-bezier(.2,.8,.2,1) both; }
         html.dark-mode .community-profile-badge-detail-description { color: #b6c5cf; }
         @keyframes community-profile-badge-detail-in { from { opacity: 0; clip-path: inset(0 calc(100% - 64px) calc(100% - 64px) 0 round 18px); } to { opacity: 1; clip-path: inset(0 round 18px); } }
-        @keyframes community-profile-badge-detail-copy-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes community-profile-badge-detail-copy-in { from { opacity: 0; clip-path: inset(0 var(--badge-copy-start-right, 0px) var(--badge-copy-start-bottom, 0px) 0); } 10% { opacity: 0; } to { opacity: 1; clip-path: inset(0 var(--badge-copy-end-right, 0px) var(--badge-copy-end-bottom, 0px) 0); } }
         @media (prefers-reduced-motion: reduce) { .community-profile-badge-detail-background, .community-profile-badge-detail-title, .community-profile-badge-detail-description { animation: none; } }
         .community-profile-posts-section { padding: 0 20px 104px; color: #23313d; }
         html.dark-mode .community-profile-posts-section { color: #e2eaf0; }
@@ -1129,7 +1129,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v6"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v7"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

@@ -248,6 +248,15 @@
             description.dataset.i18n = badge.dataset.badgeDetailDescription;
             description.textContent = translate(badge.dataset.badgeDetailDescription);
             detail.append(background, heading, description);
+            // Match the text clipping edge to the expanding card background, without clipping the badge.
+            const backgroundRect = background.getBoundingClientRect();
+            for (const copy of [title, description]) {
+                const copyRect = copy.getBoundingClientRect();
+                copy.style.setProperty('--badge-copy-start-right', `${copyRect.right - backgroundRect.left - 64}px`);
+                copy.style.setProperty('--badge-copy-start-bottom', `${copyRect.bottom - backgroundRect.top - 64}px`);
+                copy.style.setProperty('--badge-copy-end-right', `${copyRect.right - backgroundRect.right}px`);
+                copy.style.setProperty('--badge-copy-end-bottom', `${copyRect.bottom - backgroundRect.bottom}px`);
+            }
             if (hadFocus) badge.focus({ preventScroll: true });
             const finalIconRect = icon.getBoundingClientRect();
             const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

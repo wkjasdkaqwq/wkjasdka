@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v6/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v7/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -315,12 +315,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badge-detail-heading \{ position: relative; display: flex; align-items: center; gap: 14px;/);
     assert.match(home, /\.community-profile-badge-detail-background \{[^}]*animation: community-profile-badge-detail-in \.3s cubic-bezier\(\.2,\.8,\.2,1\) both;/);
     assert.match(home, /@keyframes community-profile-badge-detail-in \{ from \{ opacity: 0; clip-path:/);
-    assert.match(home, /@keyframes community-profile-badge-detail-copy-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
+    assert.match(home, /@keyframes community-profile-badge-detail-copy-in \{ from \{ opacity: 0; clip-path: inset\(0 var\(--badge-copy-start-right, 0px\) var\(--badge-copy-start-bottom, 0px\) 0\); \}/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
     assert.match(feedScript, /badgeOpeningAnimation = badge\.animate\(/);
+    assert.match(feedScript, /copy\.style\.setProperty\('--badge-copy-start-right'/);
     assert.match(feedScript, /badge\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);
     assert.match(feedScript, /parent\.append\(\.\.\.badges\.slice\(0, 2\)\)/);

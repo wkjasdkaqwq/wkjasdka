@@ -164,7 +164,8 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const openingDetail = badge.querySelector('.community-profile-badge-detail');
             const openingBackground = openingDetail.querySelector('.community-profile-badge-detail-background');
             const openingTitle = openingDetail.querySelector('.community-profile-badge-detail-title');
-            const openingProgress = { iconRects: [], cardClipPaths: [], cardOpacities: [], titleOpacities: [], originalIconRect: [originalIconRect.left, originalIconRect.top, originalIconRect.width, originalIconRect.height] };
+            const openingDescription = openingDetail.querySelector('.community-profile-badge-detail-description');
+            const openingProgress = { iconRects: [], cardClipPaths: [], cardOpacities: [], titleOpacities: [], textEdges: [], originalIconRect: [originalIconRect.left, originalIconRect.top, originalIconRect.width, originalIconRect.height] };
             function sampleOpeningProgress() {
               const iconRect = openingIcon.getBoundingClientRect();
               openingProgress.iconRects.push([iconRect.left, iconRect.top, iconRect.width, iconRect.height]);
@@ -175,20 +176,43 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const iconAnimation = membershipBadge.getAnimations()[0];
             const cardAnimation = openingBackground.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
             const titleAnimation = openingTitle.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
-            if (!iconAnimation || !cardAnimation || !titleAnimation) throw new Error('the badge, detail card and title should start their animations together');
-            const durations = [iconAnimation.effect.getTiming().duration, cardAnimation.effect.getTiming().duration, titleAnimation.effect.getTiming().duration];
+            const descriptionAnimation = openingDescription.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
+            if (!iconAnimation || !cardAnimation || !titleAnimation || !descriptionAnimation) throw new Error('the badge, detail card and text should start their animations together');
+            const durations = [iconAnimation.effect.getTiming().duration, cardAnimation.effect.getTiming().duration, titleAnimation.effect.getTiming().duration, descriptionAnimation.effect.getTiming().duration];
             iconAnimation.pause();
             cardAnimation.pause();
             titleAnimation.pause();
+            descriptionAnimation.pause();
             for (const currentTime of [0, 80, 160, 300]) {
               iconAnimation.currentTime = currentTime;
               cardAnimation.currentTime = currentTime;
               titleAnimation.currentTime = currentTime;
+              descriptionAnimation.currentTime = currentTime;
               sampleOpeningProgress();
+            }
+            function clippedEdges(element) {
+              const rect = element.getBoundingClientRect();
+              const clip = getComputedStyle(element).clipPath;
+              const values = [...clip.matchAll(/(-?[0-9]+(?:[.][0-9]+)?)px/g)].map(match => Number(match[1]));
+              if (!values.length) throw new Error('text must have a pixel-based clip path: ' + clip);
+              const right = values.length === 1 ? values[0] : values[1];
+              const bottom = values.length < 3 ? values[0] : values[2];
+              return { left: rect.left, top: rect.top, right: rect.right - right, bottom: rect.bottom - bottom, clip };
+            }
+            for (const currentTime of [0, 15, 30, 60, 80, 160, 300]) {
+              cardAnimation.currentTime = currentTime;
+              titleAnimation.currentTime = currentTime;
+              descriptionAnimation.currentTime = currentTime;
+              const rect = openingBackground.getBoundingClientRect();
+              const progress = parseFloat(getComputedStyle(openingBackground).opacity);
+              openingProgress.textEdges.push({ time: currentTime, cardRight: rect.left + 64 + (rect.width - 64) * progress,
+                cardBottom: rect.top + 64 + (rect.height - 64) * progress, title: clippedEdges(openingTitle), description: clippedEdges(openingDescription),
+                titleOpacity: parseFloat(getComputedStyle(openingTitle).opacity), descriptionOpacity: parseFloat(getComputedStyle(openingDescription).opacity) });
             }
             iconAnimation.play();
             cardAnimation.play();
             titleAnimation.play();
+            descriptionAnimation.play();
             details.push({ kind: 'simultaneous-opening', active: membershipBadge.classList.contains('is-detail-active'), cardPresent: Boolean(openingDetail), cardAnimation: getComputedStyle(openingBackground).animationName, durations, ...openingProgress });
             await waitForDetail();
             let detail = badge.querySelector('.community-profile-badge-detail');
@@ -222,23 +246,39 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             organizationBadge.click();
             detail = badge.querySelector('.community-profile-badge-detail');
             const organizationAnimation = organizationBadge.getAnimations()[0];
-            const organizationCardAnimation = detail?.querySelector('.community-profile-badge-detail-background').getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
-            if (!organizationAnimation || !organizationCardAnimation) throw new Error('the organization icon and detail card should animate together');
+            const organizationBackground = detail?.querySelector('.community-profile-badge-detail-background');
+            const organizationTitle = detail?.querySelector('.community-profile-badge-detail-title');
+            const organizationDescription = detail?.querySelector('.community-profile-badge-detail-description');
+            const organizationCardAnimation = organizationBackground?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
+            const organizationTitleAnimation = organizationTitle?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
+            const organizationDescriptionAnimation = organizationDescription?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
+            if (!organizationAnimation || !organizationCardAnimation || !organizationTitleAnimation || !organizationDescriptionAnimation) throw new Error('the organization icon, detail card and text should animate together');
             organizationAnimation.pause();
             organizationCardAnimation.pause();
+            organizationTitleAnimation.pause();
+            organizationDescriptionAnimation.pause();
             const organizationIconRects = [];
+            const organizationTextEdges = [];
             for (const currentTime of [0, 80, 160]) {
               organizationAnimation.currentTime = currentTime;
               organizationCardAnimation.currentTime = currentTime;
+              organizationTitleAnimation.currentTime = currentTime;
+              organizationDescriptionAnimation.currentTime = currentTime;
               const rect = organizationIcon.getBoundingClientRect();
               organizationIconRects.push([rect.left, rect.top, rect.width, rect.height]);
+              const cardRect = organizationBackground.getBoundingClientRect();
+              const progress = parseFloat(getComputedStyle(organizationBackground).opacity);
+              organizationTextEdges.push({ time: currentTime, cardRight: cardRect.left + 64 + (cardRect.width - 64) * progress,
+                cardBottom: cardRect.top + 64 + (cardRect.height - 64) * progress, title: clippedEdges(organizationTitle), description: clippedEdges(organizationDescription) });
             }
             organizationAnimation.currentTime = 300;
             organizationCardAnimation.currentTime = 300;
+            organizationTitleAnimation.currentTime = 300;
+            organizationDescriptionAnimation.currentTime = 300;
             details.push({ kind: 'organization', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent,
               iconSize: (() => { const rect = organizationIcon?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(), iconRects: organizationIconRects,
-              originalIconRect: [originalOrganizationRect.left, originalOrganizationRect.top, originalOrganizationRect.width, originalOrganizationRect.height] });
+              originalIconRect: [originalOrganizationRect.left, originalOrganizationRect.top, originalOrganizationRect.width, originalOrganizationRect.height], textEdges: organizationTextEdges });
             organizationBadge.click();
             const careBadge = badge.querySelector('.community-profile-badge-community');
             careBadge.click();
@@ -305,13 +345,24 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         const data = JSON.parse(decodeURIComponent(match[1]));
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
-        const { iconRects, originalIconRect, cardClipPaths, cardOpacities, titleOpacities, ...openingDetails } = data.details[0];
-        assert.deepEqual(openingDetails, { kind: 'simultaneous-opening', active: true, cardPresent: true, cardAnimation: 'community-profile-badge-detail-in', durations: [300, 300, 300] });
+        const { iconRects, originalIconRect, cardClipPaths, cardOpacities, titleOpacities, textEdges, ...openingDetails } = data.details[0];
+        assert.deepEqual(openingDetails, { kind: 'simultaneous-opening', active: true, cardPresent: true, cardAnimation: 'community-profile-badge-detail-in', durations: [300, 300, 300, 300] });
         assert.ok(iconRects[0].every((value, index) => Math.abs(value - originalIconRect[index]) < .1), `badge must start at its original position and size: ${iconRects[0]} vs ${originalIconRect}`);
         assert.ok(iconRects[0][2] < iconRects[1][2] && iconRects[1][2] < iconRects[2][2] && Math.abs(iconRects[3][2] - 42) < .1, `badge icon should grow continuously during card reveal: ${JSON.stringify(iconRects)}`);
         assert.ok(cardClipPaths[0] !== cardClipPaths[1] && cardClipPaths[1] !== cardClipPaths[2], `card reveal should progress continuously with the icon: ${cardClipPaths}`);
         assert.ok(cardOpacities[0] === 0 && cardOpacities[1] > 0 && cardOpacities[2] > cardOpacities[1] && cardOpacities[3] === 1, `card should appear while the badge enlarges: ${cardOpacities}`);
         assert.ok(titleOpacities[0] === 0 && titleOpacities[1] > 0 && titleOpacities[2] > titleOpacities[1] && titleOpacities[3] === 1, `description title should appear while the badge enlarges: ${titleOpacities}`);
+        for (const sample of textEdges) {
+            for (const name of ['title', 'description']) {
+                const text = sample[name];
+                assert.ok(Math.abs(text.right - sample.cardRight) < .2 && Math.abs(text.bottom - sample.cardBottom) < .2,
+                    `${name} clip must follow the visible card at ${sample.time}ms: ${JSON.stringify(sample)}`);
+            }
+        }
+        assert.equal(textEdges[1].titleOpacity, 0, 'title does not appear in the first instant of card expansion');
+        assert.equal(textEdges[1].descriptionOpacity, 0, 'description does not appear in the first instant of card expansion');
+        assert.ok(textEdges[0].title.right <= textEdges[0].title.left && textEdges[0].description.bottom <= textEdges[0].description.top,
+            'title and description must be clipped until the expanding card reaches them');
         const { iconSize, position, sameFlowParent, sameBadgeInCard, detailPosition, expectedExpandedPosition, placeholderPosition, careBadgePositionBefore, careBadgePositionAfter, cardOverlaysCareBadge, ...membershipDetails } = data.details[1];
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
@@ -330,10 +381,16 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.equal(data.details[3].kind, 'verified');
         assert.equal(data.details[3].title, 'Echo Verified');
         assert.equal(data.details[3].description, 'This account has been officially verified by Echo.');
-        const { iconRects: organizationIconRects, originalIconRect: originalOrganizationRect, ...organizationDetails } = data.details[4];
+        const { iconRects: organizationIconRects, originalIconRect: originalOrganizationRect, textEdges: organizationTextEdges, ...organizationDetails } = data.details[4];
         assert.deepEqual(organizationDetails, { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.', iconSize: [42, 42] });
         assert.ok(organizationIconRects[0].every((value, index) => Math.abs(value - originalOrganizationRect[index]) < .1), `organization badge must start at its original position: ${organizationIconRects[0]} vs ${originalOrganizationRect}`);
         assert.ok(organizationIconRects[0][2] < organizationIconRects[1][2] && organizationIconRects[1][2] < organizationIconRects[2][2] && organizationIconRects[2][2] < 42, `organization icon should grow continuously with its card: ${JSON.stringify(organizationIconRects)}`);
+        for (const sample of organizationTextEdges) {
+            for (const name of ['title', 'description']) {
+                assert.ok(Math.abs(sample[name].right - sample.cardRight) < .2 && Math.abs(sample[name].bottom - sample.cardBottom) < .2,
+                    `organization ${name} clip must follow the visible card at ${sample.time}ms: ${JSON.stringify(sample)}`);
+            }
+        }
         assert.deepEqual(data.details[5], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
         assert.deepEqual(data.details[6], { kind: 'keyboard-open-close', opened: true, closed: true, restored: true, badgeExpanded: 'false', focusedWhenOpened: true, focusedWhenClosed: true });
         assert.deepEqual(data.details[7], { kind: 'rapid-switch-close', switched: true, firstRestored: true, singleDetail: true, oldAnimationCancelled: true, closed: true, noPlaceholder: true });
@@ -402,7 +459,8 @@ test('badge details respect reduced-motion preferences in a real browser', { ski
         const data = { prefersReducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
           open: badge.getAttribute('aria-expanded'), badgeAnimations: badge.getAnimations().length,
           backgroundAnimation: getComputedStyle(background).animationName, titleAnimation: getComputedStyle(title).animationName,
-          descriptionAnimation: getComputedStyle(description).animationName, iconWidth: badge.querySelector('.community-profile-badge-icon').getBoundingClientRect().width };
+          descriptionAnimation: getComputedStyle(description).animationName, titleClip: getComputedStyle(title).clipPath,
+          descriptionClip: getComputedStyle(description).clipPath, iconWidth: badge.querySelector('.community-profile-badge-icon').getBoundingClientRect().width };
         badge.click();
         data.closed = !panel.querySelector('.community-profile-badge-detail') && badge.getAttribute('aria-expanded') === 'false';
         document.getElementById('result').textContent = encodeURIComponent(JSON.stringify(data));
@@ -418,7 +476,7 @@ test('badge details respect reduced-motion preferences in a real browser', { ski
         assert.ok(match, `browser did not return results: ${result.stderr}`);
         assert.deepEqual(JSON.parse(decodeURIComponent(match[1])), {
             prefersReducedMotion: true, open: 'true', badgeAnimations: 0, backgroundAnimation: 'none',
-            titleAnimation: 'none', descriptionAnimation: 'none', iconWidth: 42, closed: true
+            titleAnimation: 'none', descriptionAnimation: 'none', titleClip: 'none', descriptionClip: 'none', iconWidth: 42, closed: true
         });
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
