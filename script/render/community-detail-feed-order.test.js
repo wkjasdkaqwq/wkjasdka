@@ -691,7 +691,7 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
-test('badges only appear in the profile Badge tab, not profile headers, feed cards, or comments', async () => {
+test('only @wkjasdkaqwq receives the orange official verification badge', async () => {
     const verified = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=badge', {
         profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
     });
@@ -699,19 +699,18 @@ test('badges only appear in the profile Badge tab, not profile headers, feed car
     assert.ok(verifiedBadge, 'the verified user should receive an official badge');
     await waitFor(() => verified.main.querySelector('.community-profile-name')?.textContent === 'cwkjasdka', 'the verified account nickname did not load');
     const identityGroup = verified.main.querySelector('.community-profile-identity-group');
-    const badgesPanel = verified.main.querySelector('.community-profile-badges-panel');
-    const organizationLogoContainer = badgesPanel.querySelector('.community-profile-organization-logo-container');
-    assert.ok(organizationLogoContainer, 'the Echo organization logo should be shown inside the Badge tab');
-    assert.equal(identityGroup.classList.contains('has-organization-badge'), false);
+    const organizationLogoContainer = verified.main.querySelector('.community-profile-organization-logo-container');
+    assert.ok(organizationLogoContainer, 'the Echo organization logo should be shown for the target account');
+    assert.ok(identityGroup.classList.contains('has-organization-badge'));
     assert.equal(organizationLogoContainer.dataset.organizationBadge, 'echo');
     assert.equal(organizationLogoContainer.querySelector('.community-profile-organization-logo').getAttribute('src'), '/resource/echo%20logo.png');
     const profileNameRow = verified.main.querySelector('.community-profile-name-row');
-    assert.equal(profileNameRow.querySelector('.community-profile-organization-logo-container'), null, 'the profile name row must not show an organization logo');
-    const profileAvatarTrigger = verified.main.querySelector('.community-profile-avatar-trigger');
-    assert.equal(profileAvatarTrigger.querySelector('.community-profile-badge'), null, 'the profile avatar must not show a badge');
-    assert.equal(verified.main.querySelector('.community-profile-avatar-badge-slot'), null, 'no badge slot should be rendered on the profile avatar');
-    const profilePostsSection = verified.main.querySelector('.community-profile-posts-section');
-    assert.equal(profilePostsSection.querySelector('.community-profile-badge'), null, 'the profile feed must not show badges');
+    assert.equal(organizationLogoContainer.parentElement, profileNameRow);
+    assert.ok(profileNameRow.children.indexOf(organizationLogoContainer) < profileNameRow.children.indexOf(verified.main.querySelector('.community-profile-name')));
+    const avatarBadgeSlot = verified.main.querySelector('.community-profile-avatar-badge-slot');
+    assert.ok(avatarBadgeSlot, 'the avatar should have a fixed badge slot');
+    assert.equal(avatarBadgeSlot.hidden, false);
+    assert.equal(avatarBadgeSlot.querySelectorAll('.community-profile-badge-official').length, 1);
     assert.equal(verifiedBadge.dataset.badgeCategory, 'official');
     assert.equal(verifiedBadge.getAttribute('role'), 'img');
     assert.equal(verifiedBadge.getAttribute('aria-label'), 'Officially verified');
@@ -720,6 +719,7 @@ test('badges only appear in the profile Badge tab, not profile headers, feed car
     assert.equal(badgeIcon.style.maskImage, 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")');
     assert.equal(badgeIcon.style.webkitMaskImage, badgeIcon.style.maskImage);
     assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
+    const badgesPanel = verified.main.querySelector('.community-profile-badges-panel');
     assert.ok(badgesPanel.classList.contains('has-badges'), 'a populated badge list should use its category-row layout');
     assert.deepEqual(badgesPanel.children.map(row => row.dataset.badgeCategoryRow), ['official', 'community'], 'the community category should be on the next row');
     const [officialBadgesRow, communityBadgesRow] = badgesPanel.children;
@@ -753,14 +753,14 @@ test('badges only appear in the profile Badge tab, not profile headers, feed car
     assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
     assert.equal(regular.main.querySelector('.community-profile-badge-community'), null);
     assert.equal(regular.main.querySelector('.community-profile-organization-logo-container'), null);
-    assert.equal(regular.main.querySelector('.community-profile-avatar-badge-slot'), null);
+    assert.equal(regular.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 
     const formerTarget = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge');
     assert.equal(formerTarget.main.querySelector('.community-profile-badge-official'), null, 'the previously mistyped username must not receive the badge');
     assert.equal(formerTarget.main.querySelector('.community-profile-badge-community'), null, 'the previously mistyped username must not receive the community badge');
     assert.equal(formerTarget.main.querySelector('.community-profile-organization-logo-container'), null, 'the previously mistyped username must not receive the Echo organization logo');
-    assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot'), null);
+    assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 
     const targetPost = { ...post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Target account outside its profile'), username: 'wkjasdkaqwq', author: 'cwkjasdka' };
@@ -769,10 +769,13 @@ test('badges only appear in the profile Badge tab, not profile headers, feed car
     await waitFor(() => outsideProfile.feedIds().length === 2, 'the external feed did not render both fixture posts');
     const targetCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === targetPost.id);
     const targetNameRow = targetCard.querySelector('.community-home-post-name-row');
-    assert.equal(targetNameRow.querySelector('.community-inline-organization-badge'), null, 'the Echo logo must not appear beside the author name in the feed');
-    assert.equal(targetNameRow.querySelector('.community-profile-badge'), null, 'official badges must not appear beside the author name in the feed');
+    const inlineOrganization = targetNameRow.querySelector('.community-inline-organization-badge');
+    assert.equal(targetNameRow.querySelector('.community-inline-official-badge'), null, 'the verified badge should no longer be beside the author name');
+    assert.ok(inlineOrganization, 'the Echo organization logo should remain beside the target author outside their profile');
+    assert.ok(targetNameRow.children.indexOf(inlineOrganization) < targetNameRow.children.indexOf(targetNameRow.querySelector('.community-home-post-author')), 'the Echo organization logo should precede the nickname on the feed');
     const targetAvatarLink = targetCard.querySelector('.community-home-post-avatar-link');
-    assert.equal(targetAvatarLink.querySelector('.community-home-avatar-badge-slot'), null, 'the feed avatar must not show an official badge');
+    const targetAvatarBadgeSlot = targetAvatarLink.querySelector('.community-home-avatar-badge-slot');
+    assert.ok(targetAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the verified badge should appear at the target avatar corner');
     const regularCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === regularPost.id);
     assert.equal(regularCard.querySelector('.community-home-avatar-badge-slot'), null);
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
@@ -789,9 +792,10 @@ test('badges only appear in the profile Badge tab, not profile headers, feed car
     await waitFor(() => Boolean(outsideComment.main.querySelector('.community-home-comment')), 'the target account comment did not render');
     const commentMeta = outsideComment.main.querySelector('.community-home-comment-meta');
     assert.equal(commentMeta.querySelector('.community-inline-official-badge'), null);
-    assert.equal(commentMeta.querySelector('.community-inline-organization-badge'), null, 'the Echo logo must not appear in comments');
+    assert.ok(commentMeta.querySelector('.community-inline-organization-badge'));
     const commentAvatarWrap = outsideComment.main.querySelector('.community-home-comment-avatar-wrap');
-    assert.equal(commentAvatarWrap.querySelector('.community-home-avatar-badge-slot'), null, 'comment avatars must not show badges');
+    const commentAvatarBadgeSlot = commentAvatarWrap.querySelector('.community-home-avatar-badge-slot');
+    assert.ok(commentAvatarBadgeSlot?.querySelector('.community-profile-badge-official'));
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {
