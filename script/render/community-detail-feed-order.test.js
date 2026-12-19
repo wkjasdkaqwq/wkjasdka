@@ -769,8 +769,12 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     });
     await waitFor(() => targetProfile.profileIds().length === 1, 'the target account profile dynamic did not render');
     const profileCard = targetProfile.profileList().querySelector('.community-home-post');
-    assert.equal(profileCard.querySelector('.community-home-avatar-badge-slot'), null, 'profile dynamics must not show the verified badge on the post avatar');
-    assert.equal(profileCard.querySelector('.community-inline-organization-badge'), null, 'profile dynamics must not show the organization logo beside the post author');
+    const postAvatarBadgeSlot = profileCard.querySelector('.community-home-post-avatar-link').querySelector('.community-home-avatar-badge-slot');
+    assert.ok(postAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'verified users should retain their badge on each profile post avatar');
+    const profilePostNameRow = profileCard.querySelector('.community-home-post-name-row');
+    const profilePostOrganization = profilePostNameRow.querySelector('.community-inline-organization-badge');
+    assert.ok(profilePostOrganization, 'the profile post should show the organization logo');
+    assert.ok(profilePostNameRow.children.indexOf(profilePostOrganization) < profilePostNameRow.children.indexOf(profilePostNameRow.querySelector('.community-home-post-author')), 'the organization logo should precede the profile post nickname');
     const profileAvatarBadgeSlot = targetProfile.main.querySelector('.community-profile-avatar-badge-slot');
     assert.ok(profileAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the profile identity should retain its verified badge');
     const targetProfileNameRow = targetProfile.main.querySelector('.community-profile-name-row');
@@ -791,7 +795,19 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     tabs.find(button => button.dataset.profileTag === 'feed').click();
     assert.equal(targetBadgePanel.hidden, true, 'switching back to the profile feed must hide the badge panel again');
     assert.equal(targetFeedPanel.hidden, false);
-    assert.equal(targetProfile.profileList().querySelector('.community-profile-badge'), null, 'profile post cards should remain badge-free after tab switches');
+    assert.ok(targetProfile.profileList().querySelector('.community-home-avatar-badge-slot')?.querySelector('.community-profile-badge-official'), 'the post avatar badge should remain after tab switches');
+    targetProfile.window.dispatchEvent({ type: 'site:languagechange' });
+    const rebuiltCard = targetProfile.profileList().querySelector('.community-home-post');
+    assert.ok(rebuiltCard.querySelector('.community-home-avatar-badge-slot')?.querySelector('.community-profile-badge-official'), 'the post avatar badge should survive language-triggered card recreation');
+    assert.ok(rebuiltCard.querySelector('.community-inline-organization-badge'), 'the organization logo should survive language-triggered card recreation');
+    assert.equal(targetBadgePanel.hidden, true, 'language changes should not expose the badge panel on the feed');
+
+    const regularProfile = createHarness('https://example.test/community/profile/@author?tag=feed', {
+        profilePages: { author: { '': profilePage([regularPost]) } }
+    });
+    await waitFor(() => regularProfile.profileIds().length === 1, 'the regular account profile dynamic did not render');
+    assert.equal(regularProfile.profileList().querySelector('.community-home-avatar-badge-slot'), null, 'users without an award must not receive an avatar badge');
+    assert.equal(regularProfile.profileList().querySelector('.community-inline-organization-badge'), null, 'users without an organization badge must not receive its logo');
 
     const outsideComment = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
         outsidePost: { ...outsidePost, commentCount: 1 },

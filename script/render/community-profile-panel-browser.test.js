@@ -113,10 +113,17 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             badge.append(future);
             const snapshots = [];
             function snapshot(step) {
+              const avatarBadge = card.querySelector('.community-home-post-avatar-link .community-home-avatar-badge-slot .community-profile-badge-official');
+              const nameRow = card.querySelector('.community-home-post-name-row');
+              const organization = nameRow.querySelector('.community-inline-organization-badge');
+              const author = nameRow.querySelector('.community-home-post-author');
               snapshots.push({ step, tag: new URL(location.href).searchParams.get('tag'),
                 badgeDisplay: getComputedStyle(badge).display, feedDisplay: getComputedStyle(feed).display,
                 infoDisplay: getComputedStyle(info).display, badgeRects: [...badge.children].map(child => child.getClientRects().length),
-                postBadgeCount: card.querySelectorAll('.community-profile-badge, .community-profile-organization-logo-container, .community-home-avatar-badge-slot').length });
+                avatarBadgePresent: Boolean(avatarBadge), avatarBadgeRects: avatarBadge ? avatarBadge.getClientRects().length : 0,
+                postOrganizationBadgeCount: card.querySelectorAll('.community-inline-organization-badge').length,
+                organizationBeforeNickname: Boolean(organization && [...nameRow.children].indexOf(organization) < [...nameRow.children].indexOf(author)),
+                organizationRects: organization ? organization.getClientRects().length : 0 });
             }
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
             snapshot('initial-feed');
@@ -169,7 +176,11 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             assert.equal(snapshot.badgeDisplay, isBadge ? 'flex' : 'none', `${snapshot.step}: Badge panel`);
             assert.equal(snapshot.feedDisplay === 'none', !isFeed, `${snapshot.step}: Feed panel`);
             assert.equal(snapshot.infoDisplay === 'none', snapshot.tag !== 'description', `${snapshot.step}: Description panel`);
-            assert.equal(snapshot.postBadgeCount, 0, `${snapshot.step}: profile post badges`);
+            assert.equal(snapshot.avatarBadgePresent, true, `${snapshot.step}: verified badge belongs on the profile post avatar`);
+            assert.equal(snapshot.avatarBadgeRects > 0, isFeed, `${snapshot.step}: post avatar badge visibility follows the Feed tab`);
+            assert.equal(snapshot.postOrganizationBadgeCount, 1, `${snapshot.step}: profile post organization logo`);
+            assert.equal(snapshot.organizationBeforeNickname, true, `${snapshot.step}: organization logo precedes the post nickname`);
+            assert.equal(snapshot.organizationRects > 0, isFeed, `${snapshot.step}: organization logo visibility follows the Feed tab`);
             assert.equal(snapshot.badgeRects.length, 3, `${snapshot.step}: existing and future badges`);
             assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.step}: badge visibility`);
         }

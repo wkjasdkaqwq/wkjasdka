@@ -1738,8 +1738,7 @@
         navigateToPost(post.id);
     }
 
-    function createPostCard(post, profileAvatar = null, options = {}) {
-        const showIdentityBadges = options.showIdentityBadges !== false;
+    function createPostCard(post, profileAvatar = null) {
         const article = document.createElement('article');
         article.className = 'community-home-post';
         article.id = `community-post-${post.id}`;
@@ -1768,10 +1767,8 @@
             };
         }
         avatarLink.append(avatar);
-        if (showIdentityBadges) {
-            const avatarBadgeSlot = createCommunityAvatarBadgeSlot(username);
-            if (avatarBadgeSlot) avatarLink.append(avatarBadgeSlot);
-        }
+        const avatarBadgeSlot = createCommunityAvatarBadgeSlot(username);
+        if (avatarBadgeSlot) avatarLink.append(avatarBadgeSlot);
 
         const meta = document.createElement('div');
         meta.className = 'community-home-post-meta';
@@ -1780,7 +1777,7 @@
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
-        if (showIdentityBadges) appendEchoOrganizationBadge(nameRow, username);
+        appendEchoOrganizationBadge(nameRow, username);
         nameRow.append(author);
         if (username) {
             const usernameHandle = document.createElement('span');
@@ -1963,7 +1960,7 @@
         ensureProfileAvatarFromPosts(profileAvatar);
         const existingCards = options.recreate ? new Map() : new Map(Array.from(list.querySelectorAll('.community-home-post')).map(card => [card.dataset.postId, card]));
         const cards = profilePosts.map(post => {
-            const card = existingCards.get(post.id) || createPostCard(post, profileAvatar, { showIdentityBadges: false });
+            const card = existingCards.get(post.id) || createPostCard(post, profileAvatar);
             const avatar = card.querySelector('.community-home-avatar');
             const author = card.querySelector('.community-home-post-author');
             if (avatar && profileAvatar) copyProfileAvatar(avatar, profileAvatar, author && author.textContent);
