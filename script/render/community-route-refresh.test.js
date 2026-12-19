@@ -19,7 +19,7 @@ const pendingPostKey = "community-pending-detail-post";
 const pendingReturnLocationKey = "community-pending-return-location";
 const postId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, bootstrap = authBootstraps[0][1] }) {
+function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, bootstrap = authBootstraps[0][1] }) {
     assert.ok(bootstrap, "Community auth bootstrap should exist");
     let currentUrl = new URL(href);
     let redirectedTo = null;
@@ -48,6 +48,7 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
     };
     window.location = {
         get href() { return currentUrl.href; },
+        get origin() { return currentUrl.origin; },
         get pathname() { return currentUrl.pathname; },
         replace(url) { redirectedTo = url; }
     };
@@ -57,10 +58,11 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         baseURI: `${currentUrl.origin}/community`,
         visibilityState: "visible",
         addEventListener() {},
-        documentElement: { classList: { remove() {} } }
+        documentElement: { classList: { remove(name) { if (name === "community-auth-pending") authGateReleased = true; } } }
     };
+    let authGateReleased = false;
     const fetch = async () => sessionValid
-        ? { ok: true, async json() { return { success: true, expiresAt: new Date(Date.now() + 60_000).toISOString() }; } }
+        ? { ok: true, async json() { return { success: true, communityRegistered, expiresAt: new Date(Date.now() + 60_000).toISOString() }; } }
         : { ok: false, status: 401 };
 
     vm.runInNewContext(bootstrap, { window, document, URL, Date, fetch }, { filename: "community-auth-bootstrap.js" });
@@ -68,9 +70,25 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         window,
         get href() { return currentUrl.href; },
         get redirectedTo() { return redirectedTo; },
+        get authGateReleased() { return authGateReleased; },
         get pendingPostId() { return values.get(pendingPostKey) || null; },
         get pendingReturnLocation() { return values.get(pendingReturnLocationKey) || null; }
     };
+}
+
+for (const [pageName, bootstrap] of authBootstraps) {
+    test(`${pageName}: an unregistered SpecialGo session redirects before the Community loader unlocks`, async () => {
+        const unregisteredPage = runAuthPage({
+            href: "https://example.test/community?tab=feed",
+            communityRegistered: false,
+            bootstrap
+        });
+        await new Promise(resolve => setImmediate(resolve));
+
+        assert.equal(unregisteredPage.redirectedTo,
+            "https://connect.specialgo.net/next=https%3A%2F%2Fexample.test%2Fcommunity.html");
+        assert.equal(unregisteredPage.authGateReleased, false, "the main page must stay locked at the authentication progress boundary");
+    });
 }
 
 test("a Community refresh after SSO restores the pending post detail and retains other URL state", async () => {

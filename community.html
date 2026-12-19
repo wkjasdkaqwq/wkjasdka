@@ -90,6 +90,13 @@
                 destination.location.replace(ssoStartUrl.href);
             }
 
+            function redirectToCommunityConnection() {
+                const returnUrl = `${window.location.origin}/community.html`;
+                const connectUrl = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
+                const destination = window.top !== window.self ? window.top : window;
+                destination.location.replace(connectUrl.href);
+            }
+
             let pendingCheck = null;
             function validateSession() {
                 if (pendingCheck) return pendingCheck;
@@ -103,6 +110,10 @@
                     const expiresAt = Date.parse(result.expiresAt);
                     if (!result.success || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
                         throw new Error('Session is not valid.');
+                    }
+                    if (result.communityRegistered !== true) {
+                        redirectToCommunityConnection();
+                        return new Promise(() => {});
                     }
                     window.clearTimeout(expiryTimer);
                     expiryTimer = window.setTimeout(redirectToSso, expiresAt - Date.now());
