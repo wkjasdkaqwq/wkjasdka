@@ -309,6 +309,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 24px; width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-icon \{ width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 24px; width: 24px; height: 24px;/);
+    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge\[tabindex="0"\] \{ cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: translate \.12s ease, filter \.12s ease; \}/);
+    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge\[tabindex="0"\]:active \{ translate: 2px 2px; filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /\.community-profile-badges-panel\.has-open-badge-detail, \.community-profile-badges-community-row\.has-open-badge-detail \{ position: relative; \}/);
     assert.match(home, /\.community-profile-badge-detail-placeholder \{ display: block; min-height: 1px; visibility: hidden; pointer-events: none; \}/);
     assert.match(home, /\.community-profile-badge-detail \{ position: absolute; z-index: 10; box-sizing: border-box; display: flex;/);
