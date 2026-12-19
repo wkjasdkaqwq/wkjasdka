@@ -342,6 +342,14 @@
         badgesPanel.setAttribute('aria-labelledby', 'communityProfileTab-badge');
         badgesPanel.setAttribute('aria-label', translate('communityProfileTabBadge'));
         badgesPanel.hidden = activeTag !== 'badge';
+        if (hasEchoBadge || hasMembershipBadge) {
+            badgesPanel.classList.add('has-badges');
+            const communityBadgeRow = document.createElement('div');
+            communityBadgeRow.className = 'community-profile-badges-community-row';
+            if (hasMembershipBadge) communityBadgeRow.append(createCommunityMembershipBadge());
+            if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
+            badgesPanel.append(communityBadgeRow);
+        }
         if (hasEchoBadge) {
             avatarBadgeSlot.hidden = false;
             avatarBadgeSlot.append(createOfficialVerificationBadge());
@@ -355,14 +363,6 @@
         if (hasEmployeeBadge) {
             badgesPanel.classList.add('has-badges');
             badgesPanel.append(createOfficialEmployeeBadge());
-        }
-        if (hasEchoBadge || hasMembershipBadge) {
-            badgesPanel.classList.add('has-badges');
-            const communityBadgeRow = document.createElement('div');
-            communityBadgeRow.className = 'community-profile-badges-community-row';
-            if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
-            if (hasMembershipBadge) communityBadgeRow.append(createCommunityMembershipBadge());
-            badgesPanel.append(communityBadgeRow);
         }
         if (!badgesPanel.children.length) {
             const badgesEmptyState = document.createElement('p');

@@ -295,13 +295,14 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-membership-gem-badge-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-membership-gem-badge-v2/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
     assert.match(home, /\.community-inline-employee-badge \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #50565d 0%, #9da4aa 48%, #d7dbdf 100%\); \}/);
     assert.match(home, /html\.dark-mode \.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #f5f7f8 0%, #c1c7cc 48%, #858e96 100%\); \}/);
+    assert.match(home, /\.community-profile-badge-membership-icon \{ background: linear-gradient\(135deg, #c8f0ff 0%, #75cefa 48%, #4d9ee0 100%\); \}/);
     assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 32px; text-align: left; \}/);
     assert.match(home, /\.community-profile-badges-community-row \{ display: flex; flex: 0 0 100%; align-items: center; gap: 16px; \}/);
     assert.match(home, /\.community-profile-tab-panel\[hidden\] \{ display: none !important; \}/);
