@@ -77,6 +77,7 @@ const {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
     backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
+    normalizeCommunityConnectionFields,
     normalizeCommunityProfileSyncFields
 } = require("./community-profile-sync");
 
@@ -5809,7 +5810,7 @@ app.post("/api/community/register", requireCommunitySession, async (req, res) =>
     if (req.body?.confirm !== true) {
         return res.status(400).json({ success: false, message: "Confirm the SpecialGo account to register for Community." });
     }
-    const selectedProfileFields = normalizeCommunityProfileSyncFields(req.body?.selectedProfileFields);
+    const selectedProfileFields = normalizeCommunityConnectionFields(req.body?.selectedProfileFields);
     if (selectedProfileFields === null) {
         return res.status(400).json({ success: false, message: "The selected Community profile fields are invalid." });
     }

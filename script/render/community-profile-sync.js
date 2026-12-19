@@ -1,13 +1,13 @@
 const COMMUNITY_PROFILE_SYNC_FIELDS = Object.freeze([
     "name",
     "avatar",
-    "userId",
     "phone",
     "email",
     "language",
     "appearance"
 ]);
 const COMMUNITY_PROFILE_BACKFILL_FIELDS = Object.freeze(["name", "avatar"]);
+const COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS = Object.freeze(["name", "avatar"]);
 
 const COMMUNITY_PROFILE_SYNC_FIELD_SET = new Set(COMMUNITY_PROFILE_SYNC_FIELDS);
 
@@ -19,20 +19,26 @@ function normalizeCommunityProfileSyncFields(value) {
     return fields;
 }
 
+function normalizeCommunityConnectionFields(value) {
+    const fields = normalizeCommunityProfileSyncFields(value);
+    if (fields === null) return null;
+    return [...new Set([...COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS, ...fields])];
+}
+
 async function importCommunityProfileFields(client, username, fields) {
     const selectedFields = normalizeCommunityProfileSyncFields(fields);
     if (selectedFields === null) throw new TypeError("The selected Community profile fields are invalid.");
 
     const result = await client.query(
         `INSERT INTO community_profiles (
-            username, uid, nickname, avatar_key, specialgo_uid, phone_number,
+            username, uid, nickname, avatar_key, phone_number,
             email, preferred_locale, appearance_preference, updated_at
          )
          SELECT profile.username,
                 profile.uid,
+                -- Community's name support is the display nickname only; legal names are not imported.
                 CASE WHEN 'name' = ANY($2::text[]) THEN profile.nickname END,
                 CASE WHEN 'avatar' = ANY($2::text[]) THEN to_jsonb(profile)->>'avatar_key' END,
-                CASE WHEN 'userId' = ANY($2::text[]) THEN profile.uid END,
                 CASE WHEN 'phone' = ANY($2::text[]) THEN phone.phone_number END,
                 CASE WHEN 'email' = ANY($2::text[]) THEN profile.email END,
                 CASE WHEN 'language' = ANY($2::text[]) THEN language.primary_locale END,
@@ -47,7 +53,6 @@ async function importCommunityProfileFields(client, username, fields) {
             uid = EXCLUDED.uid,
             nickname = CASE WHEN 'name' = ANY($2::text[]) THEN EXCLUDED.nickname ELSE community_profiles.nickname END,
             avatar_key = CASE WHEN 'avatar' = ANY($2::text[]) THEN EXCLUDED.avatar_key ELSE community_profiles.avatar_key END,
-            specialgo_uid = CASE WHEN 'userId' = ANY($2::text[]) THEN EXCLUDED.specialgo_uid ELSE community_profiles.specialgo_uid END,
             phone_number = CASE WHEN 'phone' = ANY($2::text[]) THEN EXCLUDED.phone_number ELSE community_profiles.phone_number END,
             email = CASE WHEN 'email' = ANY($2::text[]) THEN EXCLUDED.email ELSE community_profiles.email END,
             preferred_locale = CASE WHEN 'language' = ANY($2::text[]) THEN EXCLUDED.preferred_locale ELSE community_profiles.preferred_locale END,
@@ -78,8 +83,10 @@ async function backfillLinkedCommunityProfiles(client) {
 
 module.exports = {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
+    COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS,
     COMMUNITY_PROFILE_SYNC_FIELDS,
     backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
+    normalizeCommunityConnectionFields,
     normalizeCommunityProfileSyncFields
 };

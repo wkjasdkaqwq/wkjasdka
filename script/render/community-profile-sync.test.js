@@ -2,9 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
+    COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS,
     COMMUNITY_PROFILE_SYNC_FIELDS,
     backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
+    normalizeCommunityConnectionFields,
     normalizeCommunityProfileSyncFields
 } = require("./community-profile-sync");
 
@@ -12,9 +14,17 @@ test("Community profile import fields are allowlisted, deduplicated and reject m
     assert.deepEqual(normalizeCommunityProfileSyncFields(undefined), []);
     assert.deepEqual(normalizeCommunityProfileSyncFields(["avatar", "name", "avatar"]), ["avatar", "name"]);
     assert.deepEqual(normalizeCommunityProfileSyncFields([...COMMUNITY_PROFILE_SYNC_FIELDS]), [...COMMUNITY_PROFILE_SYNC_FIELDS]);
+    assert.equal(normalizeCommunityProfileSyncFields(["userId"]), null);
     assert.equal(normalizeCommunityProfileSyncFields("avatar"), null);
     assert.equal(normalizeCommunityProfileSyncFields(["avatar", "password"]), null);
     assert.equal(normalizeCommunityProfileSyncFields(new Array(8).fill("name")), null);
+});
+
+test("Community connection always authorizes name and avatar, while preserving other valid selections", () => {
+    assert.deepEqual(COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS, ["name", "avatar"]);
+    assert.deepEqual(normalizeCommunityConnectionFields([]), ["name", "avatar"]);
+    assert.deepEqual(normalizeCommunityConnectionFields(["email", "avatar"]), ["name", "avatar", "email"]);
+    assert.equal(normalizeCommunityConnectionFields(["userId"]), null);
 });
 
 test("manual profile import updates only explicitly selected Community columns", async () => {
@@ -33,6 +43,8 @@ test("manual profile import updates only explicitly selected Community columns",
     assert.match(statement.sql, /nickname = CASE WHEN 'name' = ANY\(\$2::text\[\]\)/);
     assert.match(statement.sql, /avatar_key = CASE WHEN 'avatar' = ANY\(\$2::text\[\]\)/);
     assert.match(statement.sql, /phone_number = CASE WHEN 'phone' = ANY\(\$2::text\[\]\)/);
+    assert.doesNotMatch(statement.sql, /profile\.(?:first_name|last_name)|specialgo_uid|userId/i,
+        "Community accepts nickname under the name group, but not legal name or a separate UID field");
     assert.doesNotMatch(statement.sql, /description\s*=\s*CASE/i, "Community-owned descriptions are never overwritten by imports");
 });
 
