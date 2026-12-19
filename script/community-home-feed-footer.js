@@ -107,9 +107,9 @@
         return badge;
     }
 
-    function createCommunityCareBadge() {
+    function createCommunityCareBadge(extraClass = '') {
         const badge = document.createElement('span');
-        badge.className = 'community-profile-badge community-profile-badge-community';
+        badge.className = `community-profile-badge community-profile-badge-community${extraClass ? ` ${extraClass}` : ''}`;
         badge.dataset.badgeCategory = 'community';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeCommunityCare'));
@@ -124,9 +124,9 @@
         return badge;
     }
 
-    function createCommunityMembershipBadge() {
+    function createCommunityMembershipBadge(extraClass = '') {
         const badge = document.createElement('span');
-        badge.className = 'community-profile-badge community-profile-badge-membership';
+        badge.className = `community-profile-badge community-profile-badge-membership${extraClass ? ` ${extraClass}` : ''}`;
         badge.dataset.badgeCategory = 'community';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeMembership'));
@@ -163,14 +163,22 @@
         return slot;
     }
 
-    function appendEchoOrganizationBadge(parent, username) {
-        if (!parent || !hasEchoOrganizationBadge(username)) return;
-        parent.append(createEchoOrganizationBadge('community-inline-organization-badge'));
-    }
-
-    function appendOfficialEmployeeBadge(parent, username) {
-        if (!parent || !hasOfficialEmployeeBadge(username)) return;
-        parent.append(createOfficialEmployeeBadge('community-inline-employee-badge'));
+    function appendNicknameBadges(parent, username, { profileIdentity = false } = {}) {
+        if (!parent) return;
+        const badges = [];
+        if (hasEchoOrganizationBadge(username)) {
+            badges.push(createEchoOrganizationBadge(profileIdentity ? '' : 'community-inline-organization-badge'));
+        }
+        if (hasOfficialEmployeeBadge(username)) {
+            badges.push(createOfficialEmployeeBadge(profileIdentity ? 'community-profile-badge-employee-name' : 'community-inline-employee-badge'));
+        }
+        if (hasCommunityMembershipBadge(username)) {
+            badges.push(createCommunityMembershipBadge(profileIdentity ? 'community-profile-badge-membership-name' : 'community-inline-membership-badge'));
+        }
+        if (hasEchoOrganizationBadge(username)) {
+            badges.push(createCommunityCareBadge(profileIdentity ? 'community-profile-badge-community-name' : 'community-inline-community-badge'));
+        }
+        parent.append(...badges.slice(0, 2));
     }
 
     function profileTagFromLocation() {
@@ -225,8 +233,7 @@
         displayName.className = 'community-profile-name';
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
         displayName.hidden = !displayName.textContent;
-        if (hasEchoBadge) nameRow.append(createEchoOrganizationBadge());
-        if (hasEmployeeBadge) nameRow.append(createOfficialEmployeeBadge('community-profile-badge-employee-name'));
+        appendNicknameBadges(nameRow, canonicalUsername, { profileIdentity: true });
         nameRow.append(displayName);
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
@@ -1584,8 +1591,7 @@
                 const author = document.createElement('strong');
                 author.textContent = comment.author || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
-                appendEchoOrganizationBadge(meta, comment.username);
-                appendOfficialEmployeeBadge(meta, comment.username);
+                appendNicknameBadges(meta, comment.username);
                 meta.append(author);
                 const time = document.createElement('time');
                 time.className = 'community-home-comment-time';
@@ -1864,8 +1870,7 @@
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
-        appendEchoOrganizationBadge(nameRow, username);
-        appendOfficialEmployeeBadge(nameRow, username);
+        appendNicknameBadges(nameRow, username);
         nameRow.append(author);
         if (username) {
             const usernameHandle = document.createElement('span');

@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-membership-gem-badge-v4/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-membership-gem-badge-v5/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -311,6 +311,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 24px; width: 24px; height: 24px;/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
+    assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);
+    assert.match(feedScript, /parent\.append\(\.\.\.badges\.slice\(0, 2\)\)/);
     assert.match(feedScript, /communityProfileBadgeOfficialEmployee: 'Official employee badge'/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
@@ -424,9 +426,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /avatarButton\.setAttribute\('aria-haspopup', 'dialog'\)/);
     assert.match(feedScript, /identityGroup\.className = 'community-profile-identity-group'/);
     assert.match(feedScript, /function hasEchoOrganizationBadge\(username\)/);
-    assert.match(feedScript, /createEchoOrganizationBadge\(\)/);
+    assert.match(feedScript, /badges\.push\(createEchoOrganizationBadge\(profileIdentity \? '' : 'community-inline-organization-badge'\)\)/);
     assert.match(feedScript, /function createCommunityAvatarBadgeSlot\(username\)/);
-    assert.match(feedScript, /appendEchoOrganizationBadge\(nameRow, username\)/);
+    assert.match(feedScript, /appendNicknameBadges\(nameRow, canonicalUsername, \{ profileIdentity: true \}\)/);
     assert.match(feedScript, /logo\.setAttribute\('src', '\/resource\/echo%20logo\.png'\)/);
     assert.match(home, /\.community-profile-identity-group\.has-organization-badge \.community-profile-identity \{ flex: 0 1 auto; \}/);
     assert.match(home, /\.community-profile-name-row \{ display: flex; align-items: center; gap: 8px; min-width: 0; \}/);
@@ -434,6 +436,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-organization-logo-container \{[^}]*width: 16px; height: 16px;[^}]*border-radius: 4px;/);
     assert.match(home, /\.community-profile-organization-logo \{[^}]*object-fit: contain;/);
     assert.match(home, /\.community-inline-organization-badge \{ flex: 0 0 16px; width: 16px; height: 16px;/);
+    assert.match(home, /\.community-inline-membership-badge, \.community-inline-community-badge \{ flex: 0 0 16px; width: 16px; height: 16px;/);
+    assert.match(home, /\.community-profile-name-row > \.community-profile-badge-membership-name, \.community-profile-name-row > \.community-profile-badge-community-name \{ flex: 0 0 16px; width: 16px; height: 16px;/);
     assert.match(home, /\.community-home-avatar-badge-slot \{[^}]*right: -2px; bottom: -2px;[^}]*width: 18px; height: 18px;/);
     assert.match(feedScript, /menuToggle\.className = 'community-profile-menu-toggle'/);
     assert.match(feedScript, /menuToggle\.setAttribute\('data-i18n-aria-label', 'communityPostOptions'\)/);
