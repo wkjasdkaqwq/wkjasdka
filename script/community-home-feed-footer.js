@@ -73,9 +73,16 @@
         return ['h', 'channgal'].includes(normalizedUsername);
     }
 
+    function setBadgeDescriptionKeys(badge, titleKey, descriptionKey) {
+        badge.dataset.badgeDetailTitle = titleKey;
+        badge.dataset.badgeDetailDescription = descriptionKey;
+        return badge;
+    }
+
     function createOfficialVerificationBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-official${extraClass ? ` ${extraClass}` : ''}`;
+        setBadgeDescriptionKeys(badge, 'communityProfileBadgeDetailVerifiedTitle', 'communityProfileBadgeDetailVerifiedDescription');
         badge.dataset.badgeCategory = 'official';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeOfficialVerified'));
@@ -93,6 +100,7 @@
     function createOfficialEmployeeBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-employee${extraClass ? ` ${extraClass}` : ''}`;
+        setBadgeDescriptionKeys(badge, 'communityProfileBadgeDetailEmployeeTitle', 'communityProfileBadgeDetailEmployeeDescription');
         badge.dataset.badgeCategory = 'official';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeOfficialEmployee'));
@@ -110,6 +118,7 @@
     function createCommunityCareBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-community${extraClass ? ` ${extraClass}` : ''}`;
+        setBadgeDescriptionKeys(badge, 'communityProfileBadgeDetailCareTitle', 'communityProfileBadgeDetailCareDescription');
         badge.dataset.badgeCategory = 'community';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeCommunityCare'));
@@ -127,6 +136,7 @@
     function createCommunityMembershipBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-membership${extraClass ? ` ${extraClass}` : ''}`;
+        setBadgeDescriptionKeys(badge, 'communityProfileBadgeDetailMembershipTitle', 'communityProfileBadgeDetailMembershipDescription');
         badge.dataset.badgeCategory = 'community';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeMembership'));
@@ -151,6 +161,78 @@
         logo.setAttribute('alt', 'Echo organization logo');
         container.append(logo);
         return container;
+    }
+
+    function initializeBadgeDetails(panel) {
+        if (!panel) return;
+        for (const badge of panel.querySelectorAll('.community-profile-badge')) {
+            badge.setAttribute('role', 'button');
+            badge.setAttribute('tabindex', '0');
+            badge.setAttribute('aria-expanded', 'false');
+            if (badge.classList.contains('community-profile-badge-organization')) {
+                setBadgeDescriptionKeys(badge, 'communityProfileBadgeDetailOrganizationTitle', 'communityProfileBadgeDetailOrganizationDescription');
+                badge.setAttribute('aria-label', translate('communityProfileBadgeDetailOrganizationTitle'));
+                badge.title = translate('communityProfileBadgeDetailOrganizationTitle');
+            }
+        }
+        const closeDetails = () => {
+            const activeBadge = panel.querySelector('.community-profile-badge.is-detail-active');
+            if (activeBadge) {
+                activeBadge.classList.remove('is-detail-active');
+                activeBadge.setAttribute('aria-expanded', 'false');
+            }
+            panel.querySelector('.community-profile-badge-detail')?.remove();
+        };
+        const openDetails = badge => {
+            if (badge.getAttribute('aria-expanded') === 'true') {
+                closeDetails();
+                return;
+            }
+            closeDetails();
+            badge.classList.add('is-detail-active');
+            badge.setAttribute('aria-expanded', 'true');
+            const detail = document.createElement('section');
+            detail.className = 'community-profile-badge-detail';
+            detail.setAttribute('role', 'region');
+            detail.setAttribute('aria-live', 'polite');
+            const heading = document.createElement('div');
+            heading.className = 'community-profile-badge-detail-heading';
+            const art = badge.cloneNode(true);
+            art.classList.remove('community-profile-badge', 'is-detail-active');
+            art.classList.add('community-profile-badge-detail-art');
+            art.removeAttribute('role');
+            art.removeAttribute('tabindex');
+            art.removeAttribute('aria-expanded');
+            art.removeAttribute('aria-label');
+            art.removeAttribute('title');
+            art.setAttribute('aria-hidden', 'true');
+            const title = document.createElement('h3');
+            title.className = 'community-profile-badge-detail-title';
+            title.dataset.i18n = badge.dataset.badgeDetailTitle;
+            title.textContent = translate(badge.dataset.badgeDetailTitle);
+            heading.append(art, title);
+            const description = document.createElement('p');
+            description.className = 'community-profile-badge-detail-description';
+            description.dataset.i18n = badge.dataset.badgeDetailDescription;
+            description.textContent = translate(badge.dataset.badgeDetailDescription);
+            detail.append(heading, description);
+            panel.append(detail);
+        };
+        panel.addEventListener('click', event => {
+            const target = event.target;
+            const badge = target instanceof Element ? target.closest('.community-profile-badge[tabindex="0"]') : null;
+            if (badge && panel.contains(badge)) openDetails(badge);
+        });
+        panel.addEventListener('keydown', event => {
+            const target = event.target;
+            const badge = target instanceof Element ? target.closest('.community-profile-badge[tabindex="0"]') : null;
+            if (badge && panel.contains(badge) && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                openDetails(badge);
+                return;
+            }
+            if (event.key === 'Escape') closeDetails();
+        });
     }
 
     function createCommunityAvatarBadgeSlot(username) {
@@ -371,6 +453,7 @@
             if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
             badgesPanel.append(communityBadgeRow);
         }
+        initializeBadgeDetails(badgesPanel);
         if (!badgesPanel.children.length) {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';
@@ -696,6 +779,16 @@
         communityProfileBadgeOfficialEmployee: 'Official employee badge',
         communityProfileBadgeCommunityCare: 'Community care badge',
         communityProfileBadgeMembership: 'Membership badge',
+        communityProfileBadgeDetailOrganizationTitle: 'Echo Organization',
+        communityProfileBadgeDetailOrganizationDescription: 'This badge identifies this account as part of the Echo organization.',
+        communityProfileBadgeDetailVerifiedTitle: 'Echo Verified',
+        communityProfileBadgeDetailVerifiedDescription: 'This account has been officially verified by Echo.',
+        communityProfileBadgeDetailEmployeeTitle: 'Official Employee',
+        communityProfileBadgeDetailEmployeeDescription: 'This badge recognises an officially acknowledged team member.',
+        communityProfileBadgeDetailCareTitle: 'Community Care',
+        communityProfileBadgeDetailCareDescription: 'Awarded for showing care and support within the community.',
+        communityProfileBadgeDetailMembershipTitle: 'Community Member',
+        communityProfileBadgeDetailMembershipDescription: 'This badge recognises this account as a member of the community.',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -3409,6 +3502,16 @@
                     badge.setAttribute('aria-label', membershipLabel);
                     badge.title = membershipLabel;
                 }
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-organization[tabindex="0"]')) {
+                    const organizationLabel = translate('communityProfileBadgeDetailOrganizationTitle');
+                    badge.setAttribute('aria-label', organizationLabel);
+                    badge.title = organizationLabel;
+                }
+                const badgeDetail = profileLayout.querySelector('.community-profile-badge-detail');
+                const badgeDetailTitle = badgeDetail?.querySelector('.community-profile-badge-detail-title');
+                const badgeDetailDescription = badgeDetail?.querySelector('.community-profile-badge-detail-description');
+                if (badgeDetailTitle?.dataset.i18n) badgeDetailTitle.textContent = translate(badgeDetailTitle.dataset.i18n);
+                if (badgeDetailDescription?.dataset.i18n) badgeDetailDescription.textContent = translate(badgeDetailDescription.dataset.i18n);
             }
             const description = mainContent.querySelector('.community-profile-description');
             if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') setProfileDescription(description, '');

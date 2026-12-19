@@ -112,6 +112,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             future.textContent = 'Future badge';
             badge.append(future);
             const snapshots = [];
+            const details = [];
             function snapshot(step) {
               function sizeOf(element) {
                 if (!element) return null;
@@ -151,13 +152,41 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
             snapshot('initial-feed');
             click('badge'); snapshot('badge');
+            const membershipBadge = badge.querySelector('.community-profile-badge-membership');
+            membershipBadge.click();
+            let detail = badge.querySelector('.community-profile-badge-detail');
+            details.push({ kind: 'membership', open: Boolean(detail), title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
+              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent,
+              iconSize: (() => { const icon = detail?.querySelector('.community-profile-badge-detail-art .community-profile-badge-icon'); const rect = icon?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(),
+              badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
+              animationName: getComputedStyle(detail).animationName });
+            membershipBadge.click();
+            details.push({ kind: 'membership-close', closed: !badge.querySelector('.community-profile-badge-detail'), badgeExpanded: membershipBadge.getAttribute('aria-expanded') });
+            const verifiedBadge = badge.querySelector('.community-profile-badge-official');
+            verifiedBadge.click();
+            detail = badge.querySelector('.community-profile-badge-detail');
+            details.push({ kind: 'verified', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
+              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
+            verifiedBadge.click();
+            const organizationBadge = badge.querySelector('.community-profile-badge-organization');
+            organizationBadge.click();
+            detail = badge.querySelector('.community-profile-badge-detail');
+            details.push({ kind: 'organization', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
+              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
+            organizationBadge.click();
+            const careBadge = badge.querySelector('.community-profile-badge-community');
+            careBadge.click();
+            detail = badge.querySelector('.community-profile-badge-detail');
+            details.push({ kind: 'care', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
+              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
+            careBadge.click();
             click('description'); snapshot('description');
             click('feed'); snapshot('feed-again');
             document.documentElement.classList.add('dark-mode');
             snapshot('dark-feed');
             click('badge'); snapshot('dark-badge');
             click('feed'); snapshot('dark-feed-again');
-            result.textContent = encodeURIComponent(JSON.stringify({ snapshots }));
+            result.textContent = encodeURIComponent(JSON.stringify({ snapshots, details }));
           } catch (error) { result.textContent = encodeURIComponent(JSON.stringify({ error: String(error.stack || error) })); }
         }
         setTimeout(verifyWhenLoaded, 50);
@@ -193,6 +222,19 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         const data = JSON.parse(decodeURIComponent(match[1]));
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
+        const { iconSize, ...membershipDetails } = data.details[0];
+        assert.deepEqual(membershipDetails, {
+            kind: 'membership', open: true, title: 'Community Member',
+            description: 'This badge recognises this account as a member of the community.',
+            badgeExpanded: 'true', active: true, animationName: 'community-profile-badge-detail-in'
+        });
+        assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
+        assert.deepEqual(data.details[1], { kind: 'membership-close', closed: true, badgeExpanded: 'false' });
+        assert.equal(data.details[2].kind, 'verified');
+        assert.equal(data.details[2].title, 'Echo Verified');
+        assert.equal(data.details[2].description, 'This account has been officially verified by Echo.');
+        assert.deepEqual(data.details[3], { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.' });
+        assert.deepEqual(data.details[4], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';

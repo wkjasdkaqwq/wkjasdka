@@ -742,7 +742,8 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(communityBadgeRow.children.length, 2, 'membership and community care badges should share the community row');
     const communityBadge = communityBadgeRow.children[1];
     assert.equal(communityBadge.dataset.badgeCategory, 'community');
-    assert.equal(communityBadge.getAttribute('role'), 'img');
+    assert.equal(communityBadge.getAttribute('role'), 'button');
+    assert.equal(communityBadge.getAttribute('tabindex'), '0');
     assert.equal(communityBadge.getAttribute('aria-label'), 'Community care badge');
     const communityBadgeIcon = communityBadge.querySelector('.community-profile-badge-community-icon');
     assert.ok(communityBadgeIcon, 'the community badge should contain the Font Awesome icon');
@@ -898,7 +899,8 @@ test('@h and @channgal receive the official wrench badge before their nickname a
         assert.ok(badge, `@${username} should receive the official employee badge`);
         assert.equal(badge.parentElement, panel, `@${username}'s badge should appear in the Badge panel`);
         assert.equal(badge.dataset.badgeCategory, 'official');
-        assert.equal(badge.getAttribute('role'), 'img');
+        assert.equal(badge.getAttribute('role'), 'button');
+        assert.equal(badge.getAttribute('tabindex'), '0');
         assert.equal(badge.getAttribute('aria-label'), 'Official employee badge');
         const icon = badge.querySelector('.community-profile-badge-employee-icon');
         assert.ok(icon, 'the official employee badge should render its Bootstrap wrench icon');

@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-membership-gem-badge-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -309,8 +309,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 24px; width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-icon \{ width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 24px; width: 24px; height: 24px;/);
+    assert.match(home, /\.community-profile-badge-detail \{ box-sizing: border-box; display: flex; flex: 0 0 100%;/);
+    assert.match(home, /\.community-profile-badge-detail-heading \{ display: flex; align-items: center; gap: 14px;/);
+    assert.match(home, /@keyframes community-profile-badge-detail-in/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
+    assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
+    assert.match(feedScript, /badge\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);
     assert.match(feedScript, /parent\.append\(\.\.\.badges\.slice\(0, 2\)\)/);
     assert.match(feedScript, /communityProfileBadgeOfficialEmployee: 'Official employee badge'/);
@@ -603,7 +608,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
