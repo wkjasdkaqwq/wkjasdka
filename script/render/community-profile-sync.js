@@ -7,6 +7,7 @@ const COMMUNITY_PROFILE_SYNC_FIELDS = Object.freeze([
     "language",
     "appearance"
 ]);
+const COMMUNITY_PROFILE_BACKFILL_FIELDS = Object.freeze(["name", "avatar"]);
 
 const COMMUNITY_PROFILE_SYNC_FIELD_SET = new Set(COMMUNITY_PROFILE_SYNC_FIELDS);
 
@@ -58,8 +59,27 @@ async function importCommunityProfileFields(client, username, fields) {
     return result.rowCount === 1;
 }
 
+async function backfillLinkedCommunityProfiles(client) {
+    const result = await client.query(
+        `INSERT INTO community_profiles (username, uid, nickname, avatar_key, updated_at)
+         SELECT profile.username, profile.uid, profile.nickname,
+                to_jsonb(profile)->>'avatar_key', NOW()
+         FROM account_profiles profile
+         JOIN community_account_links links ON links.username = profile.username
+         ON CONFLICT (username) DO UPDATE SET
+            uid = EXCLUDED.uid,
+            nickname = EXCLUDED.nickname,
+            avatar_key = EXCLUDED.avatar_key,
+            updated_at = NOW()
+         RETURNING username`
+    );
+    return result.rowCount;
+}
+
 module.exports = {
+    COMMUNITY_PROFILE_BACKFILL_FIELDS,
     COMMUNITY_PROFILE_SYNC_FIELDS,
+    backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
     normalizeCommunityProfileSyncFields
 };

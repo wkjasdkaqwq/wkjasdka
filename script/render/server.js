@@ -74,6 +74,8 @@ const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
 const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
 const {
+    COMMUNITY_PROFILE_BACKFILL_FIELDS,
+    backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
     normalizeCommunityProfileSyncFields
 } = require("./community-profile-sync");
@@ -1186,6 +1188,37 @@ async function initializeDatabase() {
         throw error;
     } finally {
         communityProfileDescriptionClient.release();
+    }
+
+    const communityProfileBackfillClient = await pool.connect();
+    try {
+        await communityProfileBackfillClient.query("BEGIN");
+        const profileBackfillMigration = await communityProfileBackfillClient.query(
+            `INSERT INTO app_migrations (migration_key)
+             VALUES ('community_profiles_backfill_nickname_avatar_v1')
+             ON CONFLICT (migration_key) DO NOTHING
+             RETURNING migration_key`
+        );
+        if (profileBackfillMigration.rowCount === 1) {
+            const importedCount = await backfillLinkedCommunityProfiles(communityProfileBackfillClient);
+            await communityProfileBackfillClient.query(
+                `UPDATE community_account_links links
+                 SET selected_profile_fields = $1,
+                     initial_profile_synced_at = COALESCE(links.initial_profile_synced_at, NOW())
+                 WHERE EXISTS (
+                     SELECT 1 FROM account_profiles profile
+                     WHERE profile.username = links.username
+                 )`,
+                [[...COMMUNITY_PROFILE_BACKFILL_FIELDS]]
+            );
+            console.info(`Imported Community nicknames and avatars for ${importedCount} linked accounts.`);
+        }
+        await communityProfileBackfillClient.query("COMMIT");
+    } catch (error) {
+        await communityProfileBackfillClient.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        communityProfileBackfillClient.release();
     }
 
     await pool.query(`

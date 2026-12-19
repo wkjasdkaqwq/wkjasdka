@@ -1,7 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+    COMMUNITY_PROFILE_BACKFILL_FIELDS,
     COMMUNITY_PROFILE_SYNC_FIELDS,
+    backfillLinkedCommunityProfiles,
     importCommunityProfileFields,
     normalizeCommunityProfileSyncFields
 } = require("./community-profile-sync");
@@ -39,4 +41,24 @@ test("profile import reports when the source account profile no longer exists", 
         async query() { return { rowCount: 0, rows: [] }; }
     }, "missing", ["name"]);
     assert.equal(result, false);
+});
+
+test("one-time linked-account backfill imports only nickname and avatar", async () => {
+    let statement;
+    const importedCount = await backfillLinkedCommunityProfiles({
+        async query(sql, values) {
+            statement = { sql, values };
+            return { rowCount: 3, rows: [{ username: "alice" }, { username: "bob" }, { username: "casey" }] };
+        }
+    });
+
+    assert.equal(importedCount, 3);
+    assert.deepEqual(COMMUNITY_PROFILE_BACKFILL_FIELDS, ["name", "avatar"]);
+    assert.equal(statement.values, undefined);
+    assert.match(statement.sql, /INSERT INTO community_profiles \(username, uid, nickname, avatar_key, updated_at\)/);
+    assert.match(statement.sql, /JOIN community_account_links links ON links\.username = profile\.username/);
+    assert.match(statement.sql, /nickname = EXCLUDED\.nickname/);
+    assert.match(statement.sql, /avatar_key = EXCLUDED\.avatar_key/);
+    assert.doesNotMatch(statement.sql, /phone_number|specialgo_uid|preferred_locale|appearance_preference|profile\.email/i);
+    assert.doesNotMatch(statement.sql, /description\s*=/i);
 });
