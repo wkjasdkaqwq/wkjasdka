@@ -417,7 +417,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function createProfileLayout\(username, profile, sourceAvatar\)/);
     assert.match(feedScript, /coverEditIcon\.className = 'community-profile-cover-edit-icon'/);
     assert.match(feedScript, /coverEditIcon\.src = '\/resource\/icon\/bootstrap-icons\/pencil\.svg'/);
-    assert.match(home, /\.community-profile-cover-edit-icon \{ position: absolute; top: 16px; right: 20px;/);
+    assert.match(home, /\.community-profile-cover-edit-icon \{ position: absolute; top: 16px; right: 20px;[^}]*border-radius: 50%; box-shadow: 0 0 0 8px rgba\(128, 128, 128, \.32\);/);
     assert.match(home, /\.community-profile-cover-edit-icon \{[^}]*opacity: 0; visibility: hidden;/);
     assert.match(home, /\.community-profile-cover\.is-own-profile \.community-profile-cover-edit-icon \{ opacity: \.72; visibility: visible; \}/);
     assert.match(feedScript, /profileCover\.classList\.toggle\('is-own-profile', data\.isOwnProfile === true\)/);
