@@ -113,6 +113,11 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             badge.append(future);
             const snapshots = [];
             function snapshot(step) {
+              function sizeOf(element) {
+                if (!element) return null;
+                const rect = element.getBoundingClientRect();
+                return [rect.width, rect.height];
+              }
               const avatarBadge = card.querySelector('.community-home-post-avatar-link .community-home-avatar-badge-slot .community-profile-badge-official');
               const nameRow = card.querySelector('.community-home-post-name-row');
               const organization = nameRow.querySelector('.community-inline-organization-badge');
@@ -123,7 +128,13 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                 avatarBadgePresent: Boolean(avatarBadge), avatarBadgeRects: avatarBadge ? avatarBadge.getClientRects().length : 0,
                 postOrganizationBadgeCount: card.querySelectorAll('.community-inline-organization-badge').length,
                 organizationBeforeNickname: Boolean(organization && [...nameRow.children].indexOf(organization) < [...nameRow.children].indexOf(author)),
-                organizationRects: organization ? organization.getClientRects().length : 0 });
+                organizationRects: organization ? organization.getClientRects().length : 0,
+                panelBadgeSizes: [...badge.querySelectorAll('.community-profile-badge')].map(sizeOf),
+                panelOrgIconSize: sizeOf(badge.querySelector('.community-profile-badge-organization-icon')),
+                panelVerifiedIconSize: sizeOf(badge.querySelector('.community-profile-badge-icon')),
+                profileAvatarSlotSize: sizeOf(layout.querySelector('.community-profile-avatar-badge-slot')),
+                postAvatarSlotSize: sizeOf(card.querySelector('.community-home-avatar-badge-slot')),
+                postOrganizationSize: sizeOf(organization) });
             }
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
             snapshot('initial-feed');
@@ -183,6 +194,16 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             assert.equal(snapshot.organizationRects > 0, isFeed, `${snapshot.step}: organization logo visibility follows the Feed tab`);
             assert.equal(snapshot.badgeRects.length, 3, `${snapshot.step}: existing and future badges`);
             assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.step}: badge visibility`);
+            if (isBadge) {
+                assert.deepEqual(snapshot.panelBadgeSizes, [[16, 16], [16, 16]], `${snapshot.step}: every badge in the panel is 16px`);
+                assert.deepEqual(snapshot.panelOrgIconSize, [16, 16], `${snapshot.step}: organization logo container is 16px`);
+                assert.deepEqual(snapshot.panelVerifiedIconSize, [16, 16], `${snapshot.step}: verified icon is 16px`);
+            }
+            assert.deepEqual(snapshot.profileAvatarSlotSize, [27, 27], `${snapshot.step}: profile header avatar badge remains unchanged`);
+            if (isFeed) {
+                assert.deepEqual(snapshot.postAvatarSlotSize, [18, 18], `${snapshot.step}: post avatar badge remains unchanged`);
+                assert.deepEqual(snapshot.postOrganizationSize, [16, 16], `${snapshot.step}: post organization logo remains unchanged`);
+            }
         }
     } finally {
         await new Promise(resolve => server.close(resolve));
