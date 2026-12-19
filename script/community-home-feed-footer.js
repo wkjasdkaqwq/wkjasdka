@@ -62,6 +62,12 @@
             && username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
     }
 
+    function hasOfficialEmployeeBadge(username) {
+        if (typeof username !== 'string') return false;
+        const normalizedUsername = username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase();
+        return ['h', 'channgal'].includes(normalizedUsername);
+    }
+
     function createOfficialVerificationBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-official${extraClass ? ` ${extraClass}` : ''}`;
@@ -73,6 +79,23 @@
         icon.className = 'community-profile-badge-icon';
         icon.setAttribute('aria-hidden', 'true');
         const iconMask = 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")';
+        icon.style.maskImage = iconMask;
+        icon.style.webkitMaskImage = iconMask;
+        badge.append(icon);
+        return badge;
+    }
+
+    function createOfficialEmployeeBadge() {
+        const badge = document.createElement('span');
+        badge.className = 'community-profile-badge community-profile-badge-employee';
+        badge.dataset.badgeCategory = 'official';
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', translate('communityProfileBadgeOfficialEmployee'));
+        badge.title = translate('communityProfileBadgeOfficialEmployee');
+        const icon = document.createElement('span');
+        icon.className = 'community-profile-badge-icon community-profile-badge-employee-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const iconMask = 'url("/resource/icon/bootstrap-icons/wrench-adjustable.svg")';
         icon.style.maskImage = iconMask;
         icon.style.webkitMaskImage = iconMask;
         badge.append(icon);
@@ -134,6 +157,7 @@
             ? cachedProfile.username.trim()
             : username;
         const hasEchoBadge = hasEchoOrganizationBadge(canonicalUsername);
+        const hasEmployeeBadge = hasOfficialEmployeeBadge(canonicalUsername);
         const layout = document.createElement('div');
         layout.className = 'community-profile-layout';
         const cover = document.createElement('div');
@@ -297,11 +321,19 @@
             organizationBadge.className = 'community-profile-badge community-profile-badge-organization';
             organizationBadge.dataset.badgeCategory = 'organization';
             organizationBadge.append(createEchoOrganizationBadge('community-profile-badge-organization-icon'));
+            badgesPanel.append(organizationBadge, createOfficialVerificationBadge());
+        }
+        if (hasEmployeeBadge) {
+            badgesPanel.classList.add('has-badges');
+            badgesPanel.append(createOfficialEmployeeBadge());
+        }
+        if (hasEchoBadge) {
             const communityBadgeRow = document.createElement('div');
             communityBadgeRow.className = 'community-profile-badges-community-row';
             communityBadgeRow.append(createCommunityCareBadge());
-            badgesPanel.append(organizationBadge, createOfficialVerificationBadge(), communityBadgeRow);
-        } else {
+            badgesPanel.append(communityBadgeRow);
+        }
+        if (!badgesPanel.children.length) {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';
             badgesEmptyState.setAttribute('data-i18n', 'communityProfileNoBadges');
@@ -623,6 +655,7 @@
         communityProfileNotProvided: 'Not provided',
         communityProfileNoBadges: 'No badges yet.',
         communityProfileBadgeOfficialVerified: 'Officially verified',
+        communityProfileBadgeOfficialEmployee: 'Official employee badge',
         communityProfileBadgeCommunityCare: 'Community care badge',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
@@ -3321,6 +3354,11 @@
                 for (const badge of profileLayout.querySelectorAll('.community-profile-badge-official')) {
                     badge.setAttribute('aria-label', officialVerificationLabel);
                     badge.title = officialVerificationLabel;
+                }
+                const officialEmployeeLabel = translate('communityProfileBadgeOfficialEmployee');
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-employee')) {
+                    badge.setAttribute('aria-label', officialEmployeeLabel);
+                    badge.title = officialEmployeeLabel;
                 }
                 const communityCareLabel = translate('communityProfileBadgeCommunityCare');
                 for (const badge of profileLayout.querySelectorAll('.community-profile-badge-community')) {

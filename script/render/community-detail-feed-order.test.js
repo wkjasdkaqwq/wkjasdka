@@ -848,6 +848,41 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.ok(commentAvatarBadgeSlot?.querySelector('.community-profile-badge-official'));
 });
 
+test('only @h and @channgal receive the official wrench badge in the Badge tab', () => {
+    for (const username of ['h', 'channgal']) {
+        const profile = createHarness(`https://example.test/community/profile/@${username}?tag=badge`, {
+            profileResponse: { username, nickname: username }
+        });
+        const panel = profile.main.querySelector('.community-profile-badges-panel');
+        const badge = panel.querySelector('.community-profile-badge-employee');
+        assert.ok(badge, `@${username} should receive the official employee badge`);
+        assert.equal(badge.parentElement, panel, `@${username}'s badge should appear in the Badge panel`);
+        assert.equal(badge.dataset.badgeCategory, 'official');
+        assert.equal(badge.getAttribute('role'), 'img');
+        assert.equal(badge.getAttribute('aria-label'), 'Official employee badge');
+        const icon = badge.querySelector('.community-profile-badge-employee-icon');
+        assert.ok(icon, 'the official employee badge should render its Bootstrap wrench icon');
+        assert.equal(icon.style.maskImage, 'url("/resource/icon/bootstrap-icons/wrench-adjustable.svg")');
+        assert.equal(icon.style.webkitMaskImage, icon.style.maskImage);
+        assert.equal(profile.main.querySelectorAll('.community-profile-badge-employee').length, 1);
+        const avatarBadgeSlot = profile.main.querySelector('.community-profile-avatar-badge-slot');
+        assert.equal(avatarBadgeSlot.hidden, true, 'employee icons should not occupy the verified avatar slot');
+        assert.equal(avatarBadgeSlot.querySelector('.community-profile-badge-employee'), null);
+        assert.equal(profile.profileList().querySelector('.community-profile-badge-employee'), null, 'employee badges should not appear on profile posts');
+
+        profile.window.SiteI18n = {
+            locale: 'zh-cn',
+            translate(key) { return key === 'communityProfileBadgeOfficialEmployee' ? '官方员工徽标' : key; }
+        };
+        profile.window.dispatchEvent({ type: 'site:languagechange' });
+        assert.equal(badge.getAttribute('aria-label'), '官方员工徽标');
+        assert.equal(badge.title, '官方员工徽标');
+    }
+
+    const other = createHarness('https://example.test/community/profile/@another-user?tag=badge');
+    assert.equal(other.main.querySelector('.community-profile-badge-employee'), null, 'other accounts must not receive the employee badge');
+});
+
 test('profile tab switches replace current history so browser back returns to feed', async () => {
     const harness = createHarness('https://example.test/community?tab=feed');
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load before opening profile');
