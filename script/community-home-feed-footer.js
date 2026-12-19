@@ -175,13 +175,20 @@
                 badge.title = translate('communityProfileBadgeDetailOrganizationTitle');
             }
         }
+        let detailCreationTimer = 0;
         const closeDetails = () => {
+            if (detailCreationTimer) {
+                window.clearTimeout(detailCreationTimer);
+                detailCreationTimer = 0;
+            }
             const activeBadge = panel.querySelector('.community-profile-badge.is-detail-active');
+            const detail = panel.querySelector('.community-profile-badge-detail');
             if (activeBadge) {
-                activeBadge.classList.remove('is-detail-active');
+                if (detail?.contains(activeBadge)) detail.before(activeBadge);
+                activeBadge.classList.remove('is-detail-active', 'community-profile-badge-detail-art');
                 activeBadge.setAttribute('aria-expanded', 'false');
             }
-            panel.querySelector('.community-profile-badge-detail')?.remove();
+            detail?.remove();
         };
         const openDetails = badge => {
             if (badge.getAttribute('aria-expanded') === 'true') {
@@ -189,45 +196,42 @@
                 return;
             }
             closeDetails();
-            const panelRect = panel.getBoundingClientRect();
+            const parent = badge.parentElement;
+            if (!parent) return;
+            const parentRect = parent.getBoundingClientRect();
             const badgeRect = badge.getBoundingClientRect();
-            const left = badgeRect.left - panelRect.left;
-            const top = badgeRect.top - panelRect.top;
-            const panelStyle = window.getComputedStyle(panel);
-            const rightPadding = Number.parseFloat(panelStyle.paddingRight) || 0;
+            const left = badgeRect.left - parentRect.left;
+            const parentStyle = window.getComputedStyle(parent);
+            const rightPadding = Number.parseFloat(parentStyle.paddingRight) || 0;
+            const availableWidth = Math.max(0, parent.clientWidth - left - rightPadding);
             badge.classList.add('is-detail-active');
             badge.setAttribute('aria-expanded', 'true');
-            const detail = document.createElement('section');
-            detail.className = 'community-profile-badge-detail';
-            detail.setAttribute('role', 'region');
-            detail.setAttribute('aria-live', 'polite');
-            detail.style.left = `${left}px`;
-            detail.style.top = `${top}px`;
-            detail.style.width = `${Math.max(0, panel.clientWidth - left - rightPadding)}px`;
-            detail.style.setProperty('--badge-detail-origin-x', `${badgeRect.width / 2}px`);
-            detail.style.setProperty('--badge-detail-origin-y', `${badgeRect.height / 2}px`);
-            const heading = document.createElement('div');
-            heading.className = 'community-profile-badge-detail-heading';
-            const art = badge.cloneNode(true);
-            art.classList.remove('community-profile-badge', 'is-detail-active');
-            art.classList.add('community-profile-badge-detail-art');
-            art.removeAttribute('role');
-            art.removeAttribute('tabindex');
-            art.removeAttribute('aria-expanded');
-            art.removeAttribute('aria-label');
-            art.removeAttribute('title');
-            art.setAttribute('aria-hidden', 'true');
-            const title = document.createElement('h3');
-            title.className = 'community-profile-badge-detail-title';
-            title.dataset.i18n = badge.dataset.badgeDetailTitle;
-            title.textContent = translate(badge.dataset.badgeDetailTitle);
-            heading.append(art, title);
-            const description = document.createElement('p');
-            description.className = 'community-profile-badge-detail-description';
-            description.dataset.i18n = badge.dataset.badgeDetailDescription;
-            description.textContent = translate(badge.dataset.badgeDetailDescription);
-            detail.append(heading, description);
-            panel.append(detail);
+            detailCreationTimer = window.setTimeout(() => {
+                detailCreationTimer = 0;
+                if (!panel.contains(badge) || badge.getAttribute('aria-expanded') !== 'true') return;
+                const detail = document.createElement('section');
+                detail.className = 'community-profile-badge-detail';
+                detail.setAttribute('role', 'region');
+                detail.setAttribute('aria-live', 'polite');
+                detail.style.flex = `0 0 ${availableWidth}px`;
+                detail.style.width = `${availableWidth}px`;
+                detail.style.setProperty('--badge-detail-origin-x', `${badgeRect.width / 2}px`);
+                detail.style.setProperty('--badge-detail-origin-y', `${badgeRect.height / 2}px`);
+                const heading = document.createElement('div');
+                heading.className = 'community-profile-badge-detail-heading';
+                const title = document.createElement('h3');
+                title.className = 'community-profile-badge-detail-title';
+                title.dataset.i18n = badge.dataset.badgeDetailTitle;
+                title.textContent = translate(badge.dataset.badgeDetailTitle);
+                parent.insertBefore(detail, badge);
+                heading.append(badge, title);
+                badge.classList.add('community-profile-badge-detail-art');
+                const description = document.createElement('p');
+                description.className = 'community-profile-badge-detail-description';
+                description.dataset.i18n = badge.dataset.badgeDetailDescription;
+                description.textContent = translate(badge.dataset.badgeDetailDescription);
+                detail.append(heading, description);
+            }, 180);
         };
         panel.addEventListener('click', event => {
             const target = event.target;
