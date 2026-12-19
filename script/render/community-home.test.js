@@ -318,7 +318,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badge-detail-background \{[^}]*animation: community-profile-badge-detail-in \.3s cubic-bezier\(\.2,\.8,\.2,1\) both;/);
     assert.match(home, /@keyframes community-profile-badge-detail-in \{ from \{ opacity: 0; clip-path:/);
     assert.match(home, /@keyframes community-profile-badge-detail-copy-in \{ from \{ opacity: 0; clip-path: inset\(0 var\(--badge-copy-start-right, 0px\) var\(--badge-copy-start-bottom, 0px\) 0\); \}/);
-    assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);
+    assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Sponsor badge'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
@@ -330,7 +330,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /badge\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);
     assert.match(feedScript, /parent\.append\(\.\.\.badges\.slice\(0, 2\)\)/);
-    assert.match(feedScript, /communityProfileBadgeOfficialEmployee: 'Official employee badge'/);
+    assert.match(feedScript, /communityProfileBadgeOfficialEmployee: 'Official tester badge'/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
@@ -695,6 +695,46 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "個人資料",
         "zh-tw.json": "個人資料"
     };
+    const expectedTesterBadgeLabels = {
+        "de.json": "Offizielles Tester-Abzeichen",
+        "en-gb.json": "Official tester badge",
+        "fr.json": "Badge officiel de testeur",
+        "ru.json": "Официальный значок тестировщика",
+        "zh-cn.json": "官方测试员徽标",
+        "zh-hk.json": "官方測試員徽標",
+        "zh-mo.json": "官方測試員徽標",
+        "zh-tw.json": "官方測試員徽章"
+    };
+    const expectedSponsorBadgeLabels = {
+        "de.json": "Sponsor-Abzeichen",
+        "en-gb.json": "Sponsor badge",
+        "fr.json": "Badge de sponsor",
+        "ru.json": "Значок спонсора",
+        "zh-cn.json": "赞助者徽章",
+        "zh-hk.json": "贊助者徽章",
+        "zh-mo.json": "贊助者徽章",
+        "zh-tw.json": "贊助者徽章"
+    };
+    const expectedTesterTitles = {
+        "de.json": "Tester",
+        "en-gb.json": "Tester",
+        "fr.json": "Testeur",
+        "ru.json": "Тестировщик",
+        "zh-cn.json": "测试员",
+        "zh-hk.json": "測試員",
+        "zh-mo.json": "測試員",
+        "zh-tw.json": "測試員"
+    };
+    const expectedSponsorTitles = {
+        "de.json": "Sponsor",
+        "en-gb.json": "Sponsor",
+        "fr.json": "Sponsor",
+        "ru.json": "Спонсор",
+        "zh-cn.json": "赞助者",
+        "zh-hk.json": "贊助者",
+        "zh-mo.json": "贊助者",
+        "zh-tw.json": "贊助者"
+    };
     assert.equal(locales.length, 8);
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
@@ -705,6 +745,12 @@ test("all eight Community language resources include the dynamic composer and fe
         assert.equal(dictionary.communityProfileNoDescription, expectedProfileNoDescription[locale], `${locale} has an unexpected empty-profile-description label`);
         assert.equal(dictionary.communityProfileNoBadges, expectedProfileNoBadges[locale], `${locale} has an unexpected no-badges label`);
         assert.equal(dictionary.communityProfileBadgeOfficialVerified, expectedOfficialBadgeLabels[locale], `${locale} has an unexpected official-badge label`);
+        assert.equal(dictionary.communityProfileBadgeOfficialEmployee, expectedTesterBadgeLabels[locale], `${locale} has an unexpected tester-badge label`);
+        assert.equal(dictionary.communityProfileBadgeCommunityCare, expectedSponsorBadgeLabels[locale], `${locale} has an unexpected sponsor-badge label`);
+        assert.equal(dictionary.communityProfileBadgeDetailEmployeeTitle, expectedTesterTitles[locale], `${locale} has an unexpected tester title`);
+        assert.equal(dictionary.communityProfileBadgeDetailCareTitle, expectedSponsorTitles[locale], `${locale} has an unexpected sponsor title`);
+        assert.ok(dictionary.communityProfileBadgeDetailEmployeeDescription.trim().length > 20, `${locale} is missing the tester description`);
+        assert.ok(dictionary.communityProfileBadgeDetailCareDescription.trim().length > 20, `${locale} is missing the sponsor description`);
         assert.equal(dictionary.communityProfileTabDescription, expectedProfileInfoLabels[locale], `${locale} has an unexpected personal information tab label`);
     }
 });

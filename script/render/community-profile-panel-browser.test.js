@@ -560,7 +560,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                     `organization ${name} clip must follow the visible card at ${sample.time}ms: ${JSON.stringify(sample)}`);
             }
         }
-        assert.deepEqual(data.details[5], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
+        assert.deepEqual(data.details[5], { kind: 'care', title: 'Sponsor', description: 'Awarded to members whose sponsorship supports the community and helps it continue to grow.' });
         assert.deepEqual(data.details[6], { kind: 'keyboard-open-close', opened: true, closed: true, restored: true, badgeExpanded: 'false', focusedWhenOpened: true, closingHasFocus: true, focusedWhenClosed: true });
         assert.deepEqual(data.details[7], { kind: 'rapid-switch-close', queued: true, switched: true, firstRestored: true, singleDetail: true, oldAnimationCancelled: true, closed: true, noPlaceholder: true });
         const { closeJump, reopenJump, reopenedRates, ...interruption } = data.details[8];

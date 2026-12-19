@@ -744,7 +744,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(communityBadge.dataset.badgeCategory, 'community');
     assert.equal(communityBadge.getAttribute('role'), 'button');
     assert.equal(communityBadge.getAttribute('tabindex'), '0');
-    assert.equal(communityBadge.getAttribute('aria-label'), 'Community care badge');
+    assert.equal(communityBadge.getAttribute('aria-label'), 'Sponsor badge');
     const communityBadgeIcon = communityBadge.querySelector('.community-profile-badge-community-icon');
     assert.ok(communityBadgeIcon, 'the community badge should contain the Font Awesome icon');
     assert.equal(communityBadgeIcon.style.maskImage, 'url("/resource/icon/fontawesome/hand-holding-heart.svg")');
@@ -754,15 +754,15 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
         locale: 'zh-cn',
         translate(key) {
             return key === 'communityProfileBadgeOfficialVerified' ? '官方认证'
-                : key === 'communityProfileBadgeCommunityCare' ? '社区爱心徽章'
+                : key === 'communityProfileBadgeCommunityCare' ? '赞助者徽章'
                     : key === 'communityProfileBadgeMembership' ? '会员徽章' : key;
         }
     };
     verified.window.dispatchEvent({ type: 'site:languagechange' });
     assert.equal(verifiedBadge.getAttribute('aria-label'), '官方认证');
     assert.equal(verifiedBadge.title, '官方认证');
-    assert.equal(communityBadge.getAttribute('aria-label'), '社区爱心徽章');
-    assert.equal(communityBadge.title, '社区爱心徽章');
+    assert.equal(communityBadge.getAttribute('aria-label'), '赞助者徽章');
+    assert.equal(communityBadge.title, '赞助者徽章');
     assert.equal(membershipBadge.getAttribute('aria-label'), '会员徽章');
     assert.equal(membershipBadge.title, '会员徽章');
 
@@ -901,7 +901,7 @@ test('@h and @channgal receive the official wrench badge before their nickname a
         assert.equal(badge.dataset.badgeCategory, 'official');
         assert.equal(badge.getAttribute('role'), 'button');
         assert.equal(badge.getAttribute('tabindex'), '0');
-        assert.equal(badge.getAttribute('aria-label'), 'Official employee badge');
+        assert.equal(badge.getAttribute('aria-label'), 'Official tester badge');
         const icon = badge.querySelector('.community-profile-badge-employee-icon');
         assert.ok(icon, 'the official employee badge should render its Bootstrap wrench icon');
         assert.equal(icon.style.maskImage, 'url("/resource/icon/bootstrap-icons/wrench-adjustable.svg")');
@@ -919,11 +919,11 @@ test('@h and @channgal receive the official wrench badge before their nickname a
         assert.equal(avatarBadgeSlot.querySelector('.community-profile-badge-employee'), null);
         profile.window.SiteI18n = {
             locale: 'zh-cn',
-            translate(key) { return key === 'communityProfileBadgeOfficialEmployee' ? '官方员工徽标' : key; }
+            translate(key) { return key === 'communityProfileBadgeOfficialEmployee' ? '官方测试员徽标' : key; }
         };
         profile.window.dispatchEvent({ type: 'site:languagechange' });
-        assert.equal(badge.getAttribute('aria-label'), '官方员工徽标');
-        assert.equal(badge.title, '官方员工徽标');
+        assert.equal(badge.getAttribute('aria-label'), '官方测试员徽标');
+        assert.equal(badge.title, '官方测试员徽标');
     }
 
     const other = createHarness('https://example.test/community/profile/@another-user?tag=badge');
