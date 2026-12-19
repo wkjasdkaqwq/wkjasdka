@@ -195,9 +195,9 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             assert.equal(snapshot.badgeRects.length, 3, `${snapshot.step}: existing and future badges`);
             assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.step}: badge visibility`);
             if (isBadge) {
-                assert.deepEqual(snapshot.panelBadgeSizes, [[36, 36], [36, 36]], `${snapshot.step}: every badge in the panel is 36px`);
-                assert.deepEqual(snapshot.panelOrgIconSize, [36, 36], `${snapshot.step}: organization logo container is 36px`);
-                assert.deepEqual(snapshot.panelVerifiedIconSize, [36, 36], `${snapshot.step}: verified icon is 36px`);
+                assert.deepEqual(snapshot.panelBadgeSizes, [[30, 30], [30, 30]], `${snapshot.step}: every badge in the panel is 30px`);
+                assert.deepEqual(snapshot.panelOrgIconSize, [30, 30], `${snapshot.step}: organization logo container is 30px`);
+                assert.deepEqual(snapshot.panelVerifiedIconSize, [30, 30], `${snapshot.step}: verified icon is 30px`);
             }
             assert.deepEqual(snapshot.profileAvatarSlotSize, [27, 27], `${snapshot.step}: profile header avatar badge remains unchanged`);
             if (isFeed) {
