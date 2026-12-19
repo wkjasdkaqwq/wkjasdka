@@ -62,6 +62,11 @@
             && username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
     }
 
+    function hasCommunityMembershipBadge(username) {
+        return typeof username === 'string'
+            && username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() === 'wkjasdkaqwq';
+    }
+
     function hasOfficialEmployeeBadge(username) {
         if (typeof username !== 'string') return false;
         const normalizedUsername = username.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase();
@@ -119,6 +124,23 @@
         return badge;
     }
 
+    function createCommunityMembershipBadge() {
+        const badge = document.createElement('span');
+        badge.className = 'community-profile-badge community-profile-badge-membership';
+        badge.dataset.badgeCategory = 'community';
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', translate('communityProfileBadgeMembership'));
+        badge.title = translate('communityProfileBadgeMembership');
+        const icon = document.createElement('span');
+        icon.className = 'community-profile-badge-icon community-profile-badge-membership-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const iconMask = 'url("/resource/icon/bootstrap-icons/gem.svg")';
+        icon.style.maskImage = iconMask;
+        icon.style.webkitMaskImage = iconMask;
+        badge.append(icon);
+        return badge;
+    }
+
     function createEchoOrganizationBadge(extraClass = '') {
         const container = document.createElement('span');
         container.className = `community-profile-organization-logo-container${extraClass ? ` ${extraClass}` : ''}`;
@@ -162,6 +184,7 @@
             ? cachedProfile.username.trim()
             : username;
         const hasEchoBadge = hasEchoOrganizationBadge(canonicalUsername);
+        const hasMembershipBadge = hasCommunityMembershipBadge(canonicalUsername);
         const hasEmployeeBadge = hasOfficialEmployeeBadge(canonicalUsername);
         const layout = document.createElement('div');
         layout.className = 'community-profile-layout';
@@ -333,10 +356,12 @@
             badgesPanel.classList.add('has-badges');
             badgesPanel.append(createOfficialEmployeeBadge());
         }
-        if (hasEchoBadge) {
+        if (hasEchoBadge || hasMembershipBadge) {
+            badgesPanel.classList.add('has-badges');
             const communityBadgeRow = document.createElement('div');
             communityBadgeRow.className = 'community-profile-badges-community-row';
-            communityBadgeRow.append(createCommunityCareBadge());
+            if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
+            if (hasMembershipBadge) communityBadgeRow.append(createCommunityMembershipBadge());
             badgesPanel.append(communityBadgeRow);
         }
         if (!badgesPanel.children.length) {
@@ -663,6 +688,7 @@
         communityProfileBadgeOfficialVerified: 'Officially verified',
         communityProfileBadgeOfficialEmployee: 'Official employee badge',
         communityProfileBadgeCommunityCare: 'Community care badge',
+        communityProfileBadgeMembership: 'Membership badge',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -3372,6 +3398,11 @@
                 for (const badge of profileLayout.querySelectorAll('.community-profile-badge-community')) {
                     badge.setAttribute('aria-label', communityCareLabel);
                     badge.title = communityCareLabel;
+                }
+                const membershipLabel = translate('communityProfileBadgeMembership');
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-membership')) {
+                    badge.setAttribute('aria-label', membershipLabel);
+                    badge.title = membershipLabel;
                 }
             }
             const description = mainContent.querySelector('.community-profile-description');
