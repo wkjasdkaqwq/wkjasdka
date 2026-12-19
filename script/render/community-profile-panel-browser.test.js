@@ -1,0 +1,180 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { spawn, spawnSync } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+
+const root = path.resolve(__dirname, '../..');
+const home = fs.readFileSync(path.join(root, 'community.html'), 'utf8');
+const styleBlocks = [...home.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)].map(match => match[0]).join('\n');
+const browser = process.env.CHROMIUM_PATH || spawnSync('which', ['chromium'], { encoding: 'utf8' }).stdout?.trim() || '';
+
+test('profile tab panels are visually exclusive in a real browser, including all current and future badges', { skip: !browser && 'Chromium is not installed' }, () => {
+    assert.ok(styleBlocks.includes('.community-profile-badges-panel.has-badges'), 'expected to test the actual Community styles');
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-panel-display-'));
+    const file = path.join(temp, 'fixture.html');
+    const markup = `<!doctype html><html lang="en"><head>${styleBlocks}</head><body>
+      <div class="community-profile-layout">
+        <section class="community-profile-tab-panel community-profile-posts-section" data-profile-tab-panel="feed">Posts</section>
+        <section class="community-profile-tab-panel community-profile-badges-panel has-badges" data-profile-tab-panel="badge" hidden>
+          <span class="community-profile-badge community-profile-badge-organization">Organization</span>
+          <span class="community-profile-badge community-profile-badge-official">Verified</span>
+          <span class="future-badge">Future badge</span>
+        </section>
+        <section class="community-profile-tab-panel community-profile-info-panel" data-profile-tab-panel="description" hidden>Info</section>
+      </div>
+      <pre id="result"></pre>
+      <script>
+        const panels = [...document.querySelectorAll('[data-profile-tab-panel]')];
+        const badgePanel = panels.find(panel => panel.dataset.profileTabPanel === 'badge');
+        const snapshots = [];
+        function snapshot(theme, step) {
+          const display = Object.fromEntries(panels.map(panel => [panel.dataset.profileTabPanel, getComputedStyle(panel).display]));
+          const badgeRects = [...badgePanel.children].map(badge => badge.getClientRects().length);
+          snapshots.push({ theme, step, display, badgeRects });
+        }
+        function select(tag) {
+          for (const panel of panels) panel.hidden = panel.dataset.profileTabPanel !== tag;
+        }
+        for (const theme of ['light', 'dark']) {
+          document.documentElement.classList.toggle('dark-mode', theme === 'dark');
+          select('feed'); snapshot(theme, 'feed');
+          select('badge'); snapshot(theme, 'badge');
+          select('description'); snapshot(theme, 'description');
+          select('feed'); snapshot(theme, 'feed-again');
+          badgePanel.classList.remove('has-badges');
+          snapshot(theme, 'empty-feed');
+          select('badge'); snapshot(theme, 'empty-badge');
+          badgePanel.classList.add('has-badges');
+        }
+        document.getElementById('result').textContent = encodeURIComponent(JSON.stringify(snapshots));
+      </script></body></html>`;
+    try {
+        fs.writeFileSync(file, markup);
+        const result = spawnSync(browser, [
+            '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+            '--disable-background-networking', `--user-data-dir=${path.join(temp, 'browser')}`,
+            '--dump-dom', pathToFileURL(file).href
+        ], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024 });
+        assert.equal(result.status, 0, `Chromium failed: ${result.error || result.stderr}`);
+        const match = result.stdout.match(/<pre id="result">([^<]+)<\/pre>/);
+        assert.ok(match, `browser did not return results: ${result.stderr}`);
+        const snapshots = JSON.parse(decodeURIComponent(match[1]));
+        assert.equal(snapshots.length, 12);
+        for (const snapshot of snapshots) {
+            const isBadge = snapshot.step === 'badge' || snapshot.step === 'empty-badge';
+            const isFeed = snapshot.step === 'feed' || snapshot.step === 'feed-again' || snapshot.step === 'empty-feed';
+            assert.equal(snapshot.display.badge, isBadge ? (snapshot.step === 'empty-badge' ? 'grid' : 'flex') : 'none', `${snapshot.theme} ${snapshot.step}: Badge panel`);
+            assert.equal(snapshot.display.feed === 'none', !isFeed, `${snapshot.theme} ${snapshot.step}: Feed panel`);
+            assert.equal(snapshot.display.description === 'none', snapshot.step !== 'description', `${snapshot.theme} ${snapshot.step}: Description panel`);
+            assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.theme} ${snapshot.step}: badge children visibility`);
+        }
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
+test('actual profile renderer keeps its Badge panel hidden on Feed after tab clicks', { skip: !browser && 'Chromium is not installed', timeout: 30000 }, async () => {
+    const main = home.match(/<main id="mainContent"[\s\S]*?<\/main>/)?.[0]?.replace(' inert', ' style="display: flex"');
+    assert.ok(main, 'expected the actual Community main markup');
+    const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-footer.js'), 'utf8');
+    assert.ok(!feedScript.includes('</script>'), 'the renderer must be safe to embed in the fixture');
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-profile-integration-'));
+    const markup = `<!doctype html><html lang="en"><head>${styleBlocks}</head><body>${main}
+      <pre id="result"></pre>
+      <script>
+        window.fetch = async function(input) {
+          const url = new URL(input, location.origin);
+          const post = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', username: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A profile update', createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0, commentCount: 0, viewCount: 0 };
+          const data = url.pathname.includes('/posts/profile/')
+            ? { success: true, username: 'wkjasdkaqwq', nickname: 'cwkjasdka', description: '', avatarUrl: null }
+            : { success: true, posts: [post], viewer: { username: 'viewer' }, nextCursor: null };
+          return { ok: true, status: 200, json: async () => data };
+        };
+      </script>
+      <script>${feedScript}</script>
+      <script>
+        const result = document.getElementById('result');
+        let attempts = 0;
+        function verifyWhenLoaded() {
+          const layout = document.querySelector('.community-profile-layout');
+          const card = layout && layout.querySelector('.community-profile-posts .community-home-post');
+          if (!card && attempts++ < 100) return setTimeout(verifyWhenLoaded, 20);
+          try {
+            if (!card) throw new Error('profile post was not rendered');
+            const badge = layout.querySelector('.community-profile-badges-panel');
+            const feed = layout.querySelector('.community-profile-posts-section');
+            const info = layout.querySelector('.community-profile-info-panel');
+            const future = document.createElement('span');
+            future.textContent = 'Future badge';
+            badge.append(future);
+            const snapshots = [];
+            function snapshot(step) {
+              snapshots.push({ step, tag: new URL(location.href).searchParams.get('tag'),
+                badgeDisplay: getComputedStyle(badge).display, feedDisplay: getComputedStyle(feed).display,
+                infoDisplay: getComputedStyle(info).display, badgeRects: [...badge.children].map(child => child.getClientRects().length),
+                postBadgeCount: card.querySelectorAll('.community-profile-badge, .community-profile-organization-logo-container, .community-home-avatar-badge-slot').length });
+            }
+            function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
+            snapshot('initial-feed');
+            click('badge'); snapshot('badge');
+            click('description'); snapshot('description');
+            click('feed'); snapshot('feed-again');
+            document.documentElement.classList.add('dark-mode');
+            snapshot('dark-feed');
+            click('badge'); snapshot('dark-badge');
+            click('feed'); snapshot('dark-feed-again');
+            result.textContent = encodeURIComponent(JSON.stringify({ snapshots }));
+          } catch (error) { result.textContent = encodeURIComponent(JSON.stringify({ error: String(error.stack || error) })); }
+        }
+        setTimeout(verifyWhenLoaded, 50);
+      </script></body></html>`;
+    const server = http.createServer((request, response) => {
+        if (request.url.startsWith('/community/profile/@wkjasdkaqwq')) {
+            response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+            response.end(markup);
+        } else {
+            response.writeHead(404);
+            response.end();
+        }
+    });
+    try {
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        const url = `http://127.0.0.1:${server.address().port}/community/profile/@wkjasdkaqwq?tag=feed`;
+        const result = await new Promise((resolve, reject) => {
+            const child = spawn(browser, [
+                '--headless', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+                '--disable-background-networking', '--virtual-time-budget=5000',
+                `--user-data-dir=${path.join(temp, 'browser')}`, '--dump-dom', url
+            ]);
+            let stdout = '';
+            let stderr = '';
+            child.stdout.on('data', data => { stdout += data; });
+            child.stderr.on('data', data => { stderr += data; });
+            child.on('error', reject);
+            child.on('close', status => resolve({ status, stdout, stderr }));
+        });
+        assert.equal(result.status, 0, `Chromium failed: ${result.stderr}`);
+        const match = result.stdout.match(/<pre id="result">([^<]+)<\/pre>/);
+        assert.ok(match, `browser did not return results: ${result.stderr}`);
+        const data = JSON.parse(decodeURIComponent(match[1]));
+        assert.equal(data.error, undefined, data.error);
+        assert.equal(data.snapshots.length, 7);
+        for (const snapshot of data.snapshots) {
+            const isBadge = snapshot.tag === 'badge';
+            const isFeed = snapshot.tag === 'feed';
+            assert.equal(snapshot.badgeDisplay, isBadge ? 'flex' : 'none', `${snapshot.step}: Badge panel`);
+            assert.equal(snapshot.feedDisplay === 'none', !isFeed, `${snapshot.step}: Feed panel`);
+            assert.equal(snapshot.infoDisplay === 'none', snapshot.tag !== 'description', `${snapshot.step}: Description panel`);
+            assert.equal(snapshot.postBadgeCount, 0, `${snapshot.step}: profile post badges`);
+            assert.equal(snapshot.badgeRects.length, 3, `${snapshot.step}: existing and future badges`);
+            assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.step}: badge visibility`);
+        }
+    } finally {
+        await new Promise(resolve => server.close(resolve));
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});

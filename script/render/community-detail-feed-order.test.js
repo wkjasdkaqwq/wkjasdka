@@ -775,6 +775,23 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.ok(profileAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the profile identity should retain its verified badge');
     const targetProfileNameRow = targetProfile.main.querySelector('.community-profile-name-row');
     assert.ok(targetProfileNameRow?.querySelector('.community-profile-organization-logo-container'), 'the profile identity should retain its organization logo');
+    const targetBadgePanel = targetProfile.main.querySelector('.community-profile-badges-panel');
+    const targetFeedPanel = targetProfile.main.querySelector('.community-profile-posts-section');
+    const targetInfoPanel = targetProfile.main.querySelector('.community-profile-info-panel');
+    const tabs = targetProfile.main.querySelectorAll('.community-profile-example-button');
+    assert.equal(targetBadgePanel.hidden, true, 'the entire badge panel should be hidden when the profile feed is active');
+    assert.equal(targetFeedPanel.hidden, false);
+    assert.equal(targetInfoPanel.hidden, true);
+    tabs.find(button => button.dataset.profileTag === 'badge').click();
+    assert.equal(targetBadgePanel.hidden, false, 'all badges should be visible in the Badge tab');
+    assert.equal(targetFeedPanel.hidden, true);
+    tabs.find(button => button.dataset.profileTag === 'description').click();
+    assert.equal(targetBadgePanel.hidden, true, 'the entire badge panel should also be hidden in the Description tab');
+    assert.equal(targetInfoPanel.hidden, false);
+    tabs.find(button => button.dataset.profileTag === 'feed').click();
+    assert.equal(targetBadgePanel.hidden, true, 'switching back to the profile feed must hide the badge panel again');
+    assert.equal(targetFeedPanel.hidden, false);
+    assert.equal(targetProfile.profileList().querySelector('.community-profile-badge'), null, 'profile post cards should remain badge-free after tab switches');
 
     const outsideComment = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
         outsidePost: { ...outsidePost, commentCount: 1 },
