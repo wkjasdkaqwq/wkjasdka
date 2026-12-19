@@ -848,7 +848,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.ok(commentAvatarBadgeSlot?.querySelector('.community-profile-badge-official'));
 });
 
-test('only @h and @channgal receive the official wrench badge in the Badge tab', () => {
+test('@h and @channgal receive the official wrench badge before their nickname and in the Badge tab', () => {
     for (const username of ['h', 'channgal']) {
         const profile = createHarness(`https://example.test/community/profile/@${username}?tag=badge`, {
             profileResponse: { username, nickname: username }
@@ -864,7 +864,14 @@ test('only @h and @channgal receive the official wrench badge in the Badge tab',
         assert.ok(icon, 'the official employee badge should render its Bootstrap wrench icon');
         assert.equal(icon.style.maskImage, 'url("/resource/icon/bootstrap-icons/wrench-adjustable.svg")');
         assert.equal(icon.style.webkitMaskImage, icon.style.maskImage);
-        assert.equal(profile.main.querySelectorAll('.community-profile-badge-employee').length, 1);
+        const nameRow = profile.main.querySelector('.community-profile-name-row');
+        const identityBadge = nameRow.querySelector('.community-profile-badge-employee-name');
+        const nickname = nameRow.querySelector('.community-profile-name');
+        assert.ok(identityBadge, `@${username}'s wrench badge should appear before the nickname`);
+        assert.equal(identityBadge.dataset.badgeCategory, 'official');
+        assert.ok(nameRow.children.indexOf(identityBadge) < nameRow.children.indexOf(nickname));
+        assert.equal(nameRow.children.indexOf(identityBadge), 0, 'without an organization badge, the wrench badge should lead the name row');
+        assert.equal(profile.main.querySelectorAll('.community-profile-badge-employee').length, 2, 'show one wrench badge by the nickname and one in the Badge tab');
         const avatarBadgeSlot = profile.main.querySelector('.community-profile-avatar-badge-slot');
         assert.equal(avatarBadgeSlot.hidden, true, 'employee icons should not occupy the verified avatar slot');
         assert.equal(avatarBadgeSlot.querySelector('.community-profile-badge-employee'), null);

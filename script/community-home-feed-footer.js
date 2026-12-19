@@ -85,9 +85,9 @@
         return badge;
     }
 
-    function createOfficialEmployeeBadge() {
+    function createOfficialEmployeeBadge(extraClass = '') {
         const badge = document.createElement('span');
-        badge.className = 'community-profile-badge community-profile-badge-employee';
+        badge.className = `community-profile-badge community-profile-badge-employee${extraClass ? ` ${extraClass}` : ''}`;
         badge.dataset.badgeCategory = 'official';
         badge.setAttribute('role', 'img');
         badge.setAttribute('aria-label', translate('communityProfileBadgeOfficialEmployee'));
@@ -198,6 +198,7 @@
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
         displayName.hidden = !displayName.textContent;
         if (hasEchoBadge) nameRow.append(createEchoOrganizationBadge());
+        if (hasEmployeeBadge) nameRow.append(createOfficialEmployeeBadge('community-profile-badge-employee-name'));
         nameRow.append(displayName);
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
