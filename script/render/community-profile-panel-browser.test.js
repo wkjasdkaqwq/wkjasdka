@@ -204,7 +204,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             if (isBadge) {
                 assert.deepEqual(snapshot.panelBadgeSizes, [[24, 24], [24, 24], [24, 24]], `${snapshot.step}: every badge in the panel is 24px`);
                 assert.ok(snapshot.panelCommunityBadgeTop > snapshot.panelOfficialBadgeTop, `${snapshot.step}: community badge wraps below official badges`);
-                assert.ok(Math.abs(snapshot.panelCommunityBadgeTop - snapshot.panelOfficialBadgeBottom - 20) < 0.5, `${snapshot.step}: community and official badge rows have a 20px vertical gap`);
+                assert.ok(Math.abs(snapshot.panelCommunityBadgeTop - snapshot.panelOfficialBadgeBottom - 32) < 0.5, `${snapshot.step}: community and official badge rows have a 32px vertical gap`);
                 assert.deepEqual(snapshot.panelOrgIconSize, [24, 24], `${snapshot.step}: organization logo container is 24px`);
                 assert.deepEqual(snapshot.panelVerifiedIconSize, [24, 24], `${snapshot.step}: verified icon is 24px`);
             }

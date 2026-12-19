@@ -296,7 +296,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
     assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-community-care-badge-v1/);
-    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 20px; text-align: left; \}/);
+    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 32px; text-align: left; \}/);
     assert.match(home, /\.community-profile-badges-community-row \{ display: flex; flex: 0 0 100%; align-items: center; \}/);
     assert.match(home, /\.community-profile-tab-panel\[hidden\] \{ display: none !important; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 24px; width: 24px; height: 24px; \}/);
