@@ -133,6 +133,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                 panelCommunityBadgeCount: badge.querySelectorAll('.community-profile-badge-community').length,
                 panelCommunityBadgeTop: badge.querySelector('.community-profile-badge-community')?.getBoundingClientRect().top ?? null,
                 panelOfficialBadgeTop: badge.querySelector('.community-profile-badge-official')?.getBoundingClientRect().top ?? null,
+                panelOfficialBadgeBottom: badge.querySelector('.community-profile-badge-official')?.getBoundingClientRect().bottom ?? null,
                 postCommunityBadgeCount: card.querySelectorAll('.community-profile-badge-community').length,
                 panelOrgIconSize: sizeOf(badge.querySelector('.community-profile-badge-organization-icon')),
                 panelVerifiedIconSize: sizeOf(badge.querySelector('.community-profile-badge-icon')),
@@ -203,6 +204,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             if (isBadge) {
                 assert.deepEqual(snapshot.panelBadgeSizes, [[24, 24], [24, 24], [24, 24]], `${snapshot.step}: every badge in the panel is 24px`);
                 assert.ok(snapshot.panelCommunityBadgeTop > snapshot.panelOfficialBadgeTop, `${snapshot.step}: community badge wraps below official badges`);
+                assert.ok(Math.abs(snapshot.panelCommunityBadgeTop - snapshot.panelOfficialBadgeBottom - 20) < 0.5, `${snapshot.step}: community and official badge rows have a 20px vertical gap`);
                 assert.deepEqual(snapshot.panelOrgIconSize, [24, 24], `${snapshot.step}: organization logo container is 24px`);
                 assert.deepEqual(snapshot.panelVerifiedIconSize, [24, 24], `${snapshot.step}: verified icon is 24px`);
             }
