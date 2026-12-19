@@ -525,7 +525,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             }
             data = { viewer, ...data, posts: snapshotPosts(data.posts || []) };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && requestOptions.method === 'GET') {
-            data = { success: true, comments: [], hasMore: false, commentCount: 0 };
+            data = options.commentsResponse || { success: true, comments: [], hasMore: false, commentCount: 0 };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/reaction$/.test(url.pathname) && requestOptions.method === 'PUT') {
             const id = url.pathname.split('/')[3];
             const reaction = request.body.reaction;
@@ -689,6 +689,99 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.textContent, 'TA还没有填写简介');
     assert.equal(description.getAttribute('data-i18n'), 'communityProfileNoDescription');
     assert.equal(description.hidden, false);
+});
+
+test('wkjasdkaqwq badges render only in the Badge tab, with the community badge on a separate row', async () => {
+    const verified = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=badge', {
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
+    });
+    await waitFor(() => verified.main.querySelector('.community-profile-name')?.textContent === 'cwkjasdka', 'the verified account nickname did not load');
+    const badgesPanel = verified.main.querySelector('.community-profile-badges-panel');
+    assert.equal(badgesPanel.hidden, false, 'the requested Badge tab should be visible');
+    assert.ok(badgesPanel.classList.contains('has-badges'));
+    assert.deepEqual(badgesPanel.children.map(row => row.dataset.badgeCategoryRow), ['official', 'community'], 'the community badge must begin on a new row');
+    const [officialBadgesRow, communityBadgesRow] = badgesPanel.children;
+    assert.deepEqual(officialBadgesRow.children.map(badge => badge.dataset.badgeCategory), ['organization', 'official'], 'the organization logo should precede the verified badge');
+    const organizationBadge = officialBadgesRow.children[0];
+    const organizationLogo = organizationBadge.querySelector('.community-profile-organization-logo-container');
+    assert.equal(organizationBadge.getAttribute('aria-label'), 'Echo organization');
+    assert.equal(organizationLogo.dataset.organizationBadge, 'echo');
+    assert.equal(organizationLogo.querySelector('.community-profile-organization-logo').getAttribute('src'), '/resource/echo%20logo.png');
+    const officialBadge = officialBadgesRow.children[1];
+    assert.equal(officialBadge.className.includes('community-profile-badge-official'), true);
+    assert.equal(officialBadge.dataset.badgeCategory, 'official');
+    assert.equal(officialBadge.getAttribute('aria-label'), 'Officially verified');
+    assert.equal(officialBadge.querySelector('.community-profile-badge-icon').style.maskImage, 'url("/resource/icon/bootstrap-icons/patch-check-fill.svg")');
+    assert.deepEqual(communityBadgesRow.children.map(badge => badge.dataset.badgeCategory), ['community']);
+    const communityBadge = communityBadgesRow.querySelector('.community-profile-badge-community');
+    assert.ok(communityBadge);
+    assert.equal(communityBadge.getAttribute('aria-label'), 'Community badge');
+    assert.equal(communityBadge.title, 'Community badge');
+    assert.equal(communityBadge.querySelector('.community-profile-badge-community-icon').style.maskImage, 'url("/resource/icon/fontawesome/hand-holding-heart.svg")');
+    assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
+
+    const profileAvatar = verified.main.querySelector('.community-profile-avatar-trigger');
+    const profileIdentity = verified.main.querySelector('.community-profile-identity');
+    const profilePosts = verified.main.querySelector('.community-profile-posts-section');
+    assert.equal(profileAvatar.querySelector('.community-profile-badge'), null, 'the profile avatar must not show any badge');
+    assert.equal(profileIdentity.querySelector('.community-profile-organization-logo-container'), null, 'the profile name must not show the organization logo');
+    assert.equal(profileIdentity.querySelector('.community-profile-badge'), null, 'the profile identity must not show badges');
+    assert.equal(profilePosts.querySelector('.community-profile-badge'), null, 'the profile feed must not show badges');
+    assert.equal(profilePosts.querySelector('.community-profile-organization-logo-container'), null, 'the profile feed must not show organization logos');
+
+    verified.window.SiteI18n = {
+        locale: 'zh-cn',
+        translate(key) {
+            if (key === 'communityProfileBadgeOfficialVerified') return '官方认证';
+            if (key === 'communityProfileBadgeCommunity') return '社区徽章';
+            return key;
+        }
+    };
+    verified.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(officialBadge.getAttribute('aria-label'), '官方认证');
+    assert.equal(officialBadge.title, '官方认证');
+    assert.equal(communityBadge.getAttribute('aria-label'), '社区徽章');
+    assert.equal(communityBadge.title, '社区徽章');
+
+    const regular = createHarness('https://example.test/community/profile/@author?tag=badge');
+    assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
+    assert.equal(regular.main.querySelector('.community-profile-badge-community'), null);
+    assert.equal(regular.main.querySelector('.community-profile-organization-logo-container'), null);
+    assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
+    const formerTarget = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge');
+    assert.equal(formerTarget.main.querySelector('.community-profile-badge-official'), null, 'the previously mistyped handle must not receive the badges');
+    assert.equal(formerTarget.main.querySelector('.community-profile-badge-community'), null);
+
+    const feedProfile = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=feed', {
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
+    });
+    const hiddenBadgePanel = feedProfile.main.querySelector('.community-profile-badges-panel');
+    const visibleProfileFeed = feedProfile.main.querySelector('.community-profile-posts-section');
+    assert.equal(hiddenBadgePanel.hidden, true);
+    assert.equal(visibleProfileFeed.hidden, false);
+    assert.equal(visibleProfileFeed.querySelector('.community-profile-badge'), null);
+
+    const targetPost = { ...post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Target account outside its profile'), username: 'wkjasdkaqwq', author: 'cwkjasdka' };
+    const outsideProfile = createHarness('https://example.test/community?tab=feed', { feedPosts: [targetPost] });
+    await waitFor(() => outsideProfile.feedIds().length === 1, 'the target account post did not render');
+    const targetCard = outsideProfile.postsElement.querySelector('.community-home-post');
+    assert.equal(targetCard.querySelector('.community-profile-badge'), null, 'the community feed card must not display a badge');
+    assert.equal(targetCard.querySelector('.community-profile-organization-logo-container'), null, 'the community feed card must not display an organization logo');
+
+    const commentPost = { ...outsidePost, content: 'Post with a target-account comment' };
+    const outsideComment = createHarness(`https://example.test/community?post=${commentPost.id}`, {
+        outsidePost: { ...commentPost, commentCount: 1 },
+        commentsResponse: {
+            success: true,
+            comments: [{ id: 'comment-badge', username: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A comment', createdAt: '2026-12-18T12:00:00Z' }],
+            hasMore: false,
+            commentCount: 1
+        }
+    });
+    await waitFor(() => Boolean(outsideComment.main.querySelector('.community-home-comment')), 'the target account comment did not render');
+    const comment = outsideComment.main.querySelector('.community-home-comment');
+    assert.equal(comment.querySelector('.community-profile-badge'), null, 'comments must not display badges');
+    assert.equal(comment.querySelector('.community-profile-organization-logo-container'), null, 'comments must not display organization logos');
 });
 
 test('profile tab switches replace current history so browser back returns to feed', async () => {

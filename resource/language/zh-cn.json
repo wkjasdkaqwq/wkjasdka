@@ -192,6 +192,8 @@
     "communityProfileGenderPreferNotToSay": "不愿透露",
     "communityProfileNotProvided": "未填写",
     "communityProfileNoBadges": "暂无徽章",
+    "communityProfileBadgeOfficialVerified": "官方认证",
+    "communityProfileBadgeCommunity": "社区徽章",
     "communityHidePost": "隐藏",
     "communityHideConfirmHeading": "隐藏这条动态？",
     "communityHideConfirmDescription": "隐藏后，其他人将无法看到这条动态，只有你自己可以看到。你可以随时取消隐藏。",
