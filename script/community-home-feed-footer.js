@@ -454,13 +454,17 @@
         const cover = document.createElement('div');
         cover.className = 'community-profile-cover';
         cover.setAttribute('aria-hidden', 'true');
+        const coverEditControl = document.createElement('span');
+        coverEditControl.className = 'community-profile-cover-edit-control';
+        coverEditControl.setAttribute('aria-hidden', 'true');
         const coverEditIcon = document.createElement('img');
         coverEditIcon.className = 'community-profile-cover-edit-icon';
         coverEditIcon.src = '/resource/icon/bootstrap-icons/pencil.svg';
         coverEditIcon.alt = '';
         coverEditIcon.setAttribute('aria-hidden', 'true');
         coverEditIcon.draggable = false;
-        cover.append(coverEditIcon);
+        coverEditControl.append(coverEditIcon);
+        cover.append(coverEditControl);
         const avatarRow = document.createElement('div');
         avatarRow.className = 'community-profile-avatar-row';
         const avatarButton = document.createElement('button');
