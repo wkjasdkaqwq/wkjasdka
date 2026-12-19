@@ -183,12 +183,16 @@
             }
             const activeBadge = panel.querySelector('.community-profile-badge.is-detail-active');
             const detail = panel.querySelector('.community-profile-badge-detail');
+            const placeholder = panel.querySelector('.community-profile-badge-detail-placeholder');
             if (activeBadge) {
-                if (detail?.contains(activeBadge)) detail.before(activeBadge);
+                if (placeholder?.parentElement) placeholder.replaceWith(activeBadge);
                 activeBadge.classList.remove('is-detail-active', 'community-profile-badge-detail-art');
                 activeBadge.setAttribute('aria-expanded', 'false');
             }
             detail?.remove();
+            placeholder?.remove();
+            panel.classList.remove('has-open-badge-detail');
+            panel.querySelectorAll('.has-open-badge-detail').forEach(element => element.classList.remove('has-open-badge-detail'));
         };
         const openDetails = badge => {
             if (badge.getAttribute('aria-expanded') === 'true') {
@@ -198,32 +202,44 @@
             closeDetails();
             const parent = badge.parentElement;
             if (!parent) return;
-            const parentRect = parent.getBoundingClientRect();
             const badgeRect = badge.getBoundingClientRect();
-            const left = badgeRect.left - parentRect.left;
-            const parentStyle = window.getComputedStyle(parent);
-            const rightPadding = Number.parseFloat(parentStyle.paddingRight) || 0;
-            const availableWidth = Math.max(0, parent.clientWidth - left - rightPadding);
             badge.classList.add('is-detail-active');
             badge.setAttribute('aria-expanded', 'true');
             detailCreationTimer = window.setTimeout(() => {
                 detailCreationTimer = 0;
                 if (!panel.contains(badge) || badge.getAttribute('aria-expanded') !== 'true') return;
+                const parentRect = parent.getBoundingClientRect();
+                const scale = 1.35;
+                const enlargedLeft = badgeRect.left - (badgeRect.width * (scale - 1)) / 2;
+                const enlargedTop = badgeRect.top - (badgeRect.height * (scale - 1)) / 2;
+                const left = enlargedLeft - parentRect.left - parent.clientLeft;
+                const top = enlargedTop - parentRect.top - parent.clientTop;
+                const parentStyle = window.getComputedStyle(parent);
+                const rightPadding = Number.parseFloat(parentStyle.paddingRight) || 0;
+                const availableWidth = Math.max(0, Math.min(parent.clientWidth, parent.clientWidth - left - rightPadding));
+                const placeholder = document.createElement('span');
+                placeholder.className = 'community-profile-badge-detail-placeholder';
+                placeholder.setAttribute('aria-hidden', 'true');
+                placeholder.style.flex = `0 0 ${availableWidth}px`;
+                placeholder.style.width = `${availableWidth}px`;
+                parent.classList.add('has-open-badge-detail');
+                parent.insertBefore(placeholder, badge);
                 const detail = document.createElement('section');
                 detail.className = 'community-profile-badge-detail';
                 detail.setAttribute('role', 'region');
                 detail.setAttribute('aria-live', 'polite');
-                detail.style.flex = `0 0 ${availableWidth}px`;
                 detail.style.width = `${availableWidth}px`;
-                detail.style.setProperty('--badge-detail-origin-x', `${badgeRect.width / 2}px`);
-                detail.style.setProperty('--badge-detail-origin-y', `${badgeRect.height / 2}px`);
+                detail.style.left = `${left}px`;
+                detail.style.top = `${top}px`;
+                detail.style.setProperty('--badge-detail-origin-x', '0px');
+                detail.style.setProperty('--badge-detail-origin-y', '0px');
                 const heading = document.createElement('div');
                 heading.className = 'community-profile-badge-detail-heading';
                 const title = document.createElement('h3');
                 title.className = 'community-profile-badge-detail-title';
                 title.dataset.i18n = badge.dataset.badgeDetailTitle;
                 title.textContent = translate(badge.dataset.badgeDetailTitle);
-                parent.insertBefore(detail, badge);
+                parent.append(detail);
                 heading.append(badge, title);
                 badge.classList.add('community-profile-badge-detail-art');
                 const description = document.createElement('p');
@@ -231,6 +247,7 @@
                 description.dataset.i18n = badge.dataset.badgeDetailDescription;
                 description.textContent = translate(badge.dataset.badgeDetailDescription);
                 detail.append(heading, description);
+                placeholder.style.height = `${detail.offsetHeight}px`;
             }, 180);
         };
         panel.addEventListener('click', event => {

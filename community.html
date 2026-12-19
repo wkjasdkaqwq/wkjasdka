@@ -497,9 +497,11 @@
         .community-profile-badges-panel .community-profile-badge-icon { width: 24px; height: 24px; }
         .community-profile-badges-panel .community-profile-badge-organization-icon { flex: 0 0 24px; width: 24px; height: 24px; padding: 1px; border-radius: 4px; }
         .community-profile-badges-community-row { display: flex; flex: 0 0 100%; flex-wrap: wrap; align-items: center; gap: 16px; }
+        .community-profile-badges-panel.has-open-badge-detail, .community-profile-badges-community-row.has-open-badge-detail { position: relative; }
+        .community-profile-badge-detail-placeholder { display: block; min-height: 1px; visibility: hidden; pointer-events: none; }
         .community-profile-badges-panel .community-profile-badge[tabindex="0"] { cursor: pointer; transform-origin: center; transition: transform .18s cubic-bezier(.2,.8,.2,1); }
         .community-profile-badges-panel .community-profile-badge[tabindex="0"].is-detail-active { position: relative; z-index: 1; transform: scale(1.35); }
-        .community-profile-badge-detail { box-sizing: border-box; display: flex; flex: 0 0 auto; flex-direction: column; gap: 12px; max-width: 100%; padding: 16px; border: 1px solid #dce5eb; border-radius: 18px; background: #f8fbfd; color: #293945; transform-origin: var(--badge-detail-origin-x) var(--badge-detail-origin-y); animation: community-profile-badge-detail-in .3s cubic-bezier(.2,.8,.2,1) both; }
+        .community-profile-badge-detail { position: absolute; z-index: 10; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; max-width: 100%; padding: 16px; border: 1px solid #dce5eb; border-radius: 18px; background: #f8fbfd; color: #293945; transform-origin: var(--badge-detail-origin-x) var(--badge-detail-origin-y); animation: community-profile-badge-detail-in .3s cubic-bezier(.2,.8,.2,1) both; }
         html.dark-mode .community-profile-badge-detail { border-color: #29465b; background: #10283a; color: #e2eaf0; }
         .community-profile-badge-detail-heading { display: flex; align-items: center; gap: 14px; min-height: 48px; }
         .community-profile-badge-detail .community-profile-badge-detail-art { display: inline-flex; flex: 0 0 48px; align-items: center; justify-content: center; width: 48px; height: 48px; }
@@ -1124,7 +1126,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v2"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

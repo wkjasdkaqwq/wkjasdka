@@ -155,6 +155,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             click('badge'); snapshot('badge');
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
             const membershipBadgeParent = membershipBadge.parentElement;
+            const membershipOriginalRect = membershipBadge.getBoundingClientRect();
             membershipBadge.click();
             details.push({ kind: 'zoom-before-card', active: membershipBadge.classList.contains('is-detail-active'), cardAbsent: !badge.querySelector('.community-profile-badge-detail') });
             await waitForDetail();
@@ -167,6 +168,9 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               iconSize: (() => { const icon = detail?.querySelector('.community-profile-badge-detail-art .community-profile-badge-icon'); const style = icon && getComputedStyle(icon); return style ? [parseFloat(style.width), parseFloat(style.height)] : null; })(),
               position: getComputedStyle(detail).position, sameFlowParent: detail?.parentElement === membershipBadgeParent,
               sameBadgeInCard: detail?.querySelector('.community-profile-badge') === membershipBadge,
+              detailPosition: [detailRect.left, detailRect.top],
+              expectedExpandedPosition: [membershipOriginalRect.left - membershipOriginalRect.width * .175, membershipOriginalRect.top - membershipOriginalRect.height * .175],
+              placeholderPosition: (() => { const rect = badge.querySelector('.community-profile-badge-detail-placeholder')?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(),
               careBadgeBelowCard: communityBadgeRect.top >= detailRect.bottom - 1,
               badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
               animationName: getComputedStyle(detail).animationName });
@@ -236,15 +240,17 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
         assert.deepEqual(data.details[0], { kind: 'zoom-before-card', active: true, cardAbsent: true });
-        const { iconSize, position, sameFlowParent, sameBadgeInCard, careBadgeBelowCard, ...membershipDetails } = data.details[1];
+        const { iconSize, position, sameFlowParent, sameBadgeInCard, detailPosition, expectedExpandedPosition, placeholderPosition, careBadgeBelowCard, ...membershipDetails } = data.details[1];
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
             description: 'This badge recognises this account as a member of the community.',
             badgeExpanded: 'true', active: true, animationName: 'community-profile-badge-detail-in'
         });
-        assert.equal(position, 'static', 'the detail card should occupy the badge slot in normal layout flow');
-        assert.equal(sameFlowParent, true, 'the detail card should replace the badge in its original flex row');
+        assert.equal(position, 'absolute', 'the detail card should be anchored over the clicked badge position');
+        assert.equal(sameFlowParent, true, 'the detail card should be anchored to the badge layout parent');
         assert.equal(sameBadgeInCard, true, 'the clicked badge itself should move into the card at its upper-left');
+        assert.ok(detailPosition.every((value, index) => Math.abs(value - expectedExpandedPosition[index]) < 1), `card should begin exactly at the enlarged badge coordinates: ${detailPosition} versus ${expectedExpandedPosition}`);
+        assert.ok(placeholderPosition?.[0] > 0 && placeholderPosition?.[1] > 0, 'an invisible flow placeholder should reserve room for the card');
         assert.equal(careBadgeBelowCard, true, 'other badges should flow below the card rather than be covered');
         assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
         assert.deepEqual(data.details[2], { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false' });
