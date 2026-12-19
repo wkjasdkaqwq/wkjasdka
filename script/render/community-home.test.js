@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v6/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -312,14 +312,15 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badges-panel\.has-open-badge-detail, \.community-profile-badges-community-row\.has-open-badge-detail \{ position: relative; \}/);
     assert.match(home, /\.community-profile-badge-detail-placeholder \{ display: block; min-height: 1px; visibility: hidden; pointer-events: none; \}/);
     assert.match(home, /\.community-profile-badge-detail \{ position: absolute; z-index: 10; box-sizing: border-box; display: flex;/);
-    assert.match(home, /\.community-profile-badge-detail-heading \{ display: flex; align-items: center; gap: 14px;/);
-    assert.match(home, /@keyframes community-profile-badge-detail-in \{ from \{ opacity: \.72; clip-path: inset\(0 calc\(100% - 64px\) calc\(100% - 64px\) 0 round 24px\); \} to \{ opacity: 1; clip-path: inset\(0 round 18px\); \} \}/);
-    assert.match(home, /@keyframes community-profile-badge-icon-in \{ from \{ width: 24px; height: 24px; \} to \{ width: 42px; height: 42px; \} \}/);
-    assert.match(home, /@keyframes community-profile-badge-organization-icon-in \{ from \{ flex-basis: 24px; width: 24px; height: 24px;/);
+    assert.match(home, /\.community-profile-badge-detail-heading \{ position: relative; display: flex; align-items: center; gap: 14px;/);
+    assert.match(home, /\.community-profile-badge-detail-background \{[^}]*animation: community-profile-badge-detail-in \.3s cubic-bezier\(\.2,\.8,\.2,1\) both;/);
+    assert.match(home, /@keyframes community-profile-badge-detail-in \{ from \{ opacity: 0; clip-path:/);
+    assert.match(home, /@keyframes community-profile-badge-detail-copy-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
+    assert.match(feedScript, /badgeOpeningAnimation = badge\.animate\(/);
     assert.match(feedScript, /badge\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);
     assert.match(feedScript, /parent\.append\(\.\.\.badges\.slice\(0, 2\)\)/);

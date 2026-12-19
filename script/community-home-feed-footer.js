@@ -175,14 +175,19 @@
                 badge.title = translate('communityProfileBadgeDetailOrganizationTitle');
             }
         }
+        let badgeOpeningAnimation = null;
         const closeDetails = () => {
             const activeBadge = panel.querySelector('.community-profile-badge.is-detail-active');
             const detail = panel.querySelector('.community-profile-badge-detail');
             const placeholder = panel.querySelector('.community-profile-badge-detail-placeholder');
+            const hadFocus = activeBadge && document.activeElement === activeBadge;
+            badgeOpeningAnimation?.cancel();
+            badgeOpeningAnimation = null;
             if (activeBadge) {
                 if (placeholder?.parentElement) placeholder.replaceWith(activeBadge);
                 activeBadge.classList.remove('is-detail-active', 'community-profile-badge-detail-art');
                 activeBadge.setAttribute('aria-expanded', 'false');
+                if (hadFocus) activeBadge.focus({ preventScroll: true });
             }
             detail?.remove();
             placeholder?.remove();
@@ -198,6 +203,9 @@
             const parent = badge.parentElement;
             if (!parent) return;
             const badgeRect = badge.getBoundingClientRect();
+            const icon = badge.querySelector('.community-profile-badge-icon, .community-profile-badge-organization-icon') || badge;
+            const originalIconRect = icon.getBoundingClientRect();
+            const hadFocus = document.activeElement === badge;
             const parentRect = parent.getBoundingClientRect();
             const scale = 1.35;
             const enlargedLeft = badgeRect.left - (badgeRect.width * (scale - 1)) / 2;
@@ -222,6 +230,9 @@
             detail.style.width = `${availableWidth}px`;
             detail.style.left = `${left}px`;
             detail.style.top = `${top}px`;
+            const background = document.createElement('span');
+            background.className = 'community-profile-badge-detail-background';
+            background.setAttribute('aria-hidden', 'true');
             const heading = document.createElement('div');
             heading.className = 'community-profile-badge-detail-heading';
             const title = document.createElement('h3');
@@ -236,7 +247,21 @@
             description.className = 'community-profile-badge-detail-description';
             description.dataset.i18n = badge.dataset.badgeDetailDescription;
             description.textContent = translate(badge.dataset.badgeDetailDescription);
-            detail.append(heading, description);
+            detail.append(background, heading, description);
+            if (hadFocus) badge.focus({ preventScroll: true });
+            const finalIconRect = icon.getBoundingClientRect();
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!reduceMotion && typeof badge.animate === 'function' && finalIconRect.width && finalIconRect.height) {
+                // Invert the DOM move before the first paint, then animate from the original icon's position and size.
+                const x = originalIconRect.left + originalIconRect.width / 2 - finalIconRect.left - finalIconRect.width / 2;
+                const y = originalIconRect.top + originalIconRect.height / 2 - finalIconRect.top - finalIconRect.height / 2;
+                const scaleX = originalIconRect.width / finalIconRect.width;
+                const scaleY = originalIconRect.height / finalIconRect.height;
+                badgeOpeningAnimation = badge.animate([
+                    { transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` },
+                    { transform: 'translate(0, 0) scale(1)' }
+                ], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+            }
         };
         panel.addEventListener('click', event => {
             const target = event.target;
