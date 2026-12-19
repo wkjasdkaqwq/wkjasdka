@@ -189,12 +189,23 @@
                 return;
             }
             closeDetails();
+            const panelRect = panel.getBoundingClientRect();
+            const badgeRect = badge.getBoundingClientRect();
+            const left = badgeRect.left - panelRect.left;
+            const top = badgeRect.top - panelRect.top;
+            const panelStyle = window.getComputedStyle(panel);
+            const rightPadding = Number.parseFloat(panelStyle.paddingRight) || 0;
             badge.classList.add('is-detail-active');
             badge.setAttribute('aria-expanded', 'true');
             const detail = document.createElement('section');
             detail.className = 'community-profile-badge-detail';
             detail.setAttribute('role', 'region');
             detail.setAttribute('aria-live', 'polite');
+            detail.style.left = `${left}px`;
+            detail.style.top = `${top}px`;
+            detail.style.width = `${Math.max(0, panel.clientWidth - left - rightPadding)}px`;
+            detail.style.setProperty('--badge-detail-origin-x', `${badgeRect.width / 2}px`);
+            detail.style.setProperty('--badge-detail-origin-y', `${badgeRect.height / 2}px`);
             const heading = document.createElement('div');
             heading.className = 'community-profile-badge-detail-heading';
             const art = badge.cloneNode(true);

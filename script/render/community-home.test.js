@@ -303,13 +303,13 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #50565d 0%, #9da4aa 48%, #d7dbdf 100%\); \}/);
     assert.match(home, /html\.dark-mode \.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #f5f7f8 0%, #c1c7cc 48%, #858e96 100%\); \}/);
     assert.match(home, /\.community-profile-badge-membership-icon \{ background: linear-gradient\(135deg, #c8f0ff 0%, #75cefa 48%, #4d9ee0 100%\); \}/);
-    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 32px; text-align: left; \}/);
+    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 16px; row-gap: 32px; text-align: left; \}/);
     assert.match(home, /\.community-profile-badges-community-row \{ display: flex; flex: 0 0 100%; align-items: center; gap: 16px; \}/);
     assert.match(home, /\.community-profile-tab-panel\[hidden\] \{ display: none !important; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 24px; width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-icon \{ width: 24px; height: 24px; \}/);
     assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 24px; width: 24px; height: 24px;/);
-    assert.match(home, /\.community-profile-badge-detail \{ box-sizing: border-box; display: flex; flex: 0 0 100%;/);
+    assert.match(home, /\.community-profile-badge-detail \{ position: absolute; z-index: 10; box-sizing: border-box; display: flex;/);
     assert.match(home, /\.community-profile-badge-detail-heading \{ display: flex; align-items: center; gap: 14px;/);
     assert.match(home, /@keyframes community-profile-badge-detail-in/);
     assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Community care badge'/);

@@ -153,11 +153,15 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             snapshot('initial-feed');
             click('badge'); snapshot('badge');
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
+            const membershipBadgeRect = membershipBadge.getBoundingClientRect();
+            const badgePanelRect = badge.getBoundingClientRect();
             membershipBadge.click();
             let detail = badge.querySelector('.community-profile-badge-detail');
             details.push({ kind: 'membership', open: Boolean(detail), title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent,
-              iconSize: (() => { const icon = detail?.querySelector('.community-profile-badge-detail-art .community-profile-badge-icon'); const rect = icon?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(),
+              iconSize: (() => { const icon = detail?.querySelector('.community-profile-badge-detail-art .community-profile-badge-icon'); const style = icon && getComputedStyle(icon); return style ? [parseFloat(style.width), parseFloat(style.height)] : null; })(),
+              position: getComputedStyle(detail).position,
+              anchor: [parseFloat(detail?.style.left), parseFloat(detail?.style.top), membershipBadgeRect.left - badgePanelRect.left, membershipBadgeRect.top - badgePanelRect.top],
               badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
               animationName: getComputedStyle(detail).animationName });
             membershipBadge.click();
@@ -222,12 +226,14 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         const data = JSON.parse(decodeURIComponent(match[1]));
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
-        const { iconSize, ...membershipDetails } = data.details[0];
+        const { iconSize, position, anchor, ...membershipDetails } = data.details[0];
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
             description: 'This badge recognises this account as a member of the community.',
             badgeExpanded: 'true', active: true, animationName: 'community-profile-badge-detail-in'
         });
+        assert.equal(position, 'absolute', 'the detail card overlays at the clicked badge instead of taking a row below');
+        assert.ok(anchor.slice(0, 2).every((value, index) => Math.abs(value - anchor[index + 2]) < 0.5), `detail card should anchor to the clicked badge coordinates: ${anchor}`);
         assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
         assert.deepEqual(data.details[1], { kind: 'membership-close', closed: true, badgeExpanded: 'false' });
         assert.equal(data.details[2].kind, 'verified');
