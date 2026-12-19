@@ -763,6 +763,19 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.equal(regularCard.querySelector('.community-home-avatar-badge-slot'), null);
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
 
+    const targetProfile = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=feed', {
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' },
+        profilePages: { wkjasdkaqwq: { '': profilePage([targetPost]) } }
+    });
+    await waitFor(() => targetProfile.profileIds().length === 1, 'the target account profile dynamic did not render');
+    const profileCard = targetProfile.profileList().querySelector('.community-home-post');
+    assert.equal(profileCard.querySelector('.community-home-avatar-badge-slot'), null, 'profile dynamics must not show the verified badge on the post avatar');
+    assert.equal(profileCard.querySelector('.community-inline-organization-badge'), null, 'profile dynamics must not show the organization logo beside the post author');
+    const profileAvatarBadgeSlot = targetProfile.main.querySelector('.community-profile-avatar-badge-slot');
+    assert.ok(profileAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the profile identity should retain its verified badge');
+    const targetProfileNameRow = targetProfile.main.querySelector('.community-profile-name-row');
+    assert.ok(targetProfileNameRow?.querySelector('.community-profile-organization-logo-container'), 'the profile identity should retain its organization logo');
+
     const outsideComment = createHarness(`https://example.test/community?post=${outsidePost.id}`, {
         outsidePost: { ...outsidePost, commentCount: 1 },
         commentsResponse: {
