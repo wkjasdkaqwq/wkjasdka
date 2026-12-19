@@ -302,9 +302,13 @@
             const originalIconRect = icon.getBoundingClientRect();
             const hadFocus = document.activeElement === badge;
             const parentRect = parent.getBoundingClientRect();
+            // Anchor the card to the badge's layout position, not its in-progress press translation.
+            const pressTranslate = window.getComputedStyle(badge).translate;
+            const [pressX = 0, pressY = 0] = pressTranslate && pressTranslate !== 'none'
+                ? pressTranslate.split(/\s+/).map(value => Number.parseFloat(value) || 0) : [];
             const scale = 1.35;
-            const enlargedLeft = badgeRect.left - (badgeRect.width * (scale - 1)) / 2;
-            const enlargedTop = badgeRect.top - (badgeRect.height * (scale - 1)) / 2;
+            const enlargedLeft = badgeRect.left - pressX - (badgeRect.width * (scale - 1)) / 2;
+            const enlargedTop = badgeRect.top - pressY - (badgeRect.height * (scale - 1)) / 2;
             const left = enlargedLeft - parentRect.left - parent.clientLeft;
             const top = enlargedTop - parentRect.top - parent.clientTop;
             const parentStyle = window.getComputedStyle(parent);

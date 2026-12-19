@@ -500,8 +500,8 @@
         .community-profile-badges-panel.has-open-badge-detail, .community-profile-badges-community-row.has-open-badge-detail { position: relative; }
         .community-profile-badge-detail-placeholder { display: block; min-height: 1px; visibility: hidden; pointer-events: none; }
         .community-profile-badges-panel .community-profile-badge[tabindex="0"] { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: translate .12s ease, filter .12s ease; }
-        .community-profile-badges-panel .community-profile-badge[tabindex="0"]:active { translate: 2px 2px; filter: brightness(.5); background: transparent; }
-        .community-profile-badges-panel .community-profile-badge[tabindex="0"].is-detail-active { position: relative; z-index: 1; }
+        .community-profile-badges-panel .community-profile-badge[tabindex="0"]:not(.is-detail-active):active { translate: 2px 2px; filter: brightness(.5); background: transparent; }
+        .community-profile-badges-panel .community-profile-badge[tabindex="0"].is-detail-active { position: relative; z-index: 1; translate: none; filter: none; transition: none; }
         .community-profile-badge-detail { position: absolute; z-index: 10; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; max-width: 100%; padding: 16px; border: 1px solid transparent; border-radius: 18px; color: #293945; }
         .community-profile-badge-detail-background { position: absolute; z-index: 0; inset: -1px; pointer-events: none; border: 1px solid #dce5eb; border-radius: 18px; background: #f8fbfd; animation: community-profile-badge-detail-in .3s cubic-bezier(.2,.8,.2,1) both; }
         html.dark-mode .community-profile-badge-detail { color: #e2eaf0; }
@@ -1130,7 +1130,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v10"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-badge-details-v11"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');
