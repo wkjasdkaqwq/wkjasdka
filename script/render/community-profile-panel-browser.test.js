@@ -151,6 +151,21 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             }
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
             const waitForDetail = () => new Promise(resolve => setTimeout(resolve, 340));
+            const waitForAnimations = () => new Promise(resolve => setTimeout(resolve, 0));
+            function detailAnimations(currentBadge) {
+              const currentDetail = badge.querySelector('.community-profile-badge-detail');
+              return [currentBadge.getAnimations()[0], ...['background', 'title', 'description'].map(name => currentDetail?.querySelector('.community-profile-badge-detail-' + name)?.getAnimations()[0])].filter(Boolean);
+            }
+            async function finishClosing(currentBadge) {
+              const animations = detailAnimations(currentBadge);
+              for (const animation of animations) animation.finish();
+              await waitForAnimations();
+            }
+            function settleDirection(animation) {
+              const currentTime = animation.currentTime;
+              animation.pause();
+              animation.currentTime = currentTime;
+            }
             snapshot('initial-feed');
             click('badge'); snapshot('badge');
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
@@ -231,8 +246,28 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               cardOverlaysCareBadge: detailRect.left <= communityBadgeRect.left && detailRect.right >= communityBadgeRect.left && detailRect.top <= communityBadgeRect.top && detailRect.bottom >= communityBadgeRect.top,
               badgeExpanded: membershipBadge.getAttribute('aria-expanded'), active: membershipBadge.classList.contains('is-detail-active'),
               animationName: getComputedStyle(detail.querySelector('.community-profile-badge-detail-background')).animationName });
+            for (const animation of detailAnimations(membershipBadge)) animation.finish();
             membershipBadge.click();
-            details.push({ kind: 'membership-close', closed: !badge.querySelector('.community-profile-badge-detail'), restored: membershipBadge.parentElement === membershipBadgeParent, badgeExpanded: membershipBadge.getAttribute('aria-expanded') });
+            const closingAnimations = detailAnimations(membershipBadge);
+            const closingWasVisible = Boolean(badge.querySelector('.community-profile-badge-detail')) && membershipBadge.parentElement !== membershipBadgeParent;
+            closingAnimations.forEach(settleDirection);
+            const closingRates = closingAnimations.map(animation => animation.playbackRate);
+            const reverseSamples = [];
+            for (const currentTime of [300, 220, 140, 0]) {
+              closingAnimations.forEach(animation => { animation.currentTime = currentTime; });
+              const rect = openingIcon.getBoundingClientRect();
+              const backgroundRect = openingBackground.getBoundingClientRect();
+              const opacity = parseFloat(getComputedStyle(openingBackground).opacity);
+              const careRect = communityBadge.getBoundingClientRect();
+              reverseSamples.push({ icon: [rect.left, rect.top, rect.width, rect.height], cardOpacity: opacity,
+                cardRight: backgroundRect.left + 64 + (backgroundRect.width - 64) * opacity,
+                cardBottom: backgroundRect.top + 64 + (backgroundRect.height - 64) * opacity,
+                title: clippedEdges(openingTitle), description: clippedEdges(openingDescription),
+                carePosition: [careRect.left, careRect.top] });
+            }
+            closingAnimations.forEach(animation => animation.finish());
+            await waitForAnimations();
+            details.push({ kind: 'membership-close', closed: !badge.querySelector('.community-profile-badge-detail'), restored: membershipBadge.parentElement === membershipBadgeParent, badgeExpanded: membershipBadge.getAttribute('aria-expanded'), closingWasVisible, closingRates, reverseSamples });
             const verifiedBadge = badge.querySelector('.community-profile-badge-official');
             verifiedBadge.click();
             await waitForDetail();
@@ -240,6 +275,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             details.push({ kind: 'verified', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
             verifiedBadge.click();
+            await finishClosing(verifiedBadge);
             const organizationBadge = badge.querySelector('.community-profile-badge-organization');
             const organizationIcon = organizationBadge.querySelector('.community-profile-badge-organization-icon');
             const originalOrganizationRect = organizationIcon.getBoundingClientRect();
@@ -252,7 +288,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const organizationCardAnimation = organizationBackground?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
             const organizationTitleAnimation = organizationTitle?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
             const organizationDescriptionAnimation = organizationDescription?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-copy-in');
-            if (!organizationAnimation || !organizationCardAnimation || !organizationTitleAnimation || !organizationDescriptionAnimation) throw new Error('the organization icon, detail card and text should animate together');
+            if (!organizationAnimation || !organizationCardAnimation || !organizationTitleAnimation || !organizationDescriptionAnimation) throw new Error('the organization icon, detail card and text should animate together; active badge: ' + detail?.querySelector('.community-profile-badge')?.className);
             organizationAnimation.pause();
             organizationCardAnimation.pause();
             organizationTitleAnimation.pause();
@@ -280,6 +316,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               iconSize: (() => { const rect = organizationIcon?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(), iconRects: organizationIconRects,
               originalIconRect: [originalOrganizationRect.left, originalOrganizationRect.top, originalOrganizationRect.width, originalOrganizationRect.height], textEdges: organizationTextEdges });
             organizationBadge.click();
+            await finishClosing(organizationBadge);
             const careBadge = badge.querySelector('.community-profile-badge-community');
             careBadge.click();
             await waitForDetail();
@@ -287,22 +324,55 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             details.push({ kind: 'care', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
             careBadge.click();
+            await finishClosing(careBadge);
             const keyboardBadge = badge.querySelector('.community-profile-badge-membership');
             keyboardBadge.focus();
             keyboardBadge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
             const keyboardOpened = Boolean(badge.querySelector('.community-profile-badge-detail'));
             const focusedWhenOpened = document.activeElement === keyboardBadge;
             keyboardBadge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            details.push({ kind: 'keyboard-open-close', opened: keyboardOpened, closed: !badge.querySelector('.community-profile-badge-detail'), restored: keyboardBadge.parentElement === membershipBadgeParent, badgeExpanded: keyboardBadge.getAttribute('aria-expanded'), focusedWhenOpened, focusedWhenClosed: document.activeElement === keyboardBadge });
+            const closingHasFocus = Boolean(badge.querySelector('.community-profile-badge-detail')) && document.activeElement === keyboardBadge && keyboardBadge.getAttribute('aria-expanded') === 'false';
+            await finishClosing(keyboardBadge);
+            details.push({ kind: 'keyboard-open-close', opened: keyboardOpened, closed: !badge.querySelector('.community-profile-badge-detail'), restored: keyboardBadge.parentElement === membershipBadgeParent, badgeExpanded: keyboardBadge.getAttribute('aria-expanded'), focusedWhenOpened, closingHasFocus, focusedWhenClosed: document.activeElement === keyboardBadge });
             membershipBadge.click();
             const interruptedAnimation = membershipBadge.getAnimations()[0];
             careBadge.click();
+            settleDirection(interruptedAnimation);
+            const queued = badge.querySelector('.community-profile-badge-detail .community-profile-badge') === membershipBadge && interruptedAnimation.playbackRate < 0;
+            await finishClosing(membershipBadge);
             const switched = badge.querySelector('.community-profile-badge-detail .community-profile-badge') === careBadge;
             const firstRestored = membershipBadge.parentElement === membershipBadgeParent && membershipBadge.getAttribute('aria-expanded') === 'false';
             const singleDetail = badge.querySelectorAll('.community-profile-badge-detail').length === 1 && badge.querySelectorAll('.community-profile-badge-detail-placeholder').length === 1;
             const oldAnimationCancelled = interruptedAnimation.playState === 'idle';
             careBadge.click();
-            details.push({ kind: 'rapid-switch-close', switched, firstRestored, singleDetail, oldAnimationCancelled, closed: !badge.querySelector('.community-profile-badge-detail'), noPlaceholder: !badge.querySelector('.community-profile-badge-detail-placeholder') });
+            await finishClosing(careBadge);
+            details.push({ kind: 'rapid-switch-close', queued, switched, firstRestored, singleDetail, oldAnimationCancelled, closed: !badge.querySelector('.community-profile-badge-detail'), noPlaceholder: !badge.querySelector('.community-profile-badge-detail-placeholder') });
+            membershipBadge.click();
+            const interruptedDetail = badge.querySelector('.community-profile-badge-detail');
+            const interruptedParts = detailAnimations(membershipBadge);
+            interruptedParts.forEach(animation => { animation.pause(); animation.currentTime = 150; });
+            const beforeClosing = openingIcon.getBoundingClientRect();
+            membershipBadge.click();
+            const afterClosing = openingIcon.getBoundingClientRect();
+            interruptedParts.forEach(settleDirection);
+            const reverseDuringOpening = interruptedParts.every(animation => animation.playbackRate < 0);
+            interruptedParts.forEach(animation => { animation.pause(); animation.currentTime = 100; });
+            const beforeReopening = openingIcon.getBoundingClientRect();
+            membershipBadge.click();
+            const afterReopening = openingIcon.getBoundingClientRect();
+            interruptedParts.forEach(settleDirection);
+            const resumed = badge.querySelector('.community-profile-badge-detail') === interruptedDetail && interruptedParts.every(animation => animation.playbackRate > 0) && membershipBadge.getAttribute('aria-expanded') === 'true';
+            interruptedParts.forEach(animation => animation.finish());
+            await waitForAnimations();
+            const remainedOpen = badge.querySelector('.community-profile-badge-detail') === interruptedDetail;
+            membershipBadge.focus();
+            membershipBadge.click();
+            careBadge.focus();
+            await finishClosing(membershipBadge);
+            details.push({ kind: 'reverse-interruption', reverseDuringOpening, resumed, remainedOpen,
+              closeJump: [afterClosing.left - beforeClosing.left, afterClosing.top - beforeClosing.top, afterClosing.width - beforeClosing.width],
+              reopenJump: [afterReopening.left - beforeReopening.left, afterReopening.top - beforeReopening.top, afterReopening.width - beforeReopening.width],
+              focusStayedOnCare: document.activeElement === careBadge, closed: !badge.querySelector('.community-profile-badge-detail') });
             click('description'); snapshot('description');
             click('feed'); snapshot('feed-again');
             document.documentElement.classList.add('dark-mode');
@@ -377,7 +447,17 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.ok(careBadgePositionAfter.every((value, index) => Math.abs(value - careBadgePositionBefore[index]) < 0.5), 'other badges should keep their original position while the card overlays them');
         assert.equal(cardOverlaysCareBadge, true, 'the detail card should normally cover badges underneath its anchored area');
         assert.ok(iconSize.every(size => size >= 40 && size <= 42), `detail badge icon should enlarge to about 42px: ${iconSize}`);
-        assert.deepEqual(data.details[2], { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false' });
+        const { closingRates, reverseSamples, ...closingDetails } = data.details[2];
+        assert.deepEqual(closingDetails, { kind: 'membership-close', closed: true, restored: true, badgeExpanded: 'false', closingWasVisible: true });
+        assert.deepEqual(closingRates, [-1, -1, -1, -1], 'badge, card and both text animations should reverse together');
+        assert.ok(reverseSamples.every((sample, index) => index === 0 || (sample.icon[2] < reverseSamples[index - 1].icon[2] && sample.cardOpacity < reverseSamples[index - 1].cardOpacity && sample.cardRight < reverseSamples[index - 1].cardRight && sample.cardBottom < reverseSamples[index - 1].cardBottom)), `card and badge should shrink together: ${JSON.stringify(reverseSamples)}`);
+        assert.ok(reverseSamples.at(-1).icon.every((value, index) => Math.abs(value - originalIconRect[index]) < .1), `badge must return to its original position and size: ${reverseSamples.at(-1).icon} vs ${originalIconRect}`);
+        for (const sample of reverseSamples) {
+            for (const name of ['title', 'description']) {
+                assert.ok(Math.abs(sample[name].right - sample.cardRight) < .2 && Math.abs(sample[name].bottom - sample.cardBottom) < .2, `closing ${name} remains clipped to the card: ${JSON.stringify(sample)}`);
+            }
+            assert.ok(sample.carePosition.every((value, index) => Math.abs(value - careBadgePositionBefore[index]) < .5), 'other badges stay in place during closing');
+        }
         assert.equal(data.details[3].kind, 'verified');
         assert.equal(data.details[3].title, 'Echo Verified');
         assert.equal(data.details[3].description, 'This account has been officially verified by Echo.');
@@ -392,8 +472,12 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             }
         }
         assert.deepEqual(data.details[5], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
-        assert.deepEqual(data.details[6], { kind: 'keyboard-open-close', opened: true, closed: true, restored: true, badgeExpanded: 'false', focusedWhenOpened: true, focusedWhenClosed: true });
-        assert.deepEqual(data.details[7], { kind: 'rapid-switch-close', switched: true, firstRestored: true, singleDetail: true, oldAnimationCancelled: true, closed: true, noPlaceholder: true });
+        assert.deepEqual(data.details[6], { kind: 'keyboard-open-close', opened: true, closed: true, restored: true, badgeExpanded: 'false', focusedWhenOpened: true, closingHasFocus: true, focusedWhenClosed: true });
+        assert.deepEqual(data.details[7], { kind: 'rapid-switch-close', queued: true, switched: true, firstRestored: true, singleDetail: true, oldAnimationCancelled: true, closed: true, noPlaceholder: true });
+        const { closeJump, reopenJump, ...interruption } = data.details[8];
+        assert.deepEqual(interruption, { kind: 'reverse-interruption', reverseDuringOpening: true, resumed: true, remainedOpen: true, focusStayedOnCare: true, closed: true });
+        assert.ok(closeJump.every(value => Math.abs(value) < .1), `closing during opening must not jump: ${closeJump}`);
+        assert.ok(reopenJump.every(value => Math.abs(value) < .1), `reopening during closing must not jump: ${reopenJump}`);
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';

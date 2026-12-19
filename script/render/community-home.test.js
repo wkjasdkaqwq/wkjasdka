@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v7/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v8/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -321,6 +321,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
     assert.match(feedScript, /badgeOpeningAnimation = badge\.animate\(/);
+    assert.match(feedScript, /animations\.forEach\(animation => animation\.reverse\(\)\)/);
     assert.match(feedScript, /copy\.style\.setProperty\('--badge-copy-start-right'/);
     assert.match(feedScript, /badge\.setAttribute\('aria-expanded', 'false'\)/);
     assert.match(feedScript, /function appendNicknameBadges\(parent, username, \{ profileIdentity = false \} = \{\}\)/);

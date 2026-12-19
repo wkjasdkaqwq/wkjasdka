@@ -176,10 +176,11 @@
             }
         }
         let badgeOpeningAnimation = null;
-        const closeDetails = () => {
-            const activeBadge = panel.querySelector('.community-profile-badge.is-detail-active');
-            const detail = panel.querySelector('.community-profile-badge-detail');
-            const placeholder = panel.querySelector('.community-profile-badge-detail-placeholder');
+        let detailState = null;
+        let pendingBadge = null;
+        let closingVersion = 0;
+        const restoreDetails = state => {
+            const { badge: activeBadge, detail, placeholder } = state;
             const hadFocus = activeBadge && document.activeElement === activeBadge;
             badgeOpeningAnimation?.cancel();
             badgeOpeningAnimation = null;
@@ -193,13 +194,55 @@
             placeholder?.remove();
             panel.classList.remove('has-open-badge-detail');
             panel.querySelectorAll('.has-open-badge-detail').forEach(element => element.classList.remove('has-open-badge-detail'));
+            detailState = null;
         };
-        const openDetails = badge => {
-            if (badge.getAttribute('aria-expanded') === 'true') {
-                closeDetails();
+        const closeDetails = (nextBadge = null) => {
+            pendingBadge = nextBadge;
+            const state = detailState;
+            if (!state || state.closing) return;
+            state.closing = true;
+            state.badge.setAttribute('aria-expanded', 'false');
+            const finishClosing = () => {
+                if (detailState !== state || !state.closing || version !== closingVersion) return;
+                const next = pendingBadge;
+                pendingBadge = null;
+                restoreDetails(state);
+                if (next && panel.isConnected && !panel.hidden && panel.contains(next)) openDetails(next);
+            };
+            const version = ++closingVersion;
+            const parts = [state.detail.querySelector('.community-profile-badge-detail-background'),
+                state.detail.querySelector('.community-profile-badge-detail-title'),
+                state.detail.querySelector('.community-profile-badge-detail-description')];
+            const animations = [badgeOpeningAnimation, ...parts.map(part => part?.getAnimations?.()[0])];
+            if (animations.some(animation => !animation || typeof animation.reverse !== 'function')) {
+                finishClosing();
                 return;
             }
-            closeDetails();
+            state.animations = animations;
+            try {
+                animations.forEach(animation => animation.reverse());
+                Promise.all(animations.map(animation => animation.finished)).then(finishClosing, finishClosing);
+            } catch (_) {
+                finishClosing();
+            }
+        };
+        const openDetails = badge => {
+            if (detailState?.badge === badge) {
+                if (!detailState.closing) {
+                    closeDetails();
+                } else {
+                    pendingBadge = null;
+                    detailState.closing = false;
+                    closingVersion++;
+                    badge.setAttribute('aria-expanded', 'true');
+                    detailState.animations.forEach(animation => animation.reverse());
+                }
+                return;
+            }
+            if (detailState) {
+                closeDetails(badge);
+                return;
+            }
             const parent = badge.parentElement;
             if (!parent) return;
             const badgeRect = badge.getBoundingClientRect();
@@ -271,6 +314,7 @@
                     { transform: 'translate(0, 0) scale(1)' }
                 ], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
             }
+            detailState = { badge, detail, placeholder, closing: false, animations: null };
         };
         panel.addEventListener('click', event => {
             const target = event.target;
