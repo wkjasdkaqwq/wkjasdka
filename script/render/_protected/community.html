@@ -97,6 +97,16 @@
 
             window.communityAuthReady = validateSession();
             window.communityAuthReady.catch(redirectToSso);
+            const manualConnectionFallbackTimer = window.setTimeout(() => {
+                const fallbackLink = document.getElementById('communityConnectFallback');
+                if (fallbackLink && document.documentElement.classList.contains('community-auth-pending')) {
+                    fallbackLink.hidden = false;
+                }
+            }, 8000);
+            window.communityAuthReady.then(
+                () => window.clearTimeout(manualConnectionFallbackTimer),
+                () => window.clearTimeout(manualConnectionFallbackTimer)
+            );
             window.addEventListener('pageshow', event => {
                 if (!event.persisted) return;
                 document.documentElement.classList.add('community-auth-pending');
@@ -341,6 +351,12 @@
             font-size: .9rem;
         }
         .loading-error[hidden] { display: none; }
+        .loading-connect-fallback { position: absolute; z-index: 10003; top: calc(50% + 95px); left: 50%; box-sizing: border-box; width: min(85vw, 320px); min-height: 40px; padding: 8px 24px; transform: translateX(-50%); border: 1px solid #ffb380; border-radius: 20px; background: #ffdab9; color: #a64d00; font: inherit; font-size: .9rem; text-align: center; text-decoration: none; }
+        .loading-connect-fallback[hidden] { display: none; }
+        .loading-connect-fallback:hover { border-color: #ff9c5a; background: #ffc58d; }
+        .loading-connect-fallback:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+        html.dark-mode .loading-connect-fallback { border-color: #a45a21; background: #3a2618; color: #ffd2a8; }
+        html.dark-mode .loading-connect-fallback:hover { background: #52341f; }
         .loading-retry {
             margin-top: 12px;
             padding: 8px 24px;
@@ -352,7 +368,7 @@
             cursor: pointer;
         }
         @media (max-height: 360px) {
-            .loading-error { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+            .loading-error, .loading-connect-fallback { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
         }
         @media (prefers-reduced-motion: reduce) {
             .loading-progress, .loading-progress-fill, .loading-backdrop-center, .loading-backdrop::after, .loading-logo, .loading-screen.is-zoom-settled { transition: none; }
@@ -1708,6 +1724,7 @@
         <img data-src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt="Liuyanlin Community" data-i18n-alt="logoAlt" class="loading-logo" id="loadingLogo">
         <div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="/resource/under%20logo.png" alt="from - Wkjasdka -"></div>
         <div class="loading-error" id="loadingError" hidden><div role="alert" data-i18n="loadingError">Unable to load the page. Please check your connection.</div><button class="loading-retry" id="loadingRetry" type="button" data-i18n="loadingRetry">Retry</button></div>
+        <a class="loading-connect-fallback" id="communityConnectFallback" href="https://connect.specialgo.net/next=https%3A%2F%2Fliuyanlin.wkjasdka.net%2Fcommunity.html" data-i18n="communityRegistrationLink" aria-label="Register for Community" hidden>Register for Community</a>
     </div>
     <main id="mainContent" inert aria-busy="true">
         <div class="content-box">

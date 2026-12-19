@@ -19,7 +19,7 @@ const pendingPostKey = "community-pending-detail-post";
 const pendingReturnLocationKey = "community-pending-return-location";
 const postId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, bootstrap = authBootstraps[0][1] }) {
+function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, sessionStalls = false, bootstrap = authBootstraps[0][1] }) {
     assert.ok(bootstrap, "Community auth bootstrap should exist");
     let currentUrl = new URL(href);
     let redirectedTo = null;
@@ -27,6 +27,9 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
     if (pendingPostId) initialValues.push([pendingPostKey, pendingPostId]);
     if (pendingReturnLocation) initialValues.push([pendingReturnLocationKey, pendingReturnLocation]);
     const values = new Map(initialValues);
+    const timers = new Map();
+    let nextTimerId = 0;
+    const fallbackLink = { hidden: true };
     const sessionStorage = {
         getItem(key) { return values.has(key) ? values.get(key) : null; },
         setItem(key, value) { values.set(key, String(value)); },
@@ -34,8 +37,8 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
     };
     const window = {
         sessionStorage,
-        setTimeout() { return 1; },
-        clearTimeout() {},
+        setTimeout(callback, delay) { const id = ++nextTimerId; timers.set(id, { callback, delay }); return id; },
+        clearTimeout(id) { timers.delete(id); },
         setInterval() { return 1; },
         addEventListener() {},
         history: {
@@ -58,10 +61,14 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         baseURI: `${currentUrl.origin}/community`,
         visibilityState: "visible",
         addEventListener() {},
-        documentElement: { classList: { remove(name) { if (name === "community-auth-pending") authGateReleased = true; } } }
+        getElementById(id) { return id === "communityConnectFallback" ? fallbackLink : null; },
+        documentElement: { classList: {
+            remove(name) { if (name === "community-auth-pending") authGateReleased = true; },
+            contains(name) { return name === "community-auth-pending" && !authGateReleased; }
+        } }
     };
     let authGateReleased = false;
-    const fetch = async () => sessionValid
+    const fetch = async () => sessionStalls ? new Promise(() => {}) : sessionValid
         ? { ok: true, async json() { return { success: true, communityRegistered, expiresAt: new Date(Date.now() + 60_000).toISOString() }; } }
         : { ok: false, status: 401 };
 
@@ -71,12 +78,31 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         get href() { return currentUrl.href; },
         get redirectedTo() { return redirectedTo; },
         get authGateReleased() { return authGateReleased; },
+        get fallbackLink() { return fallbackLink; },
+        fireTimer(delay) {
+            const match = [...timers.entries()].find(([, timer]) => timer.delay === delay);
+            assert.ok(match, `expected a ${delay}ms timer`);
+            timers.delete(match[0]);
+            match[1].callback();
+        },
         get pendingPostId() { return values.get(pendingPostKey) || null; },
         get pendingReturnLocation() { return values.get(pendingReturnLocationKey) || null; }
     };
 }
 
 for (const [pageName, bootstrap] of authBootstraps) {
+    test(`${pageName}: a stalled session check exposes the manual Community connection link`, () => {
+        const stalledPage = runAuthPage({
+            href: "https://example.test/community",
+            sessionStalls: true,
+            bootstrap
+        });
+        assert.equal(stalledPage.fallbackLink.hidden, true, "manual entry should stay hidden during the initial wait");
+        stalledPage.fireTimer(8000);
+        assert.equal(stalledPage.fallbackLink.hidden, false, "manual entry should appear if validation is stalled");
+        assert.equal(stalledPage.authGateReleased, false, "the stalled page must remain locked behind the loader");
+    });
+
     test(`${pageName}: an unregistered SpecialGo session redirects before the Community loader unlocks`, async () => {
         const unregisteredPage = runAuthPage({
             href: "https://example.test/community?tab=feed",
