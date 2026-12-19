@@ -150,7 +150,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                 postOrganizationSize: sizeOf(organization) });
             }
             function click(tag) { layout.querySelector('[data-profile-tag="' + tag + '"]').click(); }
-            const waitForDetail = () => new Promise(resolve => setTimeout(resolve, 220));
+            const waitForDetail = () => new Promise(resolve => setTimeout(resolve, 340));
             snapshot('initial-feed');
             click('badge'); snapshot('badge');
             const membershipBadge = badge.querySelector('.community-profile-badge-membership');
@@ -159,9 +159,27 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             const communityBadge = badge.querySelector('.community-profile-badge-community');
             const communityBadgeOriginalRect = communityBadge.getBoundingClientRect();
             membershipBadge.click();
-            details.push({ kind: 'zoom-before-card', active: membershipBadge.classList.contains('is-detail-active'), cardAbsent: !badge.querySelector('.community-profile-badge-detail') });
-            await new Promise(resolve => setTimeout(resolve, 110));
-            if (!badge.querySelector('.community-profile-badge-detail')) throw new Error('badge detail should begin appearing before the initial 180ms zoom finishes');
+            const openingDetail = badge.querySelector('.community-profile-badge-detail');
+            const openingIcon = membershipBadge.querySelector('.community-profile-badge-icon');
+            const openingProgress = { iconWidths: [], cardClipPaths: [], iconAnimationNames: [], reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+            function sampleOpeningProgress() {
+              openingProgress.iconWidths.push(parseFloat(getComputedStyle(openingIcon).width));
+              openingProgress.cardClipPaths.push(getComputedStyle(openingDetail).clipPath);
+              openingProgress.iconAnimationNames.push(getComputedStyle(openingIcon).animationName);
+            }
+            const iconAnimation = openingIcon.getAnimations().find(animation => animation.animationName === 'community-profile-badge-icon-in');
+            const cardAnimation = openingDetail.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
+            if (!iconAnimation || !cardAnimation) throw new Error('the badge icon and detail card should start their animations together');
+            iconAnimation.pause();
+            cardAnimation.pause();
+            for (const currentTime of [0, 80, 160]) {
+              iconAnimation.currentTime = currentTime;
+              cardAnimation.currentTime = currentTime;
+              sampleOpeningProgress();
+            }
+            iconAnimation.play();
+            cardAnimation.play();
+            details.push({ kind: 'single-transition-start', active: membershipBadge.classList.contains('is-detail-active'), cardPresent: Boolean(openingDetail), cardAnimation: openingDetail ? getComputedStyle(openingDetail).animationName : null, badgeTransform: getComputedStyle(membershipBadge).transform, ...openingProgress });
             await waitForDetail();
             let detail = badge.querySelector('.community-profile-badge-detail');
             const detailRect = detail.getBoundingClientRect();
@@ -190,10 +208,24 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             verifiedBadge.click();
             const organizationBadge = badge.querySelector('.community-profile-badge-organization');
             organizationBadge.click();
-            await waitForDetail();
             detail = badge.querySelector('.community-profile-badge-detail');
+            const organizationIcon = detail?.querySelector('.community-profile-badge-detail-art .community-profile-badge-organization-icon');
+            const organizationAnimation = organizationIcon?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-organization-icon-in');
+            const organizationCardAnimation = detail?.getAnimations().find(animation => animation.animationName === 'community-profile-badge-detail-in');
+            if (!organizationAnimation || !organizationCardAnimation) throw new Error('the organization icon and detail card should animate together');
+            organizationAnimation.pause();
+            organizationCardAnimation.pause();
+            const organizationIconWidths = [];
+            for (const currentTime of [0, 80, 160]) {
+              organizationAnimation.currentTime = currentTime;
+              organizationCardAnimation.currentTime = currentTime;
+              organizationIconWidths.push(organizationIcon.getBoundingClientRect().width);
+            }
+            organizationAnimation.currentTime = 300;
+            organizationCardAnimation.currentTime = 300;
             details.push({ kind: 'organization', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
-              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
+              description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent,
+              iconSize: (() => { const rect = organizationIcon?.getBoundingClientRect(); return rect ? [rect.width, rect.height] : null; })(), iconWidths: organizationIconWidths });
             organizationBadge.click();
             const careBadge = badge.querySelector('.community-profile-badge-community');
             careBadge.click();
@@ -202,6 +234,12 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             details.push({ kind: 'care', title: detail?.querySelector('.community-profile-badge-detail-title')?.textContent,
               description: detail?.querySelector('.community-profile-badge-detail-description')?.textContent });
             careBadge.click();
+            const keyboardBadge = badge.querySelector('.community-profile-badge-membership');
+            keyboardBadge.focus();
+            keyboardBadge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            const keyboardOpened = Boolean(badge.querySelector('.community-profile-badge-detail'));
+            keyboardBadge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            details.push({ kind: 'keyboard-open-close', opened: keyboardOpened, closed: !badge.querySelector('.community-profile-badge-detail'), restored: keyboardBadge.parentElement === membershipBadgeParent, badgeExpanded: keyboardBadge.getAttribute('aria-expanded') });
             click('description'); snapshot('description');
             click('feed'); snapshot('feed-again');
             document.documentElement.classList.add('dark-mode');
@@ -244,7 +282,12 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         const data = JSON.parse(decodeURIComponent(match[1]));
         assert.equal(data.error, undefined, data.error);
         assert.equal(data.snapshots.length, 7);
-        assert.deepEqual(data.details[0], { kind: 'zoom-before-card', active: true, cardAbsent: true });
+        const { iconWidths, cardClipPaths, iconAnimationNames, reducedMotion, ...openingDetails } = data.details[0];
+        assert.deepEqual(openingDetails, { kind: 'single-transition-start', active: true, cardPresent: true, cardAnimation: 'community-profile-badge-detail-in', badgeTransform: 'none' });
+        assert.ok(iconWidths[0] < iconWidths[1] && iconWidths[1] < iconWidths[2] && iconWidths[2] <= 42, `badge icon should grow continuously during card reveal: ${iconWidths}; animations=${data.details[0].iconAnimationNames}; reducedMotion=${data.details[0].reducedMotion}`);
+        assert.ok(cardClipPaths[0] !== cardClipPaths[1] && cardClipPaths[1] !== cardClipPaths[2], `card reveal should progress continuously with the icon: ${cardClipPaths}`);
+        assert.deepEqual(iconAnimationNames, ['community-profile-badge-icon-in', 'community-profile-badge-icon-in', 'community-profile-badge-icon-in']);
+        assert.equal(reducedMotion, false, 'the regular-motion Chromium fixture should exercise the animation keyframes');
         const { iconSize, position, sameFlowParent, sameBadgeInCard, detailPosition, expectedExpandedPosition, placeholderPosition, careBadgePositionBefore, careBadgePositionAfter, cardOverlaysCareBadge, ...membershipDetails } = data.details[1];
         assert.deepEqual(membershipDetails, {
             kind: 'membership', open: true, title: 'Community Member',
@@ -263,8 +306,11 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.equal(data.details[3].kind, 'verified');
         assert.equal(data.details[3].title, 'Echo Verified');
         assert.equal(data.details[3].description, 'This account has been officially verified by Echo.');
-        assert.deepEqual(data.details[4], { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.' });
+        const { iconWidths: organizationIconWidths, ...organizationDetails } = data.details[4];
+        assert.deepEqual(organizationDetails, { kind: 'organization', title: 'Echo Organization', description: 'This badge identifies this account as part of the Echo organization.', iconSize: [42, 42] });
+        assert.ok(organizationIconWidths[0] < organizationIconWidths[1] && organizationIconWidths[1] < organizationIconWidths[2] && organizationIconWidths[2] < 42, `organization icon should grow continuously with its card: ${organizationIconWidths}`);
         assert.deepEqual(data.details[5], { kind: 'care', title: 'Community Care', description: 'Awarded for showing care and support within the community.' });
+        assert.deepEqual(data.details[6], { kind: 'keyboard-open-close', opened: true, closed: true, restored: true, badgeExpanded: 'false' });
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';
