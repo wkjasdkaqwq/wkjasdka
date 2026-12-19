@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-badge-details-v11/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-cover-pencil-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -415,6 +415,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /if \(initialProfileMatch\) \{\s*ensureProfileTagInLocation\(\);\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mountProfileDialogs\(\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
     assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
     assert.match(feedScript, /function createProfileLayout\(username, profile, sourceAvatar\)/);
+    assert.match(feedScript, /coverEditIcon\.className = 'community-profile-cover-edit-icon'/);
+    assert.match(feedScript, /coverEditIcon\.src = '\/resource\/icon\/bootstrap-icons\/pencil\.svg'/);
+    assert.match(home, /\.community-profile-cover-edit-icon \{ position: absolute; top: 16px; right: 20px;/);
+    assert.match(fs.readFileSync(path.join(root, 'resource/icon/bootstrap-icons/pencil.svg'), 'utf8'), /<svg/);
     assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);
     assert.match(feedScript, /personalInfoPanel\.className = 'community-profile-tab-panel community-profile-info-panel'/);
