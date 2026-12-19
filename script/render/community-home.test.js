@@ -296,11 +296,11 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
     assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-feed-identity-badges-v1/);
-    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; align-items: center; justify-content: flex-start; gap: 13px; text-align: left; \}/);
+    assert.match(home, /\.community-profile-badges-panel\.has-badges \{ display: flex; align-items: center; justify-content: flex-start; gap: 16px; text-align: left; \}/);
     assert.match(home, /\.community-profile-tab-panel\[hidden\] \{ display: none !important; \}/);
-    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 30px; width: 30px; height: 30px; \}/);
-    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-icon \{ width: 30px; height: 30px; \}/);
-    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 30px; width: 30px; height: 30px;/);
+    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge \{ flex: 0 0 24px; width: 24px; height: 24px; \}/);
+    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-icon \{ width: 24px; height: 24px; \}/);
+    assert.match(home, /\.community-profile-badges-panel \.community-profile-badge-organization-icon \{ flex: 0 0 24px; width: 24px; height: 24px;/);
     assert.match(feedScript, /const endpoint = '\/community-api\/posts'/);
     assert.match(feedScript, /method: 'GET'/);
     assert.doesNotMatch(feedScript, /communityPostsRefresh|communityPostsMore/);
