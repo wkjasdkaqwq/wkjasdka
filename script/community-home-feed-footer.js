@@ -79,6 +79,23 @@
         return badge;
     }
 
+    function createCommunityCareBadge() {
+        const badge = document.createElement('span');
+        badge.className = 'community-profile-badge community-profile-badge-community';
+        badge.dataset.badgeCategory = 'community';
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', translate('communityProfileBadgeCommunityCare'));
+        badge.title = translate('communityProfileBadgeCommunityCare');
+        const icon = document.createElement('span');
+        icon.className = 'community-profile-badge-icon community-profile-badge-community-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        const iconMask = 'url("/resource/icon/fontawesome/hand-holding-heart.svg")';
+        icon.style.maskImage = iconMask;
+        icon.style.webkitMaskImage = iconMask;
+        badge.append(icon);
+        return badge;
+    }
+
     function createEchoOrganizationBadge(extraClass = '') {
         const container = document.createElement('span');
         container.className = `community-profile-organization-logo-container${extraClass ? ` ${extraClass}` : ''}`;
@@ -280,7 +297,10 @@
             organizationBadge.className = 'community-profile-badge community-profile-badge-organization';
             organizationBadge.dataset.badgeCategory = 'organization';
             organizationBadge.append(createEchoOrganizationBadge('community-profile-badge-organization-icon'));
-            badgesPanel.append(organizationBadge, createOfficialVerificationBadge());
+            const communityBadgeRow = document.createElement('div');
+            communityBadgeRow.className = 'community-profile-badges-community-row';
+            communityBadgeRow.append(createCommunityCareBadge());
+            badgesPanel.append(organizationBadge, createOfficialVerificationBadge(), communityBadgeRow);
         } else {
             const badgesEmptyState = document.createElement('p');
             badgesEmptyState.className = 'community-profile-badges-empty';
@@ -603,6 +623,7 @@
         communityProfileNotProvided: 'Not provided',
         communityProfileNoBadges: 'No badges yet.',
         communityProfileBadgeOfficialVerified: 'Officially verified',
+        communityProfileBadgeCommunityCare: 'Community care badge',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityPostSave: 'Save',
@@ -3300,6 +3321,11 @@
                 for (const badge of profileLayout.querySelectorAll('.community-profile-badge-official')) {
                     badge.setAttribute('aria-label', officialVerificationLabel);
                     badge.title = officialVerificationLabel;
+                }
+                const communityCareLabel = translate('communityProfileBadgeCommunityCare');
+                for (const badge of profileLayout.querySelectorAll('.community-profile-badge-community')) {
+                    badge.setAttribute('aria-label', communityCareLabel);
+                    badge.title = communityCareLabel;
                 }
             }
             const description = mainContent.querySelector('.community-profile-description');

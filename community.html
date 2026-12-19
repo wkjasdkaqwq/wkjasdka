@@ -480,7 +480,7 @@
         html.dark-mode .community-profile-info-row dt { color: #c7d3db; }
         html.dark-mode .community-profile-info-row dd { color: #aebdc7; }
         .community-profile-badges-panel { display: grid; place-items: center; color: #788690; text-align: center; }
-        .community-profile-badges-panel.has-badges { display: flex; align-items: center; justify-content: flex-start; gap: 16px; text-align: left; }
+        .community-profile-badges-panel.has-badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 16px; text-align: left; }
         html.dark-mode .community-profile-badges-panel { color: #aebdc7; }
         .community-profile-badges-empty { margin: 0; }
         .community-profile-badge { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
@@ -489,6 +489,7 @@
         .community-profile-badges-panel .community-profile-badge { flex: 0 0 24px; width: 24px; height: 24px; }
         .community-profile-badges-panel .community-profile-badge-icon { width: 24px; height: 24px; }
         .community-profile-badges-panel .community-profile-badge-organization-icon { flex: 0 0 24px; width: 24px; height: 24px; padding: 1px; border-radius: 4px; }
+        .community-profile-badges-community-row { display: flex; flex: 0 0 100%; align-items: center; }
         .community-profile-posts-section { padding: 0 20px 104px; color: #23313d; }
         html.dark-mode .community-profile-posts-section { color: #e2eaf0; }
         .community-profile-posts-status { margin: 0; color: #788690; font-size: .9rem; }
@@ -1098,7 +1099,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261219-profile-feed-identity-badges-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261219-profile-community-care-badge-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

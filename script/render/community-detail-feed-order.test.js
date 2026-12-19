@@ -691,7 +691,7 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
-test('only @wkjasdkaqwq receives the orange official verification badge', async () => {
+test('only @wkjasdkaqwq receives its official and community badges in the Badge tab', async () => {
     const verified = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=badge', {
         profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
     });
@@ -721,27 +721,45 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     assert.equal(verified.main.querySelector('.community-profile-badges-empty'), null);
     const badgesPanel = verified.main.querySelector('.community-profile-badges-panel');
     assert.ok(badgesPanel.classList.contains('has-badges'), 'a populated badge list should use its horizontal layout');
-    assert.deepEqual(badgesPanel.children.map(badge => badge.dataset.badgeCategory), ['organization', 'official'], 'the organization badge should precede the official verification badge');
+    assert.deepEqual(badgesPanel.children.slice(0, 2).map(badge => badge.dataset.badgeCategory), ['organization', 'official'], 'the organization badge should precede the official verification badge');
     assert.equal(badgesPanel.children[0].querySelector('.community-profile-organization-logo-container').dataset.organizationBadge, 'echo');
     assert.equal(badgesPanel.children[1].className.includes('community-profile-badge-official'), true);
     assert.equal(badgesPanel.querySelectorAll('.community-profile-badge-official').length, 1, 'the Badge tab should retain its official badge entry');
+    const communityBadgeRow = badgesPanel.children[2];
+    assert.equal(communityBadgeRow.className, 'community-profile-badges-community-row', 'community badges should wrap below the official badges');
+    const communityBadge = communityBadgeRow.querySelector('.community-profile-badge-community');
+    assert.ok(communityBadge, 'the target account should receive the community care badge');
+    assert.equal(communityBadge.dataset.badgeCategory, 'community');
+    assert.equal(communityBadge.getAttribute('role'), 'img');
+    assert.equal(communityBadge.getAttribute('aria-label'), 'Community care badge');
+    const communityBadgeIcon = communityBadge.querySelector('.community-profile-badge-community-icon');
+    assert.ok(communityBadgeIcon, 'the community badge should contain the Font Awesome icon');
+    assert.equal(communityBadgeIcon.style.maskImage, 'url("/resource/icon/fontawesome/hand-holding-heart.svg")');
+    assert.equal(communityBadgeIcon.style.webkitMaskImage, communityBadgeIcon.style.maskImage);
 
     verified.window.SiteI18n = {
         locale: 'zh-cn',
-        translate(key) { return key === 'communityProfileBadgeOfficialVerified' ? '官方认证' : key; }
+        translate(key) {
+            return key === 'communityProfileBadgeOfficialVerified' ? '官方认证'
+                : key === 'communityProfileBadgeCommunityCare' ? '社区爱心徽章' : key;
+        }
     };
     verified.window.dispatchEvent({ type: 'site:languagechange' });
     assert.equal(verifiedBadge.getAttribute('aria-label'), '官方认证');
     assert.equal(verifiedBadge.title, '官方认证');
+    assert.equal(communityBadge.getAttribute('aria-label'), '社区爱心徽章');
+    assert.equal(communityBadge.title, '社区爱心徽章');
 
     const regular = createHarness('https://example.test/community/profile/@author?tag=badge');
     assert.equal(regular.main.querySelector('.community-profile-badge-official'), null);
+    assert.equal(regular.main.querySelector('.community-profile-badge-community'), null);
     assert.equal(regular.main.querySelector('.community-profile-organization-logo-container'), null);
     assert.equal(regular.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(regular.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
 
     const formerTarget = createHarness('https://example.test/community/profile/@wkjasdka?tag=badge');
     assert.equal(formerTarget.main.querySelector('.community-profile-badge-official'), null, 'the previously mistyped username must not receive the badge');
+    assert.equal(formerTarget.main.querySelector('.community-profile-badge-community'), null, 'the previously mistyped username must not receive the community award');
     assert.equal(formerTarget.main.querySelector('.community-profile-organization-logo-container'), null, 'the previously mistyped username must not receive the Echo organization logo');
     assert.equal(formerTarget.main.querySelector('.community-profile-avatar-badge-slot').hidden, true);
     assert.equal(formerTarget.main.querySelector('.community-profile-badges-empty').textContent, 'No badges yet.');
@@ -759,6 +777,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const targetAvatarLink = targetCard.querySelector('.community-home-post-avatar-link');
     const targetAvatarBadgeSlot = targetAvatarLink.querySelector('.community-home-avatar-badge-slot');
     assert.ok(targetAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'the verified badge should appear at the target avatar corner');
+    assert.equal(targetCard.querySelector('.community-profile-badge-community'), null, 'the community award must not appear on feed posts');
     const regularCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === regularPost.id);
     assert.equal(regularCard.querySelector('.community-home-avatar-badge-slot'), null);
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
@@ -771,6 +790,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const profileCard = targetProfile.profileList().querySelector('.community-home-post');
     const postAvatarBadgeSlot = profileCard.querySelector('.community-home-post-avatar-link').querySelector('.community-home-avatar-badge-slot');
     assert.ok(postAvatarBadgeSlot?.querySelector('.community-profile-badge-official'), 'verified users should retain their badge on each profile post avatar');
+    assert.equal(profileCard.querySelector('.community-profile-badge-community'), null, 'the community award must not appear on profile posts');
     const profilePostNameRow = profileCard.querySelector('.community-home-post-name-row');
     const profilePostOrganization = profilePostNameRow.querySelector('.community-inline-organization-badge');
     assert.ok(profilePostOrganization, 'the profile post should show the organization logo');
@@ -780,6 +800,7 @@ test('only @wkjasdkaqwq receives the orange official verification badge', async 
     const targetProfileNameRow = targetProfile.main.querySelector('.community-profile-name-row');
     assert.ok(targetProfileNameRow?.querySelector('.community-profile-organization-logo-container'), 'the profile identity should retain its organization logo');
     const targetBadgePanel = targetProfile.main.querySelector('.community-profile-badges-panel');
+    assert.equal(targetBadgePanel.querySelectorAll('.community-profile-badge-community').length, 1, 'the community award should be contained in the Badge panel');
     const targetFeedPanel = targetProfile.main.querySelector('.community-profile-posts-section');
     const targetInfoPanel = targetProfile.main.querySelector('.community-profile-info-panel');
     const tabs = targetProfile.main.querySelectorAll('.community-profile-example-button');

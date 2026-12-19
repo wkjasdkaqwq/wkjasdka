@@ -130,6 +130,10 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
                 organizationBeforeNickname: Boolean(organization && [...nameRow.children].indexOf(organization) < [...nameRow.children].indexOf(author)),
                 organizationRects: organization ? organization.getClientRects().length : 0,
                 panelBadgeSizes: [...badge.querySelectorAll('.community-profile-badge')].map(sizeOf),
+                panelCommunityBadgeCount: badge.querySelectorAll('.community-profile-badge-community').length,
+                panelCommunityBadgeTop: badge.querySelector('.community-profile-badge-community')?.getBoundingClientRect().top ?? null,
+                panelOfficialBadgeTop: badge.querySelector('.community-profile-badge-official')?.getBoundingClientRect().top ?? null,
+                postCommunityBadgeCount: card.querySelectorAll('.community-profile-badge-community').length,
                 panelOrgIconSize: sizeOf(badge.querySelector('.community-profile-badge-organization-icon')),
                 panelVerifiedIconSize: sizeOf(badge.querySelector('.community-profile-badge-icon')),
                 profileAvatarSlotSize: sizeOf(layout.querySelector('.community-profile-avatar-badge-slot')),
@@ -192,10 +196,13 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             assert.equal(snapshot.postOrganizationBadgeCount, 1, `${snapshot.step}: profile post organization logo`);
             assert.equal(snapshot.organizationBeforeNickname, true, `${snapshot.step}: organization logo precedes the post nickname`);
             assert.equal(snapshot.organizationRects > 0, isFeed, `${snapshot.step}: organization logo visibility follows the Feed tab`);
-            assert.equal(snapshot.badgeRects.length, 3, `${snapshot.step}: existing and future badges`);
+            assert.equal(snapshot.badgeRects.length, 4, `${snapshot.step}: existing and future badges`);
+            assert.equal(snapshot.panelCommunityBadgeCount, 1, `${snapshot.step}: one community award is present in the Badge panel`);
+            assert.equal(snapshot.postCommunityBadgeCount, 0, `${snapshot.step}: community award stays out of profile posts`);
             assert.ok(snapshot.badgeRects.every(count => isBadge ? count > 0 : count === 0), `${snapshot.step}: badge visibility`);
             if (isBadge) {
-                assert.deepEqual(snapshot.panelBadgeSizes, [[24, 24], [24, 24]], `${snapshot.step}: every badge in the panel is 24px`);
+                assert.deepEqual(snapshot.panelBadgeSizes, [[24, 24], [24, 24], [24, 24]], `${snapshot.step}: every badge in the panel is 24px`);
+                assert.ok(snapshot.panelCommunityBadgeTop > snapshot.panelOfficialBadgeTop, `${snapshot.step}: community badge wraps below official badges`);
                 assert.deepEqual(snapshot.panelOrgIconSize, [24, 24], `${snapshot.step}: organization logo container is 24px`);
                 assert.deepEqual(snapshot.panelVerifiedIconSize, [24, 24], `${snapshot.step}: verified icon is 24px`);
             }
