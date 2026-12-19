@@ -701,6 +701,8 @@
             let currentUsername = currentHandle[1];
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
+            const profileCover = profileMain.querySelector('.community-profile-cover');
+            if (profileCover) profileCover.classList.toggle('is-own-profile', data.isOwnProfile === true);
             const avatar = profileMain.querySelector('.community-profile-avatar');
             if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true, preserveInitial: true });
             const canonicalUsername = typeof data.username === 'string' && data.username.trim() ? data.username.trim() : username;

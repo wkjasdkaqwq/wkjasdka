@@ -127,6 +127,8 @@ function registerCommunityPostRoutes(app, {
                 success: true,
                 username: result.rows[0].username,
                 nickname: result.rows[0].nickname,
+                isOwnProfile: typeof req.communitySession?.username === "string"
+                    && req.communitySession.username.toLocaleLowerCase() === result.rows[0].username.toLocaleLowerCase(),
                 description: typeof result.rows[0].description === "string" ? result.rows[0].description : "",
                 avatarUrl
             });

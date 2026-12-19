@@ -295,7 +295,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-cover-pencil-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261219-profile-cover-pencil-v2/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -418,6 +418,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /coverEditIcon\.className = 'community-profile-cover-edit-icon'/);
     assert.match(feedScript, /coverEditIcon\.src = '\/resource\/icon\/bootstrap-icons\/pencil\.svg'/);
     assert.match(home, /\.community-profile-cover-edit-icon \{ position: absolute; top: 16px; right: 20px;/);
+    assert.match(home, /\.community-profile-cover-edit-icon \{[^}]*opacity: 0; visibility: hidden;/);
+    assert.match(home, /\.community-profile-cover\.is-own-profile \.community-profile-cover-edit-icon \{ opacity: \.72; visibility: visible; \}/);
+    assert.match(feedScript, /profileCover\.classList\.toggle\('is-own-profile', data\.isOwnProfile === true\)/);
     assert.match(fs.readFileSync(path.join(root, 'resource/icon/bootstrap-icons/pencil.svg'), 'utf8'), /<svg/);
     assert.match(feedScript, /function findCachedCommunityProfile\(username\)/);
     assert.match(feedScript, /description\.className = 'community-profile-description'/);

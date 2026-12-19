@@ -268,6 +268,7 @@ test("profile lookup returns the description and signs the profile image", async
         success: true,
         username: USER,
         nickname: "Alice A",
+        isOwnProfile: true,
         description: "保持好奇，慢慢前进。",
         avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
     });
@@ -275,6 +276,17 @@ test("profile lookup returns the description and signs the profile image", async
     assert.match(statements[0].sql, /profile\.description/);
     assert.match(statements[0].sql, /LOWER\(profile\.username\) = LOWER\(\$1\)/);
     assert.deepEqual(statements[0].values, [USER]);
+});
+
+test("profile lookup does not grant edit ownership when viewing someone else's profile", async () => {
+    const harness = createHarness({
+        async query() {
+            return { rows: [{ uid: "uid-7", username: USER, nickname: "Alice A", description: "", avatar_key: null }] };
+        }
+    });
+    const response = await harness.call("GET", { username: "bob", profileUsername: USER });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.isOwnProfile, false);
 });
 
 test("profile avatar lookup rejects malformed usernames without querying the database", async () => {
