@@ -22,7 +22,7 @@ test('live snapshots and display formats update the actual DOM without losing SP
     assert.ok(postModalStyle, 'actual Community post modal CSS is required');
     assert.ok(modalStackRule, 'actual modal/main stacking rule is required');
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-snapshot-browser-'));
-    const markup = `<!doctype html><html lang="en"><head><style>${languageCss}${postModalStyle}#mainContent{height:300px;overflow:auto}${markerStyle}${modalStackRule}</style></head><body>${main}
+    const markup = `<!doctype html><html lang="en"><head><style>${languageCss}${postModalStyle}#mainContent{height:300px;overflow:auto}${markerStyle}${modalStackRule}#communityHideConfirmDialog,#communityDeleteConfirmDialog{transition:none!important}</style></head><body>${main}
     <pre id="result"></pre>
     <script>
       const own = {id:'11111111-1111-4111-8111-111111111111',username:'viewer',handle:'viewer',author:'Old Name',avatarUrl:'/old.svg',content:'Own post',createdAt:'2026-12-01T12:00:00Z'};
@@ -115,10 +115,14 @@ test('live snapshots and display formats update the actual DOM without losing SP
         check(q('[data-profile-info="gender"]').textContent==='Female','profile gender not updated');
         check(q('[data-profile-info="birthDate"]').dataset.profileValue==='1995-06-17','profile birthday not updated');
         check(!q('.community-profile-avatar img') && !profileCard.querySelector('.community-home-avatar img'),'stale profile image returned');
-        profileCard.querySelector('.community-home-post-menu-toggle').click();
+        const profileMenuToggle=profileCard.querySelector('.community-home-post-menu-toggle');
+        const profileMenu=profileCard.querySelector('.community-home-post-menu');
+        profileMenuToggle.click();
+        await wait(()=>profileMenuToggle.getAttribute('aria-expanded')==='true' && !profileMenu.hidden && profileMenu.classList.contains('is-visible'),'profile post menu did not finish opening');
         profileCard.querySelector('.community-home-post-visibility-toggle').click();
         const hideDialog=q('#communityHideConfirmDialog');
-        await wait(()=>hideDialog.classList.contains('open') && getComputedStyle(hideDialog).visibility==='visible','profile post hide confirmation did not become visible');
+        await wait(()=>hideDialog.classList.contains('open'),'profile hide choice did not open its dialog');
+        check(getComputedStyle(hideDialog).visibility==='visible','profile hide dialog visibility is '+getComputedStyle(hideDialog).visibility);
         const dialogZIndex=Number(getComputedStyle(hideDialog).zIndex);
         const contentZIndex=Number(getComputedStyle(q('#mainContent')).zIndex);
         check(hideDialog.isConnected && hideDialog.parentElement===document.body,'profile confirmation dialog was not mounted in the document body');

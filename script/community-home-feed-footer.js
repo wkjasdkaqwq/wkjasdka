@@ -1968,7 +1968,7 @@
                 const active = post.viewerReaction === action;
                 button.setAttribute('aria-pressed', String(active));
                 button.classList.toggle('is-selected', active);
-                button.disabled = actionRowPending || (action === 'dislike' && isOwnPost && !active);
+                button.disabled = actionRowPending || (action === 'dislike' && isOwnPost);
             } else if (action === 'save') {
                 button.setAttribute('aria-pressed', String(post.isSaved === true));
                 button.classList.toggle('is-selected', post.isSaved === true);
@@ -2027,7 +2027,7 @@
     async function setPostReaction(post, reaction) {
         const state = interactionState(post);
         if (state.reactionPending || !currentViewer || !post.id
-            || (reaction === 'dislike' && sameIdentity(currentViewer, post) && post.viewerReaction !== 'dislike')) return;
+            || (reaction === 'dislike' && sameIdentity(currentViewer, post))) return;
         state.reactionPending = true;
         state.actionStatusKey = null;
         syncPostFooter(post, postCardFor(post.id));
@@ -2036,7 +2036,9 @@
             const data = await requestPostAction(post, '/reaction', 'PUT', { reaction: nextReaction });
             applyInteractionStats(post, data);
         } catch (error) {
-            state.actionStatusKey = postInteractionErrorKey(error, 'communityPostActionError');
+            state.actionStatusKey = reaction === 'dislike' && error?.status === 403 && sameIdentity(currentViewer, post)
+                ? null
+                : postInteractionErrorKey(error, 'communityPostActionError');
         } finally {
             state.reactionPending = false;
             syncPostFooter(post, postCardFor(post.id));
