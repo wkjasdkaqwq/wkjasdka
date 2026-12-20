@@ -128,6 +128,33 @@ test("reactions use the authenticated username and a single unique per-post upse
     assert.equal(statements[0].values[1], USER);
 });
 
+test("post authors cannot add a dislike reaction to their own post", async () => {
+    const statements = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            statements.push({ sql, values });
+            if (sql.includes("FROM community_posts") && sql.includes("is_hidden")) {
+                return { rows: [{ id: UUID_A, username: USER, is_hidden: false }] };
+            }
+            if (sql.includes("like_count")) return { rows: [statsRow({ viewer_reaction: null })] };
+            return { rowCount: 1, rows: [] };
+        }
+    });
+    const rejected = await harness.call("PUT", "/:postId/reaction", { username: USER, body: { reaction: "dislike" } });
+    assert.equal(rejected.statusCode, 403);
+    assert.equal(statements.some(item => item.sql.includes("INSERT INTO community_post_reactions")), false);
+
+    statements.length = 0;
+    const liked = await harness.call("PUT", "/:postId/reaction", { username: USER, body: { reaction: "like" } });
+    assert.equal(liked.statusCode, 200, "authors may still like their own posts");
+    assert.deepEqual(statements.find(item => item.sql.includes("INSERT INTO community_post_reactions")).values, [UUID_A, USER, "like"]);
+
+    statements.length = 0;
+    const cleared = await harness.call("PUT", "/:postId/reaction", { username: USER, body: { reaction: null } });
+    assert.equal(cleared.statusCode, 200, "an existing reaction can still be cleared");
+    assert.deepEqual(statements.find(item => item.sql.includes("DELETE FROM community_post_reactions")).values, [UUID_A, USER]);
+});
+
 test("clearing a reaction deletes only the signed-in user's reaction", async () => {
     const statements = [];
     const harness = createHarness({

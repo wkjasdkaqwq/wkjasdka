@@ -2218,6 +2218,30 @@ test('profile card likes use the authenticated viewer and update selected state 
     assert.equal(like.querySelector('.community-home-post-action-count').textContent, '1');
 });
 
+test('own profile posts cannot be disliked, but a previous dislike can be cleared', async () => {
+    const url = 'https://example.test/community/profile/@viewer';
+    const blockedHarness = createHarness(url, {
+        profilePages: { viewer: { '': profilePage([ownPost]) } }
+    });
+    await waitFor(() => blockedHarness.profileIds().length === 1, 'own profile post did not load');
+    const blockedCard = profileCard(blockedHarness, ownPost.id);
+    const blockedDislike = action(blockedCard, 'dislike');
+    assert.equal(blockedDislike.disabled, true);
+    assert.equal(action(blockedCard, 'like').disabled, false, 'liking an own post remains available');
+    blockedDislike.click();
+    assert.equal(blockedHarness.requests.some(request => request.path.endsWith('/reaction')), false, 'disabled own-post dislike must not send a request');
+
+    const existingHarness = createHarness(url, {
+        profilePages: { viewer: { '': profilePage([{ ...ownPost, viewerReaction: 'dislike', dislikeCount: 1 }]) } }
+    });
+    await waitFor(() => existingHarness.profileIds().length === 1, 'own profile post with an existing reaction did not load');
+    const existingDislike = action(profileCard(existingHarness, ownPost.id), 'dislike');
+    assert.equal(existingDislike.disabled, false, 'an existing own-post dislike must remain removable');
+    existingDislike.click();
+    await waitFor(() => existingDislike.getAttribute('aria-pressed') === 'false', 'existing own-post dislike was not cleared');
+    assert.deepEqual(existingHarness.requests.find(request => request.path.endsWith('/reaction')).body, { reaction: null });
+});
+
 test('own profile card menu opens connected visible hide/delete confirmations and deletion removes the card', async () => {
     const harness = createHarness('https://example.test/community/profile/@viewer', {
         profilePages: { viewer: { '': profilePage([ownPost, ownSecond]) } }

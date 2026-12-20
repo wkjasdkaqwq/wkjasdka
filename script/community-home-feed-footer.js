@@ -1944,6 +1944,7 @@
     function syncPostFooter(post, article) {
         if (!article) return;
         const state = interactionState(post);
+        const isOwnPost = sameIdentity(currentViewer, post);
         const actionRowPending = state.reactionPending || state.bookmarkPending || state.sharing;
         const labels = {
             like: ['communityPostLike', post.likeCount],
@@ -1967,7 +1968,7 @@
                 const active = post.viewerReaction === action;
                 button.setAttribute('aria-pressed', String(active));
                 button.classList.toggle('is-selected', active);
-                button.disabled = actionRowPending;
+                button.disabled = actionRowPending || (action === 'dislike' && isOwnPost && !active);
             } else if (action === 'save') {
                 button.setAttribute('aria-pressed', String(post.isSaved === true));
                 button.classList.toggle('is-selected', post.isSaved === true);
@@ -2025,7 +2026,8 @@
 
     async function setPostReaction(post, reaction) {
         const state = interactionState(post);
-        if (state.reactionPending || !currentViewer || !post.id) return;
+        if (state.reactionPending || !currentViewer || !post.id
+            || (reaction === 'dislike' && sameIdentity(currentViewer, post) && post.viewerReaction !== 'dislike')) return;
         state.reactionPending = true;
         state.actionStatusKey = null;
         syncPostFooter(post, postCardFor(post.id));

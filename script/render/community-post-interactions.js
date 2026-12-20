@@ -157,7 +157,11 @@ function registerCommunityPostInteractionRoutes(app, {
         }
         try {
             await ensureDatabaseInitialized();
-            if (!await ensurePostVisible(pool, postId, req.communitySession.username)) return jsonError(res, 404, "The post was not found.");
+            const post = await ensurePostVisible(pool, postId, req.communitySession.username);
+            if (!post) return jsonError(res, 404, "The post was not found.");
+            if (reaction === "dislike" && post.username === req.communitySession.username) {
+                return jsonError(res, 403, "You cannot dislike your own post.");
+            }
             if (reaction === null) {
                 await pool.query("DELETE FROM community_post_reactions WHERE post_id = $1 AND username = $2", [postId, req.communitySession.username]);
             } else {
