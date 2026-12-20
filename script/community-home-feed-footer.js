@@ -3482,6 +3482,7 @@
         if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
+        communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         for (const link of communityBottomTabLinks) {
             if (link.dataset.communityTab === activeTab) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');

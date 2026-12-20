@@ -736,6 +736,7 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.equal(new URL(harness.window.location.href).search, '?tab=notification');
     assert.equal(harness.notificationPage.hidden, false);
     assert.equal(harness.friendPage.hidden, true);
+    assert.equal(harness.notificationButton.classList.contains('is-active'), true, 'the current notification route should highlight the bell');
     await waitFor(() => harness.notificationList.children.length === 2, 'friend notifications did not render');
 
     const requestCard = harness.notificationList.children[0];
@@ -745,6 +746,10 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.match(harness.notificationList.children[1].querySelector('.community-notification-message').textContent, /Bob/);
     assert.ok(harness.historyCalls.includes('pushState'), 'bell navigation should add a same-page history entry');
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
+
+    harness.tabLinks.feed.click();
+    assert.equal(new URL(harness.window.location.href).search, '?tab=feed');
+    assert.equal(harness.notificationButton.classList.contains('is-active'), false, 'leaving notifications should remove the highlight');
 });
 
 test('an incoming friend notification can be accepted and updated in place', async () => {
