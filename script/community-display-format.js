@@ -75,9 +75,10 @@
             || (format.amPmMarker === 'only-am' && hour24 < 12)
             || (format.amPmMarker === 'only-pm' && hour24 >= 12));
         const timeText = `${hour}:${minute}`;
-        if (!showDayPeriod || !dayPeriod) return timeText;
+        if (!showDayPeriod) return timeText;
         const language = String(locale || 'en-GB').toLowerCase().split('-')[0];
-        return language === 'zh' ? `${dayPeriod} ${timeText}` : `${timeText} ${dayPeriod}`;
+        if (language === 'zh') return `${hour24 < 12 ? '上午' : '下午'}${timeText}`;
+        return dayPeriod ? `${timeText} ${dayPeriod}` : timeText;
     }
 
     function formatDateTime(value, locale, settings) {
