@@ -17,13 +17,13 @@ test("Community profile import fields are allowlisted, deduplicated and reject m
     assert.equal(normalizeCommunityProfileSyncFields(["userId"]), null);
     assert.equal(normalizeCommunityProfileSyncFields("avatar"), null);
     assert.equal(normalizeCommunityProfileSyncFields(["avatar", "password"]), null);
-    assert.equal(normalizeCommunityProfileSyncFields(new Array(8).fill("name")), null);
+    assert.equal(normalizeCommunityProfileSyncFields(new Array(10).fill("name")), null);
 });
 
 test("Community connection always authorizes name and avatar, while preserving other valid selections", () => {
     assert.deepEqual(COMMUNITY_PROFILE_REQUIRED_CONNECTION_FIELDS, ["name", "avatar"]);
     assert.deepEqual(normalizeCommunityConnectionFields([]), ["name", "avatar"]);
-    assert.deepEqual(normalizeCommunityConnectionFields(["email", "avatar"]), ["name", "avatar", "email"]);
+    assert.deepEqual(normalizeCommunityConnectionFields(["email", "avatar", "gender", "birthDate"]), ["name", "avatar", "email", "gender", "birthDate"]);
     assert.equal(normalizeCommunityConnectionFields(["userId"]), null);
 });
 
@@ -37,12 +37,16 @@ test("manual profile import updates only explicitly selected Community columns",
         }
     };
 
-    assert.equal(await importCommunityProfileFields(client, "alice", ["name", "avatar"]), true);
-    assert.deepEqual(statement.values, ["alice", ["name", "avatar"], "alice-community"]);
+    assert.equal(await importCommunityProfileFields(client, "alice", ["name", "avatar", "gender", "birthDate"]), true);
+    assert.deepEqual(statement.values, ["alice", ["name", "avatar", "gender", "birthDate"], "alice-community"]);
     assert.match(statement.sql, /INSERT INTO community_profiles/);
     assert.match(statement.sql, /community_username = COALESCE\(community_profiles\.community_username, EXCLUDED\.community_username\)/);
     assert.match(statement.sql, /FROM account_profiles profile/);
     assert.match(statement.sql, /nickname = CASE WHEN 'name' = ANY\(\$2::text\[\]\)/);
+    assert.match(statement.sql, /gender = CASE WHEN 'gender' = ANY\(\$2::text\[\]\)/);
+    assert.match(statement.sql, /birth_date = CASE WHEN 'birthDate' = ANY\(\$2::text\[\]\)/);
+    assert.match(statement.sql, /CASE WHEN 'gender' = ANY\(\$2::text\[\]\) THEN profile\.gender END/);
+    assert.match(statement.sql, /CASE WHEN 'birthDate' = ANY\(\$2::text\[\]\) THEN profile\.birth_date END/);
     assert.match(statement.sql, /avatar_key = CASE WHEN 'avatar' = ANY\(\$2::text\[\]\)/);
     assert.match(statement.sql, /phone_number = CASE WHEN 'phone' = ANY\(\$2::text\[\]\)/);
     assert.doesNotMatch(statement.sql, /profile\.(?:first_name|last_name)|specialgo_uid|userId/i,

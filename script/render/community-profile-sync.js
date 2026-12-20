@@ -1,6 +1,8 @@
 const COMMUNITY_PROFILE_SYNC_FIELDS = Object.freeze([
     "name",
     "avatar",
+    "gender",
+    "birthDate",
     "phone",
     "email",
     "language",
@@ -64,7 +66,7 @@ async function importCommunityProfileFields(client, username, fields) {
 
     const result = await client.query(
         `INSERT INTO community_profiles (
-            username, community_username, uid, nickname, avatar_key, phone_number,
+            username, community_username, uid, nickname, gender, birth_date, avatar_key, phone_number,
             email, preferred_locale, appearance_preference, updated_at
          )
          SELECT profile.username,
@@ -72,6 +74,8 @@ async function importCommunityProfileFields(client, username, fields) {
                 profile.uid,
                 -- Community's name support is the display nickname only; legal names are not imported.
                 CASE WHEN 'name' = ANY($2::text[]) THEN profile.nickname END,
+                CASE WHEN 'gender' = ANY($2::text[]) THEN profile.gender END,
+                CASE WHEN 'birthDate' = ANY($2::text[]) THEN profile.birth_date END,
                 CASE WHEN 'avatar' = ANY($2::text[]) THEN to_jsonb(profile)->>'avatar_key' END,
                 CASE WHEN 'phone' = ANY($2::text[]) THEN phone.phone_number END,
                 CASE WHEN 'email' = ANY($2::text[]) THEN profile.email END,
@@ -87,6 +91,8 @@ async function importCommunityProfileFields(client, username, fields) {
             community_username = COALESCE(community_profiles.community_username, EXCLUDED.community_username),
             uid = EXCLUDED.uid,
             nickname = CASE WHEN 'name' = ANY($2::text[]) THEN EXCLUDED.nickname ELSE community_profiles.nickname END,
+            gender = CASE WHEN 'gender' = ANY($2::text[]) THEN EXCLUDED.gender ELSE community_profiles.gender END,
+            birth_date = CASE WHEN 'birthDate' = ANY($2::text[]) THEN EXCLUDED.birth_date ELSE community_profiles.birth_date END,
             avatar_key = CASE WHEN 'avatar' = ANY($2::text[]) THEN EXCLUDED.avatar_key ELSE community_profiles.avatar_key END,
             phone_number = CASE WHEN 'phone' = ANY($2::text[]) THEN EXCLUDED.phone_number ELSE community_profiles.phone_number END,
             email = CASE WHEN 'email' = ANY($2::text[]) THEN EXCLUDED.email ELSE community_profiles.email END,

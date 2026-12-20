@@ -263,7 +263,7 @@ test("profile lookup returns the description and signs the profile image", async
     const harness = createHarness({
         async query(sql, values) {
             statements.push({ sql, values });
-            return { rows: [{ uid: "uid-7", username: USER, community_username: "alice-community", nickname: "Alice A", description: "保持好奇，慢慢前进。", avatar_key: "avatars/alice.webp" }] };
+            return { rows: [{ uid: "uid-7", username: USER, community_username: "alice-community", nickname: "Alice A", gender: "female", birth_date: "1995-06-17", description: "保持好奇，慢慢前进。", avatar_key: "avatars/alice.webp" }] };
         }
     });
     const response = await harness.call("GET", { profileUsername: "alice-community" });
@@ -273,12 +273,16 @@ test("profile lookup returns the description and signs the profile image", async
         username: USER,
         handle: "alice-community",
         nickname: "Alice A",
+        gender: "female",
+        birthDate: "1995-06-17",
         isOwnProfile: true,
         description: "保持好奇，慢慢前进。",
         avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
     });
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.match(statements[0].sql, /profile\.description/);
+    assert.match(statements[0].sql, /profile\.gender/);
+    assert.match(statements[0].sql, /to_char\(profile\.birth_date, 'YYYY-MM-DD'\) AS birth_date/);
     assert.match(statements[0].sql, /FROM community_profiles profile/);
     assert.doesNotMatch(statements[0].sql, /account_profiles/i);
     assert.match(statements[0].sql, /LOWER\(profile\.community_username\) = LOWER\(\$1\)/);

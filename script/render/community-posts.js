@@ -116,6 +116,7 @@ function registerCommunityPostRoutes(app, {
             await ensureDatabaseInitialized();
             const result = await pool.query(
                 `SELECT profile.uid, profile.username, profile.community_username, profile.nickname, profile.description,
+                        profile.gender, to_char(profile.birth_date, 'YYYY-MM-DD') AS birth_date,
                         profile.avatar_key
                  FROM community_profiles profile
                  WHERE LOWER(profile.community_username) = LOWER($1)
@@ -129,6 +130,8 @@ function registerCommunityPostRoutes(app, {
                 username: result.rows[0].username,
                 handle: result.rows[0].community_username,
                 nickname: result.rows[0].nickname,
+                gender: result.rows[0].gender,
+                birthDate: result.rows[0].birth_date,
                 isOwnProfile: typeof req.communitySession?.username === "string"
                     && req.communitySession.username.toLocaleLowerCase() === result.rows[0].username.toLocaleLowerCase(),
                 description: typeof result.rows[0].description === "string" ? result.rows[0].description : "",

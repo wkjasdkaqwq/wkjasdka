@@ -1155,6 +1155,8 @@ async function initializeDatabase() {
             community_username TEXT,
             uid BIGINT NOT NULL CHECK (uid >= 0),
             nickname TEXT,
+            gender TEXT,
+            birth_date DATE,
             description TEXT,
             avatar_key TEXT,
             specialgo_uid BIGINT,
@@ -1167,6 +1169,8 @@ async function initializeDatabase() {
         )
     `);
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS community_username TEXT`);
+    await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS gender TEXT`);
+    await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS birth_date DATE`);
     const communityProfileDescriptionClient = await pool.connect();
     try {
         await communityProfileDescriptionClient.query("BEGIN");
