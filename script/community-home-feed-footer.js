@@ -783,6 +783,7 @@
     const mainContent = document.getElementById('mainContent');
     const communityFeedPage = mainContent && mainContent.querySelector('.community-home-page');
     const communityFriendTabPage = document.getElementById('communityFriendTabView');
+    const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
     const communityFriendEmpty = document.getElementById('communityFriendEmpty');
@@ -3527,6 +3528,7 @@
         if (requestedTab === 'notification') return 'notification';
         if (requestedTab === 'friend' || requestedTab === 'friends') return 'friend';
         if (requestedTab === 'group' || requestedTab === 'groups') return 'group';
+        if (requestedTab === 'search') return 'search';
         return 'feed';
     }
 
@@ -3537,6 +3539,7 @@
         if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
+        if (communitySearchTabPage) communitySearchTabPage.hidden = activeTab !== 'search';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         for (const link of communityBottomTabLinks) {
             if (link.dataset.communityTab === activeTab) link.setAttribute('aria-current', 'page');
@@ -3577,7 +3580,7 @@
         const link = target instanceof Element ? target.closest('.community-home-bottom-nav-item[data-community-tab]') : null;
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const tab = link.dataset.communityTab;
-        if (!['feed', 'friend', 'group'].includes(tab)) return;
+        if (!['feed', 'friend', 'group', 'search'].includes(tab)) return;
         event.preventDefault();
         const destination = new URL(link.href, window.location.href);
         destination.searchParams.set('tab', tab);

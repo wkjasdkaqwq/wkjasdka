@@ -277,6 +277,8 @@
     "communityPostDetailBackToFeed": "Zurück zu den Beiträgen",
     "communityNavFriends": "Freunde",
     "communityNavGroups": "Gruppen",
+    "communityNavSearch": "Suche",
+    "communitySearchPageDescription": "Suche nach Personen und Beiträgen in der Community.",
     "communityFriendLoading": "Freunde werden geladen …",
     "communityFriendLoadError": "Freunde konnten nicht geladen werden. Bitte versuche es erneut.",
     "communityFriendPageDescription": "Bleib mit den Menschen verbunden, die du in der Community kennenlernst.",

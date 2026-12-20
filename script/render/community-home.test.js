@@ -147,7 +147,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-footer-icon \{ display: inline-block; flex: 0 0 20px; width: 20px; height: 20px;/);
     assert.match(home, /\.community-home-post-footer-meta-stack \.community-home-post-footer-icon \{ flex-basis: 9px; width: 9px; height: 9px; \}/);
     assert.match(home, /\.community-home-post-footer-divider \{ flex: 0 0 1px; align-self: stretch; min-height: 20px; border-radius: 999px; background: var\(--community-home-divider-color\); \}/);
-    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/community\?tab=feed" data-community-tab="feed" aria-current="page"[\s\S]*house-fill\.svg[\s\S]*data-i18n="communityNavUpdates"[\s\S]*href="\/community\?tab=friend" data-community-tab="friend"[\s\S]*person-workspace\.svg[\s\S]*data-i18n="communityNavFriends"[\s\S]*href="\/community\?tab=group" data-community-tab="group"[\s\S]*fontawesome\/users\.svg[\s\S]*data-i18n="communityNavGroups"[\s\S]*<\/nav>/);
+    assert.match(home, /<nav class="community-home-bottom-nav" aria-label="Community navigation">[\s\S]*href="\/community\?tab=feed" data-community-tab="feed" aria-current="page"[\s\S]*house-fill\.svg[\s\S]*data-i18n="communityNavUpdates"[\s\S]*href="\/community\?tab=friend" data-community-tab="friend"[\s\S]*person-workspace\.svg[\s\S]*data-i18n="communityNavFriends"[\s\S]*href="\/community\?tab=group" data-community-tab="group"[\s\S]*fontawesome\/users\.svg[\s\S]*data-i18n="communityNavGroups"[\s\S]*href="\/community\?tab=search" data-community-tab="search"[\s\S]*search\.svg[\s\S]*data-i18n="communityNavSearch"[\s\S]*<\/nav>/);
     assert.match(home, /\.community-home-page \{[^}]*padding-bottom: 104px;/);
     assert.match(home, /\.community-home-bottom-nav \{ position: fixed;[^}]*bottom: 0;[^}]*env\(safe-area-inset-bottom/);
     assert.match(home, /\.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
@@ -158,7 +158,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*width: 36px; height: 36px; border-radius: 50%;/);
     assert.match(home, /\.community-home-bottom-nav-icon, \.community-home-bottom-nav-icon img \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/);
     assert.match(home, /\.community-home-bottom-nav-icon img \{[^}]*-webkit-user-drag: none;/);
-    assert.equal((home.match(/<span class="community-home-bottom-nav-icon" aria-hidden="true"><img[^>]*draggable="false">/g) || []).length, 3);
+    assert.equal((home.match(/<span class="community-home-bottom-nav-icon" aria-hidden="true"><img[^>]*draggable="false">/g) || []).length, 4);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \{[^}]*background: transparent;/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon \{[^}]*background: #e98232;/);
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav \{[^}]*background: linear-gradient\(to top,/);
@@ -166,7 +166,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav-icon \{[^}]*background: rgba\(169,185,196,\.1\)/);
     assert.match(home, /html\.dark-mode \.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon \{[^}]*background: #d9772b;/);
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]/);
-    for (const icon of ["house-fill", "person-workspace"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
+    for (const icon of ["house-fill", "person-workspace", "search"]) assert.match(fs.readFileSync(path.join(root, `resource/icon/bootstrap-icons/${icon}.svg`), "utf8"), /<svg/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/fontawesome/users.svg"), "utf8"), /<svg/);
     for (const [className, filename] of [
         ["like", "hand-thumbs-up"], ["dislike", "hand-thumbs-down"], ["save", "star"], ["comment", "chat-dots"], ["share", "share"],
@@ -676,7 +676,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
-        "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
+        "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups", "communityNavSearch", "communitySearchPageDescription"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",
@@ -707,6 +707,16 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-hk.json": "刪除好友",
         "zh-mo.json": "刪除好友",
         "zh-tw.json": "刪除好友"
+    };
+    const expectedSearchLabels = {
+        "de.json": "Suche",
+        "en-gb.json": "Search",
+        "fr.json": "Recherche",
+        "ru.json": "Поиск",
+        "zh-cn.json": "搜索",
+        "zh-hk.json": "搜尋",
+        "zh-mo.json": "搜尋",
+        "zh-tw.json": "搜尋"
     };
     const expectedDetailBackLabels = {
         "de.json": "Beitrag",
@@ -815,6 +825,7 @@ test("all eight Community language resources include the dynamic composer and fe
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
         assert.equal(dictionary.communityAddFriend, expectedAddFriendLabels[locale], `${locale} has an unexpected add-friend label`);
         assert.equal(dictionary.communityFriendRemove, expectedRemoveFriendLabels[locale], `${locale} has an unexpected remove-friend label`);
+        assert.equal(dictionary.communityNavSearch, expectedSearchLabels[locale], `${locale} has an unexpected search label`);
         assert.equal(dictionary.communityPostDetailBack, expectedDetailBackLabels[locale], `${locale} has an unexpected detail back label`);
         assert.equal(dictionary.communityPostDetailBackToFeed, expectedDetailBackAriaLabels[locale], `${locale} has an unexpected detail back aria-label`);
         assert.equal(dictionary.communityProfileNoDescription, expectedProfileNoDescription[locale], `${locale} has an unexpected empty-profile-description label`);
@@ -937,10 +948,10 @@ test("all homepage inline JavaScript parses successfully", () => {
     assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
 });
 
-test("Community feed, friend, group, and notification tabs have direct URLs, SPA routing, and localized states", () => {
+test("Community feed, friend, group, notification, and search tabs have direct URLs, SPA routing, and localized states", () => {
     for (const [tab, viewId] of [
         ["feed", null], ["friend", "communityFriendTabView"], ["group", "communityGroupTabView"],
-        ["notification", "communityNotificationTabView"]
+        ["notification", "communityNotificationTabView"], ["search", "communitySearchTabView"]
     ]) {
         if (tab !== "notification") assert.match(home, new RegExp(`href="/community\\?tab=${tab}" data-community-tab="${tab}"`));
         if (viewId) assert.match(home, new RegExp(`id="${viewId}"[^>]*hidden`));
@@ -952,6 +963,8 @@ test("Community feed, friend, group, and notification tabs have direct URLs, SPA
     assert.match(home, /id="communityFriendList" role="list" aria-live="polite" aria-busy="false"><\/div>/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityFriendEmpty" role="status" hidden>/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
+    assert.match(home, /<section class="community-tab-page" id="communitySearchTabView" aria-labelledby="communitySearchTabHeading" hidden>[\s\S]*search\.svg[\s\S]*data-i18n="communityNavSearch"[\s\S]*data-i18n="communitySearchPageDescription"/);
+    assert.match(feedScript, /!\['feed', 'friend', 'group', 'search'\]\.includes\(tab\)/);
     assert.match(feedScript, /requestedTab === 'notification'\) return 'notification'/);
     assert.match(feedScript, /new URL\('\/community\?tab=notification', window\.location\.origin\)/);
     assert.match(feedScript, /function loadCommunityNotifications\(force = false\)/);
@@ -966,7 +979,7 @@ test("Community feed, friend, group, and notification tabs have direct URLs, SPA
     const routeParser = vm.runInNewContext(`(${routeSource[0]})`, { URL, window: mockWindow });
     for (const [query, expected] of [
         ["?tab=feed", "feed"], ["?tab=friend", "friend"], ["?tab=group", "group"],
-        ["?tab=notification", "notification"],
+        ["?tab=notification", "notification"], ["?tab=search", "search"],
         ["?tab=friends", "friend"], ["?tab=groups", "group"], ["", "feed"]
     ]) {
         mockWindow.location.href = `https://example.test/community${query}`;

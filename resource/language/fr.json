@@ -277,6 +277,8 @@
     "communityPostDetailBackToFeed": "Retour aux publications",
     "communityNavFriends": "Amis",
     "communityNavGroups": "Groupes",
+    "communityNavSearch": "Recherche",
+    "communitySearchPageDescription": "Recherchez des personnes et des publications dans la communauté.",
     "communityFriendLoading": "Chargement des amis…",
     "communityFriendLoadError": "Impossible de charger les amis. Veuillez réessayer.",
     "communityFriendPageDescription": "Restez en contact avec les personnes que vous rencontrez dans la communauté.",

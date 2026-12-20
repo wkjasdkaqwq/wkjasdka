@@ -277,6 +277,8 @@
     "communityPostDetailBackToFeed": "Назад к постам",
     "communityNavFriends": "Друзья",
     "communityNavGroups": "Группы",
+    "communityNavSearch": "Поиск",
+    "communitySearchPageDescription": "Ищите людей и публикации в сообществе.",
     "communityFriendLoading": "Загрузка списка друзей…",
     "communityFriendLoadError": "Не удалось загрузить список друзей. Попробуйте ещё раз.",
     "communityFriendPageDescription": "Оставайтесь на связи с людьми, которых вы встречаете в сообществе.",

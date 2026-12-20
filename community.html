@@ -1231,6 +1231,12 @@
             <p data-i18n="communityNotificationEmptyDescription">New friend requests and friendship updates will appear here.</p>
         </div>
     </section>
+    <section class="community-tab-page" id="communitySearchTabView" aria-labelledby="communitySearchTabHeading" hidden>
+        <header class="community-tab-page-header">
+            <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/search.svg" alt=""></span>
+            <div><h1 id="communitySearchTabHeading" data-i18n="communityNavSearch">Search</h1><p data-i18n="communitySearchPageDescription">Search for people and posts in the community.</p></div>
+        </header>
+    </section>
 </main>
 <nav class="community-home-bottom-nav" aria-label="Community navigation">
     <div class="community-home-bottom-nav-inner">
@@ -1245,6 +1251,10 @@
         <a class="community-home-bottom-nav-item" href="/community?tab=group" data-community-tab="group">
             <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt="" draggable="false"></span>
             <span data-i18n="communityNavGroups">小组</span>
+        </a>
+        <a class="community-home-bottom-nav-item" href="/community?tab=search" data-community-tab="search">
+            <span class="community-home-bottom-nav-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/search.svg" alt="" draggable="false"></span>
+            <span data-i18n="communityNavSearch">搜索</span>
         </a>
     </div>
 </nav>

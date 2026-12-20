@@ -277,6 +277,8 @@
     "communityPostDetailBackToFeed": "返回貼文",
     "communityNavFriends": "好友",
     "communityNavGroups": "小組",
+    "communityNavSearch": "搜尋",
+    "communitySearchPageDescription": "搜尋社群中的用戶和貼文。",
     "communityFriendLoading": "正在載入好友…",
     "communityFriendLoadError": "無法載入好友列表，請重試。",
     "communityFriendPageDescription": "與社群中認識的人保持聯繫。",
