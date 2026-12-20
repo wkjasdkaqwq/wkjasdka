@@ -9,15 +9,20 @@ const { spawn, spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 const home = fs.readFileSync(path.join(root, 'community.html'), 'utf8');
 const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-footer.js'), 'utf8');
+const languageCss = fs.readFileSync(path.join(root, 'script/language-picker.css'), 'utf8');
 const markerStyle = home.match(/\.community-time-period\s*\{[^}]+\}/)?.[0] || '';
+const postModalStyle = home.match(/\.community-home-post-modal\s*\{[^}]+\}/)?.[0] || '';
+const modalStackRule = home.match(/html\.community-post-dialog-open #mainContent \{[^}]+\}/)?.[0] || '';
 const browser = process.env.CHROMIUM_PATH || spawnSync('which', ['chromium'], { encoding: 'utf8' }).stdout?.trim() || '';
 
 test('live snapshots and display formats update the actual DOM without losing SPA state', { skip: !browser && 'Chromium is not installed', timeout: 30000 }, async () => {
     const main = home.match(/<main id="mainContent"[\s\S]*?<\/main>/)?.[0]?.replace(' inert', '');
     assert.ok(main, 'actual Community main markup is required');
     assert.ok(markerStyle, 'Chinese time-marker CSS is required');
+    assert.ok(postModalStyle, 'actual Community post modal CSS is required');
+    assert.ok(modalStackRule, 'actual modal/main stacking rule is required');
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-snapshot-browser-'));
-    const markup = `<!doctype html><html lang="en"><head><style>#mainContent{height:300px;overflow:auto}${markerStyle}</style></head><body>${main}
+    const markup = `<!doctype html><html lang="en"><head><style>${languageCss}${postModalStyle}#mainContent{height:300px;overflow:auto}${markerStyle}${modalStackRule}</style></head><body>${main}
     <pre id="result"></pre>
     <script>
       const own = {id:'11111111-1111-4111-8111-111111111111',username:'viewer',handle:'viewer',author:'Old Name',avatarUrl:'/old.svg',content:'Own post',createdAt:'2026-12-01T12:00:00Z'};
@@ -110,6 +115,16 @@ test('live snapshots and display formats update the actual DOM without losing SP
         check(q('[data-profile-info="gender"]').textContent==='Female','profile gender not updated');
         check(q('[data-profile-info="birthDate"]').dataset.profileValue==='1995-06-17','profile birthday not updated');
         check(!q('.community-profile-avatar img') && !profileCard.querySelector('.community-home-avatar img'),'stale profile image returned');
+        profileCard.querySelector('.community-home-post-menu-toggle').click();
+        profileCard.querySelector('.community-home-post-visibility-toggle').click();
+        const hideDialog=q('#communityHideConfirmDialog');
+        await wait(()=>hideDialog.classList.contains('open') && getComputedStyle(hideDialog).visibility==='visible','profile post hide confirmation did not become visible');
+        const dialogZIndex=Number(getComputedStyle(hideDialog).zIndex);
+        const contentZIndex=Number(getComputedStyle(q('#mainContent')).zIndex);
+        check(hideDialog.isConnected && hideDialog.parentElement===document.body,'profile confirmation dialog was not mounted in the document body');
+        check(Number(getComputedStyle(hideDialog).opacity)>0 && dialogZIndex>contentZIndex,'profile confirmation dialog is behind the main content');
+        q('#communityHideConfirmCancel').click();
+        check(!hideDialog.classList.contains('open'),'profile confirmation dialog did not close');
         dispatch(snap({nickname:'',avatarUrl:null,gender:null,birthDate:null}));
         check(q('.community-profile-name').textContent==='viewer','cleared nickname did not fall back');
         check(q('[data-profile-info="gender"]').textContent==='Not provided' && q('[data-profile-info="birthDate"]').textContent==='Not provided','personal fields did not clear');

@@ -253,6 +253,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.ok(composerCardEnd >= 0 && composerToolsStart > composerCardEnd, 'composer tools should sit outside and below the share dialog card');
     assert.match(composerModal, /<div class="community-home-composer-tools" aria-hidden="true">\s*<img src="\/resource\/icon\/bootstrap-icons\/people\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/image\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/geo-alt\.svg" alt="">\s*<img src="\/resource\/icon\/bootstrap-icons\/calendar-plus\.svg" alt="">\s*<\/div>/);
     assert.match(home, /\.community-home-post-modal \{[^}]*gap: 16px;[^}]*overflow-y: auto;/);
+    assert.match(home, /\.community-home-post-modal \{[^}]*z-index: 9502;/);
     assert.match(home, /\.community-home-composer-tools \{[^}]*width: min\(440px, 100%\);[^}]*height: 43px;[^}]*border-radius: 999px;/);
     assert.match(home, /\.community-home-composer-tools img \{[^}]*width: 23px; height: 23px;/);
     assert.match(home, /\.community-home-composer-tools \{[^}]*transform: translateY\(-18px\) scale\(\.985\);[^}]*transition: transform \.2s ease;/);
