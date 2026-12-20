@@ -148,7 +148,7 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
             if (sql.includes("FROM community_posts post")) {
                 return { rowCount: 2, rows: [
                     { ...postRow(UUID_A, "alice", "latest", "2026-12-02T12:00:00.000Z", "avatars/1/a.webp", 1, "Alice A"), community_username: "alice-community", is_hidden: true,
-                        like_count: "7", dislike_count: "2", comment_count: "4", bookmark_count: "6", view_count: "19", viewer_reaction: "like", is_saved: true },
+                        like_count: "7", dislike_count: "2", comment_count: "4", bookmark_count: "6", view_count: "19", viewer_reaction: "like", is_saved: true, friend_request_status: "outgoing_pending" },
                     { ...postRow(UUID_B, "bob", "older", "2026-12-01T12:00:00.000Z", null, 2, "Bob B"), is_hidden: false }
                 ] };
             }
@@ -180,11 +180,13 @@ test("feed reads recent posts, returns an opaque next cursor, and signs author a
     assert.equal(response.body.posts[0].viewCount, 19);
     assert.equal(response.body.posts[0].viewerReaction, "like");
     assert.equal(response.body.posts[0].isSaved, true);
+    assert.equal(response.body.posts[0].friendRequestStatus, "outgoing_pending");
     assert.ok(response.body.nextCursor);
     assert.equal(signCount, 1, "the same account avatar is signed once within one feed response");
     assert.doesNotMatch(queries[0].sql, /account_profiles/i, "Community feed profile data comes only from the Community-owned table");
     assert.match(queries[0].sql, /ORDER BY post\.created_at DESC, post\.id DESC/);
     assert.match(queries[0].sql, /post\.is_hidden = FALSE OR post\.username = \$4/);
+    assert.match(queries[0].sql, /LEAST\(\$4::text COLLATE "C", post\.username COLLATE "C"\)/);
     assert.deepEqual(queries[0].values, [null, null, 2, USER]);
     assert.equal(response.body.posts[0].isHidden, true);
 });

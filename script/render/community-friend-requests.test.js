@@ -1,0 +1,270 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+    COMMUNITY_FRIEND_REQUESTS_PATH,
+    FRIEND_REQUEST_RATE_LIMIT,
+    accountPair,
+    parseCommunityHandle,
+    registerCommunityFriendRequestRoutes
+} = require("./community-friend-requests");
+
+const REQUESTER = "alice";
+const RECIPIENT = "bob";
+const CREATED_AT = "2026-12-20T12:00:00.000Z";
+
+function createHarness(options = {}) {
+    const routes = new Map();
+    const statements = [];
+    const profiles = options.profiles || [
+        { username: REQUESTER, handle: "alice-community" },
+        { username: RECIPIENT, handle: "bob-community" }
+    ];
+    const guard = options.guard || ((_req, _res, next) => next());
+    const state = {
+        existing: options.existing ? { ...options.existing } : null,
+        recentCount: options.recentCount || 0,
+        committed: false,
+        rolledBack: false,
+        released: false,
+        lockKeys: []
+    };
+    const client = {
+        async query(sql, values = []) {
+            statements.push({ sql, values, source: "client" });
+            if (sql === "BEGIN") return { rows: [] };
+            if (sql === "COMMIT") { state.committed = true; return { rows: [] }; }
+            if (sql === "ROLLBACK") { state.rolledBack = true; return { rows: [] }; }
+            if (sql.includes("pg_advisory_xact_lock")) {
+                state.lockKeys.push(values[0]);
+                return { rows: [] };
+            }
+            if (sql.includes("FROM community_friend_requests") && sql.includes("FOR UPDATE")) {
+                return { rows: state.existing ? [{ ...state.existing }] : [] };
+            }
+            if (sql.includes("COUNT(*)::int AS request_count")) {
+                return { rows: [{ request_count: state.recentCount }] };
+            }
+            if (sql.includes("SET status = 'accepted'")) {
+                state.existing = { ...state.existing, status: "accepted" };
+                return { rowCount: 1, rows: [{ ...state.existing }] };
+            }
+            if (sql.includes("SET requester_username = $3, status = 'pending'")) {
+                state.existing = {
+                    id: state.existing.id,
+                    user_a: values[0],
+                    user_b: values[1],
+                    requester_username: values[2],
+                    status: "pending",
+                    created_at: CREATED_AT
+                };
+                return { rowCount: 1, rows: [{ ...state.existing }] };
+            }
+            if (sql.includes("INSERT INTO community_friend_requests")) {
+                if (options.failInsert) throw new Error("simulated insert failure");
+                state.existing = {
+                    id: "request-1",
+                    user_a: values[0],
+                    user_b: values[1],
+                    requester_username: values[2],
+                    status: "pending",
+                    created_at: CREATED_AT
+                };
+                return { rowCount: 1, rows: [{ ...state.existing }] };
+            }
+            throw new Error(`Unexpected client SQL: ${sql}`);
+        },
+        release() { state.released = true; }
+    };
+    const pool = {
+        async query(sql, values = []) {
+            statements.push({ sql, values, source: "pool" });
+            if (sql.includes("FROM community_profiles recipient")) {
+                const recipientHandle = String(values[0]).toLocaleLowerCase();
+                const requesterUsername = values[1];
+                const recipient = profiles.find(profile => profile.handle.toLocaleLowerCase() === recipientHandle);
+                if (!recipient) return { rowCount: 0, rows: [] };
+                const requester = profiles.find(profile => profile.username === requesterUsername);
+                return {
+                    rowCount: 1,
+                    rows: [{
+                        recipient_username: recipient.username,
+                        recipient_handle: recipient.handle,
+                        requester_username: requester?.username || null
+                    }]
+                };
+            }
+            throw new Error(`Unexpected pool SQL: ${sql}`);
+        },
+        async connect() { return client; }
+    };
+    const app = {
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+    };
+    let initializationCount = 0;
+    registerCommunityFriendRequestRoutes(app, {
+        pool,
+        ensureDatabaseInitialized: async () => { initializationCount += 1; },
+        requireRegisteredCommunitySession: guard
+    });
+
+    async function call({ body = { recipientHandle: "bob-community" }, username = REQUESTER } = {}) {
+        const response = {
+            statusCode: 200,
+            headers: {},
+            body: undefined,
+            set(name, value) { this.headers[name] = value; return this; },
+            status(code) { this.statusCode = code; return this; },
+            json(value) { this.body = value; return this; }
+        };
+        const request = { method: "POST", path: COMMUNITY_FRIEND_REQUESTS_PATH, body, communitySession: { username } };
+        const handlers = routes.get(`POST ${COMMUNITY_FRIEND_REQUESTS_PATH}`);
+        assert.ok(handlers, "friend-request endpoint should be mounted");
+        const handler = handlers[handlers.length - 1];
+        await new Promise((resolve, reject) => {
+            try {
+                handlers[0](request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject));
+            } catch (error) { reject(error); }
+        });
+        return response;
+    }
+
+    return { call, routes, guard, statements, state, get initializationCount() { return initializationCount; } };
+}
+
+test("friend-request handles are normalized and reject malformed values", () => {
+    assert.equal(parseCommunityHandle("  Ａlice_01  "), "Alice_01");
+    assert.equal(parseCommunityHandle(""), null);
+    assert.equal(parseCommunityHandle("../bob"), null);
+    assert.equal(parseCommunityHandle("a".repeat(129)), null);
+    assert.equal(parseCommunityHandle(["bob"]), null);
+    assert.equal(FRIEND_REQUEST_RATE_LIMIT, 20);
+});
+
+test("account pairs use UTF-8 byte ordering without NULs", () => {
+    assert.deepEqual(accountPair("𐐀", "中"), ["中", "𐐀"]);
+    assert.deepEqual(accountPair("alice", "bob"), ["alice", "bob"]);
+});
+
+test("friend-request route is mounted behind the registered Community session guard", () => {
+    const guard = () => {};
+    const routes = new Map();
+    const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); } };
+    registerCommunityFriendRequestRoutes(app, {
+        pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard
+    });
+    assert.equal(routes.get(`POST ${COMMUNITY_FRIEND_REQUESTS_PATH}`)[0], guard);
+});
+
+test("invalid recipient handles are rejected before database access", async () => {
+    const harness = createHarness();
+    const response = await harness.call({ body: { recipientHandle: "../bob" } });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.equal(harness.statements.length, 0);
+});
+
+test("self-requests, missing profiles, and unregistered requester profiles are rejected", async () => {
+    const selfHarness = createHarness({ profiles: [{ username: REQUESTER, handle: "alice-community" }] });
+    const self = await selfHarness.call({ body: { recipientHandle: "alice-community" } });
+    assert.equal(self.statusCode, 400);
+    assert.equal(selfHarness.statements.some(item => item.sql.includes("BEGIN")), false);
+
+    const missingHarness = createHarness();
+    const missing = await missingHarness.call({ body: { recipientHandle: "missing" } });
+    assert.equal(missing.statusCode, 404);
+    assert.equal(missingHarness.statements.some(item => item.sql.includes("BEGIN")), false);
+
+    const noRequesterProfileHarness = createHarness({ profiles: [{ username: RECIPIENT, handle: "bob-community" }] });
+    const unavailable = await noRequesterProfileHarness.call();
+    assert.equal(unavailable.statusCode, 409);
+    assert.equal(noRequesterProfileHarness.statements.some(item => item.sql.includes("BEGIN")), false);
+});
+
+test("a request persists under the authenticated account, not a body-supplied sender", async () => {
+    const harness = createHarness();
+    const response = await harness.call({ body: { recipientHandle: "bob-community", requesterUsername: "mallory" } });
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.deepEqual(response.body, {
+        success: true,
+        status: "pending",
+        outcome: "sent",
+        request: {
+            id: "request-1",
+            status: "pending",
+            recipientHandle: "bob-community",
+            createdAt: CREATED_AT
+        }
+    });
+    assert.equal(harness.state.existing.requester_username, REQUESTER);
+    assert.deepEqual(harness.state.lockKeys.length, 2);
+    assert.ok(harness.state.lockKeys.every(key => !key.includes("\u0000")));
+    assert.equal(harness.state.committed, true);
+    assert.equal(harness.state.rolledBack, false);
+    assert.equal(harness.state.released, true);
+    const lookup = harness.statements.find(item => item.sql.includes("FROM community_profiles recipient"));
+    assert.deepEqual(lookup.values, ["bob-community", REQUESTER]);
+    const insert = harness.statements.find(item => item.sql.includes("INSERT INTO community_friend_requests"));
+    assert.deepEqual(insert.values, [REQUESTER, RECIPIENT, REQUESTER]);
+    assert.equal(harness.initializationCount, 1);
+});
+
+test("repeating an outgoing pending request is idempotent", async () => {
+    const harness = createHarness({ existing: {
+        id: "request-existing", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "pending", created_at: CREATED_AT
+    } });
+    const response = await harness.call();
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.outcome, "already_pending");
+    assert.equal(response.body.status, "pending");
+    assert.equal(harness.statements.some(item => item.sql.includes("INSERT INTO community_friend_requests")), false);
+    assert.equal(harness.state.committed, true);
+});
+
+test("a reverse pending request is accepted when the recipient adds the requester", async () => {
+    const harness = createHarness({ existing: {
+        id: "request-reverse", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
+    } });
+    const response = await harness.call();
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.status, "accepted");
+    assert.equal(response.body.outcome, "accepted");
+    assert.equal(harness.state.existing.status, "accepted");
+    assert.ok(harness.statements.some(item => item.sql.includes("SET status = 'accepted'")));
+    assert.equal(harness.statements.some(item => item.sql.includes("COUNT(*)::int AS request_count")), false);
+});
+
+test("an existing accepted relationship is returned without a new request", async () => {
+    const harness = createHarness({ existing: {
+        id: "request-accepted", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "accepted", created_at: CREATED_AT
+    } });
+    const response = await harness.call();
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.status, "accepted");
+    assert.equal(response.body.outcome, "already_friends");
+    assert.equal(harness.statements.some(item => item.sql.includes("INSERT INTO community_friend_requests")), false);
+});
+
+test("a sender exceeding the hourly request limit is rate limited and rolled back", async () => {
+    const harness = createHarness({ recentCount: 20 });
+    const response = await harness.call();
+    assert.equal(response.statusCode, 429);
+    assert.equal(response.headers["Retry-After"], "3600");
+    assert.equal(response.body.success, false);
+    assert.equal(harness.state.rolledBack, true);
+    assert.equal(harness.state.committed, false);
+    assert.equal(harness.statements.some(item => item.sql.includes("INSERT INTO community_friend_requests")), false);
+});
+
+test("database write failures roll back and return a service error", async () => {
+    const harness = createHarness({ failInsert: true });
+    const response = await harness.call();
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.body.success, false);
+    assert.equal(harness.state.rolledBack, true);
+    assert.equal(harness.state.committed, false);
+    assert.equal(harness.state.released, true);
+});

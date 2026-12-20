@@ -501,6 +501,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const pendingProfileResponses = [];
     const pendingFeedResponses = [];
     const pendingCommentsResponses = [];
+    const pendingFriendRequestResponses = [];
     const viewerAvatarUrl = options.viewerAvatarUrl || null;
     const viewer = {
         username: options.viewerUsername || 'viewer',
@@ -521,7 +522,19 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         requests.push(request);
         let data;
         let status = 200;
-        if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
+        if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'POST') {
+            if (options.deferFriendRequestResponses) {
+                const result = await new Promise(resolve => pendingFriendRequestResponses.push(resolve));
+                status = result.status || 200;
+                data = result.response;
+            } else if (options.friendRequestResponse) {
+                status = options.friendRequestResponse.status || 200;
+                data = options.friendRequestResponse.response;
+            } else {
+                status = 201;
+                data = { success: true, status: 'pending', outcome: 'sent' };
+            }
+        } else if (url.pathname.startsWith('/community-api/posts/profile/') && requestOptions.method === 'GET') {
             if (options.profileRequestError) throw new Error('Simulated profile network failure');
             data = {
                 success: true,
@@ -596,7 +609,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         friendPage, groupPage, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
-        pendingFeedResponses, pendingCommentsResponses, observers,
+        pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,
         historyIndex: () => historyIndex,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
         profileList: () => main.querySelector('.community-profile-posts'),
@@ -2372,10 +2385,10 @@ test('own profile card menu opens connected visible hide/delete confirmations an
 });
 
 test('every feed post has a three-dot menu with an add-friend item for other authors', async () => {
-    const harness = createHarness('https://example.test/community?tab=feed');
-    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('55555555-5555-4555-8555-555555555555', 'Friend request target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
     const cards = harness.postsElement.querySelectorAll('.community-home-post');
-    assert.equal(cards.length, feed.length);
+    assert.equal(cards.length, 1);
     for (const card of cards) {
         assert.ok(card.querySelector('.community-home-post-menu-toggle'), 'each post should show its options button');
         const menu = card.querySelector('.community-home-post-menu');
@@ -2393,8 +2406,90 @@ test('every feed post has a three-dot menu with an add-friend item for other aut
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(firstMenu.hidden, false);
     firstMenu.querySelector('.community-home-post-add-friend').click();
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'selecting the placeholder item should close its menu');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend request was not submitted');
+    await waitFor(() => !cards[0].querySelector('.community-home-post-action-status').hidden, 'friend request feedback was not displayed');
+    const request = harness.requests.find(item => item.path === '/community-api/friend-requests');
+    assert.equal(request.method, 'POST');
+    assert.equal(request.credentials, 'include');
+    assert.equal(request.cache, 'no-store');
+    assert.deepEqual(request.body, { recipientHandle: 'author' });
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'selecting the item should close its menu');
     assert.equal(harness.document.activeElement, toggle, 'focus should return to the options button');
+    assert.equal(cards[0].querySelector('.community-home-post-add-friend').disabled, true);
+    assert.equal(cards[0].querySelector('.community-home-post-add-friend-label').textContent, 'Request sent');
+    assert.equal(cards[0].querySelector('.community-home-post-action-status').textContent, 'Request sent');
+});
+
+test('sending a friend request disables matching actions until the response settles', async () => {
+    const first = post('66666666-6666-4666-8666-666666666666', 'First author post');
+    const second = { ...post('77777777-7777-4777-8777-777777777777', 'Second author post'), friendRequestStatus: 'none' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [first, second], deferFriendRequestResponses: true
+    });
+    await waitFor(() => harness.feedIds().length === 2, 'feed did not load');
+    const cards = harness.postsElement.querySelectorAll('.community-home-post');
+    cards[0].querySelector('.community-home-post-menu-toggle').click();
+    const button = cards[0].querySelector('.community-home-post-add-friend');
+    button.click();
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend request was not submitted');
+    assert.equal(button.disabled, true);
+    assert.equal(button.getAttribute('aria-busy'), 'true');
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Sending request…');
+    assert.equal(cards[1].querySelector('.community-home-post-add-friend').disabled, true, 'duplicate author actions should also be locked');
+    harness.pendingFriendRequestResponses[0]({ status: 201, response: { success: true, status: 'pending', outcome: 'sent' } });
+    await waitFor(() => cards[0].querySelector('.community-home-post-add-friend-label').textContent === 'Request sent', 'sent status was not applied');
+    assert.equal(button.getAttribute('aria-busy'), 'false');
+});
+
+test('an incoming friend request is accepted through the same Add friend action', async () => {
+    const target = { ...post('88888888-8888-4888-8888-888888888888', 'Incoming request'), friendRequestStatus: 'incoming_pending' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [target],
+        friendRequestResponse: { status: 200, response: { success: true, status: 'accepted', outcome: 'accepted' } }
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const button = card.querySelector('.community-home-post-add-friend');
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Accept request');
+    button.click();
+    await waitFor(() => card.querySelector('.community-home-post-action-status').textContent === 'You are now friends', 'accepted relationship feedback was not shown');
+    assert.equal(button.disabled, true);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Already friends');
+});
+
+test('already-pending and accepted relationships do not send duplicate requests', async () => {
+    for (const [friendRequestStatus, label] of [['outgoing_pending', 'Request sent'], ['accepted', 'Already friends']]) {
+        const target = { ...post('99999999-9999-4999-8999-999999999999', 'Existing relationship'), friendRequestStatus };
+        const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [target] });
+        await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+        const button = harness.postsElement.querySelector('.community-home-post-add-friend');
+        assert.equal(button.disabled, true);
+        assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, label);
+        button.click();
+        assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
+    }
+});
+
+test('friend-request failures preserve retryability and show session, rate-limit, and generic feedback', async () => {
+    for (const [status, expected] of [
+        [401, 'Your session has expired. Please sign in again.'],
+        [429, 'Too many friend requests. Please try again later.'],
+        [503, 'Could not send the friend request. Please try again.']
+    ]) {
+        const target = post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Retry target');
+        const harness = createHarness('https://example.test/community?tab=feed', {
+            feedPosts: [target], friendRequestResponse: { status, response: { success: false, message: 'simulated failure' } }
+        });
+        await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+        const card = harness.postsElement.querySelector('.community-home-post');
+        const button = card.querySelector('.community-home-post-add-friend');
+        button.click();
+        await waitFor(() => !card.querySelector('.community-home-post-action-status').hidden, `HTTP ${status} feedback was not shown`);
+        assert.equal(card.querySelector('.community-home-post-action-status').textContent, expected);
+        assert.equal(button.disabled, false, `HTTP ${status} should leave the action retryable`);
+        assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
+    }
 });
 
 test('another author’s profile posts show add-friend and no owner-only actions', async () => {

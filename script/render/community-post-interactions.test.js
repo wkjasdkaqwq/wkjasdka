@@ -192,7 +192,8 @@ test("single-post detail returns the Community handle and profile data without r
             statement = { sql, values };
             if (sql.includes("FROM community_posts post")) {
                 return { rows: [{ id: UUID_A, username: OTHER_USER, community_username: "bob-community", content: "Hello", created_at: "2026-12-16T10:00:00.000Z", is_hidden: false, uid: 22, nickname: "Bob C", avatar_key: null,
-                    like_count: "0", dislike_count: "0", comment_count: "0", bookmark_count: "0", view_count: "0", viewer_reaction: null, is_saved: false }] };
+                    like_count: "0", dislike_count: "0", comment_count: "0", bookmark_count: "0", view_count: "0", viewer_reaction: null, is_saved: false,
+                    friend_request_status: "incoming_pending" }] };
             }
             throw new Error(`Unexpected SQL: ${sql}`);
         }
@@ -202,7 +203,9 @@ test("single-post detail returns the Community handle and profile data without r
     assert.equal(response.body.post.username, OTHER_USER);
     assert.equal(response.body.post.handle, "bob-community");
     assert.equal(response.body.post.author, "Bob C");
+    assert.equal(response.body.post.friendRequestStatus, "incoming_pending");
     assert.match(statement.sql, /LEFT JOIN community_profiles profile/);
+    assert.match(statement.sql, /LEAST\(\$2::text COLLATE "C", post\.username COLLATE "C"\)/);
     assert.doesNotMatch(statement.sql, /account_profiles/i);
     assert.deepEqual(statement.values, [UUID_A, USER]);
 });

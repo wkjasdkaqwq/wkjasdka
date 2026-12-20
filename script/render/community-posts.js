@@ -94,7 +94,9 @@ function mapPost(row, avatarUrl) {
         bookmarkCount: Number(row.bookmark_count) || 0,
         viewCount: Number(row.view_count) || 0,
         viewerReaction: row.viewer_reaction === "like" || row.viewer_reaction === "dislike" ? row.viewer_reaction : null,
-        isSaved: row.is_saved === true
+        isSaved: row.is_saved === true,
+        friendRequestStatus: ["outgoing_pending", "incoming_pending", "accepted"].includes(row.friend_request_status)
+            ? row.friend_request_status : "none"
     };
 }
 
@@ -212,9 +214,18 @@ function registerCommunityPostRoutes(app, {
                         (SELECT COUNT(*) FROM community_post_bookmarks WHERE post_id = post.id) AS bookmark_count,
                         (SELECT COUNT(*) FROM community_post_views WHERE post_id = post.id) AS view_count,
                         (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $4 LIMIT 1) AS viewer_reaction,
-                        EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $4) AS is_saved
+                        EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $4) AS is_saved,
+                        CASE
+                            WHEN friendship.status = 'accepted' THEN 'accepted'
+                            WHEN friendship.status = 'pending' AND friendship.requester_username = $4 THEN 'outgoing_pending'
+                            WHEN friendship.status = 'pending' AND friendship.requester_username = post.username THEN 'incoming_pending'
+                            ELSE 'none'
+                        END AS friend_request_status
                  FROM community_posts post
                  LEFT JOIN community_profiles profile ON profile.username = post.username
+                 LEFT JOIN community_friend_requests friendship
+                   ON friendship.user_a = LEAST($4::text COLLATE "C", post.username COLLATE "C")
+                  AND friendship.user_b = GREATEST($4::text COLLATE "C", post.username COLLATE "C")
                  WHERE ($1::timestamptz IS NULL OR (post.created_at, post.id) < ($1::timestamptz, $2::uuid))
                    AND (post.is_hidden = FALSE OR post.username = $4)
                    ${authorFilter}

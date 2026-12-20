@@ -98,9 +98,18 @@ async function getFullPost(pool, postId, username, getAvatarReadUrl) {
                 (SELECT COUNT(*) FROM community_post_bookmarks WHERE post_id = post.id) AS bookmark_count,
                 (SELECT COUNT(*) FROM community_post_views WHERE post_id = post.id) AS view_count,
                 (SELECT reaction FROM community_post_reactions WHERE post_id = post.id AND username = $2 LIMIT 1) AS viewer_reaction,
-                EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $2) AS is_saved
+                EXISTS (SELECT 1 FROM community_post_bookmarks WHERE post_id = post.id AND username = $2) AS is_saved,
+                CASE
+                    WHEN friendship.status = 'accepted' THEN 'accepted'
+                    WHEN friendship.status = 'pending' AND friendship.requester_username = $2 THEN 'outgoing_pending'
+                    WHEN friendship.status = 'pending' AND friendship.requester_username = post.username THEN 'incoming_pending'
+                    ELSE 'none'
+                END AS friend_request_status
          FROM community_posts post
          LEFT JOIN community_profiles profile ON profile.username = post.username
+         LEFT JOIN community_friend_requests friendship
+           ON friendship.user_a = LEAST($2::text COLLATE "C", post.username COLLATE "C")
+          AND friendship.user_b = GREATEST($2::text COLLATE "C", post.username COLLATE "C")
          WHERE post.id = $1 AND (post.is_hidden = FALSE OR post.username = $2)
          LIMIT 1`,
         [postId, username]
@@ -117,6 +126,8 @@ async function getFullPost(pool, postId, username, getAvatarReadUrl) {
         createdAt: new Date(row.created_at).toISOString(),
         isHidden: row.is_hidden === true,
         avatarUrl,
+        friendRequestStatus: ["outgoing_pending", "incoming_pending", "accepted"].includes(row.friend_request_status)
+            ? row.friend_request_status : "none",
         ...mapStats(row)
     };
 }

@@ -72,6 +72,7 @@ const {
 const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./language-sync");
 const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
+const { registerCommunityFriendRequestRoutes } = require("./community-friend-requests");
 const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
 const {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
@@ -1202,6 +1203,28 @@ async function initializeDatabase() {
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS gender TEXT`);
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS birth_date DATE`);
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS display_format JSONB`);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_friend_requests (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_a TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            user_b TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            requester_username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (user_a, user_b),
+            CHECK (requester_username IN (user_a, user_b))
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_friend_requests_requester_created_idx
+        ON community_friend_requests (requester_username, created_at DESC)
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_friend_requests_pending_recipient_idx
+        ON community_friend_requests (user_a, user_b, requester_username)
+        WHERE status = 'pending'
+    `);
     const communityProfileDescriptionClient = await pool.connect();
     try {
         await communityProfileDescriptionClient.query("BEGIN");
@@ -1566,6 +1589,11 @@ registerCommunityPostInteractionRoutes(app, {
     ensureDatabaseInitialized,
     requireRegisteredCommunitySession,
     getAvatarReadUrl
+});
+registerCommunityFriendRequestRoutes(app, {
+    pool,
+    ensureDatabaseInitialized,
+    requireRegisteredCommunitySession
 });
 
 app.get("/", (req, res) => {

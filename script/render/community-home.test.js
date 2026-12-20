@@ -302,7 +302,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261220-time-marker-scale-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261220-friend-request-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1051,4 +1051,23 @@ test("profile post pagination has a visually hidden automatic sentinel and a vis
     assert.match(feedScript, /className = 'community-profile-posts-status'/);
     assert.match(feedScript, /className = 'community-home-posts community-profile-posts'/);
     assert.match(feedScript, /list\.setAttribute\('role', 'feed'\)/);
+});
+
+
+test("all eight Community locales provide friend-request interaction labels", () => {
+    const languageDirectory = path.join(root, "resource/language");
+    const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
+    const keys = [
+        "communityFriendRequestSending", "communityFriendRequestSent", "communityFriendRequestAlreadySent",
+        "communityFriendRequestAccept", "communityFriendRequestAccepted", "communityFriendRequestAlreadyFriends",
+        "communityFriendRequestError", "communityFriendRequestRateLimit"
+    ];
+    assert.equal(locales.length, 8);
+    for (const locale of locales) {
+        const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
+        for (const key of keys) {
+            assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
+            assert.ok(dictionary[key].trim(), `${locale} has an empty ${key}`);
+        }
+    }
 });

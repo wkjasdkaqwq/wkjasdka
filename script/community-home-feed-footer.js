@@ -897,6 +897,8 @@
     let postsStatusKey = null;
     const postMenuCloseTimers = new WeakMap();
     const interactionStates = new Map();
+    const friendRequestOverrides = new Map();
+    const pendingFriendRequests = new Set();
     const requestedViewPostIds = new Set();
     const pendingViewTimers = new Map();
     let postViewObserver = null;
@@ -1036,6 +1038,14 @@
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityAddFriend: 'Add friend',
+        communityFriendRequestSending: 'Sending request…',
+        communityFriendRequestSent: 'Request sent',
+        communityFriendRequestAlreadySent: 'Request already sent',
+        communityFriendRequestAccept: 'Accept request',
+        communityFriendRequestAccepted: 'You are now friends',
+        communityFriendRequestAlreadyFriends: 'Already friends',
+        communityFriendRequestError: 'Could not send the friend request. Please try again.',
+        communityFriendRequestRateLimit: 'Too many friend requests. Please try again later.',
         communityDislikeLongPressHint: 'Press and hold for 200 ms to dislike this post.',
         communityDislikeHintDontShowAgain: "Don't show again",
         communityDislikeHintClose: 'Close',
@@ -1840,8 +1850,7 @@
             card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
             const deleteLabel = card.querySelector('.community-home-post-delete')?.querySelectorAll('span')[1];
             if (deleteLabel) deleteLabel.textContent = translate('communityDeletePost');
-            const addFriendLabel = card.querySelector('.community-home-post-add-friend-label');
-            if (addFriendLabel) addFriendLabel.textContent = translate('communityAddFriend');
+            card.querySelector('.community-home-post-add-friend')?.communitySyncFriendRequestAction?.();
             const rows = card.querySelectorAll('.community-home-post-meta-tooltip-row');
             for (const [index, key] of ['communityPostPublished', 'communityPostLastEdited'].entries()) {
                 const label = rows[index]?.querySelectorAll('span')[1];
@@ -1944,6 +1953,7 @@
             interactionStates.set(post.id, {
                 reactionPending: false,
                 bookmarkPending: false,
+                friendRequestPending: false,
                 sharing: false,
                 actionStatusKey: null,
                 commentsLoaded: false,
@@ -2063,7 +2073,13 @@
         if (status) {
             status.hidden = !state.actionStatusKey;
             status.textContent = state.actionStatusKey ? translate(state.actionStatusKey) : '';
-            status.classList.toggle('is-success', state.actionStatusKey === 'communityPostShareCopied');
+            status.classList.toggle('is-success', [
+                'communityPostShareCopied',
+                'communityFriendRequestSent',
+                'communityFriendRequestAlreadySent',
+                'communityFriendRequestAccepted',
+                'communityFriendRequestAlreadyFriends'
+            ].includes(state.actionStatusKey));
         }
     }
 
@@ -2088,6 +2104,104 @@
             body: body === undefined ? undefined : JSON.stringify(body)
         });
         return readResponse(response);
+    }
+
+    function friendRequestKey(post) {
+        return typeof post?.username === 'string' ? post.username.toLocaleLowerCase() : '';
+    }
+
+    function friendRequestStatusFor(post) {
+        const key = friendRequestKey(post);
+        return (key && friendRequestOverrides.get(key)) || post?.friendRequestStatus || 'none';
+    }
+
+    function syncFriendRequestMenu(button, label, post) {
+        if (!button || !label) return;
+        const key = friendRequestKey(post);
+        const status = friendRequestStatusFor(post);
+        const pending = Boolean(key && pendingFriendRequests.has(key));
+        const labelKey = pending ? 'communityFriendRequestSending'
+            : status === 'outgoing_pending' ? 'communityFriendRequestSent'
+                : status === 'incoming_pending' ? 'communityFriendRequestAccept'
+                    : status === 'accepted' ? 'communityFriendRequestAlreadyFriends'
+                        : 'communityAddFriend';
+        label.textContent = translate(labelKey);
+        button.disabled = pending || status === 'outgoing_pending' || status === 'accepted';
+        button.setAttribute('aria-busy', String(pending));
+        button.setAttribute('aria-label', translate(labelKey));
+    }
+
+    function syncFriendRequestActionsForUser(username) {
+        const key = String(username || '').toLocaleLowerCase();
+        if (!key) return;
+        for (const card of document.querySelectorAll('.community-home-post')) {
+            const post = findPostById(card.dataset.postId);
+            if (!post || friendRequestKey(post) !== key) continue;
+            card.querySelector('.community-home-post-add-friend')?.communitySyncFriendRequestAction?.();
+        }
+    }
+
+    function updateFriendRequestStatus(username, status) {
+        const key = String(username || '').toLocaleLowerCase();
+        if (!key) return;
+        friendRequestOverrides.set(key, status);
+        const models = new Set([
+            ...posts,
+            ...(Array.isArray(profilePosts) ? profilePosts : []),
+            ...(detailOnlyPost ? [detailOnlyPost] : [])
+        ]);
+        for (const post of models) {
+            if (friendRequestKey(post) === key) post.friendRequestStatus = status;
+        }
+        syncFriendRequestActionsForUser(key);
+    }
+
+    async function sendFriendRequest(post, button, label, menuToggle) {
+        const key = friendRequestKey(post);
+        const status = friendRequestStatusFor(post);
+        if (!key || !post?.handle || status === 'outgoing_pending' || status === 'accepted' || pendingFriendRequests.has(key)) return;
+
+        const state = interactionState(post);
+        pendingFriendRequests.add(key);
+        state.friendRequestPending = true;
+        state.actionStatusKey = null;
+        syncFriendRequestActionsForUser(key);
+        syncPostFooter(post, postCardFor(post.id));
+        closeOpenPostMenus(true);
+
+        try {
+            const response = await fetch('/community-api/friend-requests', {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ recipientHandle: post.handle })
+            });
+            const result = await readResponse(response);
+            if (result.status === 'pending') {
+                updateFriendRequestStatus(post.username, 'outgoing_pending');
+                state.actionStatusKey = result.outcome === 'already_pending'
+                    ? 'communityFriendRequestAlreadySent' : 'communityFriendRequestSent';
+            } else if (result.status === 'accepted') {
+                updateFriendRequestStatus(post.username, 'accepted');
+                state.actionStatusKey = result.outcome === 'already_friends'
+                    ? 'communityFriendRequestAlreadyFriends' : 'communityFriendRequestAccepted';
+            } else {
+                throw new Error('Community friend-request response is invalid');
+            }
+        } catch (error) {
+            state.actionStatusKey = error?.status === 429
+                ? 'communityFriendRequestRateLimit'
+                : postInteractionErrorKey(error, 'communityFriendRequestError');
+        } finally {
+            pendingFriendRequests.delete(key);
+            state.friendRequestPending = false;
+            syncFriendRequestActionsForUser(key);
+            syncPostFooter(post, postCardFor(post.id));
+            if (menuToggle && document.activeElement !== menuToggle && menuToggle.isConnected) {
+                menuToggle.focus({ preventScroll: true });
+            }
+        }
     }
 
     async function setPostReaction(post, reaction) {
@@ -2737,9 +2851,10 @@
                 addFriendIcon.setAttribute('aria-hidden', 'true');
                 const addFriendLabel = document.createElement('span');
                 addFriendLabel.className = 'community-home-post-add-friend-label';
-                addFriendLabel.textContent = translate('communityAddFriend');
                 addFriendButton.append(addFriendIcon, addFriendLabel);
-                addFriendButton.addEventListener('click', () => closeOpenPostMenus(true));
+                addFriendButton.communitySyncFriendRequestAction = () => syncFriendRequestMenu(addFriendButton, addFriendLabel, post);
+                addFriendButton.communitySyncFriendRequestAction();
+                addFriendButton.addEventListener('click', () => sendFriendRequest(post, addFriendButton, addFriendLabel, menuToggle));
                 menu.append(addFriendButton);
                 firstMenuItem = addFriendButton;
             }
@@ -2756,7 +2871,8 @@
                     if (!menu.hidden && menuToggle.getAttribute('aria-expanded') === 'true') menu.classList.add('is-visible');
                 });
                 menuToggle.setAttribute('aria-expanded', 'true');
-                firstMenuItem.focus({ preventScroll: true });
+                if (firstMenuItem.disabled) menuToggle.focus({ preventScroll: true });
+                else firstMenuItem.focus({ preventScroll: true });
             });
             actions.append(menuToggle, menu);
             header.append(actions);
@@ -2834,6 +2950,7 @@
             const error = new Error('Community posts request failed');
             error.status = response.status;
             error.registrationRequired = Boolean(data && data.registrationRequired);
+            error.code = typeof data?.code === 'string' ? data.code : null;
             throw error;
         }
         return data;
@@ -2842,8 +2959,12 @@
     function reusePostObject(incoming) {
         if (!incoming || typeof incoming !== 'object' || !incoming.id) return incoming;
         applyOwnProfileToAuthor(incoming);
+        const friendStatusOverride = friendRequestOverrides.get(friendRequestKey(incoming));
+        if (friendStatusOverride) incoming.friendRequestStatus = friendStatusOverride;
         const existing = findPostById(incoming.id);
-        return existing ? Object.assign(existing, incoming) : incoming;
+        const post = existing ? Object.assign(existing, incoming) : incoming;
+        if (friendStatusOverride) post.friendRequestStatus = friendStatusOverride;
+        return post;
     }
 
     function renderProfilePosts(options = {}) {
