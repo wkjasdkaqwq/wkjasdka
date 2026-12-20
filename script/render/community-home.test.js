@@ -1071,9 +1071,11 @@ test("Community navbar places an accessible circular bell button beside the acco
     assert.match(protectedCommunity, notificationButton);
     for (const page of [home, protectedCommunity]) {
         assert.match(page, /\.site-account-avatar \{[^}]*width: 2\.375rem; height: 2\.375rem;[^}]*border: 1px solid/);
-        assert.match(page, /\.community-notification-button \{[^}]*right: calc\(7rem \+ 5px\);[^}]*box-sizing: border-box; width: 2\.5rem; height: 2\.5rem;[^}]*border-radius: 50%;[^}]*background: #4a2a16;/);
+        assert.match(page, /\.community-notification-button \{[^}]*right: calc\(7rem \+ 5px\);[^}]*box-sizing: border-box; width: 2\.5rem; height: 2\.5rem;[^}]*border-radius: 50%;[^}]*background: rgba\(115,130,140,\.09\);/);
+        assert.match(page, /\.community-notification-button:hover \{ background: rgba\(115,130,140,\.16\);/);
         assert.match(page, /\.community-notification-button\.is-active \{ background: #e98232; \}/);
-        assert.match(page, /html\.dark-mode \.community-notification-button \{ background: #4a2a16; \}/);
+        assert.match(page, /html\.dark-mode \.community-notification-button \{ background: rgba\(169,185,196,\.1\); \}/);
+        assert.match(page, /html\.dark-mode \.community-notification-button:hover \{ background: rgba\(169,185,196,\.16\);/);
         assert.match(page, /html\.dark-mode \.community-notification-button\.is-active \{ background: #d9772b; \}/);
     }
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
