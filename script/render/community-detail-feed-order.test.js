@@ -260,6 +260,13 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         link.href = `/community?tab=${tab}`;
         tabLinks[tab] = link;
     }
+    const dislikeHintCard = document.add('communityDislikeHintCard', document.body, 'aside', 'community-dislike-hint');
+    dislikeHintCard.hidden = true;
+    dislikeHintCard.inert = true;
+    dislikeHintCard.setAttribute('aria-hidden', 'true');
+    document.add('communityDislikeHintMessage', dislikeHintCard, 'p', 'community-dislike-hint-message');
+    document.add('communityDislikeHintDontShowAgain', dislikeHintCard, 'button', 'community-dislike-hint-dismiss');
+    document.add('communityDislikeHintClose', dislikeHintCard, 'button', 'community-dislike-hint-close');
     const composerSection = document.add('testComposerSection', page, 'section', 'community-home-composer');
     const composer = document.add('communityPostDialog', composerSection, 'div', 'language-modal community-home-post-modal');
     const composerDialog = document.add('composerDialog', composer, 'section', 'language-dialog');
@@ -310,6 +317,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     main.scrollTop = options.initialScroll?.main ?? 0;
     const sessionStorage = options.sessionStorage || createSessionStorage();
     window.sessionStorage = sessionStorage;
+    const localStorage = options.localStorage || createSessionStorage();
+    window.localStorage = localStorage;
     const navigationType = options.navigationType === undefined ? 'navigate' : options.navigationType;
     const performance = {
         getEntriesByType: type => type === 'navigation' && navigationType !== null
@@ -364,6 +373,14 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         return id;
     };
     window.clearTimeout = id => timers.delete(id);
+    const runTimer = delay => {
+        const entry = [...timers.entries()].find(([, timer]) => timer.delay === delay);
+        if (!entry) return false;
+        const [id, timer] = entry;
+        timers.delete(id);
+        timer.callback();
+        return true;
+    };
     const runTimers = () => {
         let count = 0;
         while (timers.size) {
@@ -576,9 +593,9 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        friendPage, groupPage, tabLinks, sessionStorage,
+        friendPage, groupPage, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
-        requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses,
+        requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
         pendingFeedResponses, pendingCommentsResponses, observers,
         historyIndex: () => historyIndex,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
@@ -647,6 +664,13 @@ function clickComment(harness, id) {
     const button = card.querySelector('[data-post-action="comment"]');
     assert.ok(button, 'expected the post comment action');
     button.click();
+}
+
+function tapDislike(button, pointerId = 7) {
+    const pointer = { bubbles: true, pointerId, pointerType: 'touch', isPrimary: true, button: 0, clientX: 20, clientY: 20 };
+    button.dispatchEvent({ type: 'pointerdown', ...pointer });
+    button.dispatchEvent({ type: 'pointerup', ...pointer });
+    button.dispatchEvent({ type: 'click', bubbles: true, detail: 1 });
 }
 
 function assertOnlyRequests(harness, expectedPaths) {
@@ -2218,6 +2242,83 @@ test('profile card likes use the authenticated viewer and update selected state 
     assert.equal(like.querySelector('.community-home-post-action-count').textContent, '1');
 });
 
+test('a short dislike press only shows the hint and never submits a reaction', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const dislike = action(card, 'dislike');
+    tapDislike(dislike);
+    await settle();
+
+    assert.equal(harness.requests.some(request => request.path.endsWith('/reaction')), false, 'a short press must not submit a reaction');
+    assert.equal(harness.runTimer(200), false, 'pointerup must cancel the pending long-press timer');
+    assert.equal(harness.dislikeHintCard.hidden, false, 'the first short press should reveal the hint');
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true);
+    assert.match(harness.document.getElementById('communityDislikeHintMessage').textContent, /200 ms/);
+    assert.equal(card.querySelector('.community-home-post-action-status').hidden, true, 'showing guidance is not an action error');
+});
+
+test('a dislike reaction is submitted exactly once only after the 200 ms threshold', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const dislike = action(card, 'dislike');
+    const pointer = { bubbles: true, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, clientX: 20, clientY: 20 };
+
+    dislike.dispatchEvent({ type: 'pointerdown', ...pointer });
+    assert.equal(harness.requests.some(request => request.path.endsWith('/reaction')), false, 'the reaction must not submit before the threshold');
+    assert.equal(harness.runTimer(200), true, 'the long-press timer should be scheduled for 200 ms');
+    await waitFor(() => harness.requests.some(request => request.path.endsWith('/reaction')), 'the long press did not submit a reaction');
+    assert.deepEqual(harness.requests.find(request => request.path.endsWith('/reaction')).body, { reaction: 'dislike' });
+
+    dislike.dispatchEvent({ type: 'pointerup', ...pointer });
+    dislike.dispatchEvent({ type: 'click', bubbles: true, detail: 1 });
+    await settle();
+    assert.equal(harness.requests.filter(request => request.path.endsWith('/reaction')).length, 1, 'the compatibility click must not submit a second reaction');
+    assert.equal(harness.dislikeHintCard.hidden, true, 'a completed long press should not display the short-press hint');
+});
+
+test('cancelling a dislike press does not submit or show the hint', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const dislike = action(harness.postsElement.querySelectorAll('.community-home-post')[0], 'dislike');
+    const pointer = { bubbles: true, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, clientX: 20, clientY: 20 };
+    dislike.dispatchEvent({ type: 'pointerdown', ...pointer });
+    dislike.dispatchEvent({ type: 'pointercancel', ...pointer });
+    assert.equal(harness.runTimer(200), false, 'pointercancel must clear the long-press timer');
+    dislike.dispatchEvent({ type: 'pointerdown', ...pointer, pointerId: 10 });
+    dislike.dispatchEvent({ type: 'pointermove', ...pointer, pointerId: 10, clientX: 40 });
+    assert.equal(harness.runTimer(200), false, 'a deliberate movement must clear the long-press timer');
+    assert.equal(harness.requests.some(request => request.path.endsWith('/reaction')), false);
+    assert.equal(harness.dislikeHintCard.hidden, true, 'a cancelled gesture is not a short tap');
+});
+
+test('the hint X closes only the current card and “do not show again” persists safely', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const dislike = action(harness.postsElement.querySelectorAll('.community-home-post')[0], 'dislike');
+    const close = harness.document.getElementById('communityDislikeHintClose');
+    const dontShowAgain = harness.document.getElementById('communityDislikeHintDontShowAgain');
+
+    tapDislike(dislike);
+    await settle();
+    close.click();
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), false, 'X should close the visible card');
+    assert.equal(harness.localStorage.getItem('community-dislike-long-press-hint-dismissed-v1'), null, 'X must not persist the choice');
+
+    tapDislike(dislike, 10);
+    await settle();
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true, 'the hint should be available again after an X dismissal');
+    dontShowAgain.click();
+    assert.equal(harness.localStorage.getItem('community-dislike-long-press-hint-dismissed-v1'), '1');
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), false);
+
+    tapDislike(dislike, 11);
+    await settle();
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), false, 'the persistent choice should suppress later hints');
+    assert.equal(harness.requests.some(request => request.path.endsWith('/reaction')), false, 'short presses remain non-submitting after dismissal');
+});
+
 test('own profile post dislikes remain disabled with no save-error prompt, while likes remain available', async () => {
     const url = 'https://example.test/community/profile/@viewer';
     for (const ownReaction of [null, 'dislike']) {
@@ -2231,7 +2332,10 @@ test('own profile post dislikes remain disabled with no save-error prompt, while
         assert.equal(dislike.disabled, true, `own-post dislike must be disabled for reaction ${ownReaction}`);
         assert.equal(action(card, 'like').disabled, false, 'liking an own post remains available');
         dislike.click();
+        dislike.dispatchEvent({ type: 'pointerdown', bubbles: true, pointerId: 12, pointerType: 'touch', isPrimary: true, button: 0 });
+        dislike.dispatchEvent({ type: 'pointerup', bubbles: true, pointerId: 12, pointerType: 'touch', isPrimary: true, button: 0 });
         assert.equal(harness.requests.some(request => request.path.endsWith('/reaction')), false, 'disabled own-post dislike must not send a request');
+        assert.equal(harness.dislikeHintCard.hidden, true, 'an own-post dislike remains disabled without showing the hint');
         assert.equal(card.querySelector('.community-home-post-action-status').hidden, true, 'a blocked own-post dislike must not show a save error');
     }
 });

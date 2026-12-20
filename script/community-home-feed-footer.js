@@ -815,6 +815,10 @@
     const commentsSection = document.getElementById('communityPostCommentsSection');
     const commentsHeading = document.getElementById('communityCommentsHeading');
     const commentsPanel = document.getElementById('communityCommentsPanel');
+    const dislikeHintCard = document.getElementById('communityDislikeHintCard');
+    const dislikeHintMessage = document.getElementById('communityDislikeHintMessage');
+    const dislikeHintDontShowAgain = document.getElementById('communityDislikeHintDontShowAgain');
+    const dislikeHintClose = document.getElementById('communityDislikeHintClose');
     const postDetailView = document.getElementById('communityPostDetail');
     const postDetailBack = document.getElementById('communityPostDetailBack');
     const postDetailStatus = document.getElementById('communityPostDetailStatus');
@@ -1031,6 +1035,9 @@
         communityProfileBadgeDetailMembershipDescription: 'This badge recognises this account as a member of the community.',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
+        communityDislikeLongPressHint: 'Press and hold for 200 ms to dislike this post.',
+        communityDislikeHintDontShowAgain: "Don't show again",
+        communityDislikeHintClose: 'Close',
         communityPostSave: 'Save',
         communityPostComment: 'Comment',
         communityPostShare: 'Share',
@@ -1061,6 +1068,62 @@
             return replacements && Object.prototype.hasOwnProperty.call(replacements, name)
                 ? String(replacements[name])
                 : '';
+        });
+    }
+
+    const dislikeHintPreferenceKey = 'community-dislike-long-press-hint-dismissed-v1';
+    let dislikeHintCloseTimer = null;
+
+    function syncDislikeHintTranslations() {
+        if (!dislikeHintCard) return;
+        if (dislikeHintMessage) dislikeHintMessage.textContent = translate('communityDislikeLongPressHint');
+        if (dislikeHintDontShowAgain) dislikeHintDontShowAgain.textContent = translate('communityDislikeHintDontShowAgain');
+        if (dislikeHintClose) dislikeHintClose.setAttribute('aria-label', translate('communityDislikeHintClose'));
+    }
+
+    function isDislikeHintSuppressed() {
+        try {
+            return window.localStorage?.getItem(dislikeHintPreferenceKey) === '1';
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function hideDislikeHint() {
+        if (!dislikeHintCard) return;
+        if (dislikeHintCloseTimer !== null) window.clearTimeout(dislikeHintCloseTimer);
+        dislikeHintCloseTimer = null;
+        dislikeHintCard.classList.remove('is-visible');
+        dislikeHintCard.setAttribute('aria-hidden', 'true');
+        dislikeHintCard.inert = true;
+        dislikeHintCloseTimer = window.setTimeout(() => {
+            if (!dislikeHintCard.classList.contains('is-visible')) dislikeHintCard.hidden = true;
+            dislikeHintCloseTimer = null;
+        }, 180);
+    }
+
+    function showDislikeHint() {
+        if (!dislikeHintCard || isDislikeHintSuppressed()) return;
+        if (dislikeHintCloseTimer !== null) window.clearTimeout(dislikeHintCloseTimer);
+        dislikeHintCloseTimer = null;
+        syncDislikeHintTranslations();
+        dislikeHintCard.hidden = false;
+        dislikeHintCard.inert = false;
+        dislikeHintCard.setAttribute('aria-hidden', 'false');
+        const reveal = () => {
+            if (!dislikeHintCard.hidden && !dislikeHintCard.inert) dislikeHintCard.classList.add('is-visible');
+        };
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reveal);
+        else reveal();
+    }
+
+    function initializeDislikeHint() {
+        if (!dislikeHintCard) return;
+        syncDislikeHintTranslations();
+        dislikeHintClose?.addEventListener('click', hideDislikeHint);
+        dislikeHintDontShowAgain?.addEventListener('click', () => {
+            try { window.localStorage?.setItem(dislikeHintPreferenceKey, '1'); } catch (_) { /* Keep the dismissal for this page even when storage is unavailable. */ }
+            hideDislikeHint();
         });
     }
 
@@ -2380,8 +2443,54 @@
                 count.hidden = !(Number.isSafeInteger(Number(value)) && Number(value) > 0);
                 button.append(count);
             }
-            button.addEventListener('click', () => {
-                if (action === 'like' || action === 'dislike') setPostReaction(post, action);
+            if (action === 'dislike') {
+                let activePress = null;
+                const finishPress = (event, cancelled) => {
+                    const press = activePress;
+                    if (!press || (press.pointerId !== null && event.pointerId !== undefined && event.pointerId !== press.pointerId)) return;
+                    if (press.timer !== null) window.clearTimeout(press.timer);
+                    activePress = null;
+                    if (!cancelled && !press.triggered) showDislikeHint();
+                };
+                button.addEventListener('pointerdown', event => {
+                    if (button.disabled || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
+                    if (activePress?.timer !== null && activePress?.timer !== undefined) window.clearTimeout(activePress.timer);
+                    const press = {
+                        pointerId: event.pointerId === undefined ? null : event.pointerId,
+                        startX: Number.isFinite(event.clientX) ? event.clientX : null,
+                        startY: Number.isFinite(event.clientY) ? event.clientY : null,
+                        timer: null,
+                        triggered: false
+                    };
+                    activePress = press;
+                    if (event.pointerId !== undefined && typeof button.setPointerCapture === 'function') {
+                        try { button.setPointerCapture(event.pointerId); } catch (_) { /* Continue without capture if the browser rejects it. */ }
+                    }
+                    press.timer = window.setTimeout(() => {
+                        if (activePress !== press) return;
+                        press.timer = null;
+                        press.triggered = true;
+                        if (button.disabled || sameIdentity(currentViewer, post)) return;
+                        setPostReaction(post, 'dislike');
+                    }, 200);
+                });
+                button.addEventListener('pointerup', event => finishPress(event, false));
+                button.addEventListener('pointercancel', event => finishPress(event, true));
+                button.addEventListener('lostpointercapture', event => finishPress(event, true));
+                button.addEventListener('pointermove', event => {
+                    const press = activePress;
+                    if (!press || press.startX === null || press.startY === null) return;
+                    const dx = event.clientX - press.startX;
+                    const dy = event.clientY - press.startY;
+                    if (Number.isFinite(dx) && Number.isFinite(dy) && Math.hypot(dx, dy) > 10) finishPress(event, true);
+                });
+                button.addEventListener('contextmenu', event => event.preventDefault());
+            }
+            button.addEventListener('click', event => {
+                if (action === 'dislike') {
+                    if (event.detail !== 0) return;
+                    setPostReaction(post, action);
+                } else if (action === 'like') setPostReaction(post, action);
                 else if (action === 'save') togglePostBookmark(post);
                 else if (action === 'comment') handleCommentAction(post);
                 else if (action === 'share') sharePost(post);
@@ -4039,6 +4148,7 @@
 
     function onLanguageChange() {
         applyCurrentCommunityTranslations();
+        syncDislikeHintTranslations();
         const firstStart = !started;
         started = true;
 
@@ -4111,6 +4221,7 @@
     initializeScrollEntry();
     trackActiveScrollEntry();
     bindUiEvents();
+    initializeDislikeHint();
     if (initialProfileMatch) {
         ensureProfileTagInLocation();
         savedFeedView = [...mainContent.childNodes];

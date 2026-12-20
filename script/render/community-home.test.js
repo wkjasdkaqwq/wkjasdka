@@ -624,6 +624,17 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
 });
 
+test("the dislike long-press hint is accessible, dismissible, and clear of the bottom navigation", () => {
+    assert.match(home, /<\/nav>\s*<aside class="community-dislike-hint" id="communityDislikeHintCard"[^>]*role="status"[^>]*hidden inert>/);
+    assert.match(home, /id="communityDislikeHintMessage"[^>]*data-i18n="communityDislikeLongPressHint"/);
+    assert.match(home, /id="communityDislikeHintDontShowAgain"[^>]*data-i18n="communityDislikeHintDontShowAgain"/);
+    assert.match(home, /id="communityDislikeHintClose"[^>]*><img src="\/resource\/icon\/bootstrap-icons\/x\.svg"/);
+    assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/x.svg")), "the close icon resource should exist");
+    assert.match(home, /\.community-dislike-hint \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\)[^}]*pointer-events: none/);
+    assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*pointer-events: auto/);
+    assert.match(feedScript, /press\.timer = window\.setTimeout\([\s\S]*?\}, 200\)/);
+});
+
 test("composer trigger reproduces the example button hover, press, and touch feedback", () => {
     assert.match(buttonExample, /transition:\s*transform 0\.4s cubic-bezier\(0\.34,\s*1\.56,\s*0\.64,\s*1\)/);
     assert.match(buttonExample, /\.animated-btn:hover\s*\{\s*transform: translateX\(-50%\) scale\(1\.12\)/);
@@ -653,6 +664,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
         "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
+        "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
         "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityNavGroups"
     ];

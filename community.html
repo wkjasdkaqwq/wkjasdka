@@ -720,6 +720,25 @@
         .community-home-post-action.is-selected:disabled { color: #a4a4a4; }
         html.dark-mode .community-home-post-action:disabled,
         html.dark-mode .community-home-post-action.is-selected:disabled { color: #777; }
+        .community-dislike-hint { position: fixed; z-index: 9400; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); left: 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: min(480px, calc(100vw - 28px)); margin-inline: auto; padding: 12px 10px 12px 15px; border: 1px solid rgba(255,153,102,.7); border-radius: 16px; background: #fff7f0; color: #4a382b; box-shadow: 0 8px 26px rgba(70,42,20,.2); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(12px) scale(.98); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; }
+        .community-dislike-hint[hidden] { display: none !important; }
+        .community-dislike-hint.is-visible { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1); transition: opacity .18s ease, transform .18s ease, visibility 0s; }
+        .community-dislike-hint-message { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .88rem; font-weight: 550; line-height: 1.4; }
+        .community-dislike-hint-dismiss { flex: 0 0 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #9b4f1c; font: inherit; font-size: .78rem; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .community-dislike-hint-dismiss:hover { background: #ffebd6; }
+        .community-dislike-hint-dismiss:active { background: #ffe0b8; transform: translate(1px, 1px); }
+        .community-dislike-hint-close { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #795b47; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .community-dislike-hint-close:hover { background: rgba(155,79,28,.1); }
+        .community-dislike-hint-close:active { transform: translate(1px, 1px); }
+        .community-dislike-hint-close img { display: block; width: 15px; height: 15px; opacity: .72; }
+        .community-dislike-hint-dismiss:focus-visible, .community-dislike-hint-close:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
+        html.dark-mode .community-dislike-hint { border-color: rgba(255,153,102,.72); background: #2d211c; color: #f3e4d8; box-shadow: 0 8px 26px rgba(0,0,0,.42); }
+        html.dark-mode .community-dislike-hint-dismiss { color: #ffd1ad; }
+        html.dark-mode .community-dislike-hint-dismiss:hover { background: #3a2a1e; }
+        html.dark-mode .community-dislike-hint-dismiss:active { background: #4a3221; }
+        html.dark-mode .community-dislike-hint-close { color: #d5bba8; }
+        html.dark-mode .community-dislike-hint-close img { filter: invert(1); }
+        html.dark-mode .community-dislike-hint-close:hover { background: rgba(255,209,173,.12); }
         .community-home-post-action-count { font-size: .7rem; font-weight: 550; font-variant-numeric: tabular-nums; line-height: 1; }
         .community-home-post-meta-wrap { position: relative; display: inline-flex; align-items: center; z-index: 1; }
         .community-home-post-meta-wrap.is-open { z-index: 5; }
@@ -1163,6 +1182,11 @@
         </a>
     </div>
 </nav>
+<aside class="community-dislike-hint" id="communityDislikeHintCard" role="status" aria-live="polite" aria-hidden="true" hidden inert>
+    <p class="community-dislike-hint-message" id="communityDislikeHintMessage" data-i18n="communityDislikeLongPressHint">Press and hold for 200 ms to dislike this post.</p>
+    <button class="community-dislike-hint-dismiss" id="communityDislikeHintDontShowAgain" type="button" data-i18n="communityDislikeHintDontShowAgain">Don’t show again</button>
+    <button class="community-dislike-hint-close" id="communityDislikeHintClose" type="button" aria-label="Close" data-i18n-aria-label="communityDislikeHintClose"><img src="/resource/icon/bootstrap-icons/x.svg" alt="" draggable="false"></button>
+</aside>
 <dialog class="account-avatar-preview-dialog" id="communityAvatarPreviewDialog" aria-label="Avatar preview">
     <div class="account-avatar-preview-backdrop" id="communityAvatarPreviewBackdrop" aria-hidden="true"></div>
     <div class="account-avatar-preview-stage" id="communityAvatarPreviewStage">
