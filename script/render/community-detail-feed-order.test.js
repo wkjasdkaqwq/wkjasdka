@@ -743,7 +743,15 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.match(requestCard.querySelector('.community-notification-message').textContent, /<img src=x onerror=alert\(1\)> & Alice/);
     assert.equal(requestCard.querySelector('img'), null, 'notification names must be rendered as text, not HTML');
     assert.ok(requestCard.querySelector('.community-notification-accept'), 'incoming requests should offer an accept action');
+    const requestTime = requestCard.querySelector('time');
+    assert.equal(requestTime.dateTime, '2026-12-20T12:00:00.000Z');
+    assert.equal(requestTime.textContent, new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(requestTime.dateTime)));
     assert.match(harness.notificationList.children[1].querySelector('.community-notification-message').textContent, /Bob/);
+    const notificationTimes = harness.notificationList.querySelectorAll('time');
+    harness.window.communityDisplayFormatSnapshot = { marker: 'notification-format' };
+    harness.window.CommunityDisplayFormat = { formatDateTime(date, _locale, snapshot) { return `${snapshot.marker}:${date.toISOString()}`; } };
+    harness.window.dispatchEvent({ type: 'community:display-format-change' });
+    assert.ok(notificationTimes.every(time => time.textContent.startsWith('notification-format:')));
     assert.ok(harness.historyCalls.includes('pushState'), 'bell navigation should add a same-page history entry');
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 

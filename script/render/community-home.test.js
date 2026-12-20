@@ -268,6 +268,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(composerDialog, /<button class="community-home-button community-home-example-button" id="communityPostSubmit" type="submit"/);
     assert.match(home, /id="communityPostSubmit" type="submit" data-i18n="communityPostAction">Post<\/button>/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
+    assert.match(home, /\.community-notification-accept:active:not\(:disabled\) \{ transform: translateY\(1px\) scale\(\.985\); border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba\(255,218,185,\.5\); \}/);
+    assert.match(home, /html\.dark-mode \.community-notification-accept:active:not\(:disabled\) \{ border-color: #ff8142; background: #ffcf97; color: #e67e22; box-shadow: 0 2px 6px rgba\(255,218,185,\.5\); \}/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.is-posting:disabled \{[^}]*background-color: #b5bbc0;[^}]*opacity: 1;/);
     assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 9501; \}/);
     assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: fixed; \}/);

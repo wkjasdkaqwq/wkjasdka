@@ -1836,7 +1836,7 @@
     }
 
     function refreshRenderedDates() {
-        for (const selector of ['.community-home-post', '.community-home-comment']) {
+        for (const selector of ['.community-home-post', '.community-home-comment', '.community-notification-item']) {
             for (const container of renderedElements(selector)) {
                 for (const time of container.querySelectorAll('time')) {
                     if (time.dateTime) renderCommunityDateTime(time, time.dateTime);
@@ -3641,7 +3641,7 @@
             const timestamp = Date.parse(notification.createdAt || '');
             if (Number.isFinite(timestamp)) {
                 time.dateTime = new Date(timestamp).toISOString();
-                time.textContent = new Date(timestamp).toLocaleString();
+                renderCommunityDateTime(time, time.dateTime);
             }
             meta.append(handle, time);
             content.append(message, meta);

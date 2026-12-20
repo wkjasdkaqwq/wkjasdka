@@ -817,7 +817,8 @@
         .community-tab-empty-state p { max-width: 34rem; margin: 8px 0 0; color: #7d8b95; font-size: .9rem; line-height: 1.55; }
         .community-notification-status { margin: 0; color: #778691; font-size: .9rem; line-height: 1.45; }
         .community-notification-retry, .community-notification-accept { min-height: 36px; padding: 0 14px; border: 1px solid #ffb380; border-radius: 999px; background: #ffdab9; color: #a65313; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .16s ease; }
-        .community-notification-retry:active, .community-notification-accept:active:not(:disabled) { transform: translateY(1px); background: #ffc38d; }
+        .community-notification-retry:active { transform: translateY(1px); background: #ffc38d; }
+        .community-notification-accept:active:not(:disabled) { transform: translateY(1px) scale(.985); border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
         .community-notification-list { display: grid; gap: 11px; }
         .community-notification-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
         .community-notification-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; user-select: none; }
@@ -914,7 +915,8 @@
         html.dark-mode .community-notification-message { color: #e2eaf0; }
         html.dark-mode .community-notification-meta { color: #9dafbb; }
         html.dark-mode .community-notification-retry, html.dark-mode .community-notification-accept { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
-        html.dark-mode .community-notification-retry:active, html.dark-mode .community-notification-accept:active:not(:disabled) { background: #4a382b; }
+        html.dark-mode .community-notification-retry:active { background: #4a382b; }
+        html.dark-mode .community-notification-accept:active:not(:disabled) { border-color: #ff8142; background: #ffcf97; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
         html.dark-mode .community-notification-action-error { color: #f0ad70; }
         html.dark-mode .community-home-bottom-nav { background: linear-gradient(to top, rgba(7,18,28,.82), rgba(7,18,28,0)); }
         html.dark-mode .community-home-bottom-nav-inner { border-color: rgba(52,73,88,.92); background: rgba(12,31,48,.94); box-shadow: 0 8px 30px rgba(0,0,0,.38), 0 1px 3px rgba(0,0,0,.22); }
