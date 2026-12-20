@@ -220,6 +220,7 @@
     "communityDeletePostError": "This update could not be deleted. Please try again.",
     "communityPostOptions": "More options",
     "communityAddFriend": "Add friend",
+    "communityNotifications": "Notifications",
     "communityFriendRequestSending": "Sending request…",
     "communityFriendRequestSent": "Request sent",
     "communityFriendRequestAlreadySent": "Request already sent",

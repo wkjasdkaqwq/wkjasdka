@@ -1054,10 +1054,19 @@ test("profile post pagination has a visually hidden automatic sentinel and a vis
 });
 
 
+test("Community navbar places an accessible circular bell button beside the account avatar", () => {
+    const notificationButton = /<button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="\/resource\/icon\/bootstrap-icons\/bell\.svg" alt="" aria-hidden="true"><\/button>\s*<img class="site-account-avatar"/;
+    assert.match(home, notificationButton);
+    assert.match(protectedCommunity, notificationButton);
+    assert.match(home, /\.community-notification-button \{[^}]*border-radius: 50%/);
+    assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
+});
+
 test("all eight Community locales provide friend-request interaction labels", () => {
     const languageDirectory = path.join(root, "resource/language");
     const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
     const keys = [
+        "communityNotifications",
         "communityFriendRequestSending", "communityFriendRequestSent", "communityFriendRequestAlreadySent",
         "communityFriendRequestAccept", "communityFriendRequestAccepted", "communityFriendRequestAlreadyFriends",
         "communityFriendRequestError", "communityFriendRequestRateLimit"

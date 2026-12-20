@@ -220,6 +220,7 @@
     "communityDeletePostError": "Не удалось удалить эту публикацию. Попробуйте ещё раз.",
     "communityPostOptions": "Другие действия",
     "communityAddFriend": "Добавить в друзья",
+    "communityNotifications": "Уведомления",
     "communityFriendRequestSending": "Отправка запроса…",
     "communityFriendRequestSent": "Запрос отправлен",
     "communityFriendRequestAlreadySent": "Запрос уже отправлен",

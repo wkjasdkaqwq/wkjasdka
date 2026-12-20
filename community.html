@@ -366,6 +366,12 @@
         .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
         .site-account-avatar[hidden] { display: none; }
         html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #243545; }
+        .community-notification-button { position: absolute; z-index: 9001; top: 50%; right: 7rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 50%; background: #e98232; cursor: pointer; transform: translateY(-50%); transition: background-color .18s ease, transform .14s ease; -webkit-tap-highlight-color: transparent; }
+        .community-notification-button img { display: block; width: 18px; height: 18px; filter: brightness(0) invert(1); pointer-events: none; }
+        .community-notification-button:hover { background: #d87524; transform: translateY(-50%) scale(1.04); }
+        .community-notification-button:active { transform: translateY(calc(-50% + 2px)) scale(.97); transition-duration: .1s; }
+        .community-notification-button:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
+        html.dark-mode .community-notification-button { background: #d9772b; }
         .navbar-container { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; }
         #communityLogoLink { transform: translateX(0); transition: transform 180ms ease; }
         html.is-mit-license-open #communityLogoLink, html.is-relation-filter-open #communityLogoLink { transform: translateX(51px); }
@@ -1019,6 +1025,7 @@
 </head>
 <body>
 <nav class="navbar" id="navbar" aria-label="Site header" inert>
+        <button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="/resource/icon/bootstrap-icons/bell.svg" alt="" aria-hidden="true"></button>
         <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
         <div class="menu-anchor">
             <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" data-i18n-aria-label="menuToggle" aria-controls="menuPanel" aria-expanded="false">

@@ -220,6 +220,7 @@
     "communityDeletePostError": "删除动态失败，请重试。",
     "communityPostOptions": "更多选项",
     "communityAddFriend": "加好友",
+    "communityNotifications": "通知",
     "communityFriendRequestSending": "正在发送请求…",
     "communityFriendRequestSent": "请求已发送",
     "communityFriendRequestAlreadySent": "已发送过好友请求",
