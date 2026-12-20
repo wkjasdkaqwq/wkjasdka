@@ -3685,9 +3685,6 @@
         applyCurrentCommunityTranslations();
         if (!started) {
             started = true;
-            updateComposer();
-            syncCommunityRouteWithLocation();
-            return;
         }
 
         updateComposer();

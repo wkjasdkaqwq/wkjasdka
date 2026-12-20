@@ -296,7 +296,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
     window.location = makeLocation(initialUrl);
     window.top = window.self = window;
-    window.SiteI18n = { locale: 'en' };
+    window.SiteI18n = options.noInitialI18n ? null : { locale: 'en' };
     window.scrollX = options.initialScroll?.windowX ?? 0;
     window.scrollY = options.initialScroll?.windowY ?? 0;
     main.scrollTop = options.initialScroll?.main ?? 0;
@@ -1310,6 +1310,42 @@ test('personal information displays birthday and gender when the profile endpoin
     const gender = panel.querySelector('[data-profile-info="gender"]');
     await waitFor(() => birthDate.textContent !== 'Not provided' && gender.textContent === 'Female', 'profile personal information did not load');
     assert.equal(birthDate.textContent, new Date('1995-06-17T00:00:00Z').toLocaleDateString('en', {
+        year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+    }));
+});
+
+test('direct profile refresh reapplies personal information after SiteI18n becomes ready', async () => {
+    const harness = createHarness('https://example.test/community/profile/@author?tag=description', {
+        noInitialI18n: true,
+        profileResponse: { birthDate: '1995-06-17', gender: 'female' }
+    });
+    const panel = harness.main.querySelector('.community-profile-info-panel');
+    const birthdayLabel = panel.querySelectorAll('dt')[0];
+    const birthDate = panel.querySelector('[data-profile-info="birthDate"]');
+    const gender = panel.querySelector('[data-profile-info="gender"]');
+    await waitFor(() => birthDate.dataset.profileValue === '1995-06-17', 'profile personal information did not load');
+
+    const translations = {
+        communityProfileBirthday: '生日',
+        communityProfileGender: '性别',
+        communityProfileGenderFemale: '女',
+        communityProfileNotProvided: '未提供'
+    };
+    harness.document.documentElement.lang = 'zh-CN';
+    harness.window.SiteI18n = {
+        locale: 'zh-cn',
+        translate(key) { return translations[key] || key; },
+        apply(root) {
+            for (const element of root.querySelectorAll('dt')) {
+                element.textContent = translations[element.getAttribute('data-i18n')] || element.textContent;
+            }
+        }
+    };
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+
+    assert.equal(birthdayLabel.textContent, '生日');
+    assert.equal(gender.textContent, '女');
+    assert.equal(birthDate.textContent, new Date('1995-06-17T00:00:00Z').toLocaleDateString('zh-CN', {
         year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
     }));
 });
