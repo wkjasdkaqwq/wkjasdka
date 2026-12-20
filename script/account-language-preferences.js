@@ -35,10 +35,36 @@
     let accountI18nReady = Promise.resolve();
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
+    let accountLanguageSaveQueue = Promise.resolve();
     let appearanceMutationPending = false;
     let displayFormatLoaded = false;
     let applyingDisplayFormat = false;
     let displayFormatSaveQueue = Promise.resolve();
+    const communityPreferenceSaves = Object.fromEntries(
+      ['language', 'appearance', 'displayFormat'].map(field => [field, { pending: 0, version: 0, failed: false }])
+    );
+
+    function beginCommunityPreferenceSave(field) {
+      const state = communityPreferenceSaves[field];
+      const version = ++state.version;
+      state.pending += 1;
+      window.dispatchEvent(new Event('account:community-sync-state'));
+      return success => {
+        state.pending -= 1;
+        if (version === state.version) state.failed = !success;
+        window.dispatchEvent(new Event('account:community-sync-state'));
+      };
+    }
+
+    function getCommunitySyncState(fields) {
+      const states = fields.map(field => communityPreferenceSaves[field]).filter(Boolean);
+      return { pending: states.some(state => state.pending > 0), failed: states.some(state => state.failed) };
+    }
+
+    function markCommunityPreferenceUnavailable(field) {
+      communityPreferenceSaves[field].failed = true;
+      window.dispatchEvent(new Event('account:community-sync-state'));
+    }
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -126,6 +152,8 @@
       appearanceMutationPending = true;
       appearanceInputs.forEach(input => { input.disabled = true; });
       const selected = setThemePreference(preference, true);
+      const finishSave = beginCommunityPreferenceSave('appearance');
+      let saved = false;
       try {
         const response = await fetch(APPEARANCE_PREFERENCES_API_URL, {
           method: 'PUT',
@@ -143,12 +171,14 @@
           throw new Error(result.message || 'Unable to save your appearance preference.');
         }
         setThemePreference(result.appearancePreference, true);
+        saved = true;
       } catch (error) {
         setThemePreference(previous, true);
         console.warn('[account appearance preferences] Could not save the appearance preference.', error);
       } finally {
         appearanceMutationPending = false;
         appearanceInputs.forEach(input => { input.disabled = false; });
+        finishSave(saved);
       }
     }
 
@@ -219,15 +249,22 @@
       if (!displayFormatLoaded || applyingDisplayFormat) return;
       const displayFormat = currentDisplayFormat();
       if (!displayFormat) return;
+      const finishSave = beginCommunityPreferenceSave('displayFormat');
       displayFormatSaveQueue = displayFormatSaveQueue.catch(() => {}).then(async () => {
-        const response = await fetch(DISPLAY_FORMAT_PREFERENCES_API_URL, {
-          method: 'PUT',
-          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
-          credentials: 'include', cache: 'no-store',
-          body: JSON.stringify({ displayFormat })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to save Display Format preference.');
+        let saved = false;
+        try {
+          const response = await fetch(DISPLAY_FORMAT_PREFERENCES_API_URL, {
+            method: 'PUT',
+            headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+            credentials: 'include', cache: 'no-store',
+            body: JSON.stringify({ displayFormat })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to save Display Format preference.');
+          saved = true;
+        } finally {
+          finishSave(saved);
+        }
       }).catch(error => console.warn('[account display format preferences] Could not save Display Format.', error));
     }
 
@@ -634,37 +671,61 @@
     }
 
     async function requestAccountLanguagePreferences(path, options = {}, fallbackMessage = 'Unable to save your language preferences.') {
-      const response = await fetch(`${LANGUAGE_PREFERENCES_API_URL}${path}`, {
-        credentials: 'include',
-        cache: 'no-store',
-        ...options
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success !== true) {
-        const error = new Error(result.message || fallbackMessage);
-        error.status = response.status;
-        throw error;
+      const finishSave = options.method && options.method !== 'GET' ? beginCommunityPreferenceSave('language') : null;
+      let saved = false;
+      try {
+        const request = async () => {
+          const response = await fetch(`${LANGUAGE_PREFERENCES_API_URL}${path}`, {
+            credentials: 'include',
+            cache: 'no-store',
+            ...options
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || result.success !== true) {
+            const error = new Error(result.message || fallbackMessage);
+            error.status = response.status;
+            throw error;
+          }
+          return result;
+        };
+        const result = finishSave
+          ? await (accountLanguageSaveQueue = accountLanguageSaveQueue.catch(() => {}).then(request))
+          : await request();
+        saved = true;
+        return result;
+      } finally {
+        if (finishSave) finishSave(saved);
+        else if (!saved) markCommunityPreferenceUnavailable('language');
       }
-      return result;
     }
 
     async function loadAccountLanguagePreferences(headers = {}) {
       if (!languageSelectedList) return null;
       accountLanguageAuthHeaders = headers && typeof headers === 'object' ? { ...headers } : {};
       await accountI18nReady;
-      const preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
+      let preferences;
+      try {
+        preferences = await requestAccountLanguagePreferences('', { method: 'GET', headers: accountLanguageAuthHeaders }, 'Unable to load your language preferences.');
+      } catch (error) {
+        // These loads normally happen after the language request, so they did not run.
+        markCommunityPreferenceUnavailable('appearance');
+        markCommunityPreferenceUnavailable('displayFormat');
+        throw error;
+      }
       // Missing preferences use the local en-GB default and stay unpersisted until an explicit user choice.
       const normalized = await applyAccountLanguagePreferences(preferences);
       try {
         await loadAppearancePreference(accountLanguageAuthHeaders);
       } catch (error) {
         if (error.status === 401) throw error;
+        markCommunityPreferenceUnavailable('appearance');
         console.warn('[account appearance preferences] Could not load the saved appearance preference.', error);
       }
       try {
         await loadDisplayFormatPreference(accountLanguageAuthHeaders);
       } catch (error) {
         if (error.status === 401) throw error;
+        markCommunityPreferenceUnavailable('displayFormat');
         console.warn('[account display format preferences] Could not load the saved Display Format preference.', error);
       }
       accountLanguagePreferencesLoaded = true;
@@ -1020,7 +1081,7 @@
         saveAppearancePreference(input.value, previous);
       }));
       resumeLanguageLoading();
-      accountI18nReady = SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en', autoText: true })
+      accountI18nReady = SiteI18n.init({ namespace: 'settings', select: null, defaultLocale: 'en', autoText: true, manageAccountLocale: !languageSelectedList })
         .then(() => syncLanguageDisplay())
         .catch(error => console.error('[account language preferences] Could not initialize translations.', error));
       return accountI18nReady;
@@ -1677,6 +1738,7 @@
     return {
       activate,
       loadLanguagePreferences: loadAccountLanguagePreferences,
+      getCommunitySyncState,
       deactivate() {
         suspendLanguageLoading();
         clearLanguageOptionPresses();

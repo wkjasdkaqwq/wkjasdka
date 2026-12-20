@@ -1,4 +1,5 @@
 const COMMUNITY_POSTS_PATH = "/api/community/posts";
+const { createHash } = require("node:crypto");
 const COMMUNITY_POST_MAX_LENGTH = 5000;
 const COMMUNITY_POST_DEFAULT_PAGE_SIZE = 20;
 const COMMUNITY_POST_MAX_PAGE_SIZE = 50;
@@ -113,17 +114,31 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT preferred_locale, display_format
+                `SELECT username, community_username, nickname, gender, description,
+                        to_char(birth_date, 'YYYY-MM-DD') AS birth_date, avatar_key,
+                        preferred_locale, appearance_preference, display_format
                  FROM community_profiles
                  WHERE username = $1
                  LIMIT 1`,
                 [req.communitySession.username]
             );
-            const locale = result.rows[0]?.preferred_locale;
+            const profile = result.rows[0];
+            const locale = profile?.preferred_locale;
+            // Hash only the Community-owned snapshot, not the account tables or
+            // signed avatar URLs. This remains stable across retries and is not
+            // dependent on timestamp precision or transaction start order.
+            const profileVersion = profile ? createHash("sha256").update(JSON.stringify([
+                profile.username, profile.community_username, profile.nickname,
+                profile.gender, profile.birth_date, profile.avatar_key, profile.description
+            ])).digest("hex") : null;
             return res.status(200).json({
                 success: true,
                 preferredLocale: SUPPORTED_PROFILE_LOCALES.has(locale) ? locale : null,
-                displayFormat: normalizeDisplayFormat(result.rows[0]?.display_format)
+                appearancePreference: ["dark", "light", "system"].includes(profile?.appearance_preference)
+                    ? profile.appearance_preference : null,
+                displayFormat: normalizeDisplayFormat(profile?.display_format),
+                profileHandle: profile?.community_username || null,
+                profileVersion
             });
         } catch (error) {
             console.error("Community profile preferences could not be loaded:", error.message);
@@ -161,6 +176,7 @@ function registerCommunityPostRoutes(app, {
                 isOwnProfile: typeof req.communitySession?.username === "string"
                     && req.communitySession.username.toLocaleLowerCase() === result.rows[0].username.toLocaleLowerCase(),
                 description: typeof result.rows[0].description === "string" ? result.rows[0].description : "",
+                avatarPresent: Boolean(result.rows[0].avatar_key),
                 avatarUrl
             });
         } catch (error) {

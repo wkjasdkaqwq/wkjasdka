@@ -23,7 +23,8 @@ async function createI18n({
     automaticTextSource = null,
     initialGate = false,
     failAutomaticLocales = [],
-    translateNoTextNode = false
+    translateNoTextNode = false,
+    hostname = "liuyanlin.wkjasdka.net"
 } = {}) {
     const translatedElement = {
         nodeType: 1,
@@ -74,16 +75,21 @@ async function createI18n({
     };
     const localStorage = createStorage(storedLocale ? { "wkjasdka-language-v2": storedLocale } : {});
     const sessionStorage = createStorage(sessionLocale ? { "wkjasdka-language-v2-session": sessionLocale } : {});
+    const listeners = new Map();
     const window = {
         location: {
             href: "https://liuyanlin.wkjasdka.net/",
-            hostname: "liuyanlin.wkjasdka.net"
+            hostname
         },
         localStorage,
         sessionStorage,
         setTimeout,
         clearTimeout,
-        addEventListener() {},
+        addEventListener(type, callback) {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push(callback);
+        },
+        emit(type, event) { for (const callback of listeners.get(type) || []) callback(event); },
         dispatchEvent() {},
         MutationObserver: class {
             constructor(callback) { this.callback = callback; window.latestObserver = this; }
@@ -94,6 +100,7 @@ async function createI18n({
     class CustomEvent {
         constructor(type, options) { this.type = type; this.detail = options?.detail; }
     }
+    const requests = [];
     const context = {
         window,
         document,
@@ -105,8 +112,10 @@ async function createI18n({
         TextDecoder,
         CustomEvent,
         console,
-        fetch: async url => {
+        fetch: async (url, options) => {
+            requests.push({ url: String(url), options });
             const parsed = new URL(url);
+            if (parsed.pathname === "/api/account/language-preferences/primary") return { ok: true };
             const filename = path.basename(parsed.pathname);
             const isAutomatic = parsed.pathname.includes("/user-pages/");
             if (isAutomatic && failAutomaticLocales.includes(filename.replace(/\.json$/, ""))) {
@@ -133,7 +142,8 @@ async function createI18n({
         localStorage,
         sessionStorage,
         documentElement,
-        window
+        window,
+        requests
     };
 }
 
@@ -164,6 +174,28 @@ test("without an authorized account locale, existing local preference precedence
     assert.equal(locale, "de");
     assert.equal(translatedElement.textContent, "Willkommen auf");
     assert.equal(localStorage.getItem("wkjasdka-language-v2"), "de");
+});
+
+test("isolated Community language ignores and does not change shared site storage", async () => {
+    const { i18n, localStorage, sessionStorage, window } = await createI18n({ storedLocale: "de", sessionLocale: "fr" });
+    assert.equal(await i18n.init({ namespace: "community", defaultLocale: "en", isolatedLocale: true }), "en");
+    assert.equal(localStorage.getItem("wkjasdka-language-v2"), "de");
+    assert.equal(sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
+    localStorage.setItem("wkjasdka-language-v2", "zh-CN");
+    window.emit("storage", { key: "wkjasdka-language-v2" });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(i18n.locale, "en");
+    await i18n.setLocale("zh-TW", { persist: false });
+    assert.equal(i18n.locale, "zh-TW");
+    assert.equal(localStorage.getItem("wkjasdka-language-v2"), "zh-CN");
+});
+
+test("account-managed i18n persists locally without launching a second untracked account save", async () => {
+    const { i18n, localStorage, requests } = await createI18n({ hostname: "account.specialgo.net" });
+    await i18n.init({ namespace: "settings", defaultLocale: "en", manageAccountLocale: false });
+    await i18n.setLocale("zh-CN");
+    assert.equal(localStorage.getItem("wkjasdka-language-v2"), "zh-CN");
+    assert.equal(requests.filter(request => request.url.includes("/api/account/language-preferences/primary")).length, 0);
 });
 
 test("html lang updates immediately when the active locale changes", async () => {

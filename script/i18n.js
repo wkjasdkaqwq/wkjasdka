@@ -44,6 +44,7 @@
   let optimisticLocaleWrite = null;
   let automaticTextEnabled = false;
   let automaticTextObserver = null;
+  let manageAccountLocale = true;
   const automaticTextSources = new WeakMap();
   const automaticAttributeSources = new WeakMap();
   const automaticAttributes = ['aria-label', 'aria-description', 'aria-placeholder', 'aria-valuetext', 'title', 'placeholder', 'alt', 'content', 'value'];
@@ -573,7 +574,7 @@
     if (settings.persist !== false) {
       saveLocale(currentLocale);
       saveSessionLocale(currentLocale);
-      saveAccountPrimaryLocale(currentLocale);
+      if (manageAccountLocale) saveAccountPrimaryLocale(currentLocale);
     }
     if (optimisticLocaleWrite && (optimisticLocaleWrite === optimisticWrite || optimisticLocaleWrite.locale === currentLocale)) optimisticLocaleWrite = null;
     window.dispatchEvent(new CustomEvent('site:languagechange', { detail: { locale: currentLocale } }));
@@ -603,10 +604,11 @@
     cleanFullReloadMarkerAfterLoad();
     if (settings.namespace !== undefined) currentNamespace = settings.namespace;
     automaticTextEnabled = settings.autoText === true;
+    manageAccountLocale = settings.manageAccountLocale !== false;
     if (automaticTextEnabled) observeAutomaticText();
     if (Object.prototype.hasOwnProperty.call(settings, 'select')) bindLanguageSelect(settings.select);
 
-    if (!storageListenerBound) {
+    if (!storageListenerBound && settings.isolatedLocale !== true) {
       window.addEventListener('storage', event => {
         if (event.key === STORAGE_KEY || event.key === null) {
           setLocale(readStoredLocale() || settings.defaultLocale || DEFAULT_LOCALE, { persist: false });
@@ -615,12 +617,12 @@
       storageListenerBound = true;
     }
 
-    const storedLocale = readStoredLocale();
-    const sessionLocale = readSessionLocale();
+    const storedLocale = settings.isolatedLocale === true ? null : readStoredLocale();
+    const sessionLocale = settings.isolatedLocale === true ? null : readSessionLocale();
     const accountLocale = SUPPORTED_LOCALES.includes(settings.initialLocale) ? settings.initialLocale : null;
     const initialLocale = accountLocale || storedLocale || sessionLocale || settings.defaultLocale || DEFAULT_LOCALE;
     try {
-      return await setLocale(initialLocale, { persist: Boolean(accountLocale && settings.persistInitialLocale === true) });
+      return await setLocale(initialLocale, { persist: settings.isolatedLocale !== true && Boolean(accountLocale && settings.persistInitialLocale === true) });
     } finally {
       if (automaticTextEnabled) {
         applyAutomaticText(document);

@@ -97,6 +97,14 @@ class Element extends EventTarget {
             this.children.push(child);
         }
     }
+    insertBefore(child, reference) {
+        if (child.parentNode) child.remove();
+        const index = this.children.indexOf(reference);
+        if (index < 0) throw new Error('Reference is not a child');
+        child.parentNode = this;
+        this.children.splice(index, 0, child);
+        return child;
+    }
     replaceChildren(...children) {
         for (const child of this.children) child.parentNode = null;
         this.children = [];
@@ -474,6 +482,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
 
     const requests = [];
     const pendingProfileResponses = [];
+    const pendingFeedResponses = [];
+    const pendingCommentsResponses = [];
     const viewerAvatarUrl = options.viewerAvatarUrl || null;
     const viewer = {
         username: options.viewerUsername || 'viewer',
@@ -527,10 +537,12 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
                 }
             } else {
                 data = { success: true, posts: options.feedPosts || feed, nextCursor: null };
+                if (options.deferFeedResponses) data = await new Promise(resolve => pendingFeedResponses.push(resolve));
             }
             data = { viewer, ...data, posts: snapshotPosts(data.posts || []) };
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/comments$/.test(url.pathname) && requestOptions.method === 'GET') {
             data = options.commentsResponse || { success: true, comments: [], hasMore: false, commentCount: 0 };
+            if (options.deferCommentsResponses) data = await new Promise(resolve => pendingCommentsResponses.push(resolve));
         } else if (/^\/community-api\/posts\/[0-9a-f-]+\/reaction$/.test(url.pathname) && requestOptions.method === 'PUT') {
             const id = url.pathname.split('/')[3];
             const reaction = request.body.reaction;
@@ -566,7 +578,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         friendPage, groupPage, tabLinks, sessionStorage,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
-        requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses, observers,
+        requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimers, resolveDetail, pendingProfileResponses,
+        pendingFeedResponses, pendingCommentsResponses, observers,
         historyIndex: () => historyIndex,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
         profileList: () => main.querySelector('.community-profile-posts'),
@@ -2008,7 +2021,7 @@ test('direct profile posts with no avatar keep the post author initial even when
     assert.equal(avatar.textContent, 'Z', 'the fallback must use the displayed post author, not the unrelated username initial');
 });
 
-for (const profileResult of ['no avatar', 'failure response', 'network failure']) {
+for (const profileResult of ['temporary signing failure', 'failure response', 'network failure']) {
     for (const imageResult of ['load', 'error']) {
         test(`direct profile uses a post avatar when profile data has ${profileResult}; image ${imageResult} does not trigger repeated loads`, async () => {
             const avatarUrl = 'https://avatar.test/avatars/alice.webp';
@@ -2018,7 +2031,7 @@ for (const profileResult of ['no avatar', 'failure response', 'network failure']
                 profileRequestError: profileResult === 'network failure',
                 profileResponse: profileResult === 'failure response'
                     ? { success: false, avatarUrl: null }
-                    : { nickname: 'Alice', avatarUrl: null },
+                    : { nickname: 'Alice', avatarUrl: null, avatarPresent: true },
                 profilePages: { author: { '': profilePage([first], 'next'), next: profilePage([second]) } }
             });
             const sourceImages = () => harness.images.filter(image => image.src === avatarUrl);
@@ -2898,3 +2911,221 @@ for (const [layout, feedScroll, profileScroll] of scrollLayouts) {
         });
     }
 }
+
+const ownSnapshot = overrides => ({
+    success: true, isOwnProfile: true, username: 'viewer', handle: 'viewer', nickname: 'New Name',
+    gender: 'female', birthDate: '1995-06-17', description: 'New bio',
+    avatarUrl: 'https://example.test/new-avatar.webp', ...overrides
+});
+const ownFeedPost = { ...feed[0], username: 'viewer', handle: 'viewer', author: 'Old Name', avatarUrl: 'https://example.test/old-avatar.webp' };
+const otherFeedPost = { ...feed[1], username: 'other', handle: 'other', author: 'Other Name', avatarUrl: 'https://example.test/other-avatar.webp' };
+
+function dispatchOwnSnapshot(harness, overrides = {}) {
+    harness.window.dispatchEvent({ type: 'community:profile-snapshot-change', detail: ownSnapshot(overrides) });
+}
+
+function loadImages(harness, url) {
+    for (const image of harness.images.filter(item => item.src === url)) image.dispatchEvent({ type: 'load' });
+}
+
+test('own snapshot updates feed and detached profile seeds without replacing cards or touching another user', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [ownFeedPost, otherFeedPost], viewerAvatarUrl: ownFeedPost.avatarUrl,
+        profileResponse: { username: 'viewer', handle: 'viewer', isOwnProfile: true, nickname: 'Old Name', avatarUrl: ownFeedPost.avatarUrl }
+    });
+    await waitFor(() => harness.feedIds().length === 2, 'feed did not load');
+    loadImages(harness, ownFeedPost.avatarUrl);
+    loadImages(harness, otherFeedPost.avatarUrl);
+    const own = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const other = harness.postsElement.querySelectorAll('.community-home-post')[1];
+    const menu = own.querySelector('.community-home-post-menu-toggle');
+    menu.click();
+    const focus = harness.document.activeElement;
+    const url = harness.window.location.href;
+    harness.main.scrollTop = 257;
+    dispatchOwnSnapshot(harness);
+    loadImages(harness, ownSnapshot().avatarUrl);
+    assert.equal(harness.postsElement.querySelectorAll('.community-home-post')[0], own);
+    assert.equal(own.querySelector('.community-home-post-author').textContent, 'New Name');
+    assert.equal(own.querySelector('.community-home-avatar').querySelector('img').src, ownSnapshot().avatarUrl);
+    assert.equal(harness.viewerAvatar.querySelector('img').src, ownSnapshot().avatarUrl);
+    assert.equal(other.querySelector('.community-home-post-author').textContent, 'Other Name');
+    assert.equal(other.querySelector('.community-home-avatar').querySelector('img').src, otherFeedPost.avatarUrl);
+    assert.equal(menu.getAttribute('aria-expanded'), 'true');
+    assert.equal(harness.document.activeElement, focus);
+    assert.equal(harness.main.scrollTop, 257);
+    assert.equal(harness.window.location.href, url);
+    // A forged/mismatched own event must not contaminate existing records.
+    dispatchOwnSnapshot(harness, { username: 'other', handle: 'viewer', nickname: 'Wrong' });
+    assert.equal(own.querySelector('.community-home-post-author').textContent, 'New Name');
+    dispatchOwnSnapshot(harness, { nickname: '', avatarUrl: null, gender: null, birthDate: null });
+    assert.equal(own.querySelector('.community-home-post-author').textContent, 'viewer');
+    assert.equal(own.querySelector('.community-home-avatar').querySelector('img'), null);
+    assert.equal(harness.viewerAvatar.querySelector('img'), null);
+    // Late image loads cannot revive cleared images.
+    loadImages(harness, ownSnapshot().avatarUrl);
+    assert.equal(own.querySelector('.community-home-avatar').querySelector('img'), null);
+    own.querySelector('.community-home-post-avatar-link').click();
+    assert.equal(harness.main.querySelector('.community-profile-name').textContent, 'viewer');
+    assert.equal(harness.main.querySelector('.community-profile-avatar').querySelector('img'), null);
+});
+
+test('old in-flight feed and comment responses are overlaid while detail input and other identities stay intact', async () => {
+    const oldComment = { id: 'c1', username: 'viewer', handle: 'viewer', author: 'Old Name', avatarUrl: ownFeedPost.avatarUrl,
+        content: 'Mine', createdAt: '2026-12-01T12:00:00Z' };
+    const otherComment = { ...oldComment, id: 'c2', username: 'other', handle: 'viewer', author: 'Other', content: 'Theirs' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [ownFeedPost, otherFeedPost], deferFeedResponses: true, deferCommentsResponses: true
+    });
+    await waitFor(() => harness.pendingFeedResponses.length === 1, 'feed request not pending');
+    dispatchOwnSnapshot(harness);
+    harness.pendingFeedResponses[0]({ success: true, posts: [ownFeedPost, otherFeedPost], nextCursor: null });
+    await waitFor(() => harness.feedIds().length === 2, 'feed response did not finish');
+    assert.equal(harness.postsElement.querySelector('.community-home-post-author').textContent, 'New Name');
+    clickPost(harness, ownFeedPost.id);
+    await waitFor(() => harness.pendingCommentsResponses.length === 1, 'comment request not pending');
+    const input = harness.commentsSection.querySelector('.community-home-comment-input');
+    input.value = 'unsent draft';
+    input.dispatchEvent({ type: 'input' });
+    input.focus();
+    dispatchOwnSnapshot(harness, { nickname: 'Newest', avatarUrl: null });
+    harness.pendingCommentsResponses[0]({ success: true, comments: [oldComment, otherComment], hasMore: true, commentCount: 2 });
+    await waitFor(() => harness.commentsSection.querySelectorAll('.community-home-comment').length === 2, 'comments not loaded');
+    assert.equal(harness.commentsSection.querySelector('.community-home-comment-input'), input, 'loading comments must not detach the in-progress input');
+    assert.equal(harness.document.activeElement, input);
+    assert.equal(input.value, 'unsent draft');
+    const comments = harness.commentsSection.querySelectorAll('.community-home-comment');
+    assert.equal(comments[0].querySelector('.community-home-comment-author').textContent, 'Newest');
+    assert.equal(comments[0].querySelector('.community-home-comment-avatar').querySelector('img'), null);
+    assert.equal(comments[1].querySelector('.community-home-comment-author').textContent, 'Other');
+    const detailCard = harness.detail.querySelector('.community-home-post');
+    const url = harness.window.location.href;
+    harness.main.scrollTop = 181;
+    dispatchOwnSnapshot(harness, { nickname: 'Final', avatarUrl: null });
+    assert.equal(harness.detail.querySelector('.community-home-post'), detailCard);
+    assert.equal(harness.commentsSection.querySelector('.community-home-comment-input'), input);
+    assert.equal(input.value, 'unsent draft');
+    assert.equal(harness.document.activeElement, input);
+    assert.equal(harness.main.scrollTop, 181);
+    assert.equal(harness.window.location.href, url);
+    assert.equal(comments[0].querySelector('.community-home-comment-author').textContent, 'Final');
+    assert.equal(comments[1].querySelector('.community-home-comment-author').textContent, 'Other');
+});
+
+test('own profile snapshot beats an older profile response, updates personal fields and survives suspended profile', async () => {
+    const harness = createHarness('https://example.test/community/profile/@viewer?tag=description', {
+        deferProfileResponses: true, feedPosts: [ownFeedPost],
+        profilePages: { viewer: { '': { success: true, posts: [ownFeedPost], nextCursor: null } } }
+    });
+    await waitFor(() => harness.pendingProfileResponses.length === 1 && harness.profileIds().length === 1, 'profile did not start');
+    const layout = harness.main.querySelector('.community-profile-layout');
+    const card = harness.profileList().querySelector('.community-home-post');
+    const descriptionTab = layout.querySelector('[data-profile-tag="description"]');
+    harness.main.scrollTop = 119;
+    const url = harness.window.location.href;
+    dispatchOwnSnapshot(harness, { avatarUrl: null });
+    harness.pendingProfileResponses[0]({ success: true, username: 'viewer', handle: 'viewer', isOwnProfile: true,
+        nickname: 'Old', avatarUrl: ownFeedPost.avatarUrl, gender: 'male', birthDate: '2000-01-01' });
+    await settle();
+    assert.equal(layout.querySelector('.community-profile-name').textContent, 'New Name');
+    assert.equal(layout.querySelector('[data-profile-info="gender"]').textContent, 'Female');
+    assert.equal(layout.querySelector('[data-profile-info="birthDate"]').dataset.profileValue, '1995-06-17');
+    assert.equal(layout.querySelector('.community-profile-avatar').querySelector('img'), null);
+    assert.equal(card.querySelector('.community-home-post-author').textContent, 'New Name');
+    assert.equal(harness.main.querySelector('.community-profile-layout'), layout);
+    assert.equal(descriptionTab.getAttribute('aria-selected'), 'true');
+    assert.equal(harness.main.scrollTop, 119);
+    assert.equal(harness.window.location.href, url);
+    card.querySelector('.community-home-post-open').click();
+    await waitFor(() => harness.detailIds().includes(ownFeedPost.id), 'profile detail did not open');
+    dispatchOwnSnapshot(harness, { nickname: 'Suspended', gender: null, birthDate: null, avatarUrl: null });
+    harness.window.history.back();
+    await waitFor(() => harness.main.querySelector('.community-profile-layout') === layout, 'suspended profile did not restore');
+    assert.equal(layout.querySelector('.community-profile-name').textContent, 'Suspended');
+    assert.equal(layout.querySelector('[data-profile-info="gender"]').textContent, 'Not provided');
+    assert.equal(layout.querySelector('[data-profile-info="birthDate"]').textContent, 'Not provided');
+});
+
+test('a profile null clears borrowed images and blocks stale post fallback; signing failure retains the image', async () => {
+    const old = 'https://example.test/old-avatar.webp';
+    for (const avatarPresent of [false, true]) {
+        const harness = createHarness('https://example.test/community?tab=feed', {
+            feedPosts: [ownFeedPost], deferProfileResponses: true,
+            profilePages: { viewer: { '': { success: true, posts: [ownFeedPost], nextCursor: null } } }
+        });
+        await waitFor(() => harness.feedIds().length === 1, 'feed not loaded');
+        loadImages(harness, old);
+        const source = harness.postsElement.querySelector('.community-home-avatar');
+        source.parentElement.click();
+        await waitFor(() => harness.pendingProfileResponses.length === 1 && harness.profileIds().length === 1, 'profile not loaded');
+        const avatar = harness.main.querySelector('.community-profile-avatar');
+        assert.ok(avatar.querySelector('img'));
+        harness.pendingProfileResponses[0]({ success: true, username: 'viewer', handle: 'viewer', nickname: 'Old Name', avatarUrl: null, avatarPresent });
+        await settle();
+        assert.equal(Boolean(avatar.querySelector('img')), avatarPresent);
+        assert.equal(Boolean(harness.profileList().querySelector('.community-home-avatar').querySelector('img')), avatarPresent);
+        harness.window.history.back();
+        await waitFor(() => source.isConnected, 'feed not restored');
+        assert.equal(Boolean(source.querySelector('img')), avatarPresent, 'borrowed avatar must not be resurrected after an authoritative clear');
+    }
+});
+
+test('display-format and language updates preserve detail DOM and input while changing every date', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [ownFeedPost], commentsResponse: { success: true, comments: [
+            { id: 'c1', username: 'viewer', handle: 'viewer', author: 'Old Name', content: 'Comment', createdAt: '2026-12-01T12:00:00Z' }
+        ], commentCount: 1 }
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    clickPost(harness, ownFeedPost.id);
+    await waitFor(() => harness.commentsSection.querySelector('.community-home-comment'), 'comment did not load');
+    const card = harness.detail.querySelector('.community-home-post');
+    const input = harness.commentsSection.querySelector('.community-home-comment-input');
+    const times = harness.main.querySelectorAll('time').filter(time => time.dateTime);
+    input.value = 'keep this'; input.dispatchEvent({ type: 'input' }); input.focus();
+    const url = harness.window.location.href;
+    harness.main.scrollTop = 200;
+    harness.window.communityDisplayFormatSnapshot = { marker: 'format-2' };
+    harness.window.CommunityDisplayFormat = { formatDateTime(date, _locale, snapshot) { return `${snapshot.marker}:${date.toISOString()}`; } };
+    harness.window.dispatchEvent({ type: 'community:display-format-change' });
+    assert.ok(times.length >= 3);
+    assert.ok(times.every(time => time.textContent.startsWith('format-2:')));
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(harness.detail.querySelector('.community-home-post'), card);
+    assert.equal(harness.commentsSection.querySelector('.community-home-comment-input'), input);
+    assert.equal(input.value, 'keep this');
+    assert.equal(harness.document.activeElement, input);
+    assert.equal(harness.main.scrollTop, 200);
+    assert.equal(harness.window.location.href, url);
+});
+
+test('returning to another user profile refreshes only its Community profile without applying the viewer snapshot', async () => {
+    const harness = createHarness('https://example.test/community/profile/@other?tag=description', {
+        deferProfileResponses: true, feedPosts: [otherFeedPost],
+        profilePages: { other: { '': { success: true, posts: [otherFeedPost], nextCursor: null } } }
+    });
+    await waitFor(() => harness.pendingProfileResponses.length === 1 && harness.profileIds().length === 1, 'other profile did not start');
+    harness.pendingProfileResponses[0]({ success: true, username: 'other', handle: 'other', nickname: 'Other Old',
+        avatarUrl: null, gender: 'male', birthDate: '2001-01-01' });
+    await waitFor(() => harness.main.querySelector('.community-profile-name').textContent === 'Other Old', 'other profile did not load');
+    const layout = harness.main.querySelector('.community-profile-layout');
+    const url = harness.window.location.href;
+    harness.main.scrollTop = 83;
+    dispatchOwnSnapshot(harness, { nickname: 'My Name', gender: 'female' });
+    assert.equal(layout.querySelector('.community-profile-name').textContent, 'Other Old');
+    assert.equal(layout.querySelector('[data-profile-info="gender"]').textContent, 'Male');
+    harness.document.visibilityState = 'hidden';
+    harness.document.dispatchEvent({ type: 'visibilitychange' });
+    harness.document.visibilityState = 'visible';
+    harness.document.dispatchEvent({ type: 'visibilitychange' });
+    await waitFor(() => harness.pendingProfileResponses.length === 2, 'other profile was not rechecked on return');
+    harness.pendingProfileResponses[1]({ success: true, username: 'other', handle: 'other', nickname: 'Other New',
+        avatarUrl: null, gender: 'prefer-not-to-say', birthDate: null });
+    await waitFor(() => layout.querySelector('.community-profile-name').textContent === 'Other New', 'other profile did not refresh');
+    assert.equal(layout.querySelector('[data-profile-info="gender"]').textContent, 'Prefer not to say');
+    assert.equal(layout.querySelector('[data-profile-info="birthDate"]').textContent, 'Not provided');
+    assert.equal(harness.main.querySelector('.community-profile-layout'), layout);
+    assert.equal(harness.window.location.href, url);
+    assert.equal(harness.main.scrollTop, 83);
+    assert.ok(harness.requests.every(request => request.path.startsWith('/community-api/')), 'must not request Account Centre');
+});

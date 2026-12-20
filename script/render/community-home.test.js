@@ -68,7 +68,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1|20261217-community-post-detail-header-v1)/g, "script/i18n.js?v=<language-pack-version>")
+        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1|20261217-community-post-detail-header-v1|20261220-community-isolated-locale-v1)/g, "script/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -299,7 +299,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261220-display-format-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261220-manual-snapshot-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -859,6 +859,8 @@ test("Community refresh initializes language from the saved Community locale sna
     for (const page of [home, protectedCommunity]) {
         assert.match(page, /fetch\('\/community-api\/posts\/profile-preferences'/);
         assert.match(page, /const initialLocale = communityLocale \|\| \(sync && sync\.connected \? sync\.primaryLocale : null\)/);
+        assert.match(page, /community-profile-refresh\.js\?v=20261220-manual-snapshot-v1/);
+        assert.match(page, /isolatedLocale: true/);
     }
 });
 
@@ -866,7 +868,7 @@ test("homepage carries its generic page metadata and theme/i18n bootstrap", () =
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Community — W\.K\.Jasdka<\/title>/);
     assert.match(home, /script\/language-sync\.js\?v=20261220-community-manual-profile-refresh/);
-    assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-header-v1/);
+    assert.match(home, /script\/i18n\.js\?v=20261220-community-isolated-locale-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });

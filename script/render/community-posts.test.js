@@ -99,17 +99,45 @@ test("profile locale reads only the authenticated user's saved Community prefere
     const harness = createHarness({
         async query(sql, values) {
             queries.push({ sql, values });
-            return { rowCount: 1, rows: [{ preferred_locale: "zh-TW", display_format: { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" } }] };
+            return { rowCount: 1, rows: [{ username: USER, community_username: "alice-community", nickname: "Alice", gender: "female", birth_date: "1995-06-17", avatar_key: "private-key", preferred_locale: "zh-TW", appearance_preference: "dark", display_format: { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" } }] };
         }
     });
     const response = await harness.call("GET", { requestedRoutePath: "/api/community/posts/profile-preferences" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["Cache-Control"], "no-store");
-    assert.deepEqual(response.body, { success: true, preferredLocale: "zh-TW", displayFormat: { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" } });
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.preferredLocale, "zh-TW");
+    assert.equal(response.body.appearancePreference, "dark");
+    assert.equal(response.body.profileHandle, "alice-community");
+    assert.match(response.body.profileVersion, /^[0-9a-f]{64}$/);
+    assert.deepEqual(response.body.displayFormat, { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" });
+    assert.doesNotMatch(JSON.stringify(response.body), /private-key/);
     assert.equal(queries.length, 1);
     assert.match(queries[0].sql, /FROM community_profiles/);
     assert.doesNotMatch(queries[0].sql, /account_profiles|account_language_preferences/);
     assert.deepEqual(queries[0].values, [USER]);
+});
+
+test("Community profile version is stable and changes only with its own profile snapshot", async () => {
+    const row = { username: USER, community_username: "alice", nickname: "Before", avatar_key: "key-a", appearance_preference: "system" };
+    const harness = createHarness({ async query() { return { rows: [{ ...row }] }; } });
+    const read = () => harness.call("GET", { requestedRoutePath: "/api/community/posts/profile-preferences" });
+    const before = await read();
+    row.appearance_preference = "light";
+    const preferencesChanged = await read();
+    assert.equal(preferencesChanged.body.profileVersion, before.body.profileVersion);
+    assert.equal(preferencesChanged.body.appearancePreference, "light");
+    row.nickname = "After";
+    const profileChanged = await read();
+    assert.notEqual(profileChanged.body.profileVersion, before.body.profileVersion);
+    row.avatar_key = null;
+    const avatarCleared = await read();
+    assert.notEqual(avatarCleared.body.profileVersion, profileChanged.body.profileVersion);
+    row.description = "Updated Community description";
+    const descriptionChanged = await read();
+    assert.notEqual(descriptionChanged.body.profileVersion, avatarCleared.body.profileVersion);
+    row.appearance_preference = "invalid";
+    assert.equal((await read()).body.appearancePreference, null);
 });
 
 test("feed reads recent posts, returns an opaque next cursor, and signs author and viewer avatars", async () => {
@@ -295,6 +323,7 @@ test("profile lookup returns the description and signs the profile image", async
         birthDate: "1995-06-17",
         isOwnProfile: true,
         description: "保持好奇，慢慢前进。",
+        avatarPresent: true,
         avatarUrl: "https://avatar.test/uid-7/avatars/alice.webp?signed=1"
     });
     assert.equal(response.headers["Cache-Control"], "no-store");
@@ -316,6 +345,7 @@ test("profile lookup does not grant edit ownership when viewing someone else's p
     const response = await harness.call("GET", { username: "bob", profileUsername: "alice-community" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.isOwnProfile, false);
+    assert.equal(response.body.avatarPresent, false);
 });
 
 test("profile avatar lookup rejects malformed usernames without querying the database", async () => {

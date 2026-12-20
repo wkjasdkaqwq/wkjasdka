@@ -445,20 +445,41 @@ function getSessionCookieToken(req) {
     return /^[a-f0-9]{64}$/i.test(value) ? value : "";
 }
 
+// All paths that copy an existing account avatar into Community must take this
+// transaction lock before reading the source; cleanup holds it through the R2
+// deletion. A database lock is necessary because requests can reach different
+// server instances. Uploads only publish freshly generated, immutable keys.
+const AVATAR_REFERENCE_LOCK = "account-community-avatar-reference-v1";
+async function lockAvatarReferences(client) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [AVATAR_REFERENCE_LOCK]);
+}
+
 async function deleteAvatarObjectIfUnreferenced(avatarKey, uid) {
     if (typeof avatarKey !== "string" || !avatarKey || uid === null || uid === undefined
         || !isAvatarObjectKeyForUser(avatarKey, uid)) return;
-    const references = await pool.query(
-        `SELECT EXISTS (
-                    SELECT 1 FROM account_profiles
-                    WHERE uid = $1 AND avatar_key = $2
-                ) OR EXISTS (
-                    SELECT 1 FROM community_profiles
-                    WHERE uid = $1 AND avatar_key = $2
-                ) AS is_referenced`,
-        [uid, avatarKey]
-    );
-    if (references.rows[0]?.is_referenced !== true) await deleteAvatarObject(avatarKey, uid);
+    const client = await pool.connect();
+    try {
+        // READ COMMITTED takes the reference snapshot after any lock wait.
+        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await lockAvatarReferences(client);
+        const references = await client.query(
+            `SELECT EXISTS (
+                        SELECT 1 FROM account_profiles
+                        WHERE uid = $1 AND avatar_key = $2
+                    ) OR EXISTS (
+                        SELECT 1 FROM community_profiles
+                        WHERE uid = $1 AND avatar_key = $2
+                    ) AS is_referenced`,
+            [uid, avatarKey]
+        );
+        if (references.rows[0]?.is_referenced === false) await deleteAvatarObject(avatarKey, uid);
+        await client.query("COMMIT");
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 async function requireSession(req, res, next) {
@@ -1209,7 +1230,8 @@ async function initializeDatabase() {
 
     const communityProfileBackfillClient = await pool.connect();
     try {
-        await communityProfileBackfillClient.query("BEGIN");
+        await communityProfileBackfillClient.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await lockAvatarReferences(communityProfileBackfillClient);
         const profileBackfillMigration = await communityProfileBackfillClient.query(
             `INSERT INTO app_migrations (migration_key)
              VALUES ('community_profiles_backfill_nickname_avatar_v1')
@@ -4997,7 +5019,8 @@ app.post("/api/account/community-profile/sync", requireSession, async (req, res)
     let client;
     try {
         client = await pool.connect();
-        await client.query("BEGIN");
+        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        if (selectedProfileFields.includes("avatar")) await lockAvatarReferences(client);
         if (!await isAccountSessionCurrent(client, req.loginSession)) {
             await client.query("ROLLBACK");
             return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
@@ -5034,6 +5057,9 @@ app.post("/api/account/community-profile/sync", requireSession, async (req, res)
             [req.loginSession.username, selectedProfileFields]
         );
         await client.query("COMMIT");
+        // Do not hold one pool connection while cleanup borrows another.
+        client.release();
+        client = null;
         if (previousCommunityAvatar?.avatar_key) {
             try {
                 await deleteAvatarObjectIfUnreferenced(previousCommunityAvatar.avatar_key, previousCommunityAvatar.uid);
@@ -5133,18 +5159,10 @@ app.post("/api/account/avatar", requireSession, parseAvatarMultipart, async (req
             }
             return res.status(503).json({ success: false, message: "Avatar database setup is not complete yet." });
         }
-        // A network failure can leave the commit result uncertain; only delete the object if the DB confirms it is unreferenced.
-        try {
-            const current = await pool.query(
-                "SELECT avatar_key FROM account_profiles WHERE username = $1 LIMIT 1",
-                [req.loginSession.username]
-            );
-            if (current.rowCount === 0 || current.rows[0].avatar_key !== objectKey) {
-                await deleteAvatarObject(objectKey, profile.uid);
-            }
-        } catch (cleanupError) {
-            console.warn("Avatar upload cleanup was deferred:", cleanupError.name);
-        }
+        // The UPDATE may still commit after a connection failure, or have
+        // already been copied to Community. Keep the object on uncertainty;
+        // an unlocked follow-up read cannot safely establish either outcome.
+        console.warn("Avatar upload cleanup was skipped due to an uncertain update outcome.");
         console.error("Avatar profile update failed:", error.code || error.name);
         return res.status(503).json({ success: false, message: "Unable to save the avatar right now." });
     }
@@ -5936,7 +5954,8 @@ app.post("/api/community/register", requireCommunitySession, async (req, res) =>
     let client;
     try {
         client = await pool.connect();
-        await client.query("BEGIN");
+        await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await lockAvatarReferences(client);
         const linked = await client.query(
             `INSERT INTO community_account_links (username, link_method)
              VALUES ($1, 'explicit_confirmation')

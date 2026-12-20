@@ -530,6 +530,7 @@
         const displayName = document.createElement('div');
         displayName.className = 'community-profile-name';
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
+        if (!displayName.textContent.trim() && cachedProfile.isOwnProfile === true) displayName.textContent = canonicalUsername;
         displayName.hidden = !displayName.textContent;
         appendNicknameBadges(nameRow, canonicalUsername, { profileIdentity: true });
         nameRow.append(displayName);
@@ -737,6 +738,7 @@
             let currentUsername = currentHandle[1];
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
+            if (ownProfileSnapshot && sameIdentity(data, ownProfileSnapshot)) data = ownProfileSnapshot;
             const profileCover = profileMain.querySelector('.community-profile-cover');
             if (profileCover) {
                 profileCover.classList.toggle('is-own-profile', data.isOwnProfile === true);
@@ -746,7 +748,18 @@
                 if (saveButton) saveButton.disabled = data.isOwnProfile !== true;
             }
             const avatar = profileMain.querySelector('.community-profile-avatar');
-            if (avatar && data.avatarUrl) setAvatar(avatar, username, data.avatarUrl, { preserveExisting: true, preserveInitial: true });
+            if (avatar && (data.avatarUrl || data.avatarPresent !== true)) {
+                // The profile endpoint is authoritative, including an explicit null.
+                const source = safeAvatarUrl(data.avatarUrl);
+                avatar.communityAvatarCleared = !source;
+                rememberProfileAvatar(data, username, source);
+                if (avatar.communityAvatarCleared && borrowedProfileAvatar
+                    && borrowedProfileAvatar.image.parentElement === avatar) {
+                    setAvatar(borrowedProfileAvatar.sourceAvatar, data.nickname || username, null);
+                }
+                setAvatar(avatar, data.nickname || username, source, { preserveExisting: Boolean(source), preserveInitial: true });
+                if (avatar.communityAvatarCleared) syncProfilePostAvatars(avatar);
+            }
             const canonicalUsername = typeof data.handle === 'string' && data.handle.trim() ? data.handle.trim() : username;
             const displayName = typeof data.nickname === 'string' && data.nickname.trim() ? data.nickname.trim() : canonicalUsername;
             const nameElement = profileMain.querySelector('.community-profile-name');
@@ -825,6 +838,7 @@
     function findCachedCommunityProfile(username) {
         const normalizedUsername = String(username || '').trim().replace(/^@+/, '').toLocaleLowerCase();
         if (!normalizedUsername) return null;
+        if (ownProfileSnapshot && identityKey(ownProfileSnapshot.handle) === identityKey(username)) return ownProfileSnapshot;
         const availablePosts = detailOnlyPost ? [...posts, detailOnlyPost] : posts;
         const matchingPosts = availablePosts.filter(post => typeof post.handle === 'string'
             && post.handle.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername);
@@ -850,6 +864,8 @@
     }
     let nextCursor = null;
     let currentViewer = null;
+    let ownProfileSnapshot = null;
+    const clearedProfileAvatars = [];
     let generatedViewTooltipId = 0;
     const viewTooltipCloseTimers = new WeakMap();
     let viewTooltipScrollGestureUntil = 0;
@@ -1473,7 +1489,7 @@
 
     function ensureProfileAvatarFromPosts(profileAvatar) {
         if (!profileAvatar || mainContent.querySelector('.community-profile-avatar') !== profileAvatar
-            || profileAvatar.querySelector('img') || profileAvatar.communityAvatarPending) return;
+            || profileAvatar.communityAvatarCleared || profileAvatar.querySelector('img') || profileAvatar.communityAvatarPending) return;
         const post = profilePosts.find(item => {
             const source = safeAvatarUrl(item.avatarUrl);
             return source && !profileAvatar.communityAvatarFailedSources?.has(source);
@@ -1508,6 +1524,178 @@
         setAvatar(viewerAvatar, handle, currentViewer.avatarUrl, { preserveExisting: Boolean(currentViewer.avatarUrl) });
     }
 
+    function identityKey(value) {
+        return typeof value === 'string' ? value.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() : '';
+    }
+
+    function sameIdentity(first, second) {
+        if (!first || !second) return false;
+        const firstUsername = identityKey(first.username);
+        const secondUsername = identityKey(second.username);
+        // A conflicting account username must never match merely by handle.
+        if (firstUsername && secondUsername) return firstUsername === secondUsername;
+        const firstHandle = identityKey(first.handle);
+        return Boolean(firstHandle && firstHandle === identityKey(second.handle));
+    }
+
+    function applyOwnProfileToAuthor(author) {
+        if (!author) return author;
+        if (clearedProfileAvatars.some(profile => sameIdentity(author, profile))) author.avatarUrl = null;
+        if (ownProfileSnapshot && sameIdentity(author, ownProfileSnapshot)) {
+            author.author = (typeof ownProfileSnapshot.nickname === 'string' && ownProfileSnapshot.nickname.trim())
+                || ownProfileSnapshot.handle;
+            author.avatarUrl = ownProfileSnapshot.avatarUrl;
+        }
+        return author;
+    }
+
+    function rememberProfileAvatar(data, requestedHandle, source) {
+        const profile = { username: data.username, handle: data.handle || requestedHandle };
+        for (let index = clearedProfileAvatars.length - 1; index >= 0; index -= 1) {
+            if (sameIdentity(clearedProfileAvatars[index], profile)) clearedProfileAvatars.splice(index, 1);
+        }
+        if (source) return;
+        clearedProfileAvatars.push(profile);
+        for (const post of [...posts, ...profilePosts, detailOnlyPost, ...locallyPublishedPosts.values()]) {
+            if (sameIdentity(post, profile)) post.avatarUrl = null;
+        }
+        for (const state of interactionStates.values()) {
+            for (const comment of state.comments) if (sameIdentity(comment, profile)) comment.avatarUrl = null;
+        }
+        for (const card of renderedElements('.community-home-post')) {
+            if (!sameIdentity(card.communityPost, profile)) continue;
+            const link = card.querySelector('.community-home-post-avatar-link');
+            if (link?.communityProfileSeed) link.communityProfileSeed.avatarUrl = null;
+            const avatar = card.querySelector('.community-home-avatar');
+            if (avatar) setAvatar(avatar, card.communityPost.author, null);
+        }
+        for (const item of renderedElements('.community-home-comment')) {
+            if (!sameIdentity(item.communityComment, profile)) continue;
+            const avatar = item.querySelector('.community-home-comment-avatar');
+            if (avatar) setAvatar(avatar, item.communityComment.author, null);
+        }
+        if (data.isOwnProfile === true && currentViewer && sameIdentity(currentViewer, profile)) {
+            currentViewer.avatarUrl = null;
+            if (viewerAvatar) setAvatar(viewerAvatar, data.nickname || requestedHandle, null);
+        }
+    }
+
+    function adoptViewer(viewer) {
+        if (!viewer || typeof viewer !== 'object') return;
+        if (ownProfileSnapshot && !sameIdentity(viewer, ownProfileSnapshot)) ownProfileSnapshot = null;
+        if (ownProfileSnapshot) {
+            currentViewer = { ...viewer, nickname: ownProfileSnapshot.nickname, avatarUrl: ownProfileSnapshot.avatarUrl };
+        } else {
+            currentViewer = clearedProfileAvatars.some(profile => sameIdentity(viewer, profile))
+                ? { ...viewer, avatarUrl: null } : viewer;
+        }
+    }
+
+    function renderedRoots() {
+        return [mainContent, postsElement, postDetailContent, commentsPanel, ...savedFeedView,
+            ...(suspendedProfileView ? suspendedProfileView.nodes : [])].filter(Boolean);
+    }
+
+    function renderedElements(selector) {
+        const elements = new Set();
+        for (const root of renderedRoots()) {
+            if (root.nodeType !== 1) continue;
+            if (root.matches(selector)) elements.add(root);
+            root.querySelectorAll(selector).forEach(element => elements.add(element));
+        }
+        return elements;
+    }
+
+    function updateProfileLayout(layout, profile) {
+        if (!layout) return;
+        const name = layout.querySelector('.community-profile-name');
+        const displayName = (typeof profile.nickname === 'string' && profile.nickname.trim()) || profile.handle;
+        if (name) { name.textContent = displayName; name.hidden = !displayName; }
+        const avatar = layout.querySelector('.community-profile-avatar');
+        if (avatar) {
+            avatar.communityAvatarCleared = !safeAvatarUrl(profile.avatarUrl);
+            setAvatar(avatar, displayName, profile.avatarUrl, { preserveExisting: Boolean(profile.avatarUrl) });
+            if (avatar.communityAvatarCleared) {
+                for (const card of layout.querySelectorAll('.community-home-post')) {
+                    const cardAvatar = card.querySelector('.community-home-avatar');
+                    if (cardAvatar) copyProfileAvatar(cardAvatar, avatar, displayName);
+                }
+            }
+        }
+        setProfileDescription(layout.querySelector('.community-profile-description'), profile.description);
+        setProfilePersonalInfo(layout.querySelector('.community-profile-info-panel'), profile);
+        const cover = layout.querySelector('.community-profile-cover');
+        if (cover) {
+            cover.classList.add('is-own-profile');
+            const editButton = cover.querySelector('.community-profile-cover-edit-button');
+            const saveButton = cover.querySelector('.community-profile-cover-save-button');
+            if (editButton) editButton.disabled = false;
+            if (saveButton) saveButton.disabled = false;
+        }
+    }
+
+    function onOwnProfileSnapshotChange(event) {
+        const profile = event.detail;
+        if (!profile || profile.success !== true || profile.isOwnProfile !== true
+            || !identityKey(profile.username) || !identityKey(profile.handle)
+            || (profile.avatarPresent === true && !safeAvatarUrl(profile.avatarUrl))
+            || (currentViewer && !sameIdentity(currentViewer, profile))) return;
+        ownProfileSnapshot = { ...profile, avatarUrl: safeAvatarUrl(profile.avatarUrl) };
+        for (let index = clearedProfileAvatars.length - 1; index >= 0; index -= 1) {
+            if (sameIdentity(clearedProfileAvatars[index], profile)) clearedProfileAvatars.splice(index, 1);
+        }
+        currentViewer = { ...(currentViewer || {}), username: profile.username, handle: profile.handle,
+            nickname: profile.nickname, avatarUrl: ownProfileSnapshot.avatarUrl };
+
+        for (const post of [...posts, ...profilePosts, detailOnlyPost, ...locallyPublishedPosts.values()]) applyOwnProfileToAuthor(post);
+        for (const state of interactionStates.values()) state.comments.forEach(applyOwnProfileToAuthor);
+        for (const card of renderedElements('.community-home-post')) {
+            const post = card.communityPost;
+            if (!sameIdentity(post, ownProfileSnapshot)) continue;
+            applyOwnProfileToAuthor(post);
+            const author = card.querySelector('.community-home-post-author');
+            if (author) author.textContent = post.author;
+            const link = card.querySelector('.community-home-post-avatar-link');
+            if (link) {
+                link.setAttribute('aria-label', `${post.author} profile`);
+                if (link.communityProfileSeed) Object.assign(link.communityProfileSeed, { nickname: post.author, avatarUrl: post.avatarUrl });
+            }
+            const avatar = card.querySelector('.community-home-avatar');
+            if (avatar) setAvatar(avatar, post.author, post.avatarUrl, { preserveExisting: Boolean(post.avatarUrl) });
+        }
+        for (const item of renderedElements('.community-home-comment')) {
+            const comment = item.communityComment;
+            if (!sameIdentity(comment, ownProfileSnapshot)) continue;
+            applyOwnProfileToAuthor(comment);
+            const author = item.querySelector('.community-home-comment-author');
+            if (author) author.textContent = comment.author;
+            const avatar = item.querySelector('.community-home-comment-avatar');
+            if (avatar) setAvatar(avatar, comment.author, comment.avatarUrl, { preserveExisting: Boolean(comment.avatarUrl) });
+        }
+        for (const form of renderedElements('.community-home-comment-form')) {
+            const avatar = form.querySelector('.community-home-comment-avatar');
+            if (avatar) setAvatar(avatar, profile.nickname || profile.handle, ownProfileSnapshot.avatarUrl,
+                { preserveExisting: Boolean(ownProfileSnapshot.avatarUrl) });
+        }
+        if (profileViewActive && identityKey(profilePostsUsername) === identityKey(profile.handle)) {
+            profileLoadSequence += 1; // An older profile request must not undo this event.
+            updateProfileLayout(mainContent.querySelector('.community-profile-layout'), ownProfileSnapshot);
+            profileDataLoaded = true;
+        }
+        if (suspendedProfileView && identityKey(suspendedProfileView.username) === identityKey(profile.handle)) {
+            profileLoadSequence += 1;
+            const layout = suspendedProfileView.nodes.find(node => node.classList?.contains('community-profile-layout'));
+            updateProfileLayout(layout, ownProfileSnapshot);
+            profileDataLoaded = true;
+        }
+        // Update even when the feed is detached. Do not move or restore borrowed images.
+        if (viewerAvatar && (profileViewActive || suspendedProfileView)) {
+            setAvatar(viewerAvatar, profile.nickname || profile.handle, ownProfileSnapshot.avatarUrl,
+                { preserveExisting: Boolean(ownProfileSnapshot.avatarUrl) });
+        }
+        renderViewer();
+    }
+
     function formatDate(value) {
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
@@ -1520,6 +1708,95 @@
             return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
         } catch (_) {
             return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+        }
+    }
+
+    function refreshRenderedDates() {
+        for (const selector of ['.community-home-post', '.community-home-comment']) {
+            for (const container of renderedElements(selector)) {
+                for (const time of container.querySelectorAll('time')) {
+                    if (time.dateTime) time.textContent = formatDate(time.dateTime);
+                }
+            }
+        }
+        for (const layout of renderedElements('.community-profile-layout')) renderProfilePersonalInfo(layout);
+    }
+
+    function refreshRenderedLanguage() {
+        refreshRenderedDates();
+        for (const [selector, key] of [
+            ['.community-profile-badge-official', 'communityProfileBadgeOfficialVerified'],
+            ['.community-profile-badge-employee', 'communityProfileBadgeOfficialEmployee'],
+            ['.community-profile-badge-community', 'communityProfileBadgeCommunityCare'],
+            ['.community-profile-badge-membership', 'communityProfileBadgeMembership']
+        ]) {
+            for (const badge of renderedElements(selector)) {
+                badge.setAttribute('aria-label', translate(key));
+                badge.title = translate(key);
+            }
+        }
+        for (const card of renderedElements('.community-home-post')) {
+            const post = card.communityPost;
+            if (!post) continue;
+            syncPostFooter(post, card);
+            const menu = card.querySelector('.community-home-post-menu');
+            const toggle = card.querySelector('.community-home-post-menu-toggle');
+            if (menu) menu.setAttribute('aria-label', translate('communityPostOptions'));
+            if (toggle) toggle.setAttribute('aria-label', translate('communityPostOptions'));
+            card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
+            const deleteLabel = card.querySelector('.community-home-post-delete')?.querySelectorAll('span')[1];
+            if (deleteLabel) deleteLabel.textContent = translate('communityDeletePost');
+            const rows = card.querySelectorAll('.community-home-post-meta-tooltip-row');
+            for (const [index, key] of ['communityPostPublished', 'communityPostLastEdited'].entries()) {
+                const label = rows[index]?.querySelectorAll('span')[1];
+                if (label) label.textContent = translate(key);
+                const trigger = card.querySelector('.community-home-post-footer-meta-stack')?.querySelectorAll('button')[index];
+                if (trigger) trigger.setAttribute('aria-label', translate(key));
+            }
+            const editedTime = rows[1]?.querySelector('time');
+            if (editedTime && !editedTime.dateTime) editedTime.textContent = translate('communityPostNoChanges');
+        }
+        for (const empty of renderedElements('.community-home-empty')) {
+            const heading = empty.querySelector('h3');
+            const description = empty.querySelector('p');
+            if (heading) heading.textContent = translate('communityEmptyPosts');
+            if (description) description.textContent = translate('communityEmptyDescription');
+        }
+        if (postDetailStatusKey && !postDetailStatus.hidden) postDetailStatus.textContent = translate(postDetailStatusKey);
+        if (profileViewActive) {
+            const status = mainContent.querySelector('.community-profile-posts-status');
+            const message = profilePostsStatusKey || (profilePostsLoaded && !profilePosts.length ? 'communityEmptyPosts' : null);
+            if (status && message) status.textContent = translate(message);
+            const more = mainContent.querySelector('.community-profile-posts-more');
+            if (more) more.textContent = translate(profilePostsStatusKey ? 'communityPostRetryComments' : 'communityLoadMoreAction');
+        }
+        if (commentsPanel.querySelector('.community-home-comment-form')) {
+            const state = interactionStates.get(activeDetailPostId);
+            commentsPanel.setAttribute('aria-label', translate('communityPostCommentsHeading'));
+            commentsHeading.textContent = translate('communityPostCommentsHeading');
+            const input = commentsPanel.querySelector('.community-home-comment-input');
+            if (input) {
+                input.placeholder = translate('communityPostCommentPlaceholder');
+                input.setAttribute('aria-label', input.placeholder);
+            }
+            const submit = commentsPanel.querySelector('.community-home-comment-submit');
+            if (submit) {
+                const label = translate(state?.commentsPosting ? 'communityPostCommentPosting' : 'communityPostCommentSubmit');
+                submit.setAttribute('aria-label', label);
+                submit.title = label;
+                const text = submit.querySelector('.community-home-sr-only');
+                if (text) text.textContent = label;
+            }
+            const list = commentsPanel.querySelector('.community-home-comments-list');
+            if (list) list.setAttribute('aria-label', translate('communityPostCommentsHeading'));
+            const empty = commentsPanel.querySelector('.community-home-comments-empty');
+            if (empty) empty.textContent = translate('communityPostNoComments');
+            const recent = commentsPanel.querySelector('.community-home-comments-recent-only');
+            if (recent) recent.textContent = translate('communityPostCommentsRecentOnly');
+            const status = commentsPanel.querySelector('.community-home-comments-status');
+            if (status && state?.commentsStatusKey) status.textContent = translate(state.commentsStatusKey);
+            const retry = commentsPanel.querySelector('.community-home-comments-retry');
+            if (retry) retry.textContent = translate('communityPostRetryComments');
         }
     }
 
@@ -1904,8 +2181,10 @@
             list.append(empty);
         } else {
             for (const comment of state.comments) {
+                applyOwnProfileToAuthor(comment);
                 const item = document.createElement('article');
                 item.className = 'community-home-comment community-comment-card';
+                item.communityComment = comment;
                 const commentAvatar = document.createElement('div');
                 commentAvatar.className = 'community-home-comment-avatar';
                 commentAvatar.setAttribute('aria-hidden', 'true');
@@ -1957,6 +2236,24 @@
         }
     }
 
+    function renderLoadedComments(post, panel) {
+        if (activeDetailPostId !== post.id) return;
+        const form = panel.querySelector('.community-home-comment-form');
+        if (!form) {
+            renderCommentsPanel(post, panel);
+            return;
+        }
+        // Keep the live form in place: detaching it loses focus, selection and IME state.
+        const rendered = document.createElement('div');
+        renderCommentsPanel(post, rendered);
+        for (const child of Array.from(panel.children)) if (child !== form) child.remove();
+        for (const child of Array.from(rendered.children)) {
+            if (child.classList.contains('community-home-comment-form')) continue;
+            if (child.classList.contains('community-home-comments-recent-only')) panel.insertBefore(child, form);
+            else panel.append(child);
+        }
+    }
+
     async function loadPostComments(post, panel) {
         const state = interactionState(post);
         if (state.commentsLoading) return;
@@ -1965,7 +2262,7 @@
         renderCommentsPanel(post, panel);
         try {
             const data = await requestPostAction(post, '/comments', 'GET');
-            state.comments = Array.isArray(data.comments) ? data.comments : [];
+            state.comments = Array.isArray(data.comments) ? data.comments.map(applyOwnProfileToAuthor) : [];
             state.commentsHasMore = data.hasMore === true;
             state.commentsLoaded = true;
             if (Number.isSafeInteger(Number(data.commentCount))) post.commentCount = Number(data.commentCount);
@@ -1974,7 +2271,7 @@
         } finally {
             state.commentsLoading = false;
             syncPostFooter(post, postCardFor(post.id));
-            renderCommentsPanel(post, panel);
+            renderLoadedComments(post, panel);
         }
     }
 
@@ -1995,7 +2292,7 @@
         try {
             const data = await requestPostAction(post, '/comments', 'POST', { content });
             if (!data.comment || typeof data.comment !== 'object') throw new Error('Invalid comment response');
-            state.comments.push(data.comment);
+            state.comments.push(applyOwnProfileToAuthor(data.comment));
             state.commentsLoaded = true;
             state.commentDraft = '';
             if (Number.isSafeInteger(Number(data.commentCount))) post.commentCount = Number(data.commentCount);
@@ -2163,8 +2460,10 @@
     }
 
     function createPostCard(post, profileAvatar = null) {
+        applyOwnProfileToAuthor(post);
         const article = document.createElement('article');
         article.className = 'community-home-post';
+        article.communityPost = post;
         article.id = `community-post-${post.id}`;
         article.dataset.postId = typeof post.id === 'string' ? post.id : '';
 
@@ -2375,6 +2674,7 @@
 
     function reusePostObject(incoming) {
         if (!incoming || typeof incoming !== 'object' || !incoming.id) return incoming;
+        applyOwnProfileToAuthor(incoming);
         const existing = findPostById(incoming.id);
         return existing ? Object.assign(existing, incoming) : incoming;
     }
@@ -2463,7 +2763,7 @@
             profilePostsCursor = typeof data.nextCursor === 'string' && data.nextCursor ? data.nextCursor : null;
             profilePostsLoaded = true;
             if (data.viewer && typeof data.viewer === 'object') {
-                currentViewer = data.viewer;
+                adoptViewer(data.viewer);
                 renderViewer();
             }
         } catch (error) {
@@ -2618,7 +2918,7 @@
             hasLoaded = true;
             textarea.disabled = false;
             updateComposer();
-            if (data.viewer && typeof data.viewer === 'object') currentViewer = data.viewer;
+            if (data.viewer && typeof data.viewer === 'object') adoptViewer(data.viewer);
             nextCursor = typeof data.nextCursor === 'string' ? data.nextCursor : null;
             renderViewer();
             setPostsStatus(null);
@@ -2921,7 +3221,7 @@
                 if (!data.post || typeof data.post !== 'object' || data.post.id !== postId) {
                     throw new Error('Community post response is invalid');
                 }
-                post = data.post;
+                post = applyOwnProfileToAuthor(data.post);
             } catch (error) {
                 if (requestSequence !== detailLoadSequence || activeDetailPostId !== postId) return;
                 postDetailStatusKey = errorMessageKey(error, 'load');
@@ -3328,6 +3628,7 @@
             const profile = navigation && navigation.profile
                 ? { ...cachedProfile, ...navigation.profile, nickname: navigation.profile.nickname || cachedProfile?.nickname || '' }
                 : cachedProfile;
+            if (ownProfileSnapshot && identityKey(username) === identityKey(ownProfileSnapshot.handle)) Object.assign(profile, ownProfileSnapshot);
             detailLoadSequence += 1;
             activeDetailPostId = null;
             postDetailStatusKey = null;
@@ -3444,6 +3745,7 @@
             });
             const data = await readResponse(response);
             if (!data.post || typeof data.post !== 'object') throw new Error('Community post response is invalid');
+            applyOwnProfileToAuthor(data.post);
             registrationRequired = false;
             textarea.disabled = false;
             if (data.post.id) locallyPublishedPosts.set(data.post.id, data.post);
@@ -3554,6 +3856,14 @@
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
+        window.addEventListener('community:profile-snapshot-change', onOwnProfileSnapshotChange);
+        window.addEventListener('community:display-format-change', refreshRenderedDates);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && profileViewActive && profilePostsUsername
+                && identityKey(profilePostsUsername) !== identityKey(ownProfileSnapshot?.handle)) {
+                loadProfileAvatar(mainContent, profilePostsUsername);
+            }
+        });
         window.addEventListener('popstate', handleCommunityPopstate);
         window.navigation?.addEventListener('navigate', trackLegacyProfileTraversal);
         window.addEventListener('pagehide', () => {
@@ -3569,6 +3879,10 @@
             if (!event.persisted) {
                 if (isHistoryNavigation() || (!isReloadNavigation() && isCurrentScrollEntryStale())) restoreHistoryEntryScroll();
                 return;
+            }
+            if (profileViewActive && profilePostsUsername
+                && identityKey(profilePostsUsername) !== identityKey(ownProfileSnapshot?.handle)) {
+                loadProfileAvatar(mainContent, profilePostsUsername);
             }
             const currentEpoch = readScrollEpoch();
             if (currentEpoch !== scrollEpoch) {
@@ -3690,9 +4004,8 @@
 
     function onLanguageChange() {
         applyCurrentCommunityTranslations();
-        if (!started) {
-            started = true;
-        }
+        const firstStart = !started;
+        started = true;
 
         updateComposer();
         if (postStatusKey) setPostStatus(postStatusKey);
@@ -3701,7 +4014,8 @@
         if (visibilityConfirmationStatusKey) setVisibilityConfirmationStatus(visibilityConfirmationStatusKey);
         if (deleteConfirmationStatusKey) setDeleteConfirmationStatus(deleteConfirmationStatusKey);
         renderViewer();
-        renderPosts();
+        if (firstStart) renderPosts();
+        else refreshRenderedLanguage();
         if (profileViewActive) {
             const profileLayout = mainContent.querySelector('.community-profile-layout');
             if (profileLayout) {
@@ -3755,9 +4069,8 @@
             const description = mainContent.querySelector('.community-profile-description');
             if (description && description.getAttribute('data-i18n') === 'communityProfileNoDescription') setProfileDescription(description, '');
             renderProfilePersonalInfo(profileLayout);
-            renderProfilePosts({ recreate: true });
         }
-        syncCommunityRouteWithLocation();
+        if (firstStart) syncCommunityRouteWithLocation();
     }
 
     initializeScrollEntry();
