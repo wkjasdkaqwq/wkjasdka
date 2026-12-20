@@ -9,13 +9,15 @@ const { spawn, spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../..');
 const home = fs.readFileSync(path.join(root, 'community.html'), 'utf8');
 const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-footer.js'), 'utf8');
+const markerStyle = home.match(/\.community-time-period\s*\{[^}]+\}/)?.[0] || '';
 const browser = process.env.CHROMIUM_PATH || spawnSync('which', ['chromium'], { encoding: 'utf8' }).stdout?.trim() || '';
 
 test('live snapshots and display formats update the actual DOM without losing SPA state', { skip: !browser && 'Chromium is not installed', timeout: 30000 }, async () => {
     const main = home.match(/<main id="mainContent"[\s\S]*?<\/main>/)?.[0]?.replace(' inert', '');
     assert.ok(main, 'actual Community main markup is required');
+    assert.ok(markerStyle, 'Chinese time-marker CSS is required');
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-snapshot-browser-'));
-    const markup = `<!doctype html><html lang="en"><head><style>#mainContent{height:300px;overflow:auto}</style></head><body>${main}
+    const markup = `<!doctype html><html lang="en"><head><style>#mainContent{height:300px;overflow:auto}${markerStyle}</style></head><body>${main}
     <pre id="result"></pre>
     <script>
       const own = {id:'11111111-1111-4111-8111-111111111111',username:'viewer',handle:'viewer',author:'Old Name',avatarUrl:'/old.svg',content:'Own post',createdAt:'2026-12-01T12:00:00Z'};
@@ -86,6 +88,16 @@ test('live snapshots and display formats update the actual DOM without losing SP
         check(location.href===detailUrl,'detail route changed');
         check(comments[0].querySelector('.community-home-comment-author').textContent==='Final','comment name did not update');
         check(!comments[0].querySelector('.community-home-comment-avatar img'),'comment avatar not cleared');
+        window.SiteI18n.locale='zh-CN';
+        window.communityDisplayFormatSnapshot={tag:'zh'};
+        window.CommunityDisplayFormat={formatDateTime:()=> '2026.12.20 下午1:05',formatDate:()=> 'changed birthday'};
+        window.dispatchEvent(new Event('community:display-format-change'));
+        const marker=q('#communityPostDetailContent .community-home-post time .community-time-period');
+        const parentTime=marker?.parentElement;
+        check(marker?.textContent==='下午','Chinese period marker was not wrapped separately');
+        const markerSize=parseFloat(getComputedStyle(marker).fontSize);
+        const timeSize=parseFloat(getComputedStyle(parentTime).fontSize);
+        check(Math.abs(markerSize-timeSize/2)<0.01,'Chinese period marker is not half the time font size');
         card.querySelector('.community-home-post-avatar-link').click();
         await wait(()=>window.releaseProfile && q('.community-profile-layout') && q('.community-profile-posts .community-home-post'),'profile did not load');
         const layout=q('.community-profile-layout');

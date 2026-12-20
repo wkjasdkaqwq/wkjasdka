@@ -1711,11 +1711,41 @@
         }
     }
 
+    function renderCommunityDateTime(time, value) {
+        const formatted = formatDate(value);
+        const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
+        const marker = String(locale).toLowerCase().startsWith('zh')
+            ? /(上午|下午)(?=\s*\d{1,2}:\d{2})/.exec(formatted)
+            : null;
+        if (!marker) {
+            time.textContent = formatted;
+            return;
+        }
+
+        time.textContent = '';
+        const before = formatted.slice(0, marker.index);
+        const after = formatted.slice(marker.index + marker[0].length);
+        if (before) {
+            const beforeNode = document.createElement('span');
+            beforeNode.textContent = before;
+            time.append(beforeNode);
+        }
+        const markerNode = document.createElement('span');
+        markerNode.className = 'community-time-period';
+        markerNode.textContent = marker[0];
+        time.append(markerNode);
+        if (after) {
+            const afterNode = document.createElement('span');
+            afterNode.textContent = after;
+            time.append(afterNode);
+        }
+    }
+
     function refreshRenderedDates() {
         for (const selector of ['.community-home-post', '.community-home-comment']) {
             for (const container of renderedElements(selector)) {
                 for (const time of container.querySelectorAll('time')) {
-                    if (time.dateTime) time.textContent = formatDate(time.dateTime);
+                    if (time.dateTime) renderCommunityDateTime(time, time.dateTime);
                 }
             }
         }
@@ -2207,7 +2237,7 @@
                 time.className = 'community-home-comment-time';
                 const createdAt = new Date(comment.createdAt);
                 if (Number.isFinite(createdAt.getTime())) time.dateTime = createdAt.toISOString();
-                time.textContent = formatDate(comment.createdAt);
+                renderCommunityDateTime(time, comment.createdAt);
                 meta.append(time);
                 const content = document.createElement('p');
                 content.className = 'community-home-comment-body';
@@ -2412,7 +2442,8 @@
         publishedText.textContent = translate('communityPostPublished');
         const publishedTime = document.createElement('time');
         publishedTime.dateTime = new Date(post.createdAt).toISOString();
-        publishedTime.textContent = formatDate(post.createdAt) || '—';
+        renderCommunityDateTime(publishedTime, post.createdAt);
+        if (!publishedTime.textContent) publishedTime.textContent = '—';
         publishedRow.append(publishedIcon, publishedText, publishedTime);
         const editedRow = document.createElement('span');
         editedRow.className = 'community-home-post-meta-tooltip-row';
@@ -2428,7 +2459,7 @@
         const hasEdits = Number.isFinite(editTimeMs) && (!Number.isFinite(createdTimeMs) || editTimeMs > createdTimeMs);
         if (hasEdits) {
             editedTime.dateTime = new Date(editTimeMs).toISOString();
-            editedTime.textContent = formatDate(editDate);
+            renderCommunityDateTime(editedTime, editDate);
         } else {
             editedTime.textContent = translate('communityPostNoChanges');
         }
@@ -2515,7 +2546,7 @@
         const time = document.createElement('time');
         const date = new Date(post.createdAt);
         if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
-        time.textContent = formatDate(post.createdAt);
+        renderCommunityDateTime(time, post.createdAt);
         meta.append(nameRow, time);
         header.append(avatarLink, meta);
 
