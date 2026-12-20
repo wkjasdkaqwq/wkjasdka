@@ -909,6 +909,7 @@
     const interactionStates = new Map();
     const friendRequestOverrides = new Map();
     const pendingFriendRequests = new Set();
+    const pendingFriendRemovals = new Set();
     let communityNotificationItems = [];
     let communityFriendItems = [];
     let communityNotificationLoadPromise = null;
@@ -1053,6 +1054,10 @@
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityAddFriend: 'Add friend',
+        communityFriendRemoving: 'Removing friend…',
+        communityFriendRemove: 'Remove friend',
+        communityFriendRemoved: 'Friend removed',
+        communityFriendRemoveError: 'Could not remove this friend. Please try again.',
         communityFriendRequestSending: 'Sending request…',
         communityFriendRequestSent: 'Request sent',
         communityFriendRequestAlreadySent: 'Request already sent',
@@ -2149,14 +2154,17 @@
         const key = friendRequestKey(post);
         const status = friendRequestStatusFor(post);
         const pending = Boolean(key && pendingFriendRequests.has(key));
-        const labelKey = pending ? 'communityFriendRequestSending'
-            : status === 'outgoing_pending' ? 'communityFriendRequestSent'
-                : status === 'incoming_pending' ? 'communityFriendRequestAccept'
-                    : status === 'accepted' ? 'communityFriendRequestAlreadyFriends'
-                        : 'communityAddFriend';
+        const removing = Boolean(key && pendingFriendRemovals.has(key));
+        const labelKey = removing ? 'communityFriendRemoving'
+            : status === 'accepted' ? 'communityFriendRemove'
+                : pending ? 'communityFriendRequestSending'
+                    : status === 'outgoing_pending' ? 'communityFriendRequestSent'
+                        : status === 'incoming_pending' ? 'communityFriendRequestAccept'
+                            : 'communityAddFriend';
         label.textContent = translate(labelKey);
-        button.disabled = pending || status === 'outgoing_pending' || status === 'accepted';
-        button.setAttribute('aria-busy', String(pending));
+        button.querySelector('.community-home-post-add-friend-icon')?.classList.toggle('is-remove-friend', status === 'accepted');
+        button.disabled = removing || pending || status === 'outgoing_pending';
+        button.setAttribute('aria-busy', String(pending || removing));
         button.setAttribute('aria-label', translate(labelKey));
     }
 
@@ -2183,6 +2191,42 @@
             if (friendRequestKey(post) === key) post.friendRequestStatus = status;
         }
         syncFriendRequestActionsForUser(key);
+    }
+
+    async function removeFriend(post, menuToggle) {
+        const key = friendRequestKey(post);
+        if (!key || !post?.handle || friendRequestStatusFor(post) !== 'accepted' || pendingFriendRemovals.has(key)) return;
+
+        const state = interactionState(post);
+        pendingFriendRemovals.add(key);
+        state.actionStatusKey = null;
+        syncFriendRequestActionsForUser(key);
+        closeOpenPostMenus(true);
+
+        try {
+            const response = await fetch('/community-api/friend-requests', {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ recipientHandle: post.handle, action: 'remove' })
+            });
+            const result = await readResponse(response);
+            if (result.status !== 'removed') throw new Error('Community friend-removal response is invalid');
+            communityFriendItems = communityFriendItems.filter(friend => String(friend.username || '').toLocaleLowerCase() !== key);
+            renderCommunityFriends();
+            updateFriendRequestStatus(post.username, 'none');
+            state.actionStatusKey = 'communityFriendRemoved';
+        } catch (error) {
+            state.actionStatusKey = postInteractionErrorKey(error, 'communityFriendRemoveError');
+        } finally {
+            pendingFriendRemovals.delete(key);
+            syncFriendRequestActionsForUser(key);
+            syncPostFooter(post, postCardFor(post.id));
+            if (menuToggle && document.activeElement !== menuToggle && menuToggle.isConnected) {
+                menuToggle.focus({ preventScroll: true });
+            }
+        }
     }
 
     async function sendFriendRequest(post, button, label, menuToggle) {
@@ -2883,7 +2927,9 @@
                 addFriendButton.append(addFriendIcon, addFriendLabel);
                 addFriendButton.communitySyncFriendRequestAction = () => syncFriendRequestMenu(addFriendButton, addFriendLabel, post);
                 addFriendButton.communitySyncFriendRequestAction();
-                addFriendButton.addEventListener('click', () => sendFriendRequest(post, addFriendButton, addFriendLabel, menuToggle));
+                addFriendButton.addEventListener('click', () => friendRequestStatusFor(post) === 'accepted'
+                    ? removeFriend(post, menuToggle)
+                    : sendFriendRequest(post, addFriendButton, addFriendLabel, menuToggle));
                 menu.append(addFriendButton);
                 firstMenuItem = addFriendButton;
             }

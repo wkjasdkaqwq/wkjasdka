@@ -156,6 +156,27 @@ function registerCommunityFriendRequestRoutes(app, {
                 [userA, userB]
             );
             const existing = existingResult.rows[0];
+            if (req.body?.action === "remove") {
+                if (existing?.status !== "accepted") {
+                    await client.query("ROLLBACK");
+                    transactionOpen = false;
+                    return jsonError(res, 409, "There is no accepted friendship to remove.");
+                }
+                const removed = await client.query(
+                    `DELETE FROM community_friend_requests
+                     WHERE id = $1 AND status = 'accepted'
+                     RETURNING id`,
+                    [existing.id]
+                );
+                if (!removed.rows[0]) {
+                    await client.query("ROLLBACK");
+                    transactionOpen = false;
+                    return jsonError(res, 409, "There is no accepted friendship to remove.");
+                }
+                await client.query("COMMIT");
+                transactionOpen = false;
+                return res.status(200).json({ success: true, status: "removed", outcome: "removed" });
+            }
             if (req.body?.action === "decline") {
                 if (existing?.status !== "pending" || existing.requester_username === requesterUsername) {
                     await client.query("ROLLBACK");
@@ -263,7 +284,9 @@ function registerCommunityFriendRequestRoutes(app, {
         } catch (error) {
             if (transactionOpen && client) await client.query("ROLLBACK").catch(() => {});
             console.error("Community friend request could not be saved:", error.message);
-            return jsonError(res, 503, "The friend request could not be sent right now. Please try again.");
+            return req.body?.action === "remove"
+                ? jsonError(res, 503, "The friendship could not be removed right now. Please try again.")
+                : jsonError(res, 503, "The friend request could not be sent right now. Please try again.");
         } finally {
             if (client) client.release();
         }

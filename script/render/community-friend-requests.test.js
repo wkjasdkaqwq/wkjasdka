@@ -52,6 +52,12 @@ function createHarness(options = {}) {
                 state.existing = { ...state.existing, status: "declined" };
                 return { rowCount: 1, rows: [{ ...state.existing }] };
             }
+            if (sql.includes("DELETE FROM community_friend_requests")) {
+                if (options.failRemove) throw new Error("simulated friendship removal failure");
+                const removed = state.existing?.status === "accepted";
+                if (removed) state.existing = null;
+                return { rowCount: removed ? 1 : 0, rows: removed ? [{ id: "request-accepted" }] : [] };
+            }
             if (sql.includes("SET requester_username = $3, status = 'pending'")) {
                 state.existing = {
                     id: state.existing.id,
@@ -364,6 +370,57 @@ test("a user cannot decline an outgoing or nonexistent friend request", async ()
     const missing = await missingHarness.call({ body: { recipientHandle: "bob-community", action: "decline" } });
     assert.equal(missing.statusCode, 409);
     assert.equal(missingHarness.state.rolledBack, true);
+});
+
+test("either participant can remove an accepted friendship under the pair lock", async () => {
+    const harness = createHarness({ existing: {
+        id: "request-accepted", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "accepted", created_at: CREATED_AT
+    } });
+    const response = await harness.call({ body: { recipientHandle: "bob-community", action: "remove" } });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, { success: true, status: "removed", outcome: "removed" });
+    assert.equal(harness.state.existing, null);
+    assert.equal(harness.state.committed, true);
+    assert.equal(harness.state.rolledBack, false);
+    assert.equal(harness.state.lockKeys.length, 2);
+    const deletion = harness.statements.find(item => item.sql.includes("DELETE FROM community_friend_requests"));
+    assert.deepEqual(deletion.values, ["request-accepted"]);
+    assert.match(deletion.sql, /status = 'accepted'/);
+
+    const otherSide = createHarness({ existing: {
+        id: "request-accepted", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "accepted", created_at: CREATED_AT
+    } });
+    const reciprocal = await otherSide.call({ username: RECIPIENT, body: { recipientHandle: "alice-community", action: "remove" } });
+    assert.equal(reciprocal.statusCode, 200);
+    assert.equal(otherSide.state.existing, null);
+});
+
+test("a user cannot remove a nonexistent or pending friendship", async () => {
+    for (const existing of [null, {
+        id: "request-pending", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "pending", created_at: CREATED_AT
+    }]) {
+        const harness = createHarness({ existing });
+        const response = await harness.call({ body: { recipientHandle: "bob-community", action: "remove" } });
+        assert.equal(response.statusCode, 409);
+        assert.equal(response.body.success, false);
+        assert.equal(harness.state.rolledBack, true);
+        assert.equal(harness.statements.some(item => item.sql.includes("DELETE FROM community_friend_requests")), false);
+    }
+});
+
+test("friendship removal database failures roll back", async () => {
+    const harness = createHarness({ failRemove: true, existing: {
+        id: "request-accepted", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "accepted", created_at: CREATED_AT
+    } });
+    const response = await harness.call({ body: { recipientHandle: "bob-community", action: "remove" } });
+    assert.equal(response.statusCode, 503);
+    assert.match(response.body.message, /friendship could not be removed/i);
+    assert.equal(harness.state.rolledBack, true);
+    assert.equal(harness.state.committed, false);
 });
 
 test("an existing accepted relationship is returned without a new request", async () => {

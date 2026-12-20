@@ -2608,21 +2608,85 @@ test('an incoming friend request is accepted through the same Add friend action'
     assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Accept request');
     button.click();
     await waitFor(() => card.querySelector('.community-home-post-action-status').textContent === 'You are now friends', 'accepted relationship feedback was not shown');
-    assert.equal(button.disabled, true);
-    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Already friends');
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Remove friend');
+    assert.equal(button.querySelector('.community-home-post-add-friend-icon').classList.contains('is-remove-friend'), true);
 });
 
-test('already-pending and accepted relationships do not send duplicate requests', async () => {
-    for (const [friendRequestStatus, label] of [['outgoing_pending', 'Request sent'], ['accepted', 'Already friends']]) {
-        const target = { ...post('99999999-9999-4999-8999-999999999999', 'Existing relationship'), friendRequestStatus };
-        const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [target] });
-        await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
-        const button = harness.postsElement.querySelector('.community-home-post-add-friend');
-        assert.equal(button.disabled, true);
-        assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, label);
-        button.click();
-        assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
-    }
+test('accepted relationships display the removable-friend action and person-dash icon', async () => {
+    const target = { ...post('99999999-9999-4999-8999-999999999999', 'Existing relationship'), friendRequestStatus: 'accepted' };
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [target] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const button = harness.postsElement.querySelector('.community-home-post-add-friend');
+    const icon = button.querySelector('.community-home-post-add-friend-icon');
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Remove friend');
+    assert.equal(icon.classList.contains('is-remove-friend'), true);
+});
+
+test('already-pending relationships do not send duplicate requests', async () => {
+    const target = { ...post('99999999-9999-4999-8999-999999999999', 'Existing relationship'), friendRequestStatus: 'outgoing_pending' };
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [target] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const button = harness.postsElement.querySelector('.community-home-post-add-friend');
+    assert.equal(button.disabled, true);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Request sent');
+    button.click();
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
+});
+
+test('removing a friend resets the menu state and reports success', async () => {
+    const target = { ...post('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Remove target'), friendRequestStatus: 'accepted' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [target], friendRequestResponse: { status: 200, response: { success: true, status: 'removed', outcome: 'removed' } }
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const button = card.querySelector('.community-home-post-add-friend');
+    button.click();
+    await waitFor(() => card.querySelector('.community-home-post-action-status').textContent === 'Friend removed', 'friend removal feedback was not shown');
+    const request = harness.requests.find(item => item.path === '/community-api/friend-requests' && item.method === 'POST');
+    assert.deepEqual(request.body, { recipientHandle: 'author', action: 'remove' });
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
+    assert.equal(button.querySelector('.community-home-post-add-friend-icon').classList.contains('is-remove-friend'), false);
+});
+
+test('friend removal disables duplicate actions while the request is pending', async () => {
+    const target = { ...post('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Pending removal'), friendRequestStatus: 'accepted' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [target], deferFriendRequestResponses: true
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const button = card.querySelector('.community-home-post-add-friend');
+    button.click();
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend removal was not submitted');
+    assert.equal(button.disabled, true);
+    assert.equal(button.getAttribute('aria-busy'), 'true');
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Removing friend…');
+    button.click();
+    assert.equal(harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'POST').length, 1);
+    harness.pendingFriendRequestResponses[0]({ status: 200, response: { success: true, status: 'removed', outcome: 'removed' } });
+    await waitFor(() => button.querySelector('.community-home-post-add-friend-label').textContent === 'Add friend', 'removed state was not applied');
+    assert.equal(button.disabled, false);
+    assert.equal(button.getAttribute('aria-busy'), 'false');
+});
+
+test('failed friend removal remains retryable and displays localized error feedback', async () => {
+    const target = { ...post('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Retry removal'), friendRequestStatus: 'accepted' };
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [target], friendRequestResponse: { status: 503, response: { success: false, message: 'simulated failure' } }
+    });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const button = card.querySelector('.community-home-post-add-friend');
+    button.click();
+    await waitFor(() => !card.querySelector('.community-home-post-action-status').hidden, 'removal error feedback was not shown');
+    assert.equal(card.querySelector('.community-home-post-action-status').textContent, 'Could not remove this friend. Please try again.');
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Remove friend');
+    assert.equal(button.querySelector('.community-home-post-add-friend-icon').classList.contains('is-remove-friend'), true);
 });
 
 test('friend-request failures preserve retryability and show session, rate-limit, and generic feedback', async () => {
