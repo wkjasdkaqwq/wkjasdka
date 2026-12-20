@@ -74,7 +74,10 @@
         const showDayPeriod = isTwelveHour && (format.amPmMarker === 'shown'
             || (format.amPmMarker === 'only-am' && hour24 < 12)
             || (format.amPmMarker === 'only-pm' && hour24 >= 12));
-        return `${hour}:${minute}${showDayPeriod && dayPeriod ? ` ${dayPeriod}` : ''}`;
+        const timeText = `${hour}:${minute}`;
+        if (!showDayPeriod || !dayPeriod) return timeText;
+        const language = String(locale || 'en-GB').toLowerCase().split('-')[0];
+        return language === 'zh' ? `${dayPeriod} ${timeText}` : `${timeText} ${dayPeriod}`;
     }
 
     function formatDateTime(value, locale, settings) {
@@ -83,7 +86,7 @@
         if (!format || !Number.isFinite(date.getTime())) return '';
         const dateText = formatDate(date, locale, format);
         const timeText = formatTime(date, locale, format);
-        return dateText && timeText ? `${dateText}, ${timeText}` : dateText || timeText;
+        return dateText && timeText ? `${dateText} ${timeText}` : dateText || timeText;
     }
 
     return Object.freeze({
