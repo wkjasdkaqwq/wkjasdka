@@ -308,6 +308,8 @@ test("preferences optionally includes a signed avatar URL only for an active lin
     });
     assert.equal(profile.body.connected, true);
     assert.equal(profile.body.avatarUrl, "https://avatar.example.test/42/123e4567-e89b-42d3-a456-426614174000.webp?signed=1");
+    assert.equal("primaryLocale" in profile.body, false, "avatar-only reads must not expose current account language");
+    assert.equal("appearancePreference" in profile.body, false, "avatar-only reads must not expose current account appearance");
     assert.equal(profile.headers["Cache-Control"], "no-store");
     assert.equal("username" in profile.body, false);
 

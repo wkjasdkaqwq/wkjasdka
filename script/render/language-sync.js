@@ -282,26 +282,28 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getA
                     ...(includeAvatar ? { avatarUrl: null } : {})
                 });
             }
-            const appearance = await pool.query(
-                `SELECT appearance_preference
-                 FROM account_appearance_preferences
-                 WHERE username = $1
-                 LIMIT 1`,
-                [connected.rows[0].username]
-            );
-            const preferences = await pool.query(
-                `SELECT primary_locale
-                 FROM account_language_preferences
-                 WHERE username = $1
-                 LIMIT 1`,
-                [connected.rows[0].username]
-            );
             const response = {
                 success: true,
-                connected: true,
-                primaryLocale: preferences.rows[0]?.primary_locale || "en",
-                appearancePreference: appearance.rows[0]?.appearance_preference || "system"
+                connected: true
             };
+            if (!includeAvatar) {
+                const appearance = await pool.query(
+                    `SELECT appearance_preference
+                     FROM account_appearance_preferences
+                     WHERE username = $1
+                     LIMIT 1`,
+                    [connected.rows[0].username]
+                );
+                const preferences = await pool.query(
+                    `SELECT primary_locale
+                     FROM account_language_preferences
+                     WHERE username = $1
+                     LIMIT 1`,
+                    [connected.rows[0].username]
+                );
+                response.primaryLocale = preferences.rows[0]?.primary_locale || "en";
+                response.appearancePreference = appearance.rows[0]?.appearance_preference || "system";
+            }
             if (includeAvatar) {
                 const profile = await pool.query(
                     `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key

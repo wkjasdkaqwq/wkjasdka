@@ -43,7 +43,8 @@ function createClient({
     preferences = { success: true, connected: false, primaryLocale: null, appearancePreference: null },
     exchangeStatus = 201,
     preferenceStatus = 200,
-    autoConnect = true
+    autoConnect = true,
+    manualOnly = false
 } = {}) {
   let currentUrl = new URL(url);
   const assigned = [];
@@ -89,7 +90,7 @@ function createClient({
     }
   };
   const document = {
-    currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false" } },
+    currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false", manualOnly: manualOnly ? "true" : "false" } },
     hidden: false,
     addEventListener(type, handler) { documentListeners.set(type, handler); },
     getElementById() { return null; }
@@ -170,6 +171,24 @@ test("connected pages poll the account language and refresh after a remote prima
     assert.equal(client.sessionStorage.getItem("wkjasdka-language-v2-session"), "fr");
 });
 
+test("Community manual-only pages do not fetch account preferences or poll for changes", async () => {
+    const client = createClient({
+        preferences: { success: true, connected: true, primaryLocale: "en", appearancePreference: "dark" },
+        autoConnect: false,
+        manualOnly: true
+    });
+    const result = await client.ready;
+    assert.equal(result.connected, false);
+    assert.equal(result.primaryLocale, null);
+    assert.equal(result.appearancePreference, null);
+    assert.equal(client.calls.length, 0, "Community must not read current SpecialGo preferences during page load");
+    assert.equal(client.intervals.length, 0, "Community must not schedule background preference polling");
+
+    client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "en" } });
+    assert.equal(client.intervals.length, 0, "language events must not start a remote preference monitor");
+    assert.equal(client.window.location.reloadCount, 0);
+});
+
 test("About subdomain reads account language from the main-site API with credentials", async () => {
     const client = createClient({
         url: "https://about.wkjasdka.net/",
@@ -205,8 +224,8 @@ test("about and Community pages use the shared watcher without starting a sign-i
 
     assert.match(homepage, /script\/language-sync\.js\?v=[^" ]+/);
     assert.match(aboutPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(communityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
-    assert.match(publicCommunityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
+    assert.match(communityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false" data-manual-only="true"/);
+    assert.match(publicCommunityPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false" data-manual-only="true"/);
     assert.match(resourceButtonPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(resourceLoadingPage, /script\/language-sync\.js\?v=[^" ]+" data-auto-connect="false"/);
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);

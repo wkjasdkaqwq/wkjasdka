@@ -9,6 +9,7 @@
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
   const scriptElement = document.currentScript;
   const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
+  const manualOnly = Boolean(scriptElement && scriptElement.dataset && scriptElement.dataset.manualOnly === 'true');
   let connected = false;
   let primaryLocale = null;
   let appliedLocale = null;
@@ -117,7 +118,7 @@
   }
 
   function startPrimaryLocaleMonitor() {
-    if (localeMonitorStarted || !connected || typeof window.setInterval !== 'function') return;
+    if (manualOnly || localeMonitorStarted || !connected || typeof window.setInterval !== 'function') return;
     localeMonitorStarted = true;
     const checkWhenVisible = () => document.hidden
       ? Promise.resolve()
@@ -137,6 +138,12 @@
   const ready = (async () => {
     const signedOutReturn = clearSignedOutReturnMarker();
     const callbackReceived = await exchangeAuthorization();
+    if (manualOnly && !callbackReceived) {
+      connected = false;
+      primaryLocale = null;
+      appearancePreference = null;
+      return { connected, primaryLocale, appearancePreference };
+    }
     let preferencesLoaded = false;
     try {
       await loadAccountLanguage();

@@ -858,7 +858,7 @@ test("the content areas follow their light and dark background colors", () => {
 test("homepage carries its generic page metadata and theme/i18n bootstrap", () => {
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Community — W\.K\.Jasdka<\/title>/);
-    assert.match(home, /script\/language-sync\.js\?v=20261213-community-i18n-bootstrap/);
+    assert.match(home, /script\/language-sync\.js\?v=20261220-community-manual-profile-refresh/);
     assert.match(home, /script\/i18n\.js\?v=20261217-community-post-detail-header-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
