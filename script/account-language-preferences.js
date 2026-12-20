@@ -36,6 +36,9 @@
     let accountLanguageAuthHeaders = {};
     let accountLanguageMutationPending = false;
     let appearanceMutationPending = false;
+    let displayFormatLoaded = false;
+    let applyingDisplayFormat = false;
+    let displayFormatSaveQueue = Promise.resolve();
     let languageDragState = null;
     let languageDragClickGuard = null;
     let languageDragClipGeneration = 0;
@@ -64,6 +67,7 @@
     const LANGUAGE_WAIT_DELAY_MS = 2000;
     const LANGUAGE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/language-preferences';
     const APPEARANCE_PREFERENCES_API_URL = 'https://specialgo.net/api/account/appearance-preference';
+    const DISPLAY_FORMAT_PREFERENCES_API_URL = 'https://specialgo.net/api/account/display-format-preference';
     const THEME_STORAGE_KEY = 'specialgo-theme-preference';
     const darkPreference = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     function readSavedThemePreference() {
@@ -146,6 +150,85 @@
         appearanceMutationPending = false;
         appearanceInputs.forEach(input => { input.disabled = false; });
       }
+    }
+
+    function currentDisplayFormat() {
+      const selectedValue = id => page.querySelector(`#${id}Options [role="option"][aria-selected="true"]`)?.dataset.value || '';
+      const displayFormat = {
+        dateOrder: { 'DD MM YYYY': 'DMY', 'MM DD YYYY': 'MDY', 'YYYY MM DD': 'YMD' }[selectedValue('regionalDateOrder')],
+        monthDisplay: { '2021 7 31': 'numeric', '2021 07 31': '2-digit', '2021 Jul 31': 'short', '2021 July 31': 'long' }[selectedValue('regionalMonthDisplay')],
+        dateSeparator: { '• Bullet': 'bullet', '- Hyphen': 'hyphen', '. Period': 'period', '/ Slash': 'slash' }[selectedValue('regionalDateSeparator')],
+        timeFormat: page.querySelector('input[name="regionalClockFormat"]:checked')?.value,
+        midnightHour: selectedValue('regionalMidnightHour').includes('00:00') ? 'zero-padded' : 'zero',
+        amPmMarker: { Shown: 'shown', Invisible: 'invisible', 'Only AM': 'only-am', 'Only PM': 'only-pm' }[selectedValue('regionalAmPmDisplay')]
+      };
+      return window.CommunityDisplayFormat?.normalize(displayFormat) || null;
+    }
+
+    function applyDisplayFormat(displayFormat) {
+      const normalized = window.CommunityDisplayFormat?.normalize(displayFormat);
+      if (!normalized) return false;
+      const choicesById = {
+        regionalDateOrder: { DMY: 'DD MM YYYY', MDY: 'MM DD YYYY', YMD: 'YYYY MM DD' }[normalized.dateOrder],
+        regionalMonthDisplay: { numeric: '2021 7 31', '2-digit': '2021 07 31', short: '2021 Jul 31', long: '2021 July 31' }[normalized.monthDisplay],
+        regionalDateSeparator: { bullet: '• Bullet', hyphen: '- Hyphen', period: '. Period', slash: '/ Slash' }[normalized.dateSeparator],
+        regionalMidnightHour: normalized.timeFormat === '24-hour'
+          ? (normalized.midnightHour === 'zero-padded' ? '23:59 - 00:00' : '23:59 - 0:00')
+          : (normalized.midnightHour === 'zero-padded' ? '11:59 PM - 00:00 AM' : '11:59 PM - 0:00 AM'),
+        regionalAmPmDisplay: { shown: 'Shown', invisible: 'Invisible', 'only-am': 'Only AM', 'only-pm': 'Only PM' }[normalized.amPmMarker]
+      };
+      applyingDisplayFormat = true;
+      try {
+        for (const [id, value] of Object.entries(choicesById)) {
+          const picker = page.querySelector(`#${id}`)?.closest('[data-regional-format-picker]');
+          if (!picker) continue;
+          const choices = [...picker.querySelectorAll('[role="option"]')];
+          const selected = choices.find(choice => choice.dataset.value === value);
+          if (!selected) continue;
+          picker.querySelector('.regional-format-value').textContent = value;
+          choices.forEach(choice => choice.setAttribute('aria-selected', String(choice === selected)));
+        }
+        page.querySelectorAll('input[name="regionalClockFormat"]').forEach(input => {
+          input.checked = input.value === normalized.timeFormat;
+        });
+        return true;
+      } finally {
+        applyingDisplayFormat = false;
+      }
+    }
+
+    async function loadDisplayFormatPreference(headers = accountLanguageAuthHeaders) {
+      if (!window.CommunityDisplayFormat || !page.querySelector('#regionalDateOrder')) return null;
+      const response = await fetch(DISPLAY_FORMAT_PREFERENCES_API_URL, {
+        method: 'GET', headers, credentials: 'include', cache: 'no-store'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        const error = new Error(result.message || 'Your account session has expired.');
+        error.status = 401;
+        throw error;
+      }
+      if (!response.ok || result.success !== true || !applyDisplayFormat(result.displayFormat)) {
+        throw new Error(result.message || 'Unable to load your Display Format preference.');
+      }
+      displayFormatLoaded = true;
+      return result.displayFormat;
+    }
+
+    function saveDisplayFormatPreference() {
+      if (!displayFormatLoaded || applyingDisplayFormat) return;
+      const displayFormat = currentDisplayFormat();
+      if (!displayFormat) return;
+      displayFormatSaveQueue = displayFormatSaveQueue.catch(() => {}).then(async () => {
+        const response = await fetch(DISPLAY_FORMAT_PREFERENCES_API_URL, {
+          method: 'PUT',
+          headers: { ...accountLanguageAuthHeaders, 'Content-Type': 'application/json' },
+          credentials: 'include', cache: 'no-store',
+          body: JSON.stringify({ displayFormat })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success !== true) throw new Error(result.message || 'Unable to save Display Format preference.');
+      }).catch(error => console.warn('[account display format preferences] Could not save Display Format.', error));
     }
 
     function blockLanguageWaitEvent(event) {
@@ -577,6 +660,12 @@
       } catch (error) {
         if (error.status === 401) throw error;
         console.warn('[account appearance preferences] Could not load the saved appearance preference.', error);
+      }
+      try {
+        await loadDisplayFormatPreference(accountLanguageAuthHeaders);
+      } catch (error) {
+        if (error.status === 401) throw error;
+        console.warn('[account display format preferences] Could not load the saved Display Format preference.', error);
       }
       accountLanguagePreferencesLoaded = true;
       return normalized;
@@ -1441,6 +1530,7 @@
         }
         choices.forEach(option => option.setAttribute('aria-selected', option === choice ? 'true' : 'false'));
         close(true);
+        if (picker.closest('.regional-format-field')) saveDisplayFormatPreference();
       }
 
       card.addEventListener('click', () => {
@@ -1512,7 +1602,10 @@
       regionalAmPmField.setAttribute('aria-disabled', String(!enabled));
       if (!enabled) regionalAmPmPickerState?.close();
     }
-    regionalClockFormatInputs.forEach(input => input.addEventListener('change', updateRegionalAmPmAvailability));
+    regionalClockFormatInputs.forEach(input => input.addEventListener('change', () => {
+      updateRegionalAmPmAvailability();
+      saveDisplayFormatPreference();
+    }));
     updateRegionalAmPmAvailability();
     document.addEventListener('keydown', () => {
       regionalFormatPickerStates.forEach(state => state && state.picker.classList.remove('is-pointer-interaction'));

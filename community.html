@@ -1175,6 +1175,7 @@
     </div>
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
+<script src="/script/community-display-format.js"></script>
 <script src="/script/community-home-feed-footer.js?v=20261219-profile-cover-pencil-v4"></script>
 <script>
     (function () {
@@ -1685,6 +1686,9 @@
                             headers: { Accept: 'application/json' }
                         });
                         const preferences = await response.json().catch(() => ({}));
+                        window.communityDisplayFormatSnapshot = response.ok && preferences.success === true
+                            ? window.CommunityDisplayFormat?.normalize(preferences.displayFormat) || null
+                            : null;
                         const supportedLocales = ['en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO'];
                         if (response.ok && preferences.success === true && supportedLocales.includes(preferences.preferredLocale)) {
                             communityLocale = preferences.preferredLocale;

@@ -6,6 +6,7 @@ const COMMUNITY_POST_RATE_LIMIT = 5;
 const COMMUNITY_POST_RATE_WINDOW_SQL = "INTERVAL '10 minutes'";
 const COMMUNITY_PROFILE_PREFERENCES_PATH = "/api/community/posts/profile-preferences";
 const SUPPORTED_PROFILE_LOCALES = new Set(["en", "zh-CN", "ru", "de", "fr", "zh-HK", "zh-TW", "zh-MO"]);
+const { normalize: normalizeDisplayFormat } = require("../community-display-format");
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function jsonError(res, status, message) {
@@ -112,7 +113,7 @@ function registerCommunityPostRoutes(app, {
         try {
             await ensureDatabaseInitialized();
             const result = await pool.query(
-                `SELECT preferred_locale
+                `SELECT preferred_locale, display_format
                  FROM community_profiles
                  WHERE username = $1
                  LIMIT 1`,
@@ -121,7 +122,8 @@ function registerCommunityPostRoutes(app, {
             const locale = result.rows[0]?.preferred_locale;
             return res.status(200).json({
                 success: true,
-                preferredLocale: SUPPORTED_PROFILE_LOCALES.has(locale) ? locale : null
+                preferredLocale: SUPPORTED_PROFILE_LOCALES.has(locale) ? locale : null,
+                displayFormat: normalizeDisplayFormat(result.rows[0]?.display_format)
             });
         } catch (error) {
             console.error("Community profile preferences could not be loaded:", error.message);

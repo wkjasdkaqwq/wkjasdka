@@ -830,7 +830,7 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
     ]);
     assert.match(clientSource, /const enabled = regionalClockFormatInputs\.some\(input => input\.checked && input\.value === '12-hour'\)/);
     assert.match(clientSource, /regionalAmPmTrigger\.disabled = !enabled;/);
-    assert.match(clientSource, /regionalClockFormatInputs\.forEach\(input => input\.addEventListener\('change', updateRegionalAmPmAvailability\)\)/);
+    assert.match(clientSource, /regionalClockFormatInputs\.forEach\(input => input\.addEventListener\('change', \(\) => \{\s*updateRegionalAmPmAvailability\(\);\s*saveDisplayFormatPreference\(\);/);
     assert.match(clientSource, /if \(trigger\.disabled\) return;\s*regionalFormatPickerStates\.forEach/);
     assert.match(clientSource, /card\.addEventListener\('click', \(\) => \{\s*if \(trigger\.disabled\) return;/);
     assert.match(clientSource, /trigger\.addEventListener\('keydown', event => \{\s*if \(trigger\.disabled\) return;/);
@@ -841,7 +841,10 @@ test("Regional Formats uses read-only dropdown buttons and native time-format ra
         ["23:59 - 0:00", "false"],
         ["23:59 - 00:00", "false"]
     ]);
-    assert.doesNotMatch(clientSource, /regionalDateOrder|regionalDateSeparator|regionalMonthDisplay|regionalMidnightHour/);
+    assert.match(clientSource, /DISPLAY_FORMAT_PREFERENCES_API_URL/);
+    assert.match(clientSource, /function currentDisplayFormat\(\)/);
+    assert.match(clientSource, /function applyDisplayFormat\(displayFormat\)/);
+    assert.match(clientSource, /function saveDisplayFormatPreference\(\)/);
 });
 
 test("Accessibility follows Preferences and exposes a mobile-ready keyboard shortcuts guide", () => {

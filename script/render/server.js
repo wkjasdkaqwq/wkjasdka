@@ -80,6 +80,7 @@ const {
     normalizeCommunityConnectionFields,
     normalizeCommunityProfileSyncFields
 } = require("./community-profile-sync");
+const { DEFAULT_DISPLAY_FORMAT, normalize: normalizeDisplayFormat } = require("../community-display-format");
 
 const app = express();
 const pool = new Pool({
@@ -1102,6 +1103,13 @@ async function initializeDatabase() {
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS account_display_format_preferences (
+            username TEXT PRIMARY KEY REFERENCES login_users(username) ON DELETE CASCADE,
+            display_format JSONB NOT NULL DEFAULT '{"dateOrder":"YMD","monthDisplay":"numeric","dateSeparator":"period","timeFormat":"12-hour","midnightHour":"zero","amPmMarker":"shown"}'::jsonb,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
     await ensureLanguageSyncSchema(pool);
 
     const languagePreferenceResetClient = await pool.connect();
@@ -1164,6 +1172,7 @@ async function initializeDatabase() {
             email TEXT,
             preferred_locale TEXT,
             appearance_preference TEXT,
+            display_format JSONB,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
@@ -1171,6 +1180,7 @@ async function initializeDatabase() {
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS community_username TEXT`);
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS gender TEXT`);
     await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS birth_date DATE`);
+    await pool.query(`ALTER TABLE community_profiles ADD COLUMN IF NOT EXISTS display_format JSONB`);
     const communityProfileDescriptionClient = await pool.connect();
     try {
         await communityProfileDescriptionClient.query("BEGIN");
@@ -4577,6 +4587,57 @@ app.put("/api/account/appearance-preference", requireSession, async (req, res) =
     }
 });
 
+app.get("/api/account/display-format-preference", requireSession, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT display_format
+             FROM account_display_format_preferences
+             WHERE username = $1
+             LIMIT 1`,
+            [req.loginSession.username]
+        );
+        const displayFormat = normalizeDisplayFormat(result.rows[0]?.display_format) || DEFAULT_DISPLAY_FORMAT;
+        return res.status(200).json({ success: true, displayFormat, preferenceSaved: result.rowCount === 1 });
+    } catch (error) {
+        console.error("Account Display Format preference read failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to load your Display Format preference right now." });
+    }
+});
+
+app.put("/api/account/display-format-preference", requireSession, async (req, res) => {
+    const displayFormat = normalizeDisplayFormat(req.body?.displayFormat);
+    if (!displayFormat) {
+        return res.status(400).json({ success: false, message: "Choose valid date and time display options." });
+    }
+
+    let client;
+    try {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        if (!await isAccountSessionCurrent(client, req.loginSession)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Your account or session changed. Please try again." });
+        }
+        const result = await client.query(
+            `INSERT INTO account_display_format_preferences (username, display_format)
+             VALUES ($1, $2::jsonb)
+             ON CONFLICT (username) DO UPDATE
+             SET display_format = EXCLUDED.display_format,
+                 updated_at = NOW()
+             RETURNING display_format`,
+            [req.loginSession.username, JSON.stringify(displayFormat)]
+        );
+        await client.query("COMMIT");
+        return res.status(200).json({ success: true, displayFormat: result.rows[0].display_format });
+    } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => {});
+        console.error("Account Display Format preference save failed:", error.message);
+        return res.status(503).json({ success: false, message: "Unable to save your Display Format preference right now." });
+    } finally {
+        if (client) client.release();
+    }
+});
+
 app.get("/api/account/language-preferences", requireSession, async (req, res) => {
     try {
         const result = await pool.query(
@@ -5195,6 +5256,7 @@ app.put("/api/account/profile", requireSession, async (req, res) => {
             await client.query("UPDATE account_email_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_language_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             await client.query("UPDATE account_appearance_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
+            await client.query("UPDATE account_display_format_preferences SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);
             // Preference-code hashes include the username, so invalidate them on rename.
             await client.query("DELETE FROM account_email_preference_pending_otps WHERE username = $1", [currentUsername]);
             await client.query("UPDATE account_email_unverified_addresses SET username = $1 WHERE username = $2", [requestedUsername, currentUsername]);

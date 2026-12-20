@@ -99,13 +99,13 @@ test("profile locale reads only the authenticated user's saved Community prefere
     const harness = createHarness({
         async query(sql, values) {
             queries.push({ sql, values });
-            return { rowCount: 1, rows: [{ preferred_locale: "zh-TW" }] };
+            return { rowCount: 1, rows: [{ preferred_locale: "zh-TW", display_format: { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" } }] };
         }
     });
     const response = await harness.call("GET", { requestedRoutePath: "/api/community/posts/profile-preferences" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers["Cache-Control"], "no-store");
-    assert.deepEqual(response.body, { success: true, preferredLocale: "zh-TW" });
+    assert.deepEqual(response.body, { success: true, preferredLocale: "zh-TW", displayFormat: { dateOrder: "DMY", monthDisplay: "long", dateSeparator: "slash", timeFormat: "24-hour", midnightHour: "zero-padded", amPmMarker: "shown" } });
     assert.equal(queries.length, 1);
     assert.match(queries[0].sql, /FROM community_profiles/);
     assert.doesNotMatch(queries[0].sql, /account_profiles|account_language_preferences/);

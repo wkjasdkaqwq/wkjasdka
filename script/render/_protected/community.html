@@ -1647,6 +1647,7 @@
             visibility: hidden !important;
         }
     </style>
+  <script src="/script/community-display-format.js"></script>
 </head>
 <body>
     <script>
@@ -6700,6 +6701,9 @@
                             headers: { Accept: 'application/json' }
                         });
                         const preferences = await response.json().catch(() => ({}));
+                        window.communityDisplayFormatSnapshot = response.ok && preferences.success === true
+                            ? window.CommunityDisplayFormat?.normalize(preferences.displayFormat) || null
+                            : null;
                         const supportedLocales = ['en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO'];
                         if (response.ok && preferences.success === true && supportedLocales.includes(preferences.preferredLocale)) {
                             communityLocale = preferences.preferredLocale;

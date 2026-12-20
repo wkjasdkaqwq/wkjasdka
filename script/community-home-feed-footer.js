@@ -25,9 +25,12 @@
             const date = match ? new Date(`${birthDate}T00:00:00Z`) : null;
             if (date && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === birthDate) {
                 birthDateElement.removeAttribute('data-i18n');
-                birthDateElement.textContent = date.toLocaleDateString(document.documentElement.lang || 'en-GB', {
-                    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
-                });
+                const snapshot = window.communityDisplayFormatSnapshot;
+                birthDateElement.textContent = snapshot && window.CommunityDisplayFormat
+                    ? window.CommunityDisplayFormat.formatDate(date, document.documentElement.lang || 'en-GB', snapshot, 'UTC')
+                    : date.toLocaleDateString(document.documentElement.lang || 'en-GB', {
+                        year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'
+                    });
             } else {
                 birthDateElement.setAttribute('data-i18n', 'communityProfileNotProvided');
                 birthDateElement.textContent = translate('communityProfileNotProvided');
@@ -1510,6 +1513,10 @@
         if (!Number.isFinite(date.getTime())) return '';
         const locale = (window.SiteI18n && window.SiteI18n.locale) || document.documentElement.lang || 'en-GB';
         try {
+            const snapshot = window.communityDisplayFormatSnapshot;
+            if (snapshot && window.CommunityDisplayFormat) {
+                return window.CommunityDisplayFormat.formatDateTime(date, locale, snapshot);
+            }
             return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
         } catch (_) {
             return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);

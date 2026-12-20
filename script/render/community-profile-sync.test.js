@@ -38,7 +38,7 @@ test("manual profile import updates only explicitly selected Community columns",
     };
 
     assert.equal(await importCommunityProfileFields(client, "alice", ["name", "avatar", "gender", "birthDate"]), true);
-    assert.deepEqual(statement.values, ["alice", ["name", "avatar", "gender", "birthDate"], "alice-community"]);
+    assert.deepEqual(statement.values, ["alice", ["name", "avatar", "gender", "birthDate"], "alice-community", JSON.stringify({ dateOrder: "YMD", monthDisplay: "numeric", dateSeparator: "period", timeFormat: "12-hour", midnightHour: "zero", amPmMarker: "shown" })]);
     assert.match(statement.sql, /INSERT INTO community_profiles/);
     assert.match(statement.sql, /community_username = COALESCE\(community_profiles\.community_username, EXCLUDED\.community_username\)/);
     assert.match(statement.sql, /FROM account_profiles profile/);
