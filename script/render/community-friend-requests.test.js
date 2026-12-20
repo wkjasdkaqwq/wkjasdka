@@ -48,6 +48,10 @@ function createHarness(options = {}) {
                 state.existing = { ...state.existing, status: "accepted" };
                 return { rowCount: 1, rows: [{ ...state.existing }] };
             }
+            if (sql.includes("SET status = 'declined'")) {
+                state.existing = { ...state.existing, status: "declined" };
+                return { rowCount: 1, rows: [{ ...state.existing }] };
+            }
             if (sql.includes("SET requester_username = $3, status = 'pending'")) {
                 state.existing = {
                     id: state.existing.id,
@@ -80,6 +84,9 @@ function createHarness(options = {}) {
             statements.push({ sql, values, source: "pool" });
             if (sql.includes("WITH friend_events AS")) {
                 return { rowCount: options.notifications?.length || 0, rows: options.notifications || [] };
+            }
+            if (sql.includes("FROM community_friend_requests request") && sql.includes("request.status = 'accepted'")) {
+                return { rowCount: options.friends?.length || 0, rows: options.friends || [] };
             }
             if (sql.includes("FROM community_profiles recipient")) {
                 const recipientHandle = String(values[0]).toLocaleLowerCase();
@@ -194,6 +201,8 @@ test("friend notifications return incoming requests and accepted friendships for
             id: "accepted-1", status: "accepted", other_username: "carol",
             other_handle: "carol-community", other_display_name: "Carol C", notification_at: "2026-12-20T13:00:00.000Z"
         }
+    ], friends: [
+        { id: "accepted-1", other_username: "carol", other_handle: "carol-community", other_display_name: "Carol C" }
     ] });
     const response = await harness.callNotifications();
     assert.equal(response.statusCode, 200);
@@ -209,14 +218,31 @@ test("friend notifications return incoming requests and accepted friendships for
                 id: "accepted-1", type: "friend_accepted", status: "accepted", username: "carol",
                 handle: "carol-community", displayName: "Carol C", createdAt: "2026-12-20T13:00:00.000Z"
             }
-        ]
+        ],
+        friends: [{ id: "accepted-1", username: "carol", handle: "carol-community", displayName: "Carol C" }]
     });
     const query = harness.statements.find(item => item.sql.includes("WITH friend_events AS"));
     assert.deepEqual(query.values, [REQUESTER]);
     assert.match(query.sql, /request\.requester_username <> \$1/);
     assert.match(query.sql, /request\.status = 'accepted'/);
     assert.match(query.sql, /LIMIT 50/);
+    const friendsQuery = harness.statements.find(item => item.sql.includes("request.status = 'accepted'"));
+    assert.deepEqual(friendsQuery.values, [REQUESTER]);
+    assert.match(friendsQuery.sql, /CASE WHEN request\.user_a = \$1 THEN request\.user_b ELSE request\.user_a END/);
     assert.equal(harness.initializationCount, 1);
+});
+
+test("accepted friend lists resolve the other account from either side of the friendship", async () => {
+    const harness = createHarness({ friends: [
+        { id: "accepted-1", other_username: REQUESTER, other_handle: "alice-community", other_display_name: "Alice A" }
+    ] });
+    const response = await harness.callNotifications({ username: RECIPIENT });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body.friends, [{
+        id: "accepted-1", username: REQUESTER, handle: "alice-community", displayName: "Alice A"
+    }]);
+    const friendsQuery = harness.statements.find(item => item.sql.includes("request.status = 'accepted'"));
+    assert.deepEqual(friendsQuery.values, [RECIPIENT]);
 });
 
 test("friend notifications reject an absent Community session before querying the database", async () => {
@@ -306,6 +332,38 @@ test("a reverse pending request is accepted when the recipient adds the requeste
     assert.equal(harness.state.existing.status, "accepted");
     assert.ok(harness.statements.some(item => item.sql.includes("SET status = 'accepted'")));
     assert.equal(harness.statements.some(item => item.sql.includes("COUNT(*)::int AS request_count")), false);
+});
+
+test("an incoming friend request can be declined by its recipient", async () => {
+    const harness = createHarness({ existing: {
+        id: "request-incoming", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
+    } });
+    const response = await harness.call({ username: REQUESTER, body: { recipientHandle: "bob-community", action: "decline" } });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.status, "declined");
+    assert.equal(response.body.outcome, "declined");
+    assert.equal(harness.state.existing.status, "declined");
+    assert.equal(harness.state.committed, true);
+    assert.equal(harness.state.rolledBack, false);
+    const update = harness.statements.find(item => item.sql.includes("SET status = 'declined'"));
+    assert.deepEqual(update.values, ["request-incoming", REQUESTER]);
+});
+
+test("a user cannot decline an outgoing or nonexistent friend request", async () => {
+    const outgoingHarness = createHarness({ existing: {
+        id: "request-outgoing", user_a: REQUESTER, user_b: RECIPIENT,
+        requester_username: REQUESTER, status: "pending", created_at: CREATED_AT
+    } });
+    const outgoing = await outgoingHarness.call({ body: { recipientHandle: "bob-community", action: "decline" } });
+    assert.equal(outgoing.statusCode, 409);
+    assert.equal(outgoingHarness.state.rolledBack, true);
+    assert.equal(outgoingHarness.statements.some(item => item.sql.includes("SET status = 'declined'")), false);
+
+    const missingHarness = createHarness();
+    const missing = await missingHarness.call({ body: { recipientHandle: "bob-community", action: "decline" } });
+    assert.equal(missing.statusCode, 409);
+    assert.equal(missingHarness.state.rolledBack, true);
 });
 
 test("an existing accepted relationship is returned without a new request", async () => {

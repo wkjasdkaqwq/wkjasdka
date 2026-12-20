@@ -816,9 +816,9 @@
         .community-tab-empty-state h2 { margin: 0; color: #34444f; font-size: 1.05rem; font-weight: 650; line-height: 1.35; }
         .community-tab-empty-state p { max-width: 34rem; margin: 8px 0 0; color: #7d8b95; font-size: .9rem; line-height: 1.55; }
         .community-notification-status { margin: 0; color: #778691; font-size: .9rem; line-height: 1.45; }
-        .community-notification-retry, .community-notification-accept { min-height: 36px; padding: 0 14px; border: 1px solid #ffb380; border-radius: 999px; background: #ffdab9; color: #a65313; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .16s ease; }
+        .community-notification-retry, .community-notification-accept, .community-notification-reject { min-height: 36px; padding: 0 14px; border: 1px solid #ffb380; border-radius: 999px; background: #ffdab9; color: #a65313; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .16s ease; }
         .community-notification-retry:active { transform: translateY(1px); background: #ffc38d; }
-        .community-notification-accept:active:not(:disabled) { transform: translateY(1px) scale(.985); border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
+        .community-notification-accept:active:not(:disabled), .community-notification-reject:active:not(:disabled) { transform: translateY(1px) scale(.985); border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
         .community-notification-list { display: grid; gap: 11px; }
         .community-notification-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
         .community-notification-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; user-select: none; }
@@ -827,9 +827,15 @@
         .community-notification-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; color: #85929b; font-size: .76rem; line-height: 1.35; }
         .community-notification-meta time { font-variant-numeric: tabular-nums; }
         .community-notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 11px; }
-        .community-notification-accept:disabled { opacity: .58; cursor: wait; }
+        .community-friend-list { display: grid; gap: 11px; }
+        .community-friend-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
+        .community-friend-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; user-select: none; }
+        .community-friend-content { min-width: 0; }
+        .community-friend-name { margin: 0; color: #34444f; font-size: .94rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+        .community-friend-handle { margin: 3px 0 0; color: #85929b; font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
+        .community-notification-accept:disabled, .community-notification-reject:disabled { opacity: .58; cursor: wait; }
         .community-notification-action-error { flex-basis: 100%; margin: 0; color: #a65313; font-size: .8rem; line-height: 1.4; }
-        .community-notification-retry:focus-visible, .community-notification-accept:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
+        .community-notification-retry:focus-visible, .community-notification-accept:focus-visible, .community-notification-reject:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-bottom-nav { position: fixed; z-index: 9000; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; box-sizing: border-box; padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, rgba(245,247,249,.72), rgba(245,247,249,0)); pointer-events: none; }
         .community-home-bottom-nav-inner { display: flex; align-items: stretch; justify-content: space-around; gap: 5px; box-sizing: border-box; width: min(100%, 460px); padding: 4px 8px; border: 1px solid rgba(214,224,231,.9); border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 8px 30px rgba(28,48,62,.16), 0 1px 3px rgba(28,48,62,.08); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); pointer-events: auto; }
         .community-home-bottom-nav-item { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: #73828c; font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s ease, transform .14s ease; }
@@ -914,10 +920,14 @@
         html.dark-mode .community-notification-avatar { border-color: #5b4434; background: linear-gradient(145deg, #4a382b, #34291f); color: #ffd1ad; }
         html.dark-mode .community-notification-message { color: #e2eaf0; }
         html.dark-mode .community-notification-meta { color: #9dafbb; }
-        html.dark-mode .community-notification-retry, html.dark-mode .community-notification-accept { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
+        html.dark-mode .community-notification-retry, html.dark-mode .community-notification-accept, html.dark-mode .community-notification-reject { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
         html.dark-mode .community-notification-retry:active { background: #4a382b; }
         html.dark-mode .community-notification-accept:active:not(:disabled) { border-color: #ff8142; background: #ffcf97; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
         html.dark-mode .community-notification-action-error { color: #f0ad70; }
+        html.dark-mode .community-friend-item { border-color: #2a4051; background: #11283a; box-shadow: 0 5px 18px rgba(0,0,0,.12); }
+        html.dark-mode .community-friend-avatar { border-color: #5b4434; background: linear-gradient(145deg, #4a382b, #34291f); color: #ffd1ad; }
+        html.dark-mode .community-friend-name { color: #e2eaf0; }
+        html.dark-mode .community-friend-handle { color: #9dafbb; }
         html.dark-mode .community-home-bottom-nav { background: linear-gradient(to top, rgba(7,18,28,.82), rgba(7,18,28,0)); }
         html.dark-mode .community-home-bottom-nav-inner { border-color: rgba(52,73,88,.92); background: rgba(12,31,48,.94); box-shadow: 0 8px 30px rgba(0,0,0,.38), 0 1px 3px rgba(0,0,0,.22); }
         html.dark-mode .community-home-bottom-nav-item { color: #a9b9c4; }
@@ -1186,7 +1196,10 @@
             <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/person-workspace.svg" alt=""></span>
             <div><h1 id="communityFriendTabHeading" data-i18n="communityNavFriends">Friends</h1><p data-i18n="communityFriendPageDescription">Keep up with the people you connect with in the community.</p></div>
         </header>
-        <div class="community-tab-empty-state" role="status">
+        <p class="community-notification-status" id="communityFriendStatus" role="status" aria-live="polite" hidden></p>
+        <button class="community-notification-retry" id="communityFriendRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
+        <div class="community-friend-list" id="communityFriendList" role="list" aria-live="polite" aria-busy="false"></div>
+        <div class="community-tab-empty-state" id="communityFriendEmpty" role="status" hidden>
             <span class="community-tab-empty-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/people.svg" alt=""></span>
             <h2 data-i18n="communityFriendEmptyTitle">Your friend list is empty for now</h2>
             <p data-i18n="communityFriendEmptyDescription">Friends you connect with will appear here.</p>

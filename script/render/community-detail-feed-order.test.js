@@ -257,8 +257,13 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const notificationRetry = document.add('communityNotificationRetry', notificationPage, 'button');
     const notificationList = document.add('communityNotificationList', notificationPage, 'div');
     const notificationEmpty = document.add('communityNotificationEmpty', notificationPage, 'div');
+    const friendStatus = document.add('communityFriendStatus', friendPage, 'p');
+    const friendRetry = document.add('communityFriendRetry', friendPage, 'button');
+    const friendList = document.add('communityFriendList', friendPage, 'div');
+    const friendEmpty = document.add('communityFriendEmpty', friendPage, 'div');
     friendPage.hidden = groupPage.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
+    friendStatus.hidden = friendRetry.hidden = friendEmpty.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
@@ -540,7 +545,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
                 status = configured.status || 200;
                 data = configured.response;
             } else {
-                data = { success: true, notifications: options.notifications || [] };
+                data = { success: true, notifications: options.notifications || [], friends: options.friends || [] };
             }
         } else if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'POST') {
             if (options.deferFriendRequestResponses) {
@@ -626,7 +631,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        page, friendPage, groupPage, notificationButton, notificationPage, notificationStatus, notificationRetry,
+        page, friendPage, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
+        notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
@@ -741,8 +747,10 @@ test('the notification bell navigates in-page to tab=notification and renders fr
 
     const requestCard = harness.notificationList.children[0];
     assert.match(requestCard.querySelector('.community-notification-message').textContent, /<img src=x onerror=alert\(1\)> & Alice/);
-    assert.equal(requestCard.querySelector('img'), null, 'notification names must be rendered as text, not HTML');
-    assert.ok(requestCard.querySelector('.community-notification-accept'), 'incoming requests should offer an accept action');
+    assert.equal(requestCard.querySelector('img'), null, 'notification names must be rendered as text');
+    const requestActions = requestCard.querySelector('.community-notification-actions');
+    assert.equal(requestActions.children[0].className, 'community-notification-reject', 'decline should be to the left of accept');
+    assert.equal(requestActions.children[1].className, 'community-notification-accept', 'accept remains to the right of decline');
     const requestTime = requestCard.querySelector('time');
     assert.equal(requestTime.dateTime, '2026-12-20T12:00:00.000Z');
     assert.equal(requestTime.textContent, new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(requestTime.dateTime)));
@@ -760,22 +768,60 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.equal(harness.notificationButton.classList.contains('is-active'), false, 'leaving notifications should remove the highlight');
 });
 
-test('an incoming friend notification can be accepted and updated in place', async () => {
+test('an incoming friend notification can be accepted without changing its label and appears in the friend list', async () => {
     const harness = createHarness('https://example.test/community?tab=notification', {
         notifications: [{
             id: 'request-1', type: 'incoming_request', status: 'pending', username: 'alice',
             handle: 'alice', displayName: 'Alice', createdAt: '2026-12-20T12:00:00.000Z'
         }],
-        friendRequestResponse: { status: 200, response: { success: true, status: 'accepted', outcome: 'accepted' } }
+        deferFriendRequestResponses: true
     });
     await waitFor(() => harness.notificationList.children.length === 1, 'incoming friend request did not render');
 
-    harness.notificationList.querySelector('.community-notification-accept').click();
+    const acceptButton = harness.notificationList.querySelector('.community-notification-accept');
+    acceptButton.click();
+    await waitFor(() => harness.requests.some(request => request.method === 'POST' && request.path === '/community-api/friend-requests'), 'accept action was not submitted');
+    const pendingAcceptButton = harness.notificationList.querySelector('.community-notification-accept');
+    assert.equal(pendingAcceptButton.textContent, 'Accept request', 'the accept label should remain unchanged while the request is pending');
+    assert.equal(pendingAcceptButton.disabled, true, 'the in-flight action should be disabled without replacing its label');
+    harness.pendingFriendRequestResponses[0]({ status: 200, response: { success: true, status: 'accepted', outcome: 'accepted' } });
     await waitFor(() => !harness.notificationList.querySelector('.community-notification-accept'), 'accepted notification did not update');
     assert.match(harness.notificationList.children[0].querySelector('.community-notification-message').textContent, /Alice/);
+    assert.equal(harness.friendList.children.length, 1, 'the newly accepted friend should immediately appear in the friend list');
+    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Alice');
+    assert.equal(harness.friendList.children[0].querySelector('.community-friend-handle').textContent, '@alice');
     const acceptRequest = harness.requests.find(request => request.method === 'POST' && request.path === '/community-api/friend-requests');
     assert.ok(acceptRequest, 'accept action should call the existing friend-request endpoint');
     assert.deepEqual(acceptRequest.body, { recipientHandle: 'alice' });
+});
+
+test('declining an incoming friend request removes it from notifications', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [{
+            id: 'request-2', type: 'incoming_request', status: 'pending', username: 'carol',
+            handle: 'carol-handle', displayName: 'Carol', createdAt: '2026-12-20T12:00:00.000Z'
+        }],
+        friendRequestResponse: { status: 200, response: { success: true, status: 'declined', outcome: 'declined' } }
+    });
+    await waitFor(() => harness.notificationList.children.length === 1, 'incoming friend request did not render');
+
+    harness.notificationList.querySelector('.community-notification-reject').click();
+    await waitFor(() => harness.notificationList.children.length === 0, 'declined request remained in notifications');
+    assert.equal(harness.notificationEmpty.hidden, false, 'the empty state should appear when the last request is declined');
+    const declineRequest = harness.requests.find(request => request.method === 'POST' && request.path === '/community-api/friend-requests');
+    assert.ok(declineRequest, 'decline action should use the friend-request endpoint');
+    assert.deepEqual(declineRequest.body, { recipientHandle: 'carol-handle', action: 'decline' });
+});
+
+test('the friend tab renders accepted friendships from either side of the relationship', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        friends: [{ id: 'friend-1', username: 'david', handle: 'david-handle', displayName: 'David' }]
+    });
+    await waitFor(() => harness.friendList.children.length === 1, 'accepted friendships did not load in the friend tab');
+    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'David');
+    assert.equal(harness.friendList.children[0].querySelector('.community-friend-handle').textContent, '@david-handle');
+    assert.equal(harness.friendEmpty.hidden, true);
+    assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
 
 test('the notification page shows its empty state when there are no friend events', async () => {

@@ -76,7 +76,28 @@ function registerCommunityFriendRequestRoutes(app, {
                 displayName: row.other_display_name,
                 createdAt: new Date(row.notification_at).toISOString()
             }));
-            return res.status(200).json({ success: true, notifications });
+            const friendsResult = await pool.query(
+                `SELECT request.id,
+                        CASE WHEN request.user_a = $1 THEN request.user_b ELSE request.user_a END AS other_username,
+                        COALESCE(NULLIF(BTRIM(profile.community_username), ''),
+                                 CASE WHEN request.user_a = $1 THEN request.user_b ELSE request.user_a END) AS other_handle,
+                        COALESCE(NULLIF(BTRIM(profile.nickname), ''), NULLIF(BTRIM(profile.community_username), ''),
+                                 CASE WHEN request.user_a = $1 THEN request.user_b ELSE request.user_a END) AS other_display_name
+                 FROM community_friend_requests request
+                 LEFT JOIN community_profiles profile
+                   ON profile.username = CASE WHEN request.user_a = $1 THEN request.user_b ELSE request.user_a END
+                 WHERE (request.user_a = $1 OR request.user_b = $1)
+                   AND request.status = 'accepted'
+                 ORDER BY request.updated_at DESC, request.id DESC`,
+                [username]
+            );
+            const friends = friendsResult.rows.map(row => ({
+                id: row.id,
+                username: row.other_username,
+                handle: row.other_handle,
+                displayName: row.other_display_name
+            }));
+            return res.status(200).json({ success: true, notifications, friends });
         } catch (error) {
             console.error("Community friend notifications could not be loaded:", error.message);
             return jsonError(res, 503, "Friend notifications could not be loaded right now. Please try again.");
@@ -135,6 +156,33 @@ function registerCommunityFriendRequestRoutes(app, {
                 [userA, userB]
             );
             const existing = existingResult.rows[0];
+            if (req.body?.action === "decline") {
+                if (existing?.status !== "pending" || existing.requester_username === requesterUsername) {
+                    await client.query("ROLLBACK");
+                    transactionOpen = false;
+                    return jsonError(res, 409, "There is no incoming friend request to decline.");
+                }
+                const declined = await client.query(
+                    `UPDATE community_friend_requests
+                     SET status = 'declined', updated_at = NOW()
+                     WHERE id = $1 AND status = 'pending' AND requester_username <> $2
+                     RETURNING id, requester_username, status, created_at`,
+                    [existing.id, requesterUsername]
+                );
+                if (!declined.rows[0]) {
+                    await client.query("ROLLBACK");
+                    transactionOpen = false;
+                    return jsonError(res, 409, "There is no incoming friend request to decline.");
+                }
+                await client.query("COMMIT");
+                transactionOpen = false;
+                return res.status(200).json({
+                    success: true,
+                    status: "declined",
+                    outcome: "declined",
+                    request: mapRequest(declined.rows[0], recipient.recipient_handle)
+                });
+            }
             if (existing?.status === "accepted") {
                 await client.query("COMMIT");
                 transactionOpen = false;
