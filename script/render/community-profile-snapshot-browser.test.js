@@ -97,7 +97,7 @@ test('live snapshots and display formats update the actual DOM without losing SP
         check(marker?.textContent==='下午','Chinese period marker was not wrapped separately');
         const markerSize=parseFloat(getComputedStyle(marker).fontSize);
         const timeSize=parseFloat(getComputedStyle(parentTime).fontSize);
-        check(Math.abs(markerSize-timeSize*0.6)<0.01,'Chinese period marker is not 60% of the time font size');
+        check(Math.abs(markerSize-timeSize*0.7)<0.01,'Chinese period marker is not 70% of the time font size');
         card.querySelector('.community-home-post-avatar-link').click();
         await wait(()=>window.releaseProfile && q('.community-profile-layout') && q('.community-profile-posts .community-home-post'),'profile did not load');
         const layout=q('.community-profile-layout');
