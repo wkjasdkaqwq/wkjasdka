@@ -7,21 +7,21 @@ const root = path.resolve(__dirname, "../..");
 const registerPage = fs.readFileSync(path.join(root, "specialgo-community-register.html"), "utf8");
 const accountCentre = fs.readFileSync(path.join(root, "specialgo-accountcentre.html"), "utf8");
 
-function basicInformationGroup() {
-    const start = registerPage.indexOf('<span>Basic information</span>');
-    assert.notEqual(start, -1, "connection page should retain its Basic information group");
+function sharingGroup(label) {
+    const start = registerPage.indexOf(`<span>${label}</span>`);
+    assert.notEqual(start, -1, `connection page should retain its ${label} group`);
     const end = registerPage.indexOf("</details>", start);
-    assert.notEqual(end, -1, "Basic information group should be closed");
+    assert.notEqual(end, -1, `${label} group should be closed`);
     return registerPage.slice(start, end);
 }
 
-test("Community connection keeps name and avatar required and adds optional gender and birth date", () => {
-    const group = basicInformationGroup();
+test("Community connection enables all non-contact fields by default and keeps contact fields off", () => {
+    const group = sharingGroup("Basic information");
     for (const [field, label, checked] of [
         ["name", "Name", "true"],
         ["avatar", "Avatar", "true"],
-        ["gender", "Gender", "false"],
-        ["birthDate", "Date of birth", "false"]
+        ["gender", "Gender", "true"],
+        ["birthDate", "Date of birth", "true"]
     ]) {
         const button = group.match(new RegExp(`<button\\b[^>]*data-profile-field="${field}"[^>]*>`));
         assert.ok(button, `${label} should have a sharing switch`);
@@ -32,6 +32,20 @@ test("Community connection keeps name and avatar required and adds optional gend
         assert.ok(button);
         assert.match(button[0], /aria-disabled="true"/);
         assert.match(button[0], /\sdisabled(?:\s|>)/);
+    }
+
+    const contact = sharingGroup("Contact information");
+    for (const field of ["phone", "email"]) {
+        const button = contact.match(new RegExp(`<button\\b[^>]*data-profile-field="${field}"[^>]*>`));
+        assert.ok(button, `${field} should have a sharing switch`);
+        assert.match(button[0], /aria-checked="false"/);
+    }
+
+    const preferences = sharingGroup("Preferences");
+    for (const field of ["language", "appearance"]) {
+        const button = preferences.match(new RegExp(`<button\\b[^>]*data-profile-field="${field}"[^>]*>`));
+        assert.ok(button, `${field} should have a sharing switch`);
+        assert.match(button[0], /aria-checked="true"/);
     }
 });
 
