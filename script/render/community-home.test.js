@@ -1069,7 +1069,11 @@ test("Community navbar places an accessible circular bell button beside the acco
     const notificationButton = /<button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="\/resource\/icon\/bootstrap-icons\/bell\.svg" alt="" aria-hidden="true"><\/button>\s*<img class="site-account-avatar"/;
     assert.match(home, notificationButton);
     assert.match(protectedCommunity, notificationButton);
-    assert.match(home, /\.community-notification-button \{[^}]*border-radius: 50%/);
+    for (const page of [home, protectedCommunity]) {
+        assert.match(page, /\.site-account-avatar \{[^}]*width: 2\.375rem; height: 2\.375rem;/);
+        assert.match(page, /\.community-notification-button \{[^}]*right: calc\(7rem \+ 5px\);[^}]*width: 2\.375rem; height: 2\.375rem;[^}]*border-radius: 50%;[^}]*background: #4a2a16;/);
+        assert.match(page, /html\.dark-mode \.community-notification-button \{ background: #4a2a16; \}/);
+    }
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
 });
 
