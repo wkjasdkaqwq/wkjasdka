@@ -198,8 +198,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-post-visibility-icon \{[^}]*eye-slash\.svg/);
     assert.match(home, /\.community-home-post-visibility-icon\.is-unhidden \{[^}]*eye\.svg/);
     assert.match(home, /\.community-home-post-delete-icon \{[^}]*trash3\.svg/);
+    assert.match(home, /\.community-home-post-add-friend-icon \{[^}]*person-add\.svg/);
     assert.doesNotMatch(home, /\.community-home-post-delete \{[^}]*color:/);
     assert.match(fs.readFileSync(path.join(root, "resource/icon/bootstrap-icons/trash3.svg"), "utf8"), /class="bi bi-trash3"/);
+    assert.match(fs.readFileSync(path.join(root, "resource/icon/bootstrap-icons/person-add.svg"), "utf8"), /class="bi bi-person-add"/);
     assert.match(home, /html\.dark-mode \.community-home-post-menu::before \{ border-color: rgba\(255,153,102,\.7\); background: #2d211c; \}/);
     assert.match(home, /<button class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button" id="communityComposeOpen" type="button" aria-haspopup="dialog" aria-controls="communityPostDialog" aria-expanded="false" data-i18n="communityPostPlaceholder">/);
     assert.ok(home.indexOf('id="communityViewerAvatar"') < home.indexOf('id="communityComposeOpen"'), "composer avatar should precede its trigger");
@@ -380,6 +382,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /menuIcon\.src = '\/resource\/icon\/bootstrap-icons\/three-dots-vertical\.svg'/);
     assert.match(feedScript, /menuToggle\.setAttribute\('aria-haspopup', 'menu'\)/);
     assert.match(feedScript, /menu\.append\(visibilityButton, deleteButton\)/);
+    assert.match(feedScript, /if \(typeof post\.id === 'string' && post\.id\) \{\s*const isOwnPostMenu = sameIdentity\(currentViewer, post\)/);
+    assert.match(feedScript, /menu\.append\(addFriendButton\)/);
     assert.match(feedScript, /visibilityLabel\.textContent = translate\(isHidden \? 'communityUnhidePost' : 'communityHidePost'\)/);
     assert.match(feedScript, /openVisibilityConfirmation\(post, post\.isHidden !== true, syncVisibilityAction, menuToggle\)/);
     assert.match(feedScript, /setPostVisibility\(post, nextIsHidden, visibilityConfirmationSubmitButton, syncVisibilityAction\)/);
@@ -662,7 +666,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityAddFriend", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
@@ -677,6 +681,16 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-hk.json": "發布",
         "zh-mo.json": "發佈",
         "zh-tw.json": "發布"
+    };
+    const expectedAddFriendLabels = {
+        "de.json": "Freund hinzufügen",
+        "en-gb.json": "Add friend",
+        "fr.json": "Ajouter comme ami",
+        "ru.json": "Добавить в друзья",
+        "zh-cn.json": "加好友",
+        "zh-hk.json": "加好友",
+        "zh-mo.json": "加好友",
+        "zh-tw.json": "加好友"
     };
     const expectedDetailBackLabels = {
         "de.json": "Beitrag",
@@ -783,6 +797,7 @@ test("all eight Community language resources include the dynamic composer and fe
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
+        assert.equal(dictionary.communityAddFriend, expectedAddFriendLabels[locale], `${locale} has an unexpected add-friend label`);
         assert.equal(dictionary.communityPostDetailBack, expectedDetailBackLabels[locale], `${locale} has an unexpected detail back label`);
         assert.equal(dictionary.communityPostDetailBackToFeed, expectedDetailBackAriaLabels[locale], `${locale} has an unexpected detail back aria-label`);
         assert.equal(dictionary.communityProfileNoDescription, expectedProfileNoDescription[locale], `${locale} has an unexpected empty-profile-description label`);

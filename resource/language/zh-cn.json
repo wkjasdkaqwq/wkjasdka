@@ -219,6 +219,7 @@
     "communityDeletePostSuccess": "已删除这条动态。",
     "communityDeletePostError": "删除动态失败，请重试。",
     "communityPostOptions": "更多选项",
+    "communityAddFriend": "加好友",
     "communityPostLike": "喜欢",
     "communityPostSave": "收藏",
     "communityPostComment": "评论",

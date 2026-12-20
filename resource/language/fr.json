@@ -219,6 +219,7 @@
     "communityDeletePostSuccess": "Votre publication a été supprimée.",
     "communityDeletePostError": "Impossible de supprimer cette publication. Veuillez réessayer.",
     "communityPostOptions": "Plus d’options",
+    "communityAddFriend": "Ajouter comme ami",
     "communityPostLike": "J’aime",
     "communityPostSave": "Enregistrer",
     "communityPostComment": "Commenter",

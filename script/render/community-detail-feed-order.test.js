@@ -2349,6 +2349,7 @@ test('own profile card menu opens connected visible hide/delete confirmations an
     card.querySelector('.community-home-post-menu-toggle').click();
     const menu = card.querySelector('.community-home-post-menu');
     assert.equal(menu.hidden, false);
+    assert.equal(menu.querySelector('.community-home-post-add-friend'), null, 'own posts must not offer adding yourself as a friend');
     card.querySelector('.community-home-post-visibility-toggle').click();
     const hideDialog = harness.document.getElementById('communityHideConfirmDialog');
     assertVisibleInDocument(hideDialog);
@@ -2370,14 +2371,44 @@ test('own profile card menu opens connected visible hide/delete confirmations an
     assert.deepEqual(harness.profileIds(), [ownSecond.id], 'deleted card must disappear without removing other posts');
 });
 
-test('another author’s profile posts have no owner-only menu', async () => {
+test('every feed post has a three-dot menu with an add-friend item for other authors', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const cards = harness.postsElement.querySelectorAll('.community-home-post');
+    assert.equal(cards.length, feed.length);
+    for (const card of cards) {
+        assert.ok(card.querySelector('.community-home-post-menu-toggle'), 'each post should show its options button');
+        const menu = card.querySelector('.community-home-post-menu');
+        assert.ok(menu, 'each post should contain an options menu');
+        const addFriend = menu.querySelector('.community-home-post-add-friend');
+        assert.ok(addFriend, 'another author’s post should offer the add-friend item');
+        assert.equal(addFriend.getAttribute('role'), 'menuitem');
+        assert.equal(addFriend.textContent, 'Add friend');
+        assert.equal(menu.querySelectorAll('[role="menuitem"]').length, 1, 'other-author menus currently contain only Add friend');
+    }
+
+    const toggle = cards[0].querySelector('.community-home-post-menu-toggle');
+    toggle.click();
+    const firstMenu = cards[0].querySelector('.community-home-post-menu');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(firstMenu.hidden, false);
+    firstMenu.querySelector('.community-home-post-add-friend').click();
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'selecting the placeholder item should close its menu');
+    assert.equal(harness.document.activeElement, toggle, 'focus should return to the options button');
+});
+
+test('another author’s profile posts show add-friend and no owner-only actions', async () => {
     const harness = createHarness('https://example.test/community/profile/@author', {
         profilePages: { author: { '': profilePage([profileOnly]) } }
     });
     await waitFor(() => harness.profileIds().length === 1, 'other author posts did not load');
     const card = profileCard(harness, profileOnly.id);
-    assert.equal(card.querySelector('.community-home-post-menu-toggle'), null);
-    assert.equal(card.querySelector('.community-home-post-menu'), null);
+    assert.ok(card.querySelector('.community-home-post-menu-toggle'));
+    const menu = card.querySelector('.community-home-post-menu');
+    assert.ok(menu);
+    assert.ok(menu.querySelector('.community-home-post-add-friend'));
+    assert.equal(menu.querySelector('.community-home-post-visibility-toggle'), null);
+    assert.equal(menu.querySelector('.community-home-post-delete'), null);
 });
 
 for (const trigger of ['content', 'comment']) {

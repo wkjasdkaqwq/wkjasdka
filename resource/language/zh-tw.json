@@ -219,6 +219,7 @@
     "communityDeletePostSuccess": "已刪除這則動態。",
     "communityDeletePostError": "無法刪除這則動態，請重試。",
     "communityPostOptions": "更多選項",
+    "communityAddFriend": "加好友",
     "communityPostLike": "讚",
     "communityPostSave": "收藏",
     "communityPostComment": "留言",

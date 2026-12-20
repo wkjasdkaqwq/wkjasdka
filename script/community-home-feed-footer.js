@@ -1035,6 +1035,7 @@
         communityProfileBadgeDetailMembershipDescription: 'This badge recognises this account as a member of the community.',
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
+        communityAddFriend: 'Add friend',
         communityDislikeLongPressHint: 'Press and hold for 200 ms to dislike this post.',
         communityDislikeHintDontShowAgain: "Don't show again",
         communityDislikeHintClose: 'Close',
@@ -1839,6 +1840,8 @@
             card.querySelector('.community-home-post-visibility-toggle')?.communitySyncVisibilityAction?.();
             const deleteLabel = card.querySelector('.community-home-post-delete')?.querySelectorAll('span')[1];
             if (deleteLabel) deleteLabel.textContent = translate('communityDeletePost');
+            const addFriendLabel = card.querySelector('.community-home-post-add-friend-label');
+            if (addFriendLabel) addFriendLabel.textContent = translate('communityAddFriend');
             const rows = card.querySelectorAll('.community-home-post-meta-tooltip-row');
             for (const [index, key] of ['communityPostPublished', 'communityPostLastEdited'].entries()) {
                 const label = rows[index]?.querySelectorAll('span')[1];
@@ -2663,7 +2666,8 @@
         meta.append(nameRow, time);
         header.append(avatarLink, meta);
 
-        if (currentViewer && currentViewer.username === post.username && typeof post.id === 'string' && post.id) {
+        if (typeof post.id === 'string' && post.id) {
+            const isOwnPostMenu = sameIdentity(currentViewer, post);
             const actions = document.createElement('div');
             actions.className = 'community-home-post-actions';
             const menuToggle = document.createElement('button');
@@ -2684,42 +2688,61 @@
             menu.setAttribute('aria-label', translate('communityPostOptions'));
             menu.hidden = true;
 
-            const visibilityButton = document.createElement('button');
-            visibilityButton.className = 'community-home-post-menu-item community-home-post-visibility-toggle';
-            visibilityButton.type = 'button';
-            visibilityButton.setAttribute('role', 'menuitem');
-            const visibilityIcon = document.createElement('span');
-            visibilityIcon.className = 'community-home-post-menu-icon community-home-post-visibility-icon';
-            visibilityIcon.setAttribute('aria-hidden', 'true');
-            const visibilityLabel = document.createElement('span');
-            function syncVisibilityAction() {
-                const isHidden = post.isHidden === true;
-                visibilityIcon.classList.toggle('is-unhidden', isHidden);
-                visibilityLabel.textContent = translate(isHidden ? 'communityUnhidePost' : 'communityHidePost');
-            }
-            visibilityButton.communitySyncVisibilityAction = syncVisibilityAction;
-            visibilityButton.append(visibilityIcon, visibilityLabel);
-            syncVisibilityAction();
-            visibilityButton.addEventListener('click', () => {
-                closeOpenPostMenus(true);
-                openVisibilityConfirmation(post, post.isHidden !== true, syncVisibilityAction, menuToggle);
-            });
+            let firstMenuItem;
+            if (isOwnPostMenu) {
+                const visibilityButton = document.createElement('button');
+                visibilityButton.className = 'community-home-post-menu-item community-home-post-visibility-toggle';
+                visibilityButton.type = 'button';
+                visibilityButton.setAttribute('role', 'menuitem');
+                const visibilityIcon = document.createElement('span');
+                visibilityIcon.className = 'community-home-post-menu-icon community-home-post-visibility-icon';
+                visibilityIcon.setAttribute('aria-hidden', 'true');
+                const visibilityLabel = document.createElement('span');
+                function syncVisibilityAction() {
+                    const isHidden = post.isHidden === true;
+                    visibilityIcon.classList.toggle('is-unhidden', isHidden);
+                    visibilityLabel.textContent = translate(isHidden ? 'communityUnhidePost' : 'communityHidePost');
+                }
+                visibilityButton.communitySyncVisibilityAction = syncVisibilityAction;
+                visibilityButton.append(visibilityIcon, visibilityLabel);
+                syncVisibilityAction();
+                visibilityButton.addEventListener('click', () => {
+                    closeOpenPostMenus(true);
+                    openVisibilityConfirmation(post, post.isHidden !== true, syncVisibilityAction, menuToggle);
+                });
 
-            const deleteButton = document.createElement('button');
-            deleteButton.className = 'community-home-post-menu-item community-home-post-delete';
-            deleteButton.type = 'button';
-            deleteButton.setAttribute('role', 'menuitem');
-            const deleteIcon = document.createElement('span');
-            deleteIcon.className = 'community-home-post-menu-icon community-home-post-delete-icon';
-            deleteIcon.setAttribute('aria-hidden', 'true');
-            const deleteLabel = document.createElement('span');
-            deleteLabel.textContent = translate('communityDeletePost');
-            deleteButton.append(deleteIcon, deleteLabel);
-            deleteButton.addEventListener('click', () => {
-                closeOpenPostMenus();
-                openDeleteConfirmation(post, menuToggle);
-            });
-            menu.append(visibilityButton, deleteButton);
+                const deleteButton = document.createElement('button');
+                deleteButton.className = 'community-home-post-menu-item community-home-post-delete';
+                deleteButton.type = 'button';
+                deleteButton.setAttribute('role', 'menuitem');
+                const deleteIcon = document.createElement('span');
+                deleteIcon.className = 'community-home-post-menu-icon community-home-post-delete-icon';
+                deleteIcon.setAttribute('aria-hidden', 'true');
+                const deleteLabel = document.createElement('span');
+                deleteLabel.textContent = translate('communityDeletePost');
+                deleteButton.append(deleteIcon, deleteLabel);
+                deleteButton.addEventListener('click', () => {
+                    closeOpenPostMenus();
+                    openDeleteConfirmation(post, menuToggle);
+                });
+                menu.append(visibilityButton, deleteButton);
+                firstMenuItem = visibilityButton;
+            } else {
+                const addFriendButton = document.createElement('button');
+                addFriendButton.className = 'community-home-post-menu-item community-home-post-add-friend';
+                addFriendButton.type = 'button';
+                addFriendButton.setAttribute('role', 'menuitem');
+                const addFriendIcon = document.createElement('span');
+                addFriendIcon.className = 'community-home-post-menu-icon community-home-post-add-friend-icon';
+                addFriendIcon.setAttribute('aria-hidden', 'true');
+                const addFriendLabel = document.createElement('span');
+                addFriendLabel.className = 'community-home-post-add-friend-label';
+                addFriendLabel.textContent = translate('communityAddFriend');
+                addFriendButton.append(addFriendIcon, addFriendLabel);
+                addFriendButton.addEventListener('click', () => closeOpenPostMenus(true));
+                menu.append(addFriendButton);
+                firstMenuItem = addFriendButton;
+            }
             menuToggle.addEventListener('click', () => {
                 const shouldOpen = menuToggle.getAttribute('aria-expanded') !== 'true';
                 closeOpenPostMenus();
@@ -2733,7 +2756,7 @@
                     if (!menu.hidden && menuToggle.getAttribute('aria-expanded') === 'true') menu.classList.add('is-visible');
                 });
                 menuToggle.setAttribute('aria-expanded', 'true');
-                visibilityButton.focus({ preventScroll: true });
+                firstMenuItem.focus({ preventScroll: true });
             });
             actions.append(menuToggle, menu);
             header.append(actions);

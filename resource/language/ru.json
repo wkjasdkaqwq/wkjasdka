@@ -219,6 +219,7 @@
     "communityDeletePostSuccess": "Ваша публикация удалена.",
     "communityDeletePostError": "Не удалось удалить эту публикацию. Попробуйте ещё раз.",
     "communityPostOptions": "Другие действия",
+    "communityAddFriend": "Добавить в друзья",
     "communityPostLike": "Нравится",
     "communityPostSave": "Сохранить",
     "communityPostComment": "Комментировать",

@@ -219,6 +219,7 @@
     "communityDeletePostSuccess": "Your update has been deleted.",
     "communityDeletePostError": "This update could not be deleted. Please try again.",
     "communityPostOptions": "More options",
+    "communityAddFriend": "Add friend",
     "communityPostLike": "Like",
     "communityPostSave": "Save",
     "communityPostComment": "Comment",
