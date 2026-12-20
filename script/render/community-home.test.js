@@ -920,11 +920,20 @@ test("all homepage inline JavaScript parses successfully", () => {
     assert.doesNotThrow(() => new vm.Script(feedScript, { filename: "community-home-feed-footer.js" }));
 });
 
-test("Community feed, friend, and group tabs have direct URLs, SPA routing, and localized empty states", () => {
-    for (const [tab, viewId] of [["feed", null], ["friend", "communityFriendTabView"], ["group", "communityGroupTabView"]]) {
-        assert.match(home, new RegExp(`href="/community\\?tab=${tab}" data-community-tab="${tab}"`));
+test("Community feed, friend, group, and notification tabs have direct URLs, SPA routing, and localized states", () => {
+    for (const [tab, viewId] of [
+        ["feed", null], ["friend", "communityFriendTabView"], ["group", "communityGroupTabView"],
+        ["notification", "communityNotificationTabView"]
+    ]) {
+        if (tab !== "notification") assert.match(home, new RegExp(`href="/community\\?tab=${tab}" data-community-tab="${tab}"`));
         if (viewId) assert.match(home, new RegExp(`id="${viewId}"[^>]*hidden`));
     }
+    assert.match(home, /id="communityNotificationsButton"/);
+    assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
+    assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
+    assert.match(feedScript, /requestedTab === 'notification'\) return 'notification'/);
+    assert.match(feedScript, /new URL\('\/community\?tab=notification', window\.location\.origin\)/);
+    assert.match(feedScript, /function loadCommunityNotifications\(force = false\)/);
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
@@ -936,6 +945,7 @@ test("Community feed, friend, and group tabs have direct URLs, SPA routing, and 
     const routeParser = vm.runInNewContext(`(${routeSource[0]})`, { URL, window: mockWindow });
     for (const [query, expected] of [
         ["?tab=feed", "feed"], ["?tab=friend", "friend"], ["?tab=group", "group"],
+        ["?tab=notification", "notification"],
         ["?tab=friends", "friend"], ["?tab=groups", "group"], ["", "feed"]
     ]) {
         mockWindow.location.href = `https://example.test/community${query}`;
@@ -946,7 +956,8 @@ test("Community feed, friend, and group tabs have direct URLs, SPA routing, and 
     assert.equal(localeFiles.length, 8);
     const emptyStateKeys = [
         "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
-        "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription"
+        "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
+        "communityNotificationPageDescription", "communityNotificationEmptyTitle", "communityNotificationEmptyDescription"
     ];
     for (const file of localeFiles) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
@@ -1069,7 +1080,11 @@ test("all eight Community locales provide friend-request interaction labels", ()
         "communityNotifications",
         "communityFriendRequestSending", "communityFriendRequestSent", "communityFriendRequestAlreadySent",
         "communityFriendRequestAccept", "communityFriendRequestAccepted", "communityFriendRequestAlreadyFriends",
-        "communityFriendRequestError", "communityFriendRequestRateLimit"
+        "communityFriendRequestError", "communityFriendRequestRateLimit",
+        "communityNotificationPageDescription", "communityNotificationLoading", "communityNotificationLoadError",
+        "communityNotificationEmptyTitle", "communityNotificationEmptyDescription", "communityNotificationRetry",
+        "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",
+        "communityNotificationAcceptError"
     ];
     assert.equal(locales.length, 8);
     for (const locale of locales) {

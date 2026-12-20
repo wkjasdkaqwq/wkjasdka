@@ -41,6 +41,48 @@ function registerCommunityFriendRequestRoutes(app, {
         throw new TypeError("Community friend-request routes require the application, database, initializer, and session guard.");
     }
 
+    app.get(COMMUNITY_FRIEND_REQUESTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
+        res.set("Cache-Control", "no-store");
+        const username = req.communitySession?.username;
+        if (typeof username !== "string" || !username) return jsonError(res, 401, "Unauthenticated");
+
+        try {
+            await ensureDatabaseInitialized();
+            const result = await pool.query(
+                `WITH friend_events AS (
+                     SELECT request.id, request.status,
+                            CASE WHEN request.user_a = $1 THEN request.user_b ELSE request.user_a END AS other_username,
+                            CASE WHEN request.status = 'pending' THEN request.created_at ELSE request.updated_at END AS notification_at
+                     FROM community_friend_requests request
+                     WHERE (request.user_a = $1 OR request.user_b = $1)
+                       AND (request.status = 'accepted'
+                            OR (request.status = 'pending' AND request.requester_username <> $1))
+                 )
+                 SELECT event.id, event.status, event.other_username, event.notification_at,
+                        COALESCE(NULLIF(BTRIM(profile.community_username), ''), event.other_username) AS other_handle,
+                        COALESCE(NULLIF(BTRIM(profile.nickname), ''), NULLIF(BTRIM(profile.community_username), ''), event.other_username) AS other_display_name
+                 FROM friend_events event
+                 LEFT JOIN community_profiles profile ON profile.username = event.other_username
+                 ORDER BY event.notification_at DESC, event.id DESC
+                 LIMIT 50`,
+                [username]
+            );
+            const notifications = result.rows.map(row => ({
+                id: row.id,
+                type: row.status === "pending" ? "incoming_request" : "friend_accepted",
+                status: row.status,
+                username: row.other_username,
+                handle: row.other_handle,
+                displayName: row.other_display_name,
+                createdAt: new Date(row.notification_at).toISOString()
+            }));
+            return res.status(200).json({ success: true, notifications });
+        } catch (error) {
+            console.error("Community friend notifications could not be loaded:", error.message);
+            return jsonError(res, 503, "Friend notifications could not be loaded right now. Please try again.");
+        }
+    });
+
     app.post(COMMUNITY_FRIEND_REQUESTS_PATH, requireRegisteredCommunitySession, async (req, res) => {
         res.set("Cache-Control", "no-store");
         const recipientHandle = parseCommunityHandle(req.body?.recipientHandle);

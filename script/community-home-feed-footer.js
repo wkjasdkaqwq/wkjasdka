@@ -784,6 +784,12 @@
     const communityFeedPage = mainContent && mainContent.querySelector('.community-home-page');
     const communityFriendTabPage = document.getElementById('communityFriendTabView');
     const communityGroupTabPage = document.getElementById('communityGroupTabView');
+    const communityNotificationButton = document.getElementById('communityNotificationsButton');
+    const communityNotificationPage = document.getElementById('communityNotificationTabView');
+    const communityNotificationList = document.getElementById('communityNotificationList');
+    const communityNotificationStatus = document.getElementById('communityNotificationStatus');
+    const communityNotificationEmpty = document.getElementById('communityNotificationEmpty');
+    const communityNotificationRetry = document.getElementById('communityNotificationRetry');
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
@@ -899,6 +905,10 @@
     const interactionStates = new Map();
     const friendRequestOverrides = new Map();
     const pendingFriendRequests = new Set();
+    let communityNotificationItems = [];
+    let communityNotificationLoadPromise = null;
+    let communityNotificationLoadSequence = 0;
+    let communityNotificationsLoaded = false;
     const requestedViewPostIds = new Set();
     const pendingViewTimers = new Map();
     let postViewObserver = null;
@@ -1046,6 +1056,16 @@
         communityFriendRequestAlreadyFriends: 'Already friends',
         communityFriendRequestError: 'Could not send the friend request. Please try again.',
         communityFriendRequestRateLimit: 'Too many friend requests. Please try again later.',
+        communityNotificationPageDescription: 'Friend requests and updates about your connections appear here.',
+        communityNotificationLoading: 'Loading notifications…',
+        communityNotificationLoadError: 'Notifications could not be loaded. Please try again.',
+        communityNotificationEmptyTitle: 'You’re all caught up',
+        communityNotificationEmptyDescription: 'New friend requests and friendship updates will appear here.',
+        communityNotificationRetry: 'Retry',
+        communityNotificationFriendRequest: '{name} sent you a friend request.',
+        communityNotificationFriendAccepted: 'You and {name} are now friends.',
+        communityNotificationAccepting: 'Accepting…',
+        communityNotificationAcceptError: 'Could not accept this friend request. Please try again.',
         communityDislikeLongPressHint: 'Press and hold for 200 ms to dislike this post.',
         communityDislikeHintDontShowAgain: "Don't show again",
         communityDislikeHintClose: 'Close',
@@ -3449,6 +3469,7 @@
 
     function communityTabFromLocation() {
         const requestedTab = new URL(window.location.href).searchParams.get('tab');
+        if (requestedTab === 'notification') return 'notification';
         if (requestedTab === 'friend' || requestedTab === 'friends') return 'friend';
         if (requestedTab === 'group' || requestedTab === 'groups') return 'group';
         return 'feed';
@@ -3460,12 +3481,39 @@
         if (communityFeedPage) communityFeedPage.hidden = activeTab !== 'feed';
         if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
+        if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
         for (const link of communityBottomTabLinks) {
             if (link.dataset.communityTab === activeTab) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         }
         if (mainContent) mainContent.dataset.communityTab = activeTab;
+        if (activeTab === 'notification') void loadCommunityNotifications();
         return activeTab;
+    }
+
+    function handleCommunityNotificationNavigation(event) {
+        if (event.defaultPrevented || (event.button !== undefined && event.button !== 0)
+            || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const destination = new URL('/community?tab=notification', window.location.origin);
+        if (destination.pathname === window.location.pathname && destination.search === window.location.search) {
+            syncCommunityRouteWithLocation();
+            void loadCommunityNotifications(true);
+            return;
+        }
+        try {
+            rememberCurrentScroll();
+            window.history.pushState(historyStateWith({
+                communityView: 'notification', communityTab: 'notification', communityDetailPostId: null,
+                ...newScrollEntryState()
+            }), '', `${destination.pathname}${destination.search}`);
+            trackActiveScrollEntry();
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        syncCommunityRouteWithLocation();
+        scrollToPageTop();
     }
 
     function handleCommunityTabNavigation(event) {
@@ -3558,6 +3606,152 @@
             syncViewWithLocation();
             if (postIdFromLocation()) restoreHistoryEntryScroll();
         });
+    }
+
+    function renderCommunityNotifications() {
+        if (!communityNotificationList) return;
+        communityNotificationList.replaceChildren();
+        for (const notification of communityNotificationItems) {
+            if (!notification || !['incoming_request', 'friend_accepted'].includes(notification.type)) continue;
+            const displayName = notification.displayName || notification.handle || notification.username || translate('communityMember');
+            const card = document.createElement('article');
+            card.className = 'community-notification-item';
+            card.setAttribute('role', 'listitem');
+
+            const avatar = document.createElement('span');
+            avatar.className = 'community-notification-avatar';
+            avatar.setAttribute('aria-hidden', 'true');
+            avatar.textContent = Array.from(displayName.trim())[0] || '?';
+
+            const content = document.createElement('div');
+            content.className = 'community-notification-content';
+            const message = document.createElement('p');
+            message.className = 'community-notification-message';
+            message.textContent = translate(
+                notification.type === 'incoming_request' ? 'communityNotificationFriendRequest' : 'communityNotificationFriendAccepted',
+                { name: displayName }
+            );
+
+            const meta = document.createElement('div');
+            meta.className = 'community-notification-meta';
+            const handle = document.createElement('span');
+            handle.textContent = `@${notification.handle || notification.username || ''}`;
+            const time = document.createElement('time');
+            const timestamp = Date.parse(notification.createdAt || '');
+            if (Number.isFinite(timestamp)) {
+                time.dateTime = new Date(timestamp).toISOString();
+                time.textContent = new Date(timestamp).toLocaleString();
+            }
+            meta.append(handle, time);
+            content.append(message, meta);
+            card.append(avatar, content);
+
+            if (notification.type === 'incoming_request' && notification.status === 'pending') {
+                const actions = document.createElement('div');
+                actions.className = 'community-notification-actions';
+                const acceptButton = document.createElement('button');
+                acceptButton.type = 'button';
+                acceptButton.className = 'community-notification-accept';
+                acceptButton.disabled = Boolean(notification.accepting);
+                acceptButton.textContent = translate(notification.accepting ? 'communityNotificationAccepting' : 'communityFriendRequestAccept');
+                acceptButton.addEventListener('click', () => { void acceptCommunityNotification(notification); });
+                actions.append(acceptButton);
+                if (notification.actionError) {
+                    const error = document.createElement('p');
+                    error.className = 'community-notification-action-error';
+                    error.setAttribute('role', 'alert');
+                    error.textContent = translate(notification.actionError);
+                    actions.append(error);
+                }
+                content.append(actions);
+            }
+            communityNotificationList.append(card);
+        }
+    }
+
+    async function acceptCommunityNotification(notification) {
+        if (!notification || notification.type !== 'incoming_request' || notification.status !== 'pending'
+            || notification.accepting || !notification.handle) return;
+        notification.accepting = true;
+        notification.actionError = null;
+        renderCommunityNotifications();
+        try {
+            const response = await fetch('/community-api/friend-requests', {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ recipientHandle: notification.handle })
+            });
+            const result = await readResponse(response);
+            if (result.status !== 'accepted') throw new Error('Community friend-request acceptance failed');
+            notification.status = 'accepted';
+            notification.type = 'friend_accepted';
+            updateFriendRequestStatus(notification.username, 'accepted');
+        } catch (_) {
+            notification.actionError = 'communityNotificationAcceptError';
+        } finally {
+            notification.accepting = false;
+            renderCommunityNotifications();
+        }
+    }
+
+    function loadCommunityNotifications(force = false) {
+        if (!communityNotificationList || !communityNotificationStatus) return Promise.resolve();
+        if (communityNotificationLoadPromise) return communityNotificationLoadPromise;
+        if (communityNotificationsLoaded && !force) return Promise.resolve();
+
+        const sequence = ++communityNotificationLoadSequence;
+        communityNotificationStatus.textContent = translate('communityNotificationLoading');
+        communityNotificationStatus.hidden = false;
+        if (communityNotificationRetry) communityNotificationRetry.hidden = true;
+        if (communityNotificationEmpty) communityNotificationEmpty.hidden = true;
+        communityNotificationList.setAttribute('aria-busy', 'true');
+
+        communityNotificationLoadPromise = (async () => {
+            try {
+                const response = await fetch('/community-api/friend-requests', {
+                    method: 'GET',
+                    credentials: 'include',
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' }
+                });
+                const result = await readResponse(response);
+                if (!Array.isArray(result.notifications)) throw new Error('Community notification response is invalid');
+                if (sequence !== communityNotificationLoadSequence) return;
+                communityNotificationItems = result.notifications
+                    .filter(item => item && (
+                        (item.type === 'incoming_request' && item.status === 'pending')
+                        || (item.type === 'friend_accepted' && item.status === 'accepted')
+                    ))
+                    .map(item => ({
+                        id: String(item.id || ''),
+                        type: item.type,
+                        status: item.status,
+                        username: String(item.username || ''),
+                        handle: String(item.handle || item.username || ''),
+                        displayName: String(item.displayName || item.handle || item.username || ''),
+                        createdAt: String(item.createdAt || '')
+                    }));
+                renderCommunityNotifications();
+                communityNotificationsLoaded = true;
+                communityNotificationStatus.hidden = true;
+                if (communityNotificationRetry) communityNotificationRetry.hidden = true;
+                if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
+            } catch (_) {
+                if (sequence !== communityNotificationLoadSequence) return;
+                communityNotificationStatus.textContent = translate('communityNotificationLoadError');
+                communityNotificationStatus.hidden = false;
+                if (communityNotificationRetry) communityNotificationRetry.hidden = false;
+                if (communityNotificationEmpty) communityNotificationEmpty.hidden = true;
+            } finally {
+                if (sequence === communityNotificationLoadSequence) {
+                    communityNotificationList.setAttribute('aria-busy', 'false');
+                    communityNotificationLoadPromise = null;
+                }
+            }
+        })();
+        return communityNotificationLoadPromise;
     }
 
     function syncCommunityRouteWithLocation() {
@@ -4144,6 +4338,8 @@
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
+        communityNotificationButton?.addEventListener('click', handleCommunityNotificationNavigation);
+        communityNotificationRetry?.addEventListener('click', () => { void loadCommunityNotifications(true); });
         window.addEventListener('community:profile-snapshot-change', onOwnProfileSnapshotChange);
         window.addEventListener('community:display-format-change', refreshRenderedDates);
         document.addEventListener('visibilitychange', () => {

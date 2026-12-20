@@ -78,6 +78,9 @@ function createHarness(options = {}) {
     const pool = {
         async query(sql, values = []) {
             statements.push({ sql, values, source: "pool" });
+            if (sql.includes("WITH friend_events AS")) {
+                return { rowCount: options.notifications?.length || 0, rows: options.notifications || [] };
+            }
             if (sql.includes("FROM community_profiles recipient")) {
                 const recipientHandle = String(values[0]).toLocaleLowerCase();
                 const requesterUsername = values[1];
@@ -98,6 +101,7 @@ function createHarness(options = {}) {
         async connect() { return client; }
     };
     const app = {
+        get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
         post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
     };
     let initializationCount = 0;
@@ -128,7 +132,28 @@ function createHarness(options = {}) {
         return response;
     }
 
-    return { call, routes, guard, statements, state, get initializationCount() { return initializationCount; } };
+    async function callNotifications({ username = REQUESTER } = {}) {
+        const response = {
+            statusCode: 200,
+            headers: {},
+            body: undefined,
+            set(name, value) { this.headers[name] = value; return this; },
+            status(code) { this.statusCode = code; return this; },
+            json(value) { this.body = value; return this; }
+        };
+        const request = { method: "GET", path: COMMUNITY_FRIEND_REQUESTS_PATH, communitySession: { username } };
+        const handlers = routes.get(`GET ${COMMUNITY_FRIEND_REQUESTS_PATH}`);
+        assert.ok(handlers, "friend-notifications endpoint should be mounted");
+        const handler = handlers[handlers.length - 1];
+        await new Promise((resolve, reject) => {
+            try {
+                handlers[0](request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject));
+            } catch (error) { reject(error); }
+        });
+        return response;
+    }
+
+    return { call, callNotifications, routes, guard, statements, state, get initializationCount() { return initializationCount; } };
 }
 
 test("friend-request handles are normalized and reject malformed values", () => {
@@ -148,11 +173,58 @@ test("account pairs use UTF-8 byte ordering without NULs", () => {
 test("friend-request route is mounted behind the registered Community session guard", () => {
     const guard = () => {};
     const routes = new Map();
-    const app = { post(path, ...handlers) { routes.set(`POST ${path}`, handlers); } };
+    const app = {
+        get(path, ...handlers) { routes.set(`GET ${path}`, handlers); },
+        post(path, ...handlers) { routes.set(`POST ${path}`, handlers); }
+    };
     registerCommunityFriendRequestRoutes(app, {
         pool: {}, ensureDatabaseInitialized: async () => {}, requireRegisteredCommunitySession: guard
     });
+    assert.equal(routes.get(`GET ${COMMUNITY_FRIEND_REQUESTS_PATH}`)[0], guard);
     assert.equal(routes.get(`POST ${COMMUNITY_FRIEND_REQUESTS_PATH}`)[0], guard);
+});
+
+test("friend notifications return incoming requests and accepted friendships for the signed-in account", async () => {
+    const harness = createHarness({ notifications: [
+        {
+            id: "incoming-1", status: "pending", other_username: RECIPIENT,
+            other_handle: "bob-community", other_display_name: "Bob B", notification_at: CREATED_AT
+        },
+        {
+            id: "accepted-1", status: "accepted", other_username: "carol",
+            other_handle: "carol-community", other_display_name: "Carol C", notification_at: "2026-12-20T13:00:00.000Z"
+        }
+    ] });
+    const response = await harness.callNotifications();
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.deepEqual(response.body, {
+        success: true,
+        notifications: [
+            {
+                id: "incoming-1", type: "incoming_request", status: "pending", username: RECIPIENT,
+                handle: "bob-community", displayName: "Bob B", createdAt: CREATED_AT
+            },
+            {
+                id: "accepted-1", type: "friend_accepted", status: "accepted", username: "carol",
+                handle: "carol-community", displayName: "Carol C", createdAt: "2026-12-20T13:00:00.000Z"
+            }
+        ]
+    });
+    const query = harness.statements.find(item => item.sql.includes("WITH friend_events AS"));
+    assert.deepEqual(query.values, [REQUESTER]);
+    assert.match(query.sql, /request\.requester_username <> \$1/);
+    assert.match(query.sql, /request\.status = 'accepted'/);
+    assert.match(query.sql, /LIMIT 50/);
+    assert.equal(harness.initializationCount, 1);
+});
+
+test("friend notifications reject an absent Community session before querying the database", async () => {
+    const harness = createHarness();
+    const response = await harness.callNotifications({ username: null });
+    assert.equal(response.statusCode, 401);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.equal(harness.statements.length, 0);
 });
 
 test("invalid recipient handles are rejected before database access", async () => {

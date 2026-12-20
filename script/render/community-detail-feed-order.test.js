@@ -247,11 +247,18 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const loading = document.add('loadingScreen', document.body);
     loading.style.display = options.loadingVisible ? 'flex' : 'none';
     const loadingLogo = document.add('loadingLogo', loading, 'img');
+    const notificationButton = document.add('communityNotificationsButton', document.body, 'button');
     const main = document.add('mainContent', document.body, 'main');
     const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
     const friendPage = document.add('communityFriendTabView', main, 'section', 'community-tab-page');
     const groupPage = document.add('communityGroupTabView', main, 'section', 'community-tab-page');
+    const notificationPage = document.add('communityNotificationTabView', main, 'section', 'community-tab-page');
+    const notificationStatus = document.add('communityNotificationStatus', notificationPage, 'p');
+    const notificationRetry = document.add('communityNotificationRetry', notificationPage, 'button');
+    const notificationList = document.add('communityNotificationList', notificationPage, 'div');
+    const notificationEmpty = document.add('communityNotificationEmpty', notificationPage, 'div');
     friendPage.hidden = groupPage.hidden = true;
+    notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
@@ -512,6 +519,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const deletedIds = new Set();
     const snapshotPosts = items => structuredClone(items.filter(item => !deletedIds.has(item.id)))
         .map(item => Object.assign(item, serverInteractions.get(item.id) || {}));
+    let notificationCallIndex = 0;
     const fetch = async (input, requestOptions = {}) => {
         const url = new URL(input, window.location.origin);
         const request = {
@@ -522,7 +530,19 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         requests.push(request);
         let data;
         let status = 200;
-        if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'POST') {
+        if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'GET') {
+            const responseIndex = notificationCallIndex++;
+            const configuredResponses = options.notificationResponses;
+            const configured = Array.isArray(configuredResponses)
+                ? configuredResponses[Math.min(responseIndex, configuredResponses.length - 1)]
+                : options.notificationResponse;
+            if (configured) {
+                status = configured.status || 200;
+                data = configured.response;
+            } else {
+                data = { success: true, notifications: options.notifications || [] };
+            }
+        } else if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'POST') {
             if (options.deferFriendRequestResponses) {
                 const result = await new Promise(resolve => pendingFriendRequestResponses.push(resolve));
                 status = result.status || 200;
@@ -606,7 +626,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        friendPage, groupPage, tabLinks, sessionStorage, localStorage, dislikeHintCard,
+        page, friendPage, groupPage, notificationButton, notificationPage, notificationStatus, notificationRetry,
+        notificationList, notificationEmpty, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
         pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,
@@ -694,6 +715,80 @@ function assertOnlyRequests(harness, expectedPaths) {
 }
 
 const listRequest = 'GET /community-api/posts';
+
+test('the notification bell navigates in-page to tab=notification and renders friend events as text', async () => {
+    const unsafeName = '<img src=x onerror=alert(1)> & Alice';
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        notifications: [
+            {
+                id: 'request-1', type: 'incoming_request', status: 'pending', username: 'alice',
+                handle: 'alice', displayName: unsafeName, createdAt: '2026-12-20T12:00:00.000Z'
+            },
+            {
+                id: 'accepted-1', type: 'friend_accepted', status: 'accepted', username: 'bob',
+                handle: 'bob', displayName: 'Bob', createdAt: '2026-12-20T11:00:00.000Z'
+            }
+        ]
+    });
+
+    assert.equal(harness.notificationButton.click(), false, 'bell navigation should be handled in-page');
+    assert.equal(new URL(harness.window.location.href).pathname, '/community');
+    assert.equal(new URL(harness.window.location.href).search, '?tab=notification');
+    assert.equal(harness.notificationPage.hidden, false);
+    assert.equal(harness.friendPage.hidden, true);
+    await waitFor(() => harness.notificationList.children.length === 2, 'friend notifications did not render');
+
+    const requestCard = harness.notificationList.children[0];
+    assert.match(requestCard.querySelector('.community-notification-message').textContent, /<img src=x onerror=alert\(1\)> & Alice/);
+    assert.equal(requestCard.querySelector('img'), null, 'notification names must be rendered as text, not HTML');
+    assert.ok(requestCard.querySelector('.community-notification-accept'), 'incoming requests should offer an accept action');
+    assert.match(harness.notificationList.children[1].querySelector('.community-notification-message').textContent, /Bob/);
+    assert.ok(harness.historyCalls.includes('pushState'), 'bell navigation should add a same-page history entry');
+    assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
+});
+
+test('an incoming friend notification can be accepted and updated in place', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [{
+            id: 'request-1', type: 'incoming_request', status: 'pending', username: 'alice',
+            handle: 'alice', displayName: 'Alice', createdAt: '2026-12-20T12:00:00.000Z'
+        }],
+        friendRequestResponse: { status: 200, response: { success: true, status: 'accepted', outcome: 'accepted' } }
+    });
+    await waitFor(() => harness.notificationList.children.length === 1, 'incoming friend request did not render');
+
+    harness.notificationList.querySelector('.community-notification-accept').click();
+    await waitFor(() => !harness.notificationList.querySelector('.community-notification-accept'), 'accepted notification did not update');
+    assert.match(harness.notificationList.children[0].querySelector('.community-notification-message').textContent, /Alice/);
+    const acceptRequest = harness.requests.find(request => request.method === 'POST' && request.path === '/community-api/friend-requests');
+    assert.ok(acceptRequest, 'accept action should call the existing friend-request endpoint');
+    assert.deepEqual(acceptRequest.body, { recipientHandle: 'alice' });
+});
+
+test('the notification page shows its empty state when there are no friend events', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', { notifications: [] });
+    await waitFor(() => !harness.notificationStatus.hidden, 'notification page should show its initial loading status');
+    await waitFor(() => harness.notificationEmpty.hidden === false, 'empty notification state did not appear');
+    assert.equal(harness.notificationList.children.length, 0);
+    assert.equal(harness.notificationRetry.hidden, true);
+    assert.equal(harness.notificationStatus.hidden, true);
+});
+
+test('notification loading errors expose retry and a successful retry restores the empty state', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notificationResponses: [
+            { status: 503, response: { success: false, message: 'temporarily unavailable' } },
+            { status: 200, response: { success: true, notifications: [] } }
+        ]
+    });
+    await waitFor(() => !harness.notificationRetry.hidden, 'failed notification load should expose retry');
+    assert.equal(harness.notificationEmpty.hidden, true);
+
+    harness.notificationRetry.click();
+    await waitFor(() => harness.notificationEmpty.hidden === false, 'successful retry should show the empty state');
+    assert.equal(harness.notificationRetry.hidden, true);
+    assert.equal(harness.requests.filter(request => request.method === 'GET' && request.path === '/community-api/friend-requests').length, 2);
+});
 
 test('profile navigation immediately reuses the author nickname and handle from the loaded feed', async () => {
     const harness = createHarness('https://example.test/community?tab=feed');
