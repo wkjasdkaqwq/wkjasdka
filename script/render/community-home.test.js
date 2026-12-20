@@ -855,6 +855,13 @@ test("the content areas follow their light and dark background colors", () => {
     assert.match(home, /root\.classList\.toggle\('light-mode', !dark\)/);
 });
 
+test("Community refresh initializes language from the saved Community locale snapshot", () => {
+    for (const page of [home, protectedCommunity]) {
+        assert.match(page, /fetch\('\/community-api\/posts\/profile-preferences'/);
+        assert.match(page, /const initialLocale = communityLocale \|\| \(sync && sync\.connected \? sync\.primaryLocale : null\)/);
+    }
+});
+
 test("homepage carries its generic page metadata and theme/i18n bootstrap", () => {
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Community — W\.K\.Jasdka<\/title>/);

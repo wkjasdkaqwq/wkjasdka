@@ -6692,8 +6692,24 @@
                 });
                 try {
                     const sync = window.WkjasdkaLanguageSync ? await window.WkjasdkaLanguageSync.ready : null;
-                    const syncLocaleOptions = sync && sync.connected && sync.primaryLocale
-                        ? { initialLocale: sync.primaryLocale, persistInitialLocale: true }
+                    let communityLocale = null;
+                    try {
+                        const response = await fetch('/community-api/posts/profile-preferences', {
+                            credentials: 'same-origin',
+                            cache: 'no-store',
+                            headers: { Accept: 'application/json' }
+                        });
+                        const preferences = await response.json().catch(() => ({}));
+                        const supportedLocales = ['en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO'];
+                        if (response.ok && preferences.success === true && supportedLocales.includes(preferences.preferredLocale)) {
+                            communityLocale = preferences.preferredLocale;
+                        }
+                    } catch (_) {}
+                    // Prefer the last locale explicitly imported into Community;
+                    // never replace it with a live SpecialGo preference here.
+                    const initialLocale = communityLocale || (sync && sync.connected ? sync.primaryLocale : null);
+                    const syncLocaleOptions = initialLocale
+                        ? { initialLocale, persistInitialLocale: true }
                         : {};
                     await Promise.all([SiteI18n.init({ namespace: 'community', defaultLocale: 'en', ...syncLocaleOptions }), ready]);
                 } finally {

@@ -32,10 +32,10 @@ function createHarness(pool, options = {}) {
         getAvatarReadUrl
     });
 
-    async function call(method, { query = {}, body = {}, username = USER, postId, profileUsername } = {}) {
-        const routePath = profileUsername !== undefined
+    async function call(method, { query = {}, body = {}, username = USER, postId, profileUsername, requestedRoutePath } = {}) {
+        const routePath = requestedRoutePath || (profileUsername !== undefined
             ? `${COMMUNITY_POSTS_PATH}/profile/:username`
-            : method === "DELETE" || method === "PATCH" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH;
+            : method === "DELETE" || method === "PATCH" ? `${COMMUNITY_POSTS_PATH}/:postId` : COMMUNITY_POSTS_PATH);
         const response = {
             statusCode: 200,
             headers: {},
@@ -92,6 +92,24 @@ test("author names are normalized and reject malformed or oversized values", () 
     assert.equal(parseAuthor("alice/../bob"), undefined);
     assert.equal(parseAuthor("a".repeat(129)), undefined);
     assert.equal(parseAuthor(["alice"]), undefined);
+});
+
+test("profile locale reads only the authenticated user's saved Community preference", async () => {
+    const queries = [];
+    const harness = createHarness({
+        async query(sql, values) {
+            queries.push({ sql, values });
+            return { rowCount: 1, rows: [{ preferred_locale: "zh-TW" }] };
+        }
+    });
+    const response = await harness.call("GET", { requestedRoutePath: "/api/community/posts/profile-preferences" });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["Cache-Control"], "no-store");
+    assert.deepEqual(response.body, { success: true, preferredLocale: "zh-TW" });
+    assert.equal(queries.length, 1);
+    assert.match(queries[0].sql, /FROM community_profiles/);
+    assert.doesNotMatch(queries[0].sql, /account_profiles|account_language_preferences/);
+    assert.deepEqual(queries[0].values, [USER]);
 });
 
 test("feed reads recent posts, returns an opaque next cursor, and signs author and viewer avatars", async () => {

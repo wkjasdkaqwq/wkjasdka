@@ -231,7 +231,7 @@ test("about and Community pages use the shared watcher without starting a sign-i
     assert.match(aboutPage, /window\.WkjasdkaLanguageSync \? window\.WkjasdkaLanguageSync\.ready/);
     assert.match(communityPage, /await window\.WkjasdkaLanguageSync\.ready/);
     assert.match(aboutPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
-    assert.match(communityPage, /initialLocale: sync\.primaryLocale, persistInitialLocale: true/);
+    assert.match(communityPage, /const initialLocale = communityLocale \|\| \(sync && sync\.connected \? sync\.primaryLocale : null\)/);
 });
 
 test("exchanges the PKCE callback and returns the connected account primary locale", async () => {
