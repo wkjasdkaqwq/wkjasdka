@@ -971,8 +971,65 @@
             return window.performance?.navigation?.type === 2;
         } catch (_) { return false; }
     }
+    const communityNotificationReturnStorageKey = 'community-notification-return-location-v1';
+    function safeCommunityNotificationReturnLocation(value) {
+        try {
+            const current = new URL(window.location.href);
+            const destination = new URL(value, current.origin);
+            if (destination.origin !== current.origin
+                || !(destination.pathname === '/community' || destination.pathname.startsWith('/community/'))
+                || destination.pathname.startsWith('/community/sso/')) return null;
+            if (destination.pathname === '/community' && destination.searchParams.get('tab') === 'notification') return null;
+            return `${destination.pathname}${destination.search}${destination.hash}`;
+        } catch (_) { return null; }
+    }
+    function storeCommunityNotificationReturnLocation(value) {
+        const location = safeCommunityNotificationReturnLocation(value);
+        if (!location) return null;
+        try {
+            window.sessionStorage?.setItem(communityNotificationReturnStorageKey,
+                JSON.stringify({ url: location, savedAt: Date.now() }));
+        } catch (_) {}
+        return location;
+    }
+    function storedCommunityNotificationReturnLocation() {
+        try {
+            const value = window.sessionStorage?.getItem(communityNotificationReturnStorageKey);
+            if (!value) return null;
+            const saved = JSON.parse(value);
+            if (!saved || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > 12 * 60 * 60 * 1000) return null;
+            return safeCommunityNotificationReturnLocation(saved.url);
+        } catch (_) { return null; }
+    }
+    function clearCommunityNotificationReturnLocation() {
+        try { window.sessionStorage?.removeItem(communityNotificationReturnStorageKey); } catch (_) {}
+    }
+    function previousCommunityNavigationLocation() {
+        try {
+            const navigation = window.navigation;
+            const current = navigation?.currentEntry;
+            const entries = navigation?.entries?.();
+            return current && Array.isArray(entries) && current.index > 0 ? entries[current.index - 1]?.url || null : null;
+        } catch (_) { return null; }
+    }
     const initialUrl = new URL(window.location.href);
     const initialTab = initialUrl.searchParams.get('tab');
+    if (initialTab === 'notification') {
+        const stateReturnLocation = safeCommunityNotificationReturnLocation(window.history.state?.communityNotificationReturnLocation);
+        if (isReloadNavigation()) {
+            const returnLocation = stateReturnLocation || storedCommunityNotificationReturnLocation();
+            if (returnLocation) {
+                clearCommunityNotificationReturnLocation();
+                if (stateReturnLocation) window.history.back();
+                else if (typeof window.location.replace === 'function') window.location.replace(returnLocation);
+                else window.location.assign(returnLocation);
+            }
+        } else if (!storedCommunityNotificationReturnLocation()) {
+            const referrer = safeCommunityNotificationReturnLocation(document.referrer)
+                || safeCommunityNotificationReturnLocation(previousCommunityNavigationLocation());
+            if (referrer) storeCommunityNotificationReturnLocation(referrer);
+        }
+    }
     const initialFeedHome = ['/community', '/community.html'].includes(initialUrl.pathname)
         && (!initialTab || initialTab === 'feed' || initialTab === 'updates') && !initialDetailPostId;
     const reloadedAwayFromFeed = isReloadNavigation() && !initialFeedHome;
@@ -3806,8 +3863,10 @@
         }
         try {
             rememberCurrentScroll();
+            const notificationReturnLocation = storeCommunityNotificationReturnLocation(window.location.href);
             window.history.pushState(historyStateWith({
                 communityView: 'notification', communityTab: 'notification', communityDetailPostId: null,
+                communityNotificationReturnLocation: notificationReturnLocation,
                 ...newScrollEntryState()
             }), '', `${destination.pathname}${destination.search}`);
             trackActiveScrollEntry();

@@ -324,6 +324,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         const location = new URL(url);
         location.reload = () => navigations.push({ type: 'reload', url: location.href });
         location.assign = destination => navigations.push({ type: 'assign', url: destination });
+        location.replace = destination => navigations.push({ type: 'replace', url: destination });
         return location;
     };
     window.location = makeLocation(initialUrl);
@@ -335,6 +336,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     main.scrollTop = options.initialScroll?.main ?? 0;
     const sessionStorage = options.sessionStorage || createSessionStorage();
     window.sessionStorage = sessionStorage;
+    document.referrer = options.referrer || '';
     const localStorage = options.localStorage || createSessionStorage();
     window.localStorage = localStorage;
     const notificationPermissionRequests = [];
@@ -807,6 +809,33 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     harness.tabLinks.feed.click();
     assert.equal(new URL(harness.window.location.href).search, '?tab=feed');
     assert.equal(harness.notificationButton.classList.contains('is-active'), false, 'leaving notifications should remove the highlight');
+});
+
+test('refreshing a notification opened in-page returns to its original SPA history entry', async () => {
+    const harness = createHarness('https://example.test/community?tab=group');
+    assert.equal(harness.groupPage.hidden, false);
+    harness.notificationButton.click();
+    assert.equal(harness.notificationPage.hidden, false);
+    assert.equal(harness.window.history.state.communityNotificationReturnLocation, '/community?tab=group');
+
+    const refreshed = reopenCommunityDocument(harness, { navigationType: 'reload' });
+    await waitFor(() => refreshed.window.location.search === '?tab=group', 'refresh should return to the page that opened notifications');
+    assert.equal(refreshed.groupPage.hidden, false);
+    assert.ok(refreshed.historyCalls.includes('back'), 'returning should traverse the source history entry');
+    assert.equal(refreshed.sessionStorage.getItem('community-notification-return-location-v1'), null);
+});
+
+test('a notification deep link stays accessible and uses its same-origin referrer after reload', () => {
+    const source = 'https://example.test/community?tab=group';
+    const openedDirectly = createHarness('https://example.test/community?tab=notification', { referrer: source });
+    assert.equal(openedDirectly.notificationPage.hidden, false, 'direct notification URLs should still open the notification page');
+    assert.equal(JSON.parse(openedDirectly.sessionStorage.getItem('community-notification-return-location-v1')).url,
+        '/community?tab=group');
+
+    const refreshed = reopenCommunityDocument(openedDirectly, { navigationType: 'reload' });
+    assert.deepEqual(refreshed.navigations.find(item => item.type === 'replace'), {
+        type: 'replace', url: '/community?tab=group'
+    }, 'if auth navigation replaced the history state, the short-lived session route should restore the source');
 });
 
 test('bottom-tab switching restores each tab scroll position without writing snapshots to persistent storage', async () => {

@@ -20,6 +20,7 @@
             const ssoStartUrl = new URL('/community/sso/start', document.baseURI);
             const sessionSyncStorageKey = 'specialgo-auth-session-sync';
             const pendingReturnLocationStorageKey = 'community-pending-return-location';
+            const notificationReturnLocationStorageKey = 'community-notification-return-location-v1';
             const pendingReturnLocationTtlMs = 12 * 60 * 60 * 1000;
             const pendingDetailPostStorageKey = 'community-pending-detail-post';
             const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -41,6 +42,21 @@
                 } catch (_) {
                     return null;
                 }
+            }
+
+            function rememberNotificationReferrer() {
+                try {
+                    const current = new URL(window.location.href);
+                    if (!['/community', '/community.html'].includes(current.pathname)
+                        || current.searchParams.get('tab') !== 'notification'
+                        || window.sessionStorage.getItem(notificationReturnLocationStorageKey)) return;
+                    const referrer = safeCommunityReturnLocation(document.referrer);
+                    if (!referrer) return;
+                    const source = new URL(referrer, current.origin);
+                    if (source.pathname === '/community' && source.searchParams.get('tab') === 'notification') return;
+                    window.sessionStorage.setItem(notificationReturnLocationStorageKey,
+                        JSON.stringify({ url: referrer, savedAt: Date.now() }));
+                } catch (_) {}
             }
 
             function restorePendingCommunityLocation() {
@@ -66,6 +82,7 @@
                 } catch (_) {}
             }
 
+            rememberNotificationReferrer();
             restorePendingCommunityLocation();
 
             function restorePendingDetailPost() {
@@ -1383,7 +1400,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261221-community-ios-event-title-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261221-bottom-tab-view-cache-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20261221-bottom-tab-view-cache-v3"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

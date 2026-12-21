@@ -17,9 +17,10 @@ const authBootstraps = [
 ];
 const pendingPostKey = "community-pending-detail-post";
 const pendingReturnLocationKey = "community-pending-return-location";
+const notificationReturnLocationKey = "community-notification-return-location-v1";
 const postId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, sessionStalls = false, sessionResponses = [], sessionExpiresInMs = 60_000, bootstrap = authBootstraps[0][1] }) {
+function runAuthPage({ href, referrer = "", pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, sessionStalls = false, sessionResponses = [], sessionExpiresInMs = 60_000, bootstrap = authBootstraps[0][1] }) {
     assert.ok(bootstrap, "Community auth bootstrap should exist");
     let currentUrl = new URL(href);
     let redirectedTo = null;
@@ -72,6 +73,7 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
     window.self = window;
     const document = {
         baseURI: `${currentUrl.origin}/community`,
+        referrer,
         visibilityState: "visible",
         addEventListener(name, callback) {
             if (!documentListeners.has(name)) documentListeners.set(name, []);
@@ -111,6 +113,7 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         get redirectCount() { return redirectCount; },
         get authGateReleased() { return !classes.has("community-auth-pending"); },
         get fetchCount() { return fetchCount; },
+        get notificationReturnLocation() { return values.get(notificationReturnLocationKey) || null; },
         get timerDelays() { return [...timers.values()].map(timer => timer.delay); },
         fireWindowEvent(name, event = {}) { for (const callback of windowListeners.get(name) || []) callback(event); },
         fireDocumentEvent(name, event = {}) { for (const callback of documentListeners.get(name) || []) callback(event); },
@@ -126,6 +129,20 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         get pendingReturnLocation() { return values.get(pendingReturnLocationKey) || null; }
     };
 }
+
+test("a notification deep link remembers its same-origin source before redirecting to sign-in", async () => {
+    const sourceUrl = "https://example.test/community?tab=group";
+    const pageState = runAuthPage({
+        href: "https://example.test/community?tab=notification",
+        referrer: sourceUrl,
+        sessionValid: false,
+        bootstrap: authBootstraps[0][1]
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(pageState.redirectedTo, "https://example.test/community/sso/start");
+    assert.equal(JSON.parse(pageState.notificationReturnLocation).url, "/community?tab=group",
+        "the return page should survive the SSO round trip until notification refresh consumes it");
+});
 
 for (const [pageName, bootstrap] of authBootstraps) {
     test(`${pageName}: a stalled session check never exposes a registration link on the loader`, () => {
