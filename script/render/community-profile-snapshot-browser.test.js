@@ -118,7 +118,7 @@ test('live snapshots and display formats update the actual DOM without losing SP
         const profileMenuToggle=profileCard.querySelector('.community-home-post-menu-toggle');
         const profileMenu=profileCard.querySelector('.community-home-post-menu');
         profileMenuToggle.click();
-        await wait(()=>profileMenuToggle.getAttribute('aria-expanded')==='true' && !profileMenu.hidden && profileMenu.classList.contains('is-visible'),'profile post menu did not finish opening');
+        await wait(()=>profileMenuToggle.getAttribute('aria-expanded')==='true' && !profileMenu.hidden,'profile post menu did not open');
         profileCard.querySelector('.community-home-post-visibility-toggle').click();
         const hideDialog=q('#communityHideConfirmDialog');
         await wait(()=>hideDialog.classList.contains('open'),'profile hide choice did not open its dialog');

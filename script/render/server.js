@@ -73,6 +73,7 @@ const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./lang
 const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
 const { registerCommunityFriendRequestRoutes } = require("./community-friend-requests");
+const { registerCommunityPushSubscriptionRoutes } = require("./community-push-subscriptions");
 const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
 const {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
@@ -1225,6 +1226,20 @@ async function initializeDatabase() {
         ON community_friend_requests (user_a, user_b, requester_username)
         WHERE status = 'pending'
     `);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS community_push_subscriptions (
+            endpoint TEXT PRIMARY KEY,
+            username TEXT NOT NULL REFERENCES login_users(username) ON UPDATE CASCADE ON DELETE CASCADE,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS community_push_subscriptions_username_idx
+        ON community_push_subscriptions (username)
+    `);
     const communityProfileDescriptionClient = await pool.connect();
     try {
         await communityProfileDescriptionClient.query("BEGIN");
@@ -1594,6 +1609,12 @@ registerCommunityFriendRequestRoutes(app, {
     pool,
     ensureDatabaseInitialized,
     requireRegisteredCommunitySession
+});
+registerCommunityPushSubscriptionRoutes(app, {
+    pool,
+    ensureDatabaseInitialized,
+    requireRegisteredCommunitySession,
+    vapidPublicKey: process.env.COMMUNITY_VAPID_PUBLIC_KEY
 });
 
 app.get("/", (req, res) => {

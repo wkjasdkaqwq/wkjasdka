@@ -348,6 +348,22 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
             }
         };
     }
+    window.CommunityWebPush = options.communityWebPush || {
+        async subscribe() {
+            if (!window.Notification) {
+                throw Object.assign(new Error('unsupported'), { feedbackKey: 'communityNotificationPermissionUnsupported' });
+            }
+            let permission = window.Notification.permission;
+            if (permission === 'default') permission = await window.Notification.requestPermission();
+            if (permission !== 'granted') {
+                throw Object.assign(new Error('blocked'), { feedbackKey: 'communityNotificationPermissionBlocked' });
+            }
+            return { endpoint: 'https://push.example.test/subscription' };
+        },
+        async syncExistingSubscription() {
+            return options.pushSubscriptionExists === true;
+        }
+    };
     const navigationType = options.navigationType === undefined ? 'navigate' : options.navigationType;
     const performance = {
         getEntriesByType: type => type === 'navigation' && navigationType !== null
@@ -819,11 +835,16 @@ test('closing the notification permission card snoozes it for one week and expir
     assert.equal(localStorage.getItem(snoozeKey), null, 'expired localStorage values should be removed');
 });
 
-test('notification permission card remains visible when permission is blocked or the API is unsupported', () => {
+test('notification permission card remains available until this device has a saved push subscription', async () => {
     const grantedHarness = createHarness('https://example.test/community?tab=notification', {
         notificationPermission: 'granted', notifications: []
     });
-    assert.equal(grantedHarness.notificationPermissionPrompt.hidden, true, 'granted permission should not show the prompt');
+    await waitFor(() => !grantedHarness.notificationPermissionPrompt.hidden, 'granted permission without a device subscription should still allow setup');
+
+    const subscribedHarness = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'granted', pushSubscriptionExists: true, notifications: []
+    });
+    await waitFor(() => subscribedHarness.notificationPermissionPrompt.hidden, 'a saved device subscription should hide the setup prompt');
 
     const deniedHarness = createHarness('https://example.test/community?tab=notification', {
         notificationPermission: 'denied', notifications: []

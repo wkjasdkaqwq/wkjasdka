@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v1/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -311,7 +311,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1121,14 +1121,22 @@ test("Community navbar places an accessible circular bell button beside the acco
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
 });
 
-test("notification page uses an accessible permission card and explicit browser permission request", () => {
+test("notification page loads the Web Push client and keeps the permission request user-initiated", () => {
     assert.match(home, /id="communityNotificationPermissionPrompt"[^>]*role="group"[^>]*hidden/);
     assert.match(home, /id="communityNotificationPermissionStatus"[^>]*role="status"[^>]*aria-live="polite"/);
     assert.match(home, /data-i18n="communityNotificationPermissionAllow"/);
     assert.match(home, /data-i18n="communityNotificationPermissionClose"/);
     assert.doesNotMatch(home, /communityNotificationPageDescription/);
     const footer = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
-    assert.match(footer, /requestPermission\(\)/);
+    const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
+    const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
+    assert.match(home, /community-web-push\.js\?v=20261221-community-web-push-v1/);
+    assert.match(footer, /CommunityWebPush/);
+    assert.match(pushClient, /Notification\.requestPermission\(\)/);
+    assert.match(pushClient, /registration\.pushManager\.subscribe\(/);
+    assert.match(pushClient, /community-api\/push-subscriptions/);
+    assert.match(serviceWorker, /addEventListener\("push"/);
+    assert.match(serviceWorker, /showNotification\(/);
     assert.match(footer, /communityNotificationPermissionSnoozeDuration = 7 \* 24 \* 60 \* 60 \* 1000/);
 });
 

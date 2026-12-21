@@ -801,6 +801,8 @@
     const communityNotificationPermissionClose = document.getElementById('communityNotificationPermissionClose');
     const communityNotificationPermissionSnoozeKey = 'community-notification-permission-prompt-snoozed-until-v1';
     const communityNotificationPermissionSnoozeDuration = 7 * 24 * 60 * 60 * 1000;
+    let communityPushSubscriptionSyncState = 'unknown';
+    let communityPushSubscriptionSyncPromise = null;
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
@@ -3535,9 +3537,37 @@
         if (!communityNotificationPermissionPrompt) return;
         const notificationApi = window.Notification;
         const permission = notificationApi?.permission;
-        if (permission === 'granted') {
+        if (permission === 'granted' && communityPushSubscriptionSyncState === 'saved') {
             communityNotificationPermissionPrompt.hidden = true;
             setCommunityNotificationPermissionFeedback(null);
+            return;
+        }
+        if (permission === 'granted' && communityPushSubscriptionSyncState === 'unknown') {
+            const pushClient = window.CommunityWebPush;
+            if (typeof pushClient?.syncExistingSubscription !== 'function') {
+                communityPushSubscriptionSyncState = 'missing';
+            } else if (!communityPushSubscriptionSyncPromise) {
+                communityPushSubscriptionSyncState = 'checking';
+                communityNotificationPermissionPrompt.hidden = true;
+                communityPushSubscriptionSyncPromise = Promise.resolve()
+                    .then(() => pushClient.syncExistingSubscription())
+                    .then(saved => {
+                        communityPushSubscriptionSyncState = saved ? 'saved' : 'missing';
+                        syncCommunityNotificationPermissionPrompt();
+                    })
+                    .catch(() => {
+                        communityPushSubscriptionSyncState = 'missing';
+                        syncCommunityNotificationPermissionPrompt();
+                    })
+                    .finally(() => { communityPushSubscriptionSyncPromise = null; });
+                return;
+            } else {
+                communityNotificationPermissionPrompt.hidden = true;
+                return;
+            }
+        }
+        if (permission === 'granted' && communityPushSubscriptionSyncState === 'checking') {
+            communityNotificationPermissionPrompt.hidden = true;
             return;
         }
         let snoozedUntil = 0;
@@ -3584,27 +3614,26 @@
             setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
             return;
         }
-        if (notificationApi.permission === 'granted') {
-            communityNotificationPermissionPrompt.hidden = true;
-            setCommunityNotificationPermissionFeedback(null);
-            return;
-        }
-        if (notificationApi.permission === 'denied') {
-            setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
+        const pushClient = window.CommunityWebPush;
+        if (typeof pushClient?.subscribe !== 'function') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
             return;
         }
         try {
-            const permission = await notificationApi.requestPermission();
-            if (permission === 'granted') {
-                communityNotificationPermissionPrompt.hidden = true;
-                setCommunityNotificationPermissionFeedback(null);
-            } else if (permission === 'denied') {
-                setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
-            } else {
-                syncCommunityNotificationPermissionPrompt();
-            }
-        } catch (_) {
-            syncCommunityNotificationPermissionPrompt();
+            await pushClient.subscribe();
+            communityPushSubscriptionSyncState = 'saved';
+            communityNotificationPermissionPrompt.hidden = true;
+            setCommunityNotificationPermissionFeedback(null);
+        } catch (error) {
+            const feedbackKey = [
+                'communityNotificationPermissionUnsupported',
+                'communityNotificationPermissionBlocked',
+                'communityNotificationLoadError'
+            ].includes(error?.feedbackKey)
+                ? error.feedbackKey
+                : 'communityNotificationLoadError';
+            communityPushSubscriptionSyncState = 'missing';
+            setCommunityNotificationPermissionFeedback(feedbackKey);
         }
     }
 
