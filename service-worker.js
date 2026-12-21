@@ -23,6 +23,12 @@ self.addEventListener("push", (event) => {
     const title = typeof payload.title === "string" && payload.title.trim()
       ? payload.title.trim().slice(0, 120)
       : "Community";
+    const userAgent = self.navigator?.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(userAgent)
+      || (self.navigator?.platform === "MacIntel" && self.navigator?.maxTouchPoints > 1);
+    // iOS adds the Home Screen web app name to notifications automatically.
+    // Leave the title empty when it is the same name to avoid rendering it twice.
+    const displayTitle = isIOS && title === "Liuyanlin Community" ? "" : title;
     const body = typeof payload.body === "string" && payload.body.trim()
       ? payload.body.trim().slice(0, 500)
       : "You have a new Community notification.";
@@ -30,7 +36,7 @@ self.addEventListener("push", (event) => {
       ? payload.tag.trim().slice(0, 120)
       : "community-notification";
 
-    await self.registration.showNotification(title, {
+    await self.registration.showNotification(displayTitle, {
       body,
       tag,
       data: { url: targetUrl.href }

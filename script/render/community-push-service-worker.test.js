@@ -6,12 +6,13 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "service-worker.js"), "utf8");
 
-function createHarness({ existingWindows = [] } = {}) {
+function createHarness({ existingWindows = [], userAgent = "", platform = "", maxTouchPoints = 0 } = {}) {
     const listeners = new Map();
     const shownNotifications = [];
     const openedWindows = [];
     const self = {
         location: { origin: "https://community.example.test" },
+        navigator: { userAgent, platform, maxTouchPoints },
         registration: {
             async showNotification(title, options) {
                 shownNotifications.push({ title, options });
@@ -45,6 +46,17 @@ test("push event displays a bounded notification and defaults to the Community n
         harness.shownNotifications[0].options.data.url,
         "https://community.example.test/community?tab=notification"
     );
+});
+
+test("iOS leaves the app-name title to the system so it does not show twice", async () => {
+    const harness = createHarness({
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/159.0.8154.57"
+    });
+    await dispatchWithWaitUntil(harness.listeners.get("push"), {
+        data: { json: () => ({ title: "Liuyanlin Community", body: "Alice sent you a request." }) }
+    });
+    assert.equal(harness.shownNotifications[0].title, "");
+    assert.equal(harness.shownNotifications[0].options.body, "Alice sent you a request.");
 });
 
 test("push event rejects external targets and falls back when payload is not JSON", async () => {
