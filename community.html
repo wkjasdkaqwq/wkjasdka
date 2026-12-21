@@ -237,7 +237,7 @@
     })();
   </script>
     <script src="./script/language-sync.js?v=20261220-community-manual-profile-refresh" data-auto-connect="false" data-manual-only="true"></script>
-    <script src="./script/site-account-avatar.js?v=20261221-community-avatar-fallback-v1" defer></script>
+    <script src="./script/site-account-avatar.js?v=20261221-avatar-account-menu-v1" defer></script>
 
 
 
@@ -414,6 +414,18 @@
         .navbar { position: fixed; top: 0; left: 0; width: 100%; height: var(--community-navbar-height); box-sizing: border-box; padding: 0; background-color: #ebebeb; z-index: 9000; box-shadow: 0 2px 5px rgba(0,0,0,.08); }
         .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
         .site-account-avatar[hidden] { display: none; }
+        .site-account-menu-toggle { position: absolute; z-index: 9003; top: 50%; right: 4.125rem; display: block; box-sizing: border-box; width: 2.375rem; height: 2.375rem; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transform: translateY(-50%); -webkit-tap-highlight-color: transparent; }
+        .site-account-menu-toggle[hidden], .site-account-menu[hidden] { display: none; }
+        .site-account-menu-toggle:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 3px; }
+        .site-account-menu { position: absolute; z-index: 9004; top: 100%; right: 4.125rem; box-sizing: border-box; width: min(240px, calc(100vw - 1rem)); margin-top: .45rem; padding: .35rem; border: 1px solid #dedede; border-radius: .7rem; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.16); opacity: 0; transform: translateY(-7px) scale(.97); transform-origin: top right; transition: opacity .18s ease, transform .18s ease; }
+        .site-account-menu.is-open { opacity: 1; transform: translateY(0) scale(1); }
+        .site-account-menu a { display: block; padding: .75rem .85rem; border-radius: .45rem; color: #333; font-size: .95rem; text-decoration: none; transition: background-color .15s ease, transform .12s ease; }
+        .site-account-menu a:hover, .site-account-menu a:focus-visible { outline: none; background: #f1f1f1; }
+        .site-account-menu a:active { transform: translateY(1px); }
+        html.dark-mode .site-account-menu { border-color: #2c4050; background: #243545; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+        html.dark-mode .site-account-menu a { color: #d8dfe5; }
+        html.dark-mode .site-account-menu a:hover, html.dark-mode .site-account-menu a:focus-visible { background: #203544; }
+        @media (prefers-reduced-motion: reduce) { .site-account-menu, .site-account-menu a { transition: none; } }
         html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #243545; }
         .site-account-avatar-fallback { position: absolute; top: 0; right: 4.125rem; bottom: 0; display: grid; place-items: center; box-sizing: border-box; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid #e2e7eb; border-radius: 50%; background: rgba(255, 128, 0, .13); color: #e97100; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); font-size: 1rem; font-weight: 800; letter-spacing: .04em; }
         .site-account-avatar-fallback[hidden] { display: none; }
@@ -1143,6 +1155,10 @@
         <button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="/resource/icon/bootstrap-icons/bell.svg" alt="" aria-hidden="true"></button>
         <div class="site-account-avatar-fallback" id="siteAccountAvatarFallback" role="img" aria-label="Account avatar" aria-hidden="true" hidden><span id="siteAccountAvatarInitial" aria-hidden="true">S</span></div>
         <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
+        <button class="site-account-menu-toggle" id="siteAccountMenuToggle" type="button" aria-label="Open account menu" data-i18n-aria-label="accountMenuToggle" aria-controls="siteAccountMenu" aria-expanded="false" hidden></button>
+        <div class="site-account-menu" id="siteAccountMenu" role="menu" aria-label="Account menu" data-i18n-aria-label="accountMenuLabel" hidden>
+            <a href="https://account.specialgo.net/" role="menuitem" data-i18n="accountCentre">Account centre</a>
+        </div>
         <div class="menu-anchor">
             <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" data-i18n-aria-label="menuToggle" aria-controls="menuPanel" aria-expanded="false">
                 <span class="dot"></span><span class="dot"></span><span class="dot"></span>
@@ -1363,6 +1379,7 @@
         <div class="account-avatar-preview-toolbar-track"><button class="account-avatar-preview-close" id="communityAvatarPreviewClose" type="button" aria-label="Close image preview" title="Close preview">&times;</button></div>
     </div>
 </dialog>
+<script src="/script/community-account-menu.js?v=20261221-avatar-account-menu-v1"></script>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261221-community-ios-event-title-v1"></script>

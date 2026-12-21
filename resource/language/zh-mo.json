@@ -286,7 +286,10 @@
     "communityFriendEmptyDescription": "加入的好友會顯示在這裡。",
     "communityGroupPageDescription": "這裡匯集小組及其成員。",
     "communityGroupEmptyTitle": "暫時還沒有小組",
-    "communityGroupEmptyDescription": "加入的小組會顯示在這裡。"
+    "communityGroupEmptyDescription": "加入的小組會顯示在這裡。",
+    "accountMenuLabel": "帳戶選單",
+    "accountMenuToggle": "開啟帳戶選單",
+    "accountCentre": "帳戶中心"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方網站",

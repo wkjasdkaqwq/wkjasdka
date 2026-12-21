@@ -286,7 +286,10 @@
     "communityFriendEmptyDescription": "Freunde, mit denen du dich verbindest, erscheinen hier.",
     "communityGroupPageDescription": "Ein gemeinsamer Ort für Gruppen und ihre Mitglieder.",
     "communityGroupEmptyTitle": "Noch keine Gruppen",
-    "communityGroupEmptyDescription": "Gruppen, denen du beitrittst, erscheinen hier."
+    "communityGroupEmptyDescription": "Gruppen, denen du beitrittst, erscheinen hier.",
+    "accountMenuLabel": "Kontomenü",
+    "accountMenuToggle": "Kontomenü öffnen",
+    "accountCentre": "Kontocenter"
   },
   "home": {
     "documentTitle": "Offizielle Website von W.K.Jasdka",

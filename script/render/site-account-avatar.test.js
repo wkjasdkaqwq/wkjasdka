@@ -28,6 +28,7 @@ function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true 
     };
     const avatarFallback = { hidden: true };
     const avatarInitial = { textContent: "S" };
+    const accountMenuToggle = { hidden: true };
     class BroadcastChannel {
         constructor(name) { this.name = name; }
         addEventListener(type, callback) { channelListeners[type] = callback; }
@@ -45,12 +46,13 @@ function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true 
             if (id === "siteAccountAvatar") return avatar;
             if (includeFallback && id === "siteAccountAvatarFallback") return avatarFallback;
             if (includeFallback && id === "siteAccountAvatarInitial") return avatarInitial;
+            if (id === "siteAccountMenuToggle") return accountMenuToggle;
             return null;
         },
         addEventListener(type, callback) { documentListeners[type] = callback; }
     };
     vm.runInNewContext(scriptSource, { window, document, URL, Promise });
-    return { avatar, avatarFallback, avatarInitial, listeners, documentListeners, channelListeners };
+    return { avatar, avatarFallback, avatarInitial, accountMenuToggle, listeners, documentListeners, channelListeners };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -74,6 +76,7 @@ test("Community keeps a configured avatar image and reveals it after the image l
     harness.avatar.onload();
     assert.equal(harness.avatar.hidden, false);
     assert.equal(harness.avatarFallback.hidden, true);
+    assert.equal(harness.accountMenuToggle.hidden, false, "the account menu trigger appears with a loaded avatar");
 });
 
 test("unauthenticated profile responses silently leave the avatar slot empty", async () => {
@@ -86,6 +89,7 @@ test("unauthenticated profile responses silently leave the avatar slot empty", a
     assert.equal(calls, 1);
     assert.equal(harness.avatar.hidden, true);
     assert.equal(harness.avatar.src, "");
+    assert.equal(harness.accountMenuToggle.hidden, true, "the menu trigger remains unavailable when signed out");
     assert.equal(harness.listeners.login, undefined);
 });
 
@@ -98,6 +102,7 @@ test("a signed-in Community profile without an avatar shows the account-name ini
     assert.equal(harness.avatar.hidden, true);
     assert.equal(harness.avatar.src, "");
     assert.equal(harness.avatarFallback.hidden, false);
+    assert.equal(harness.accountMenuToggle.hidden, false, "the fallback avatar remains able to open the menu");
     assert.equal(harness.avatarInitial.textContent, "A");
 });
 
@@ -133,7 +138,7 @@ test("homepage, About, and Community place a silent avatar slot before the menu 
         if (hasFallback) {
             assert.match(navbar, /<div class="site-account-avatar-fallback" id="siteAccountAvatarFallback"[^>]*hidden><span id="siteAccountAvatarInitial"[^>]*>S<\/span><\/div>/, `${name} includes a hidden initial frame`);
             assert.match(source, /\.site-account-avatar-fallback\s*\{/);
-            assert.match(source, /site-account-avatar\.js\?v=20261221-community-avatar-fallback-v1/);
+            assert.match(source, /site-account-avatar\.js\?v=20261221-avatar-account-menu-v1/);
         } else {
             assert.doesNotMatch(navbar, /siteAccountAvatarFallback/, `${name} keeps the original image-only avatar slot`);
         }

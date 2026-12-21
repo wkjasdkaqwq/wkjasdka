@@ -286,7 +286,10 @@
     "communityFriendEmptyDescription": "Les amis que vous ajoutez apparaîtront ici.",
     "communityGroupPageDescription": "Un espace partagé pour les groupes et leurs membres.",
     "communityGroupEmptyTitle": "Aucun groupe pour le moment",
-    "communityGroupEmptyDescription": "Les groupes que vous rejoignez apparaîtront ici."
+    "communityGroupEmptyDescription": "Les groupes que vous rejoignez apparaîtront ici.",
+    "accountMenuLabel": "Menu du compte",
+    "accountMenuToggle": "Ouvrir le menu du compte",
+    "accountCentre": "Centre de compte"
   },
   "home": {
     "documentTitle": "Site officiel de W.K.Jasdka",

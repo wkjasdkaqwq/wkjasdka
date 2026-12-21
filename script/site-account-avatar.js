@@ -5,6 +5,7 @@
   if (!avatar) return;
   const avatarFallback = document.getElementById('siteAccountAvatarFallback');
   const avatarInitial = document.getElementById('siteAccountAvatarInitial');
+  const accountMenuToggle = document.getElementById('siteAccountMenuToggle');
 
   const PROFILE_URL = 'https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1';
   const SESSION_SYNC_STORAGE_KEY = 'specialgo-auth-session-sync';
@@ -18,6 +19,7 @@
     avatar.hidden = true;
     avatar.removeAttribute('src');
     if (avatarFallback) avatarFallback.hidden = true;
+    if (accountMenuToggle) accountMenuToggle.hidden = true;
   }
 
   function showInitial(profile) {
@@ -30,6 +32,7 @@
     const initialText = typeof profile?.avatarInitial === 'string' ? profile.avatarInitial.trim() : '';
     if (avatarInitial) avatarInitial.textContent = Array.from(initialText)[0]?.toLocaleUpperCase() || 'S';
     avatarFallback.hidden = false;
+    if (accountMenuToggle) accountMenuToggle.hidden = false;
   }
 
   async function refreshAvatar() {
@@ -72,6 +75,7 @@
         if (version === requestVersion) {
           if (avatarFallback) avatarFallback.hidden = true;
           avatar.hidden = false;
+          if (accountMenuToggle) accountMenuToggle.hidden = false;
         }
       };
       avatar.onerror = () => {

@@ -286,7 +286,10 @@
     "communityFriendEmptyDescription": "Friends you connect with will appear here.",
     "communityGroupPageDescription": "A shared space for groups and the people in them.",
     "communityGroupEmptyTitle": "No groups yet",
-    "communityGroupEmptyDescription": "Groups you join will appear here."
+    "communityGroupEmptyDescription": "Groups you join will appear here.",
+    "accountMenuLabel": "Account menu",
+    "accountMenuToggle": "Open account menu",
+    "accountCentre": "Account centre"
   },
   "home": {
     "documentTitle": "W.K.Jasdka Official Website",

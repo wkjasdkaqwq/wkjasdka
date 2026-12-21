@@ -286,7 +286,10 @@
     "communityFriendEmptyDescription": "添加好友后，他们会显示在这里。",
     "communityGroupPageDescription": "这里汇集小组及其成员。",
     "communityGroupEmptyTitle": "暂时还没有小组",
-    "communityGroupEmptyDescription": "加入的小组会显示在这里。"
+    "communityGroupEmptyDescription": "加入的小组会显示在这里。",
+    "accountMenuLabel": "账户菜单",
+    "accountMenuToggle": "打开账户菜单",
+    "accountCentre": "账户中心"
   },
   "home": {
     "documentTitle": "W.K.Jasdka 官方网站",
