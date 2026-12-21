@@ -77,11 +77,13 @@ test("canonical Community tabs are served without redirecting", async t => {
         return new Response("new Community page", { status: 200 });
     });
 
-    for (const tab of ["feed", "friend", "group"]) {
+    for (const tab of ["feed", "friend", "group", "notification", "search"]) {
         const response = await worker.fetch(new Request(`https://liuyanlin.wkjasdka.net/community?tab=${tab}`));
         assert.equal(response.status, 200, tab);
     }
-    assert.deepEqual(proxiedRequests.map(request => new URL(request.url).searchParams.get("tab")), ["feed", "friend", "group"]);
+    assert.deepEqual(proxiedRequests.map(request => new URL(request.url).searchParams.get("tab")), [
+        "feed", "friend", "group", "notification", "search"
+    ]);
 });
 
 test("Community profile routes internally serve the Community shell and preserve the profile URL", async t => {

@@ -29,7 +29,7 @@ const SECURITY_VERIFY_TARGETS = new Set([
 function canonicalCommunityTab(value) {
   if (value === "friends") return "friend";
   if (value === "groups") return "group";
-  return ["feed", "friend", "group"].includes(value) ? value : "feed";
+  return ["feed", "friend", "group", "notification", "search"].includes(value) ? value : "feed";
 }
 
 function redirectToHttps(url) {
