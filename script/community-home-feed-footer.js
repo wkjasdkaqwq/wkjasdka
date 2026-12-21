@@ -1057,16 +1057,11 @@
         communityAddFriend: 'Add friend',
         communityFriendRemoving: 'Removing friend…',
         communityFriendRemove: 'Remove friend',
-        communityFriendRemoved: 'Friend removed',
         communityFriendRemoveError: 'Could not remove this friend. Please try again.',
         communityFriendRequestSending: 'Sending request…',
-        communityFriendRequestSent: 'Request sent',
-        communityFriendRequestAlreadySent: 'Request already sent',
         communityFriendRequestAccept: 'Accept request',
         communityNotificationDecline: 'Decline',
         communityNotificationDeclineError: 'Could not decline this friend request. Please try again.',
-        communityFriendRequestAccepted: 'You are now friends',
-        communityFriendRequestAlreadyFriends: 'Already friends',
         communityFriendRequestError: 'Could not send the friend request. Please try again.',
         communityFriendRequestRateLimit: 'Too many friend requests. Please try again later.',
         communityNotificationPageDescription: 'Friend requests and updates about your connections appear here.',
@@ -2109,11 +2104,7 @@
             status.hidden = !state.actionStatusKey;
             status.textContent = state.actionStatusKey ? translate(state.actionStatusKey) : '';
             status.classList.toggle('is-success', [
-                'communityPostShareCopied',
-                'communityFriendRequestSent',
-                'communityFriendRequestAlreadySent',
-                'communityFriendRequestAccepted',
-                'communityFriendRequestAlreadyFriends'
+                'communityPostShareCopied'
             ].includes(state.actionStatusKey));
         }
     }
@@ -2159,7 +2150,7 @@
         const labelKey = removing ? 'communityFriendRemoving'
             : status === 'accepted' ? 'communityFriendRemove'
                 : pending ? 'communityFriendRequestSending'
-                    : status === 'outgoing_pending' ? 'communityFriendRequestSent'
+                    : status === 'outgoing_pending' ? 'communityAddFriend'
                         : status === 'incoming_pending' ? 'communityFriendRequestAccept'
                             : 'communityAddFriend';
         label.textContent = translate(labelKey);
@@ -2217,7 +2208,7 @@
             communityFriendItems = communityFriendItems.filter(friend => String(friend.username || '').toLocaleLowerCase() !== key);
             renderCommunityFriends();
             updateFriendRequestStatus(post.username, 'none');
-            state.actionStatusKey = 'communityFriendRemoved';
+            state.actionStatusKey = null;
         } catch (error) {
             state.actionStatusKey = postInteractionErrorKey(error, 'communityFriendRemoveError');
         } finally {
@@ -2254,12 +2245,10 @@
             const result = await readResponse(response);
             if (result.status === 'pending') {
                 updateFriendRequestStatus(post.username, 'outgoing_pending');
-                state.actionStatusKey = result.outcome === 'already_pending'
-                    ? 'communityFriendRequestAlreadySent' : 'communityFriendRequestSent';
+                state.actionStatusKey = null;
             } else if (result.status === 'accepted') {
                 updateFriendRequestStatus(post.username, 'accepted');
-                state.actionStatusKey = result.outcome === 'already_friends'
-                    ? 'communityFriendRequestAlreadyFriends' : 'communityFriendRequestAccepted';
+                state.actionStatusKey = null;
             } else {
                 throw new Error('Community friend-request response is invalid');
             }

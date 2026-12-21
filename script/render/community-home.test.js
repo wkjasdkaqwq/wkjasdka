@@ -672,7 +672,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityAddFriend", "communityFriendRemove", "communityFriendRemoving", "communityFriendRemoved", "communityFriendRemoveError", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityAddFriend", "communityFriendRemove", "communityFriendRemoving", "communityFriendRemoveError", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
@@ -1120,8 +1120,7 @@ test("all eight Community locales provide friend-request interaction labels", ()
     const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
     const keys = [
         "communityNotifications",
-        "communityFriendRequestSending", "communityFriendRequestSent", "communityFriendRequestAlreadySent",
-        "communityFriendRequestAccept", "communityFriendRequestAccepted", "communityFriendRequestAlreadyFriends",
+        "communityFriendRequestSending", "communityFriendRequestAccept",
         "communityFriendRequestError", "communityFriendRequestRateLimit",
         "communityNotificationPageDescription", "communityNotificationLoading", "communityNotificationLoadError",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription", "communityNotificationRetry",
@@ -1135,6 +1134,12 @@ test("all eight Community locales provide friend-request interaction labels", ()
         for (const key of keys) {
             assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
             assert.ok(dictionary[key].trim(), `${locale} has an empty ${key}`);
+        }
+        for (const key of [
+            "communityFriendRemoved", "communityFriendRequestSent", "communityFriendRequestAlreadySent",
+            "communityFriendRequestAccepted", "communityFriendRequestAlreadyFriends"
+        ]) {
+            assert.equal(dictionary[key], undefined, `${locale} must not reintroduce friend-operation success notices`);
         }
     }
 });
