@@ -47,7 +47,7 @@ function normalizePushPayload(payload) {
         ? payload
         : {};
     return {
-        title: cleanText(notification.title, "Community", 120),
+        title: cleanText(notification.title, "Liuyanlin Community", 120),
         body: cleanText(notification.body, "You have a new Community notification.", 500),
         tag: cleanText(notification.tag, "community-notification", 120),
         url: notification.url === "/community?tab=notification"

@@ -62,6 +62,7 @@ test("VAPID subject accepts only externally valid HTTPS or mailto URIs", () => {
 });
 
 test("notification payloads are bounded and restricted to the Community notification URL", () => {
+    assert.equal(normalizePushPayload({}).title, "Liuyanlin Community");
     assert.deepEqual(normalizePushPayload({
         title: "  Request  ",
         body: "A\u0000 message",
@@ -86,7 +87,7 @@ test("configured delivery sends encrypted notifications only to the target user'
     assert.deepEqual(harness.vapidConfigurations, [[SUBJECT, PUBLIC_KEY, PRIVATE_KEY]]);
 
     const result = await harness.delivery.sendToUser("bob", {
-        title: "Community",
+        title: "Liuyanlin Community",
         body: "Alice sent you a friend request.",
         tag: "friend-request-1",
         url: "/community?tab=notification"
@@ -97,7 +98,7 @@ test("configured delivery sends encrypted notifications only to the target user'
     assert.match(harness.queries[0].sql, /LIMIT 50/);
     assert.equal(harness.sends.length, 2);
     assert.deepEqual(JSON.parse(harness.sends[0].payload), {
-        title: "Community",
+        title: "Liuyanlin Community",
         body: "Alice sent you a friend request.",
         tag: "friend-request-1",
         url: "/community?tab=notification"

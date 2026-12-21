@@ -17,8 +17,8 @@ function createHarness(options = {}) {
     const statements = [];
     const pushNotifications = [];
     const profiles = options.profiles || [
-        { username: REQUESTER, handle: "alice-community", nickname: "Alice A" },
-        { username: RECIPIENT, handle: "bob-community", nickname: "Bob B" }
+        { username: REQUESTER, handle: "alice-community", nickname: "Alice A", preferred_locale: "en" },
+        { username: RECIPIENT, handle: "bob-community", nickname: "Bob B", preferred_locale: options.recipientLocale || "en" }
     ];
     const guard = options.guard || ((_req, _res, next) => next());
     const state = {
@@ -106,6 +106,7 @@ function createHarness(options = {}) {
                     rows: [{
                         recipient_username: recipient.username,
                         recipient_handle: recipient.handle,
+                        recipient_locale: recipient.preferred_locale,
                         requester_username: requester?.username || null,
                         requester_display_name: requester?.nickname || requester?.handle || requester?.username || null
                     }]
@@ -314,7 +315,7 @@ test("a request persists under the authenticated account, not a body-supplied se
     assert.deepEqual(harness.pushNotifications, [{
         username: RECIPIENT,
         payload: {
-            title: "Community",
+            title: "Liuyanlin Community",
             body: "Alice A sent you a friend request.",
             tag: "community-friend-request-1",
             url: "/community?tab=notification"
@@ -325,6 +326,25 @@ test("a request persists under the authenticated account, not a body-supplied se
     const insert = harness.statements.find(item => item.sql.includes("INSERT INTO community_friend_requests"));
     assert.deepEqual(insert.values, [REQUESTER, RECIPIENT, REQUESTER]);
     assert.equal(harness.initializationCount, 1);
+});
+
+test("friend-request push title and body use the recipient's saved Community locale", async () => {
+    const cases = [
+        ["en", "Alice A sent you a friend request."],
+        ["zh-CN", "Alice A 向你发送了好友请求。"],
+        ["zh-HK", "Alice A 向你發送了好友請求。"],
+        ["zh-MO", "Alice A 向你發送了好友請求。"],
+        ["zh-TW", "Alice A 向你送出了好友請求。"],
+        ["fr", "Alice A vous a envoyé une demande d’amitié."],
+        ["de", "Alice A hat dir eine Freundschaftsanfrage gesendet."],
+        ["ru", "Alice A отправил(-а) вам запрос в друзья."]
+    ];
+    for (const [recipientLocale, expectedBody] of cases) {
+        const harness = createHarness({ recipientLocale });
+        await harness.call();
+        assert.equal(harness.pushNotifications[0].payload.title, "Liuyanlin Community", `${recipientLocale} title`);
+        assert.equal(harness.pushNotifications[0].payload.body, expectedBody, `${recipientLocale} body`);
+    }
 });
 
 test("repeating an outgoing pending request is idempotent", async () => {
@@ -354,14 +374,28 @@ test("a reverse pending request is accepted when the recipient adds the requeste
     assert.deepEqual(harness.pushNotifications, [{
         username: RECIPIENT,
         payload: {
-            title: "Community",
-            body: "Alice A accepted your friend request.",
+            title: "Liuyanlin Community",
+            body: "You and Alice A are now friends.",
             tag: "community-friend-request-reverse",
             url: "/community?tab=notification"
         }
     }]);
     assert.ok(harness.statements.some(item => item.sql.includes("SET status = 'accepted'")));
     assert.equal(harness.statements.some(item => item.sql.includes("COUNT(*)::int AS request_count")), false);
+});
+
+test("friend-accepted push content uses the original requester's saved Community locale", async () => {
+    const harness = createHarness({
+        recipientLocale: "zh-TW",
+        existing: {
+            id: "request-reverse", user_a: REQUESTER, user_b: RECIPIENT,
+            requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
+        }
+    });
+    await harness.call();
+    assert.equal(harness.pushNotifications[0].username, RECIPIENT);
+    assert.equal(harness.pushNotifications[0].payload.title, "Liuyanlin Community");
+    assert.equal(harness.pushNotifications[0].payload.body, "你和 Alice A 現在已成為好友。");
 });
 
 test("an incoming friend request can be declined by its recipient", async () => {
