@@ -1055,10 +1055,8 @@
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityAddFriend: 'Add friend',
-        communityFriendRemoving: 'Removing friend…',
         communityFriendRemove: 'Remove friend',
         communityFriendRemoveError: 'Could not remove this friend. Please try again.',
-        communityFriendRequestSending: 'Sending request…',
         communityFriendRequestAccept: 'Accept request',
         communityNotificationDecline: 'Decline',
         communityNotificationDeclineError: 'Could not decline this friend request. Please try again.',
@@ -2147,12 +2145,9 @@
         const status = friendRequestStatusFor(post);
         const pending = Boolean(key && pendingFriendRequests.has(key));
         const removing = Boolean(key && pendingFriendRemovals.has(key));
-        const labelKey = removing ? 'communityFriendRemoving'
-            : status === 'accepted' ? 'communityFriendRemove'
-                : pending ? 'communityFriendRequestSending'
-                    : status === 'outgoing_pending' ? 'communityAddFriend'
-                        : status === 'incoming_pending' ? 'communityFriendRequestAccept'
-                            : 'communityAddFriend';
+        const labelKey = status === 'accepted' ? 'communityFriendRemove'
+            : status === 'incoming_pending' ? 'communityFriendRequestAccept'
+                : 'communityAddFriend';
         label.textContent = translate(labelKey);
         button.querySelector('.community-home-post-add-friend-icon')?.classList.toggle('is-remove-friend', status === 'accepted');
         button.disabled = removing || pending || status === 'outgoing_pending';

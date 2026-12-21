@@ -2589,10 +2589,10 @@ test('sending a friend request disables matching actions until the response sett
     await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend request was not submitted');
     assert.equal(button.disabled, true);
     assert.equal(button.getAttribute('aria-busy'), 'true');
-    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Sending request…');
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
     assert.equal(cards[1].querySelector('.community-home-post-add-friend').disabled, true, 'duplicate author actions should also be locked');
     harness.pendingFriendRequestResponses[0]({ status: 201, response: { success: true, status: 'pending', outcome: 'sent' } });
-    await waitFor(() => cards[0].querySelector('.community-home-post-add-friend-label').textContent === 'Add friend', 'pending relationship state was not applied');
+    await waitFor(() => button.getAttribute('aria-busy') === 'false', 'friend request did not finish');
     assert.equal(button.getAttribute('aria-busy'), 'false');
 });
 
@@ -2668,7 +2668,7 @@ test('friend removal disables duplicate actions while the request is pending', a
     await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend removal was not submitted');
     assert.equal(button.disabled, true);
     assert.equal(button.getAttribute('aria-busy'), 'true');
-    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Removing friend…');
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Remove friend');
     button.click();
     assert.equal(harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'POST').length, 1);
     harness.pendingFriendRequestResponses[0]({ status: 200, response: { success: true, status: 'removed', outcome: 'removed' } });
