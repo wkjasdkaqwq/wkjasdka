@@ -811,6 +811,19 @@
         .community-tab-page-header-icon img { display: block; width: 23px; height: 23px; object-fit: contain; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
         .community-tab-page-header h1 { margin: 0; color: #23313d; font-size: 1.18rem; font-weight: 700; line-height: 1.25; }
         .community-tab-page-header p { margin: 5px 0 0; color: #778691; font-size: .88rem; line-height: 1.45; }
+        .community-notification-page .community-tab-page-header > div { flex: 1 1 auto; min-width: 0; }
+        .community-notification-permission-card { display: grid; gap: 11px; box-sizing: border-box; margin-top: 13px; padding: 14px 15px; border: 1px solid #efd5bd; border-radius: 16px; background: #fff8f1; }
+        .community-notification-permission-card[hidden] { display: none; }
+        .community-notification-permission-title { margin: 0; color: #34444f; font-size: .96rem; font-weight: 700; line-height: 1.35; }
+        .community-notification-permission-card p { margin: 5px 0 0; color: #778691; font-size: .84rem; line-height: 1.5; }
+        .community-notification-permission-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .community-notification-permission-allow, .community-notification-permission-close { min-height: 36px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .16s ease; }
+        .community-notification-permission-allow { border: 1px solid #ffb380; background: #ffdab9; color: #a65313; }
+        .community-notification-permission-close { border: 1px solid transparent; background: transparent; color: #687782; }
+        .community-notification-permission-allow:active, .community-notification-permission-close:active { transform: translateY(1px); }
+        .community-notification-permission-allow:active { background: #ffc38d; }
+        .community-notification-permission-close:hover { color: #bd5c0d; }
+        .community-notification-permission-allow:focus-visible, .community-notification-permission-close:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-tab-empty-state { display: grid; align-content: center; justify-items: center; box-sizing: border-box; min-height: 300px; padding: 34px 24px; border: 1px dashed #d2dce3; border-radius: 24px; background: linear-gradient(155deg, #fff 0%, #f8fafc 100%); text-align: center; }
         .community-tab-empty-icon { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 15px; border: 1px solid #f0ddcc; border-radius: 24px; background: #fff3e8; }
         .community-tab-empty-icon img { display: block; width: 31px; height: 31px; object-fit: contain; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
@@ -915,6 +928,13 @@
         html.dark-mode .community-tab-page-header-icon, html.dark-mode .community-tab-empty-icon { border-color: #5b4434; background: #34291f; }
         html.dark-mode .community-tab-page-header h1, html.dark-mode .community-tab-empty-state h2 { color: #e2eaf0; }
         html.dark-mode .community-tab-page-header p, html.dark-mode .community-tab-empty-state p { color: #9dafbb; }
+        html.dark-mode .community-notification-permission-card { border-color: #5b4434; background: #1a2e3c; }
+        html.dark-mode .community-notification-permission-title { color: #e2eaf0; }
+        html.dark-mode .community-notification-permission-card p { color: #9dafbb; }
+        html.dark-mode .community-notification-permission-allow { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
+        html.dark-mode .community-notification-permission-allow:active { background: #4a382b; }
+        html.dark-mode .community-notification-permission-close { color: #c6d0d7; }
+        html.dark-mode .community-notification-permission-close:hover { color: #ffcf97; }
         html.dark-mode .community-tab-empty-state { border-color: #385064; background: linear-gradient(155deg, #102638 0%, #0e2232 100%); }
         html.dark-mode .community-notification-status { color: #9dafbb; }
         html.dark-mode .community-notification-item { border-color: #2a4051; background: #11283a; box-shadow: 0 5px 18px rgba(0,0,0,.12); }
@@ -1220,7 +1240,19 @@
     <section class="community-tab-page community-notification-page" id="communityNotificationTabView" aria-labelledby="communityNotificationTabHeading" hidden>
         <header class="community-tab-page-header">
             <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/bell.svg" alt=""></span>
-            <div><h1 id="communityNotificationTabHeading" data-i18n="communityNotifications">Notifications</h1><p data-i18n="communityNotificationPageDescription">Friend requests and updates about your connections appear here.</p></div>
+            <div>
+                <h1 id="communityNotificationTabHeading" data-i18n="communityNotifications">Notifications</h1>
+                <div class="community-notification-permission-card" id="communityNotificationPermissionPrompt" role="group" aria-labelledby="communityNotificationPermissionTitle" hidden>
+                    <div>
+                        <h2 class="community-notification-permission-title" id="communityNotificationPermissionTitle" data-i18n="communityNotificationPermissionTitle">Allow notifications?</h2>
+                        <p data-i18n="communityNotificationPermissionDescription">Allow browser notifications so you don’t miss friend requests and friendship updates.</p>
+                    </div>
+                    <div class="community-notification-permission-actions">
+                        <button class="community-notification-permission-allow" id="communityNotificationPermissionAllow" type="button" data-i18n="communityNotificationPermissionAllow">Allow notifications</button>
+                        <button class="community-notification-permission-close" id="communityNotificationPermissionClose" type="button" data-i18n="communityNotificationPermissionClose">Close</button>
+                    </div>
+                </div>
+            </div>
         </header>
         <p class="community-notification-status" id="communityNotificationStatus" role="status" aria-live="polite" hidden></p>
         <button class="community-notification-retry" id="communityNotificationRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
@@ -1277,7 +1309,7 @@
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261221-friend-operation-labels-static-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20261221-notification-permission-prompt-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

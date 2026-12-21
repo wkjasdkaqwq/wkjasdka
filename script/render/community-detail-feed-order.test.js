@@ -257,12 +257,16 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const notificationRetry = document.add('communityNotificationRetry', notificationPage, 'button');
     const notificationList = document.add('communityNotificationList', notificationPage, 'div');
     const notificationEmpty = document.add('communityNotificationEmpty', notificationPage, 'div');
+    const notificationPermissionPrompt = document.add('communityNotificationPermissionPrompt', notificationPage, 'div');
+    const notificationPermissionAllow = document.add('communityNotificationPermissionAllow', notificationPermissionPrompt, 'button');
+    const notificationPermissionClose = document.add('communityNotificationPermissionClose', notificationPermissionPrompt, 'button');
     const friendStatus = document.add('communityFriendStatus', friendPage, 'p');
     const friendRetry = document.add('communityFriendRetry', friendPage, 'button');
     const friendList = document.add('communityFriendList', friendPage, 'div');
     const friendEmpty = document.add('communityFriendEmpty', friendPage, 'div');
     friendPage.hidden = groupPage.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
+    notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = friendEmpty.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
@@ -331,6 +335,18 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     window.sessionStorage = sessionStorage;
     const localStorage = options.localStorage || createSessionStorage();
     window.localStorage = localStorage;
+    const notificationPermissionRequests = [];
+    if (!options.notificationUnsupported) {
+        let notificationPermission = options.notificationPermission || 'default';
+        window.Notification = {
+            get permission() { return notificationPermission; },
+            requestPermission() {
+                notificationPermissionRequests.push('requested');
+                notificationPermission = options.notificationPermissionResult || 'granted';
+                return Promise.resolve(notificationPermission);
+            }
+        };
+    }
     const navigationType = options.navigationType === undefined ? 'navigate' : options.navigationType;
     const performance = {
         getEntriesByType: type => type === 'navigation' && navigationType !== null
@@ -633,7 +649,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         page, friendPage, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
-        notificationList, notificationEmpty, tabLinks, sessionStorage, localStorage, dislikeHintCard,
+        notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionAllow,
+        notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
         pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,
@@ -741,6 +758,7 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.equal(new URL(harness.window.location.href).pathname, '/community');
     assert.equal(new URL(harness.window.location.href).search, '?tab=notification');
     assert.equal(harness.notificationPage.hidden, false);
+    assert.equal(harness.notificationPermissionPrompt.hidden, false, 'entering notifications should show the permission card when permission is undecided');
     assert.equal(harness.friendPage.hidden, true);
     assert.equal(harness.notificationButton.classList.contains('is-active'), true, 'the current notification route should highlight the bell');
     await waitFor(() => harness.notificationList.children.length === 2, 'friend notifications did not render');
@@ -766,6 +784,51 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     harness.tabLinks.feed.click();
     assert.equal(new URL(harness.window.location.href).search, '?tab=feed');
     assert.equal(harness.notificationButton.classList.contains('is-active'), false, 'leaving notifications should remove the highlight');
+});
+
+test('allowing notifications requests browser permission and closes the permission card', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', { notifications: [] });
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    assert.equal(harness.notificationPermissionRequests.length, 0, 'permission must not be requested before an explicit click');
+
+    harness.notificationPermissionAllow.click();
+    await waitFor(() => harness.notificationPermissionPrompt.hidden, 'permission card should close after a permission decision');
+    assert.deepEqual(harness.notificationPermissionRequests, ['requested']);
+    assert.equal(harness.window.Notification.permission, 'granted');
+    assert.equal(harness.localStorage.getItem('community-notification-permission-prompt-snoozed-until-v1'), null);
+});
+
+test('closing the notification permission card snoozes it for one week and expired snoozes are cleared', () => {
+    const localStorage = createSessionStorage();
+    const harness = createHarness('https://example.test/community?tab=notification', { localStorage, notifications: [] });
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    harness.notificationPermissionClose.click();
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+
+    const snoozeKey = 'community-notification-permission-prompt-snoozed-until-v1';
+    const snoozedUntil = Number(localStorage.getItem(snoozeKey));
+    const oneWeek = 7 * 24 * 60 * 60 * 1000;
+    assert.ok(snoozedUntil - Date.now() > oneWeek - 1000 && snoozedUntil - Date.now() <= oneWeek);
+
+    const snoozedHarness = createHarness('https://example.test/community?tab=notification', { localStorage, notifications: [] });
+    assert.equal(snoozedHarness.notificationPermissionPrompt.hidden, true, 'the card should stay hidden during the one-week snooze');
+    localStorage.setItem(snoozeKey, String(Date.now() - 1));
+    const expiredHarness = createHarness('https://example.test/community?tab=notification', { localStorage, notifications: [] });
+    assert.equal(expiredHarness.notificationPermissionPrompt.hidden, false, 'the card should return after the snooze expires');
+    assert.equal(localStorage.getItem(snoozeKey), null, 'expired localStorage values should be removed');
+});
+
+test('notification permission card stays hidden when permission is already decided or unsupported', () => {
+    for (const permission of ['granted', 'denied']) {
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            notificationPermission: permission, notifications: []
+        });
+        assert.equal(harness.notificationPermissionPrompt.hidden, true, `${permission} permission should not show the prompt`);
+    }
+    const unsupportedHarness = createHarness('https://example.test/community?tab=notification', {
+        notificationUnsupported: true, notifications: []
+    });
+    assert.equal(unsupportedHarness.notificationPermissionPrompt.hidden, true);
 });
 
 test('an incoming friend notification can be accepted without changing its label and appears in the friend list', async () => {

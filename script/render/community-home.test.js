@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-friend-operation-labels-static-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v1/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -309,7 +309,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-friend-operation-labels-static-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -992,7 +992,9 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     const emptyStateKeys = [
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
-        "communityNotificationPageDescription", "communityNotificationEmptyTitle", "communityNotificationEmptyDescription"
+        "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
+        "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
+        "communityNotificationEmptyTitle", "communityNotificationEmptyDescription"
     ];
     for (const file of localeFiles) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
@@ -1116,14 +1118,26 @@ test("Community navbar places an accessible circular bell button beside the acco
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
 });
 
-test("all eight Community locales provide friend-request interaction labels", () => {
+test("notification page uses an accessible permission card and explicit browser permission request", () => {
+    assert.match(home, /id="communityNotificationPermissionPrompt"[^>]*role="group"[^>]*hidden/);
+    assert.match(home, /data-i18n="communityNotificationPermissionAllow"/);
+    assert.match(home, /data-i18n="communityNotificationPermissionClose"/);
+    assert.doesNotMatch(home, /communityNotificationPageDescription/);
+    const footer = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
+    assert.match(footer, /requestPermission\(\)/);
+    assert.match(footer, /communityNotificationPermissionSnoozeDuration = 7 \* 24 \* 60 \* 60 \* 1000/);
+});
+
+test("all eight Community locales provide notification and friend-request labels", () => {
     const languageDirectory = path.join(root, "resource/language");
     const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
     const keys = [
         "communityNotifications",
         "communityFriendRequestAccept",
         "communityFriendRequestError", "communityFriendRequestRateLimit",
-        "communityNotificationPageDescription", "communityNotificationLoading", "communityNotificationLoadError",
+        "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
+        "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
+        "communityNotificationLoading", "communityNotificationLoadError",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription", "communityNotificationRetry",
         "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",
         "communityNotificationAcceptError", "communityNotificationDecline", "communityNotificationDeclineError",
