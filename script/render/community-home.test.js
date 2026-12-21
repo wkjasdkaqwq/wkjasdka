@@ -32,7 +32,9 @@ test("Community homepage retains the existing session validation and sign-in red
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
     assert.match(home, /window\.communityAuthReady = validateSession\(\)/);
-    assert.match(home, /window\.communityAuthReady\.catch\(redirectToSso\)/);
+    assert.match(home, /window\.communityAuthReady\.catch\(\(\) => \{\}\)/);
+    assert.match(home, /failure\.requiresSso = response\.status === 401 \|\| response\.status === 403/);
+    assert.match(home, /const maximumExpiryTimerDelayMs = 24 \* 60 \* 60 \* 1000/);
     assert.match(home, /const authenticationProgressShare = 5/);
     for (const page of [home, protectedCommunity]) {
         assert.match(page, /if \(result\.communityRegistered !== true\) \{[\s\S]*?redirectToCommunityConnection\(\);[\s\S]*?return new Promise\(\(\) => \{\}\);[\s\S]*?document\.documentElement\.classList\.remove\('community-auth-pending'\)/);

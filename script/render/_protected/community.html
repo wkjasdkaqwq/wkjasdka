@@ -55,13 +55,29 @@
             restorePendingCommunityLocation();
             window.rememberCommunityReturnLocationForSso = rememberCommunityReturnLocationForSso;
 
+            let authRedirectStarted = false;
+            let expiryGeneration = 0;
+            const maximumExpiryTimerDelayMs = 24 * 60 * 60 * 1000;
+            const maximumSessionRetryDelayMs = 30000;
+
+            function beginAuthRedirect() {
+                if (authRedirectStarted) return false;
+                authRedirectStarted = true;
+                expiryGeneration += 1;
+                window.clearTimeout(expiryTimer);
+                expiryTimer = 0;
+                return true;
+            }
+
             function redirectToSso() {
+                if (!beginAuthRedirect()) return;
                 rememberCommunityReturnLocationForSso();
                 const destination = window.top !== window.self ? window.top : window;
                 destination.location.replace(ssoStartUrl.href);
             }
 
             function redirectToCommunityConnection() {
+                if (!beginAuthRedirect()) return;
                 const returnUrl = `${window.location.origin}/community.html`;
                 const connectUrl = new URL(`/next=${encodeURIComponent(returnUrl)}`, 'https://connect.specialgo.net');
                 const destination = window.top !== window.self ? window.top : window;
@@ -69,34 +85,84 @@
             }
 
             let pendingCheck = null;
-            function validateSession() {
-                if (pendingCheck) return pendingCheck;
-                pendingCheck = fetch(apiUrl, {
+            function scheduleExpiryCheck(expiresAt) {
+                const generation = ++expiryGeneration;
+                window.clearTimeout(expiryTimer);
+                const checkExpiry = () => {
+                    if (generation !== expiryGeneration) return;
+                    const remaining = expiresAt - Date.now();
+                    if (remaining <= 0) {
+                        expiryTimer = 0;
+                        validateSession().catch(() => {});
+                        return;
+                    }
+                    expiryTimer = window.setTimeout(checkExpiry, Math.min(remaining, maximumExpiryTimerDelayMs));
+                };
+                expiryTimer = window.setTimeout(
+                    checkExpiry,
+                    Math.min(Math.max(0, expiresAt - Date.now()), maximumExpiryTimerDelayMs)
+                );
+            }
+
+            async function requestSession() {
+                const response = await fetch(apiUrl, {
                     method: 'GET',
                     credentials: 'include',
                     cache: 'no-store'
-                }).then(async response => {
-                    if (!response.ok) throw new Error('Session is not valid.');
-                    const result = await response.json();
-                    const expiresAt = Date.parse(result.expiresAt);
-                    if (!result.success || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-                        throw new Error('Session is not valid.');
+                });
+                if (!response.ok) {
+                    const failure = new Error('Session validation request failed.');
+                    failure.requiresSso = response.status === 401 || response.status === 403;
+                    throw failure;
+                }
+                let result;
+                try {
+                    result = await response.json();
+                } catch (_) {
+                    throw new Error('Session response could not be read.');
+                }
+                const expiresAt = Date.parse(result?.expiresAt);
+                if (result?.success !== true || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+                    const failure = new Error('Session is not valid.');
+                    failure.requiresSso = true;
+                    throw failure;
+                }
+                if (result.communityRegistered !== true) {
+                    redirectToCommunityConnection();
+                    return new Promise(() => {});
+                }
+                scheduleExpiryCheck(expiresAt);
+                document.documentElement.classList.remove('community-auth-pending');
+            }
+
+            function validateSession() {
+                if (pendingCheck) return pendingCheck;
+                if (authRedirectStarted) return Promise.reject(new Error('An authentication redirect has already started.'));
+                pendingCheck = (async () => {
+                    let retryAttempt = 0;
+                    while (!authRedirectStarted) {
+                        try {
+                            await requestSession();
+                            return;
+                        } catch (failure) {
+                            if (failure?.requiresSso) {
+                                redirectToSso();
+                                throw failure;
+                            }
+                            const delay = Math.min(maximumSessionRetryDelayMs, 1000 * (2 ** Math.min(retryAttempt, 5)));
+                            retryAttempt += 1;
+                            await new Promise(resolve => window.setTimeout(resolve, delay));
+                        }
                     }
-                    if (result.communityRegistered !== true) {
-                        redirectToCommunityConnection();
-                        return new Promise(() => {});
-                    }
-                    window.clearTimeout(expiryTimer);
-                    expiryTimer = window.setTimeout(redirectToSso, expiresAt - Date.now());
-                    document.documentElement.classList.remove('community-auth-pending');
-                }).finally(() => {
+                    throw new Error('An authentication redirect has already started.');
+                })().finally(() => {
                     pendingCheck = null;
                 });
                 return pendingCheck;
             }
 
             window.communityAuthReady = validateSession();
-            window.communityAuthReady.catch(redirectToSso);
+            window.communityAuthReady.catch(() => {});
             const manualConnectionFallbackTimer = window.setTimeout(() => {
                 const fallbackLink = document.getElementById('communityConnectFallback');
                 if (fallbackLink && document.documentElement.classList.contains('community-auth-pending')) {
@@ -109,12 +175,11 @@
             );
             window.addEventListener('pageshow', event => {
                 if (!event.persisted) return;
-                document.documentElement.classList.add('community-auth-pending');
-                validateSession().catch(redirectToSso);
+                validateSession().catch(() => {});
             });
             function recheckVisibleSession() {
                 if (document.visibilityState === 'hidden') return;
-                validateSession().catch(redirectToSso);
+                validateSession().catch(() => {});
             }
             window.setInterval(recheckVisibleSession, 10000);
             window.addEventListener('focus', recheckVisibleSession);

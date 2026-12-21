@@ -19,17 +19,28 @@ const pendingPostKey = "community-pending-detail-post";
 const pendingReturnLocationKey = "community-pending-return-location";
 const postId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, sessionStalls = false, bootstrap = authBootstraps[0][1] }) {
+function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null, sessionValid = true, communityRegistered = true, sessionStalls = false, sessionResponses = [], sessionExpiresInMs = 60_000, bootstrap = authBootstraps[0][1] }) {
     assert.ok(bootstrap, "Community auth bootstrap should exist");
     let currentUrl = new URL(href);
     let redirectedTo = null;
+    let redirectCount = 0;
+    let now = Date.now();
     const initialValues = [];
     if (pendingPostId) initialValues.push([pendingPostKey, pendingPostId]);
     if (pendingReturnLocation) initialValues.push([pendingReturnLocationKey, pendingReturnLocation]);
     const values = new Map(initialValues);
     const timers = new Map();
+    const windowListeners = new Map();
+    const documentListeners = new Map();
     let nextTimerId = 0;
+    let intervalCallback = null;
+    let fetchCount = 0;
     const fallbackLink = { hidden: true };
+    const classes = new Set(["community-auth-pending"]);
+    const ClockDate = class extends Date {
+        constructor(value) { super(arguments.length ? value : now); }
+        static now() { return now; }
+    };
     const sessionStorage = {
         getItem(key) { return values.has(key) ? values.get(key) : null; },
         setItem(key, value) { values.set(key, String(value)); },
@@ -39,8 +50,11 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         sessionStorage,
         setTimeout(callback, delay) { const id = ++nextTimerId; timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); },
-        setInterval() { return 1; },
-        addEventListener() {},
+        setInterval(callback) { intervalCallback = callback; return 1; },
+        addEventListener(name, callback) {
+            if (!windowListeners.has(name)) windowListeners.set(name, []);
+            windowListeners.get(name).push(callback);
+        },
         history: {
             state: null,
             replaceState(state, _title, url) {
@@ -53,36 +67,61 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         get href() { return currentUrl.href; },
         get origin() { return currentUrl.origin; },
         get pathname() { return currentUrl.pathname; },
-        replace(url) { redirectedTo = url; }
+        replace(url) { redirectedTo = url; redirectCount += 1; }
     };
     window.top = window;
     window.self = window;
     const document = {
         baseURI: `${currentUrl.origin}/community`,
         visibilityState: "visible",
-        addEventListener() {},
+        addEventListener(name, callback) {
+            if (!documentListeners.has(name)) documentListeners.set(name, []);
+            documentListeners.get(name).push(callback);
+        },
         getElementById(id) { return id === "communityConnectFallback" ? fallbackLink : null; },
         documentElement: { classList: {
-            remove(name) { if (name === "community-auth-pending") authGateReleased = true; },
-            contains(name) { return name === "community-auth-pending" && !authGateReleased; }
+            add(name) { classes.add(name); },
+            remove(name) { classes.delete(name); },
+            contains(name) { return classes.has(name); }
         } }
     };
-    let authGateReleased = false;
-    const fetch = async () => sessionStalls ? new Promise(() => {}) : sessionValid
-        ? { ok: true, async json() { return { success: true, communityRegistered, expiresAt: new Date(Date.now() + 60_000).toISOString() }; } }
-        : { ok: false, status: 401 };
+    const fetch = async () => {
+        fetchCount += 1;
+        if (sessionStalls) return new Promise(() => {});
+        const outcome = sessionResponses.length ? sessionResponses.shift() : { status: sessionValid ? 200 : 401 };
+        if (outcome instanceof Error) throw outcome;
+        const status = outcome.status ?? 200;
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            async json() {
+                return outcome.body || {
+                    success: true,
+                    communityRegistered,
+                    expiresAt: new ClockDate(now + (outcome.expiresInMs ?? sessionExpiresInMs)).toISOString()
+                };
+            }
+        };
+    };
 
-    vm.runInNewContext(bootstrap, { window, document, URL, Date, fetch }, { filename: "community-auth-bootstrap.js" });
+    vm.runInNewContext(bootstrap, { window, document, URL, Date: ClockDate, fetch }, { filename: "community-auth-bootstrap.js" });
     return {
         window,
         get href() { return currentUrl.href; },
         get redirectedTo() { return redirectedTo; },
-        get authGateReleased() { return authGateReleased; },
+        get redirectCount() { return redirectCount; },
+        get authGateReleased() { return !classes.has("community-auth-pending"); },
         get fallbackLink() { return fallbackLink; },
+        get fetchCount() { return fetchCount; },
+        get timerDelays() { return [...timers.values()].map(timer => timer.delay); },
+        fireWindowEvent(name, event = {}) { for (const callback of windowListeners.get(name) || []) callback(event); },
+        fireDocumentEvent(name, event = {}) { for (const callback of documentListeners.get(name) || []) callback(event); },
+        fireInterval() { intervalCallback?.(); },
         fireTimer(delay) {
             const match = [...timers.entries()].find(([, timer]) => timer.delay === delay);
             assert.ok(match, `expected a ${delay}ms timer`);
             timers.delete(match[0]);
+            now += delay;
             match[1].callback();
         },
         get pendingPostId() { return values.get(pendingPostKey) || null; },
@@ -114,6 +153,88 @@ for (const [pageName, bootstrap] of authBootstraps) {
         assert.equal(unregisteredPage.redirectedTo,
             "https://connect.specialgo.net/next=https%3A%2F%2Fexample.test%2Fcommunity.html");
         assert.equal(unregisteredPage.authGateReleased, false, "the main page must stay locked at the authentication progress boundary");
+    });
+}
+
+for (const [pageName, bootstrap] of authBootstraps) {
+    test(`${pageName}: temporary session failures retry with backoff without leaving loaded Community`, async () => {
+        const recoveringPage = runAuthPage({
+            href: "https://example.test/community?tab=feed",
+            sessionResponses: [
+                { status: 200 },
+                { status: 503 },
+                new Error("network unavailable"),
+                { status: 200 }
+            ],
+            bootstrap
+        });
+        await recoveringPage.window.communityAuthReady;
+
+        recoveringPage.fireWindowEvent("focus");
+        recoveringPage.fireDocumentEvent("visibilitychange");
+        recoveringPage.fireInterval();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(recoveringPage.fetchCount, 2, "simultaneous resume signals share one session request");
+        assert.equal(recoveringPage.redirectedTo, null, "a temporary 503 must not start SSO");
+        assert.equal(recoveringPage.authGateReleased, true, "a background retry must not hide loaded content");
+
+        recoveringPage.fireTimer(1000);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(recoveringPage.fetchCount, 3);
+        assert.equal(recoveringPage.redirectedTo, null, "a network error must also be retried in place");
+
+        recoveringPage.fireTimer(2000);
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(recoveringPage.fetchCount, 4);
+        assert.equal(recoveringPage.redirectedTo, null);
+        assert.equal(recoveringPage.authGateReleased, true);
+    });
+
+    test(`${pageName}: a 64-day session expiry is checked in safe timer chunks`, async () => {
+        const dayMs = 24 * 60 * 60 * 1000;
+        const longSessionPage = runAuthPage({
+            href: "https://example.test/community?tab=feed",
+            sessionExpiresInMs: 64 * dayMs,
+            sessionResponses: [{ status: 200 }, { status: 401 }],
+            bootstrap
+        });
+        await longSessionPage.window.communityAuthReady;
+        assert.ok(longSessionPage.timerDelays.includes(dayMs), "expiry timer must be capped below the browser timeout limit");
+
+        longSessionPage.fireTimer(dayMs);
+        assert.equal(longSessionPage.fetchCount, 1, "an early timer chunk must not reauthenticate before expiresAt");
+        assert.equal(longSessionPage.redirectedTo, null);
+        for (let elapsedDays = 1; elapsedDays < 64; elapsedDays += 1) longSessionPage.fireTimer(dayMs);
+        await new Promise(resolve => setImmediate(resolve));
+
+        assert.equal(longSessionPage.fetchCount, 2, "session validation should run at the actual expiration time");
+        assert.equal(longSessionPage.redirectedTo, "https://example.test/community/sso/start");
+        assert.equal(longSessionPage.redirectCount, 1);
+    });
+
+    test(`${pageName}: BFCache and resume events keep loaded content visible and redirect once on 401`, async () => {
+        const resumedPage = runAuthPage({
+            href: "https://example.test/community?tab=feed",
+            sessionResponses: [{ status: 200 }, { status: 401 }],
+            bootstrap
+        });
+        await resumedPage.window.communityAuthReady;
+
+        resumedPage.fireWindowEvent("pageshow", { persisted: true });
+        resumedPage.fireWindowEvent("focus");
+        resumedPage.fireDocumentEvent("visibilitychange");
+        resumedPage.fireInterval();
+        await new Promise(resolve => setImmediate(resolve));
+
+        assert.equal(resumedPage.fetchCount, 2, "resume events should coalesce into one check");
+        assert.equal(resumedPage.authGateReleased, true, "BFCache validation must not re-hide an already loaded page");
+        assert.equal(resumedPage.redirectedTo, "https://example.test/community/sso/start");
+        assert.equal(resumedPage.redirectCount, 1, "one invalid-session response should produce only one SSO navigation");
+
+        resumedPage.fireWindowEvent("focus");
+        resumedPage.fireInterval();
+        assert.equal(resumedPage.fetchCount, 2, "no new auth requests should start after navigation begins");
+        assert.equal(resumedPage.redirectCount, 1);
     });
 }
 
