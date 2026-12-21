@@ -815,6 +815,27 @@ test('allowing notifications requests browser permission and closes the permissi
     assert.equal(harness.localStorage.getItem('community-notification-permission-prompt-snoozed-until-v1'), null);
 });
 
+test('a push setup failure shows a safe diagnostic code on the permission card', async () => {
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [],
+        communityWebPush: {
+            async subscribe() {
+                throw Object.assign(new Error('secret endpoint must not be displayed'), {
+                    feedbackKey: 'communityNotificationLoadError',
+                    diagnosticCode: 'push_manager_subscribe:NotAllowedError'
+                });
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+
+    harness.notificationPermissionAllow.click();
+    await waitFor(() => harness.notificationPermissionStatus.textContent.includes('Diagnostic: push_manager_subscribe:NotAllowedError'), 'the permission card should show the failing stage');
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    assert.equal(harness.notificationPermissionStatus.hidden, false);
+    assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /secret endpoint/);
+});
+
 test('closing the notification permission card snoozes it for one week and expired snoozes are cleared', () => {
     const localStorage = createSessionStorage();
     const harness = createHarness('https://example.test/community?tab=notification', { localStorage, notifications: [] });

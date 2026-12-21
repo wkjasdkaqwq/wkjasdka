@@ -12,7 +12,7 @@ const SUBSCRIPTION_JSON = {
     keys: { p256dh: "B".repeat(87), auth: "C".repeat(24) }
 };
 
-function createHarness({ permission = "default", existingSubscription = null, saveStatus = 200, publicKey = VAPID_PUBLIC_KEY } = {}) {
+function createHarness({ permission = "default", existingSubscription = null, saveStatus = 200, publicKey = VAPID_PUBLIC_KEY, registerError = null, subscribeError = null } = {}) {
     const calls = [];
     let currentPermission = permission;
     const subscription = existingSubscription || {
@@ -25,6 +25,7 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         async getSubscription() { calls.push({ type: "getSubscription" }); return existingSubscription ? subscription : null; },
         async subscribe(options) {
             calls.push({ type: "subscribe", options });
+            if (subscribeError) throw subscribeError;
             subscription.options.applicationServerKey = options.applicationServerKey;
             return subscription;
         }
@@ -45,7 +46,11 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         navigator: {
             serviceWorker: {
                 ready: Promise.resolve(registration),
-                async register(url, options) { calls.push({ type: "register", url, options }); return registration; },
+                async register(url, options) {
+                    calls.push({ type: "register", url, options });
+                    if (registerError) throw registerError;
+                    return registration;
+                },
                 async getRegistration(scope) { calls.push({ type: "getRegistration", scope }); return existingSubscription ? registration : null; }
             }
         },
@@ -113,15 +118,33 @@ test("a missing VAPID public key leaves permission granted but reports setup fai
     const harness = createHarness({ publicKey: null });
     await assert.rejects(harness.window.CommunityWebPush.subscribe(), error => {
         assert.equal(error.feedbackKey, "communityNotificationLoadError");
+        assert.equal(error.diagnosticCode, "vapid_fetch:HTTP_503");
         return true;
     });
     assert.equal(harness.calls.some(call => call.type === "register"), false);
+});
+
+test("a service-worker registration failure identifies that setup stage", async () => {
+    const harness = createHarness({ permission: "granted", registerError: Object.assign(new Error("blocked"), { name: "SecurityError" }) });
+    await assert.rejects(harness.window.CommunityWebPush.subscribe(), error => {
+        assert.equal(error.diagnosticCode, "service_worker_register:SecurityError");
+        return true;
+    });
+});
+
+test("a PushManager subscribe failure identifies that setup stage", async () => {
+    const harness = createHarness({ permission: "granted", subscribeError: Object.assign(new Error("denied"), { name: "NotAllowedError" }) });
+    await assert.rejects(harness.window.CommunityWebPush.subscribe(), error => {
+        assert.equal(error.diagnosticCode, "push_manager_subscribe:NotAllowedError");
+        return true;
+    });
 });
 
 test("a failed subscription save is not reported as successful", async () => {
     const harness = createHarness({ saveStatus: 503 });
     await assert.rejects(harness.window.CommunityWebPush.subscribe(), error => {
         assert.equal(error.feedbackKey, "communityNotificationLoadError");
+        assert.equal(error.diagnosticCode, "subscription_save:HTTP_503");
         return true;
     });
 });

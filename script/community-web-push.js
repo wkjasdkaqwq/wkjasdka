@@ -11,6 +11,21 @@
         return error;
     }
 
+    function withDiagnostic(error, stage, status = null) {
+        const safeStatus = Number.isInteger(status) ? `:HTTP_${status}` : '';
+        const safeName = /^[A-Za-z]+Error$/.test(error?.name || '') ? `:${error.name}` : '';
+        error.diagnosticCode = `${stage}${safeStatus}${safeStatus ? '' : safeName}`;
+        return error;
+    }
+
+    async function runStage(stage, callback) {
+        try {
+            return await callback();
+        } catch (error) {
+            throw withDiagnostic(error, stage);
+        }
+    }
+
     function base64UrlToUint8Array(value) {
         if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{80,100}$/.test(value)) {
             throw pushError('communityNotificationLoadError', 'The VAPID public key is invalid.');
@@ -49,26 +64,30 @@
     }
 
     async function fetchPublicKey() {
-        const response = await window.fetch(PUBLIC_KEY_PATH, {
+        const response = await runStage('vapid_fetch', () => window.fetch(PUBLIC_KEY_PATH, {
             method: 'GET',
             credentials: 'include',
             cache: 'no-store',
             headers: { Accept: 'application/json' }
-        });
-        if (!response.ok) throw pushError('communityNotificationLoadError', 'The push service is not configured.');
-        const result = await response.json();
-        return base64UrlToUint8Array(result?.publicKey);
+        }));
+        if (!response.ok) {
+            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push service is not configured.'), 'vapid_fetch', response.status);
+        }
+        const result = await runStage('vapid_response', () => response.json());
+        return runStage('vapid_key_validation', () => base64UrlToUint8Array(result?.publicKey));
     }
 
     async function saveSubscription(subscription) {
-        const response = await window.fetch(SUBSCRIPTIONS_PATH, {
+        const response = await runStage('subscription_save', () => window.fetch(SUBSCRIPTIONS_PATH, {
             method: 'POST',
             credentials: 'include',
             cache: 'no-store',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify(subscription.toJSON())
-        });
-        if (!response.ok) throw pushError('communityNotificationLoadError', 'The push subscription could not be saved.');
+        }));
+        if (!response.ok) {
+            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push subscription could not be saved.'), 'subscription_save', response.status);
+        }
     }
 
     function sameApplicationServerKey(subscription, expectedKey) {
@@ -81,24 +100,24 @@
 
     async function subscribe() {
         // Keep the permission request directly in the user's click flow.
-        await requestPermission();
+        await runStage('permission', requestPermission);
         const applicationServerKey = await fetchPublicKey();
-        const registration = await window.navigator.serviceWorker.register(
+        const registration = await runStage('service_worker_register', () => window.navigator.serviceWorker.register(
             SERVICE_WORKER_PATH,
             { scope: '/' }
-        );
-        await window.navigator.serviceWorker.ready;
+        ));
+        await runStage('service_worker_ready', () => window.navigator.serviceWorker.ready);
 
-        let subscription = await registration.pushManager.getSubscription();
+        let subscription = await runStage('push_subscription_lookup', () => registration.pushManager.getSubscription());
         if (subscription && !sameApplicationServerKey(subscription, applicationServerKey)) {
-            await subscription.unsubscribe();
+            await runStage('push_subscription_replace', () => subscription.unsubscribe());
             subscription = null;
         }
         if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
+            subscription = await runStage('push_manager_subscribe', () => registration.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey
-            });
+            }));
         }
         await saveSubscription(subscription);
         return subscription;

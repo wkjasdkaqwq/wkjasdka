@@ -3527,9 +3527,14 @@
         return 'feed';
     }
 
-    function setCommunityNotificationPermissionFeedback(messageKey) {
+    function setCommunityNotificationPermissionFeedback(messageKey, diagnosticCode = '') {
         if (!communityNotificationPermissionStatus) return;
-        communityNotificationPermissionStatus.textContent = messageKey ? translate(messageKey) : '';
+        const diagnostic = typeof diagnosticCode === 'string' && /^[a-z_]+(?::[A-Za-z0-9_]+)?$/.test(diagnosticCode)
+            ? diagnosticCode
+            : '';
+        communityNotificationPermissionStatus.textContent = messageKey
+            ? `${translate(messageKey)}${diagnostic ? ` (Diagnostic: ${diagnostic})` : ''}`
+            : '';
         communityNotificationPermissionStatus.hidden = !messageKey;
     }
 
@@ -3633,7 +3638,7 @@
                 ? error.feedbackKey
                 : 'communityNotificationLoadError';
             communityPushSubscriptionSyncState = 'missing';
-            setCommunityNotificationPermissionFeedback(feedbackKey);
+            setCommunityNotificationPermissionFeedback(feedbackKey, error?.diagnosticCode || '');
         }
     }
 
