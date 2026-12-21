@@ -4,14 +4,38 @@ const FRIEND_REQUEST_RATE_WINDOW_SQL = "INTERVAL '1 hour'";
 const FRIEND_REQUEST_STATUSES = new Set(["pending", "accepted", "declined"]);
 const COMMUNITY_PUSH_TITLE = "Liuyanlin Community";
 const FRIEND_PUSH_MESSAGES = Object.freeze({
-    en: { request: "{name} sent you a friend request.", accepted: "You and {name} are now friends." },
-    "zh-cn": { request: "{name} 向你发送了好友请求。", accepted: "你和 {name} 已成为好友。" },
-    "zh-hk": { request: "{name} 向你發送了好友請求。", accepted: "你和 {name} 現在已成為好友。" },
-    "zh-mo": { request: "{name} 向你發送了好友請求。", accepted: "你和 {name} 現在已成為好友。" },
-    "zh-tw": { request: "{name} 向你送出了好友請求。", accepted: "你和 {name} 現在已成為好友。" },
-    fr: { request: "{name} vous a envoyé une demande d’amitié.", accepted: "Vous et {name} êtes désormais amis." },
-    de: { request: "{name} hat dir eine Freundschaftsanfrage gesendet.", accepted: "Du und {name} seid jetzt befreundet." },
-    ru: { request: "{name} отправил(-а) вам запрос в друзья.", accepted: "Вы с {name} теперь друзья." }
+    en: {
+        request: "{name} sent you a friend request.", accepted: "You and {name} are now friends.",
+        requestTitle: "Friend request", acceptedTitle: "Friend request accepted"
+    },
+    "zh-cn": {
+        request: "{name} 向你发送了好友请求。", accepted: "你和 {name} 已成为好友。",
+        requestTitle: "好友请求", acceptedTitle: "好友请求已接受"
+    },
+    "zh-hk": {
+        request: "{name} 向你發送了好友請求。", accepted: "你和 {name} 現在已成為好友。",
+        requestTitle: "好友請求", acceptedTitle: "好友請求已接受"
+    },
+    "zh-mo": {
+        request: "{name} 向你發送了好友請求。", accepted: "你和 {name} 現在已成為好友。",
+        requestTitle: "好友請求", acceptedTitle: "好友請求已接受"
+    },
+    "zh-tw": {
+        request: "{name} 向你送出了好友請求。", accepted: "你和 {name} 現在已成為好友。",
+        requestTitle: "好友請求", acceptedTitle: "好友請求已接受"
+    },
+    fr: {
+        request: "{name} vous a envoyé une demande d’amitié.", accepted: "Vous et {name} êtes désormais amis.",
+        requestTitle: "Demande d’amitié", acceptedTitle: "Demande d’amitié acceptée"
+    },
+    de: {
+        request: "{name} hat dir eine Freundschaftsanfrage gesendet.", accepted: "Du und {name} seid jetzt befreundet.",
+        requestTitle: "Freundschaftsanfrage", acceptedTitle: "Freundschaftsanfrage angenommen"
+    },
+    ru: {
+        request: "{name} отправил(-а) вам запрос в друзья.", accepted: "Вы с {name} теперь друзья.",
+        requestTitle: "Запрос в друзья", acceptedTitle: "Запрос в друзья принят"
+    }
 });
 
 function jsonError(res, status, message, extra = {}) {
@@ -48,10 +72,15 @@ function cleanPushActorName(value, fallback) {
     return name || fallback;
 }
 
-function localizedFriendPushBody(event, actorName, locale) {
+function localizedFriendPushMessage(event, actorName, locale) {
     const normalizedLocale = typeof locale === "string" ? locale.trim().replace(/_/g, "-").toLowerCase() : "";
-    const language = FRIEND_PUSH_MESSAGES[normalizedLocale] || FRIEND_PUSH_MESSAGES.en;
-    return (event === "accepted" ? language.accepted : language.request).replace("{name}", actorName);
+    const language = Object.prototype.hasOwnProperty.call(FRIEND_PUSH_MESSAGES, normalizedLocale)
+        ? FRIEND_PUSH_MESSAGES[normalizedLocale]
+        : FRIEND_PUSH_MESSAGES.en;
+    return {
+        body: (event === "accepted" ? language.accepted : language.request).replace("{name}", actorName),
+        iosTitle: event === "accepted" ? language.acceptedTitle : language.requestTitle
+    };
 }
 
 function triggerFriendPush(sendPushNotification, username, payload, eventType) {
@@ -283,7 +312,7 @@ function registerCommunityFriendRequestRoutes(app, {
                 transactionOpen = false;
                 triggerFriendPush(sendPushNotification, existing.requester_username, {
                     title: COMMUNITY_PUSH_TITLE,
-                    body: localizedFriendPushBody(
+                    ...localizedFriendPushMessage(
                         "accepted",
                         cleanPushActorName(recipient.requester_display_name, "Someone"),
                         recipient.recipient_locale
@@ -334,7 +363,7 @@ function registerCommunityFriendRequestRoutes(app, {
             transactionOpen = false;
             triggerFriendPush(sendPushNotification, recipientUsername, {
                 title: COMMUNITY_PUSH_TITLE,
-                body: localizedFriendPushBody(
+                ...localizedFriendPushMessage(
                     "request",
                     cleanPushActorName(recipient.requester_display_name, "Someone"),
                     recipient.recipient_locale

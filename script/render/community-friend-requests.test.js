@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { createECDH } = require("node:crypto");
+const { createCommunityPushDelivery } = require("./community-push-delivery");
 const {
     COMMUNITY_FRIEND_REQUESTS_PATH,
     FRIEND_REQUEST_RATE_LIMIT,
@@ -11,6 +13,16 @@ const {
 const REQUESTER = "alice";
 const RECIPIENT = "bob";
 const CREATED_AT = "2026-12-20T12:00:00.000Z";
+const FRIEND_PUSH_CASES = [
+    ["en", "Alice A sent you a friend request.", "Friend request", "You and Alice A are now friends.", "Friend request accepted"],
+    ["zh-cn", "Alice A 向你发送了好友请求。", "好友请求", "你和 Alice A 已成为好友。", "好友请求已接受"],
+    ["zh-hk", "Alice A 向你發送了好友請求。", "好友請求", "你和 Alice A 現在已成為好友。", "好友請求已接受"],
+    ["zh-mo", "Alice A 向你發送了好友請求。", "好友請求", "你和 Alice A 現在已成為好友。", "好友請求已接受"],
+    ["zh-tw", "Alice A 向你送出了好友請求。", "好友請求", "你和 Alice A 現在已成為好友。", "好友請求已接受"],
+    ["fr", "Alice A vous a envoyé une demande d’amitié.", "Demande d’amitié", "Vous et Alice A êtes désormais amis.", "Demande d’amitié acceptée"],
+    ["de", "Alice A hat dir eine Freundschaftsanfrage gesendet.", "Freundschaftsanfrage", "Du und Alice A seid jetzt befreundet.", "Freundschaftsanfrage angenommen"],
+    ["ru", "Alice A отправил(-а) вам запрос в друзья.", "Запрос в друзья", "Вы с Alice A теперь друзья.", "Запрос в друзья принят"]
+];
 
 function createHarness(options = {}) {
     const routes = new Map();
@@ -18,7 +30,7 @@ function createHarness(options = {}) {
     const pushNotifications = [];
     const profiles = options.profiles || [
         { username: REQUESTER, handle: "alice-community", nickname: "Alice A", preferred_locale: "en" },
-        { username: RECIPIENT, handle: "bob-community", nickname: "Bob B", preferred_locale: options.recipientLocale || "en" }
+        { username: RECIPIENT, handle: "bob-community", nickname: "Bob B", preferred_locale: options.recipientLocale === undefined ? "en" : options.recipientLocale }
     ];
     const guard = options.guard || ((_req, _res, next) => next());
     const state = {
@@ -317,6 +329,7 @@ test("a request persists under the authenticated account, not a body-supplied se
         payload: {
             title: "Liuyanlin Community",
             body: "Alice A sent you a friend request.",
+            iosTitle: "Friend request",
             tag: "community-friend-request-1",
             url: "/community?tab=notification"
         }
@@ -328,22 +341,14 @@ test("a request persists under the authenticated account, not a body-supplied se
     assert.equal(harness.initializationCount, 1);
 });
 
-test("friend-request push title and body use the recipient's saved Community locale", async () => {
-    const cases = [
-        ["en", "Alice A sent you a friend request."],
-        ["zh-CN", "Alice A 向你发送了好友请求。"],
-        ["zh-HK", "Alice A 向你發送了好友請求。"],
-        ["zh-MO", "Alice A 向你發送了好友請求。"],
-        ["zh-TW", "Alice A 向你送出了好友請求。"],
-        ["fr", "Alice A vous a envoyé une demande d’amitié."],
-        ["de", "Alice A hat dir eine Freundschaftsanfrage gesendet."],
-        ["ru", "Alice A отправил(-а) вам запрос в друзья."]
-    ];
-    for (const [recipientLocale, expectedBody] of cases) {
+test("friend-request push iOS title and body use the recipient's saved Community locale", async () => {
+    for (const [recipientLocale, expectedBody, expectedIosTitle] of FRIEND_PUSH_CASES) {
         const harness = createHarness({ recipientLocale });
-        await harness.call();
+        assert.equal((await harness.call()).statusCode, 201);
+        assert.equal(harness.pushNotifications[0].username, RECIPIENT);
         assert.equal(harness.pushNotifications[0].payload.title, "Liuyanlin Community", `${recipientLocale} title`);
         assert.equal(harness.pushNotifications[0].payload.body, expectedBody, `${recipientLocale} body`);
+        assert.equal(harness.pushNotifications[0].payload.iosTitle, expectedIosTitle, `${recipientLocale} iOS title`);
     }
 });
 
@@ -376,6 +381,7 @@ test("a reverse pending request is accepted when the recipient adds the requeste
         payload: {
             title: "Liuyanlin Community",
             body: "You and Alice A are now friends.",
+            iosTitle: "Friend request accepted",
             tag: "community-friend-request-reverse",
             url: "/community?tab=notification"
         }
@@ -384,18 +390,97 @@ test("a reverse pending request is accepted when the recipient adds the requeste
     assert.equal(harness.statements.some(item => item.sql.includes("COUNT(*)::int AS request_count")), false);
 });
 
-test("friend-accepted push content uses the original requester's saved Community locale", async () => {
-    const harness = createHarness({
-        recipientLocale: "zh-TW",
-        existing: {
+test("friend-accepted push iOS title and body use the original requester's saved Community locale", async () => {
+    for (const [recipientLocale, , , expectedBody, expectedIosTitle] of FRIEND_PUSH_CASES) {
+        const harness = createHarness({ recipientLocale, existing: {
             id: "request-reverse", user_a: REQUESTER, user_b: RECIPIENT,
             requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
-        }
+        } });
+        assert.equal((await harness.call()).statusCode, 200);
+        assert.equal(harness.pushNotifications[0].username, RECIPIENT);
+        assert.equal(harness.pushNotifications[0].payload.title, "Liuyanlin Community", `${recipientLocale} title`);
+        assert.equal(harness.pushNotifications[0].payload.body, expectedBody, `${recipientLocale} body`);
+        assert.equal(harness.pushNotifications[0].payload.iosTitle, expectedIosTitle, `${recipientLocale} iOS title`);
+    }
+});
+
+test("localized friend events pass through push delivery to every subscription", async () => {
+    const ecdh = createECDH("prime256v1");
+    ecdh.generateKeys();
+    const subscriptions = [
+        { endpoint: "https://fcm.googleapis.com/send/android", p256dh: "p1", auth: "a1" },
+        { endpoint: "https://web.push.apple.com/send/ios", p256dh: "p2", auth: "a2" }
+    ];
+    const sends = [];
+    const pending = [];
+    const delivery = createCommunityPushDelivery({
+        pool: { async query(sql, params) {
+            assert.match(sql, /FROM community_push_subscriptions/);
+            assert.deepEqual(params, [RECIPIENT]);
+            return { rows: subscriptions };
+        } },
+        webPush: {
+            setVapidDetails() {},
+            async sendNotification(subscription, payload) { sends.push({ subscription, payload: JSON.parse(payload) }); }
+        },
+        publicKey: ecdh.getPublicKey().toString("base64url"),
+        privateKey: Buffer.from(ecdh.getPrivateKey().toString("hex").padStart(64, "0"), "hex").toString("base64url"),
+        subject: "mailto:push@example.test"
     });
-    await harness.call();
-    assert.equal(harness.pushNotifications[0].username, RECIPIENT);
-    assert.equal(harness.pushNotifications[0].payload.title, "Liuyanlin Community");
-    assert.equal(harness.pushNotifications[0].payload.body, "你和 Alice A 現在已成為好友。");
+    assert.equal(delivery.isConfigured, true);
+
+    for (const accepted of [false, true]) {
+        sends.length = 0;
+        pending.length = 0;
+        const harness = createHarness({ recipientLocale: "zh-cn", existing: accepted ? {
+            id: "request-reverse", user_a: REQUESTER, user_b: RECIPIENT,
+            requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
+        } : null, sendPushNotification(username, payload) {
+            const result = delivery.sendToUser(username, payload);
+            pending.push(result);
+            return result;
+        } });
+        assert.equal((await harness.call()).statusCode, accepted ? 200 : 201);
+        assert.deepEqual(await Promise.all(pending), [{ sent: 2, failed: 0, expired: 0, disabled: false }]);
+        assert.deepEqual(sends.map(send => send.subscription.endpoint), subscriptions.map(item => item.endpoint));
+        for (const send of sends) {
+            assert.deepEqual(send.payload, {
+                title: "Liuyanlin Community",
+                body: accepted ? "你和 Alice A 已成为好友。" : "Alice A 向你发送了好友请求。",
+                iosTitle: accepted ? "好友请求已接受" : "好友请求",
+                tag: accepted ? "community-friend-request-reverse" : "community-friend-request-1",
+                url: "/community?tab=notification"
+            });
+        }
+    }
+});
+
+test("friend push titles and bodies share locale normalization and English fallback for both events", async () => {
+    const cases = [
+        [" ZH_CN ", FRIEND_PUSH_CASES[1]],
+        ["Fr", FRIEND_PUSH_CASES[5]],
+        ["fr-FR", FRIEND_PUSH_CASES[0]],
+        ["", FRIEND_PUSH_CASES[0]],
+        [null, FRIEND_PUSH_CASES[0]],
+        [42, FRIEND_PUSH_CASES[0]],
+        ["constructor", FRIEND_PUSH_CASES[0]],
+        ["__proto__", FRIEND_PUSH_CASES[0]]
+    ];
+    for (const [recipientLocale, [, requestBody, requestTitle, acceptedBody, acceptedTitle]] of cases) {
+        for (const accepted of [false, true]) {
+            const harness = createHarness({ recipientLocale, existing: accepted ? {
+                id: "request-reverse", user_a: REQUESTER, user_b: RECIPIENT,
+                requester_username: RECIPIENT, status: "pending", created_at: CREATED_AT
+            } : null });
+            const response = await harness.call();
+            assert.equal(response.statusCode, accepted ? 200 : 201, `${recipientLocale} status`);
+            const { username, payload } = harness.pushNotifications[0];
+            assert.equal(username, RECIPIENT);
+            assert.equal(payload.title, "Liuyanlin Community");
+            assert.equal(payload.body, accepted ? acceptedBody : requestBody, `${recipientLocale} body`);
+            assert.equal(payload.iosTitle, accepted ? acceptedTitle : requestTitle, `${recipientLocale} iOS title`);
+        }
+    }
 });
 
 test("an incoming friend request can be declined by its recipient", async () => {

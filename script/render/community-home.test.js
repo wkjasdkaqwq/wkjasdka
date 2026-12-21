@@ -1130,7 +1130,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const footer = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
-    assert.match(home, /community-web-push\.js\?v=20261221-community-web-push-v3/);
+    assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
     assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v3/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);

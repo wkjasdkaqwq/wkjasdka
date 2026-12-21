@@ -46,13 +46,16 @@ function normalizePushPayload(payload) {
     const notification = payload && typeof payload === "object" && !Array.isArray(payload)
         ? payload
         : {};
+    // Keep titles bounded like the standard title without cutting a UTF-16 surrogate pair.
+    const iosTitle = cleanText(notification.iosTitle, "", 120).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
     return {
         title: cleanText(notification.title, "Liuyanlin Community", 120),
         body: cleanText(notification.body, "You have a new Community notification.", 500),
         tag: cleanText(notification.tag, "community-notification", 120),
         url: notification.url === "/community?tab=notification"
             ? notification.url
-            : "/community?tab=notification"
+            : "/community?tab=notification",
+        ...(iosTitle ? { iosTitle } : {})
     };
 }
 

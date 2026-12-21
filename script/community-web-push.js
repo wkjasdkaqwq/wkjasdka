@@ -3,7 +3,7 @@
 
     const SUBSCRIPTIONS_PATH = '/community-api/push-subscriptions';
     const PUBLIC_KEY_PATH = `${SUBSCRIPTIONS_PATH}/public-key`;
-    const SERVICE_WORKER_PATH = '/service-worker.js?v=20261221-community-ios-notification-title-v2';
+    const SERVICE_WORKER_PATH = '/service-worker.js?v=20261221-community-ios-event-title-v1';
     const STAGE_WAIT_MS = 15000;
     const SAFE_ERROR_NAMES = new Set([
         'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
@@ -17,6 +17,49 @@
         'communityNotificationPermissionUnsupported',
         'communityNotificationPermissionBlocked'
     ]);
+
+    function isIOS() {
+        try {
+            const navigator = window.navigator;
+            return /iPhone|iPad|iPod/i.test(navigator?.userAgent || '')
+                || (navigator?.platform === 'MacIntel' && navigator?.maxTouchPoints > 1);
+        } catch (_) { return false; }
+    }
+
+    function serviceWorkerPath() {
+        return `${SERVICE_WORKER_PATH}${isIOS() ? '&platform=ios' : ''}`;
+    }
+
+    let workerUpdateInFlight = null;
+    function updateExistingIOSWorker() {
+        if (!isIOS() || !window.navigator?.serviceWorker || workerUpdateInFlight) return workerUpdateInFlight;
+        const serviceWorker = window.navigator.serviceWorker;
+        workerUpdateInFlight = Promise.resolve().then(async () => {
+            const registration = await serviceWorker.getRegistration('/');
+            if (!registration) return;
+            const origin = window.location.origin;
+            const scope = new URL(registration.scope);
+            if (scope.origin !== origin || scope.pathname !== '/') return;
+            const workers = [registration.active, registration.waiting, registration.installing].filter(Boolean);
+            const ours = workers.some(worker => {
+                const url = new URL(worker.scriptURL, origin);
+                return url.origin === origin && url.pathname === '/service-worker.js';
+            });
+            if (!ours) return;
+            const target = new URL(serviceWorkerPath(), origin).href;
+            if (workers.some(worker => worker.scriptURL === target)) return;
+            // Updating an existing registration does not request permission or resubscribe.
+            await serviceWorker.register(serviceWorkerPath(), { scope: '/', updateViaCache: 'none' });
+        }).catch(() => {
+            // Keep navigation and existing push subscriptions independent of update failures.
+        }).finally(() => { workerUpdateInFlight = null; });
+        return workerUpdateInFlight;
+    }
+
+    window.addEventListener?.('pageshow', () => { void updateExistingIOSWorker(); });
+    window.document?.addEventListener('visibilitychange', () => {
+        if (window.document.visibilityState === 'visible') void updateExistingIOSWorker();
+    });
 
     function pushError(feedbackKey, message) {
         const error = new Error(message || feedbackKey);
@@ -161,7 +204,7 @@
         await runStage('permission', requestPermission, onStage);
         const applicationServerKey = await fetchPublicKey(onStage);
         const registration = await runStage('service_worker_register', () => window.navigator.serviceWorker.register(
-            SERVICE_WORKER_PATH,
+            serviceWorkerPath(),
             { scope: '/', updateViaCache: 'none' }
         ), onStage);
         await runStage('service_worker_ready', () => window.navigator.serviceWorker.ready, onStage);
@@ -200,7 +243,7 @@
         if (!existingRegistration) return false;
         const registration = await runStage('service_worker_register', async () => {
             const updated = await window.navigator.serviceWorker.register(
-                SERVICE_WORKER_PATH,
+                serviceWorkerPath(),
                 { scope: '/', updateViaCache: 'none' }
             );
             return { pushManager: updated?.pushManager || existingRegistration.pushManager };

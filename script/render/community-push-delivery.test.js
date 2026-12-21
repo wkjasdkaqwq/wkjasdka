@@ -77,10 +77,32 @@ test("notification payloads are bounded and restricted to the Community notifica
     assert.equal(normalizePushPayload({ body: "x".repeat(600) }).body.length, 500);
 });
 
+test("optional iOS titles are sanitized, bounded, and omitted when invalid or empty", () => {
+    const oldPayload = {
+        title: "Liuyanlin Community",
+        body: "You have a new Community notification.",
+        tag: "community-notification",
+        url: "/community?tab=notification"
+    };
+    for (const payload of [undefined, null, {}, { iosTitle: undefined }, { iosTitle: null },
+        { iosTitle: 42 }, { iosTitle: false }, { iosTitle: {} }, { iosTitle: [] },
+        { iosTitle: " \t\u0000\u007f\n " }]) {
+        assert.deepEqual(normalizePushPayload(payload), oldPayload);
+    }
+    assert.deepEqual(normalizePushPayload({ iosTitle: "  Friend\u0000 \t request\u007f " }), {
+        ...oldPayload, iosTitle: "Friend request"
+    });
+    assert.equal(normalizePushPayload({ iosTitle: "x".repeat(119) }).iosTitle.length, 119);
+    assert.equal(normalizePushPayload({ iosTitle: "x".repeat(120) }).iosTitle.length, 120);
+    assert.equal(normalizePushPayload({ iosTitle: "x".repeat(121) }).iosTitle, "x".repeat(120));
+    assert.equal(normalizePushPayload({ iosTitle: "x".repeat(119) + "😀" }).iosTitle, "x".repeat(119));
+    assert.equal(normalizePushPayload({ iosTitle: "x".repeat(118) + "😀" }).iosTitle, "x".repeat(118) + "😀");
+});
+
 test("configured delivery sends encrypted notifications only to the target user's saved subscriptions", async () => {
     const subscriptions = [
         { endpoint: "https://fcm.googleapis.com/send/one", p256dh: "p256dh-1", auth: "auth-1" },
-        { endpoint: "https://fcm.googleapis.com/send/two", p256dh: "p256dh-2", auth: "auth-2" }
+        { endpoint: "https://web.push.apple.com/send/two", p256dh: "p256dh-2", auth: "auth-2" }
     ];
     const harness = createHarness({ subscriptions });
     assert.equal(harness.delivery.isConfigured, true);
@@ -89,6 +111,7 @@ test("configured delivery sends encrypted notifications only to the target user'
     const result = await harness.delivery.sendToUser("bob", {
         title: "Liuyanlin Community",
         body: "Alice sent you a friend request.",
+        iosTitle: "  Friend\nrequest  ",
         tag: "friend-request-1",
         url: "/community?tab=notification"
     });
@@ -97,16 +120,35 @@ test("configured delivery sends encrypted notifications only to the target user'
     assert.match(harness.queries[0].sql, /WHERE username = \$1/);
     assert.match(harness.queries[0].sql, /LIMIT 50/);
     assert.equal(harness.sends.length, 2);
-    assert.deepEqual(JSON.parse(harness.sends[0].payload), {
-        title: "Liuyanlin Community",
-        body: "Alice sent you a friend request.",
-        tag: "friend-request-1",
-        url: "/community?tab=notification"
-    });
+    assert.deepEqual(harness.sends.map(send => send.subscription.endpoint), subscriptions.map(item => item.endpoint));
+    for (const send of harness.sends) {
+        assert.deepEqual(JSON.parse(send.payload), {
+            title: "Liuyanlin Community",
+            body: "Alice sent you a friend request.",
+            iosTitle: "Friend request",
+            tag: "friend-request-1",
+            url: "/community?tab=notification"
+        });
+    }
     assert.deepEqual(harness.sends[0].options, {
         TTL: COMMUNITY_PUSH_TTL_SECONDS,
         urgency: "high",
         timeout: 5000
+    });
+});
+
+test("delivery without an iOS title preserves the legacy payload shape", async () => {
+    const harness = createHarness({ subscriptions: [
+        { endpoint: "https://fcm.googleapis.com/send/legacy", p256dh: "p1", auth: "a1" }
+    ] });
+    assert.deepEqual(await harness.delivery.sendToUser("bob", { body: "New activity" }), {
+        sent: 1, failed: 0, expired: 0, disabled: false
+    });
+    assert.deepEqual(JSON.parse(harness.sends[0].payload), {
+        title: "Liuyanlin Community",
+        body: "New activity",
+        tag: "community-notification",
+        url: "/community?tab=notification"
     });
 });
 

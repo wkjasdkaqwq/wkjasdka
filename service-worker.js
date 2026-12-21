@@ -32,20 +32,27 @@ self.addEventListener("push", (event) => {
       ? payload.title.trim().slice(0, 120)
       : "Community";
     const userAgent = self.navigator?.userAgent || "";
-    const isIOS = /iPhone|iPad|iPod/i.test(userAgent)
+    // The page can identify desktop-mode iPad more reliably than WorkerNavigator.
+    const workerUrl = new URL(self.location.href || "/service-worker.js", self.location.origin);
+    const isIOS = workerUrl.searchParams.get("platform") === "ios"
+      || /iPhone|iPad|iPod/i.test(userAgent)
       || (self.navigator?.platform === "MacIntel" && self.navigator?.maxTouchPoints > 1);
-    // iOS adds the Home Screen web app name to notifications automatically.
-    // Leave the title empty when it is the same name to avoid rendering it twice.
-    const displayTitle = isIOS && title === "Liuyanlin Community" ? "" : title;
     const body = typeof payload.body === "string" && payload.body.trim()
       ? payload.body.trim().slice(0, 500)
       : "You have a new Community notification.";
+    const iosTitle = typeof payload.iosTitle === "string" ? payload.iosTitle.trim().slice(0, 120) : "";
+    // WebKit adds its own "from <app name>" subtitle on iOS. A blank title can
+    // make iOS display the app name again, so use a non-empty event title instead.
+    const useIOSTitle = isIOS && title === "Liuyanlin Community";
+    const useBodyAsTitle = useIOSTitle && (!iosTitle || iosTitle === title);
+    const displayTitle = useIOSTitle ? (useBodyAsTitle ? body.slice(0, 120) : iosTitle) : title;
+    const displayBody = useBodyAsTitle && body.length <= 120 ? "" : body;
     const tag = typeof payload.tag === "string" && payload.tag.trim()
       ? payload.tag.trim().slice(0, 120)
       : "community-notification";
 
     await self.registration.showNotification(displayTitle, {
-      body,
+      body: displayBody,
       tag,
       data: { url: targetUrl.href }
     });

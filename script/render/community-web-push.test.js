@@ -60,9 +60,11 @@ function gateMethod(object, name, gate) {
     };
 }
 
-function createHarness({ permission = "default", existingSubscription = null, saveStatus = 200, publicKey = VAPID_PUBLIC_KEY, registerError = null, subscribeError = null } = {}) {
+function createHarness({ permission = "default", existingSubscription = null, saveStatus = 200, publicKey = VAPID_PUBLIC_KEY, registerError = null, subscribeError = null, userAgent = "", platform = "", maxTouchPoints = 0 } = {}) {
     const calls = [];
     const clock = createClock();
+    const windowListeners = new Map();
+    const documentListeners = new Map();
     let currentPermission = permission;
     const subscription = existingSubscription || {
         endpoint: SUBSCRIPTION_JSON.endpoint,
@@ -92,9 +94,16 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         isSecureContext: true,
         Notification: notification,
         PushManager: function PushManager() {},
+        location: { origin: "https://community.example.test" },
+        addEventListener(name, callback) { windowListeners.set(name, callback); },
+        document: {
+            visibilityState: "visible",
+            addEventListener(name, callback) { documentListeners.set(name, callback); }
+        },
         setTimeout: clock.setTimeout,
         clearTimeout: clock.clearTimeout,
         navigator: {
+            userAgent, platform, maxTouchPoints,
             serviceWorker: {
                 ready: Promise.resolve(registration),
                 async register(url, options) {
@@ -114,8 +123,8 @@ function createHarness({ permission = "default", existingSubscription = null, sa
             return { ok: saveStatus >= 200 && saveStatus < 300, status: saveStatus, async json() { return { success: saveStatus < 400 }; } };
         }
     };
-    vm.runInNewContext(source, { window, Uint8Array });
-    return { window, calls, registration, subscription, clock };
+    vm.runInNewContext(source, { window, Uint8Array, URL });
+    return { window, calls, registration, subscription, clock, windowListeners, documentListeners };
 }
 
 test("subscribe requests permission from the explicit call, registers the worker, subscribes, and saves the endpoint", async () => {
@@ -126,7 +135,7 @@ test("subscribe requests permission from the explicit call, registers the worker
         "requestPermission", "fetch", "register", "getSubscription", "subscribe", "fetch"
     ]);
     const registerCall = harness.calls.find(call => call.type === "register");
-    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-notification-title-v2");
+    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-event-title-v1");
     assert.equal(registerCall.options.scope, "/");
     assert.equal(registerCall.options.updateViaCache, "none");
     const subscribeCall = harness.calls.find(call => call.type === "subscribe");
@@ -143,6 +152,47 @@ test("an already-granted permission is reused without prompting again", async ()
     await harness.window.CommunityWebPush.subscribe();
     assert.equal(harness.calls.some(call => call.type === "requestPermission"), false);
     assert.equal(harness.calls.some(call => call.type === "subscribe"), true);
+});
+
+test("iPhone and desktop-mode iPad register a worker explicitly marked as iOS", async () => {
+    for (const device of [
+        { userAgent: "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15" },
+        { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15", platform: "MacIntel", maxTouchPoints: 5 }
+    ]) {
+        const harness = createHarness({ permission: "granted", ...device });
+        await harness.window.CommunityWebPush.subscribe();
+        assert.equal(harness.calls.find(call => call.type === "register").url,
+            "/service-worker.js?v=20261221-community-ios-event-title-v1&platform=ios");
+    }
+});
+
+test("iOS page load updates an existing Community worker without prompting or resubscribing", async () => {
+    const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+    const harness = createHarness({ permission: "granted", existingSubscription, userAgent: "Mozilla/5.0 (iPhone)" });
+    harness.registration.scope = "https://community.example.test/";
+    harness.registration.active = { scriptURL: "https://community.example.test/service-worker.js?v=old" };
+    harness.windowListeners.get("pageshow")();
+    await until(() => harness.calls.some(call => call.type === "register"));
+    assert.deepEqual(harness.calls.map(call => call.type), ["getRegistration", "register"]);
+    assert.equal(harness.calls[1].url, "/service-worker.js?v=20261221-community-ios-event-title-v1&platform=ios");
+    assert.equal(harness.calls[1].options.updateViaCache, "none");
+    assert.equal(harness.calls.some(call => ["requestPermission", "subscribe", "unsubscribe", "fetch"].includes(call.type)), false);
+});
+
+test("background iOS update leaves unrelated and already-updated workers alone", async () => {
+    for (const scriptURL of [
+        "https://community.example.test/other-worker.js",
+        "https://community.example.test/service-worker.js?v=20261221-community-ios-event-title-v1&platform=ios"
+    ]) {
+        const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+        const harness = createHarness({ permission: "granted", existingSubscription, userAgent: "Mozilla/5.0 (iPhone)" });
+        harness.registration.scope = "https://community.example.test/";
+        harness.registration.active = { scriptURL };
+        harness.windowListeners.get("pageshow")();
+        await until(() => harness.calls.some(call => call.type === "getRegistration"));
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        assert.equal(harness.calls.some(call => call.type === "register"), false);
+    }
 });
 
 test("denied permission stops before contacting the push API", async () => {
@@ -165,7 +215,7 @@ test("an existing subscription is saved again for the current account without re
     assert.deepEqual(harness.calls.map(call => call.type), ["getRegistration", "register", "getSubscription", "fetch"]);
     assert.equal(harness.calls.at(-1).options.method, "POST");
     const registerCall = harness.calls.find(call => call.type === "register");
-    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-notification-title-v2");
+    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-event-title-v1");
     assert.equal(registerCall.options.updateViaCache, "none");
 });
 

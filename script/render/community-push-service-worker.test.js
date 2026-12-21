@@ -6,12 +6,12 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "..", "service-worker.js"), "utf8");
 
-function createHarness({ existingWindows = [], userAgent = "", platform = "", maxTouchPoints = 0 } = {}) {
+function createHarness({ existingWindows = [], userAgent = "", platform = "", maxTouchPoints = 0, workerSearch = "" } = {}) {
     const listeners = new Map();
     const shownNotifications = [];
     const openedWindows = [];
     const self = {
-        location: { origin: "https://community.example.test" },
+        location: { origin: "https://community.example.test", href: `https://community.example.test/service-worker.js${workerSearch}` },
         navigator: { userAgent, platform, maxTouchPoints },
         registration: {
             async showNotification(title, options) {
@@ -58,15 +58,54 @@ test("push event displays a bounded notification and defaults to the Community n
     );
 });
 
-test("iOS leaves the app-name title to the system so it does not show twice", async () => {
+test("iPhone shows the nonempty localized event title instead of the duplicated app name", async () => {
     const harness = createHarness({
         userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/159.0.8154.57"
     });
     await dispatchWithWaitUntil(harness.listeners.get("push"), {
-        data: { json: () => ({ title: "Liuyanlin Community", body: "Alice sent you a request." }) }
+        data: { json: () => ({ title: "Liuyanlin Community", iosTitle: "好友请求", body: "Alice 向你发送了好友请求。" }) }
     });
-    assert.equal(harness.shownNotifications[0].title, "");
-    assert.equal(harness.shownNotifications[0].options.body, "Alice sent you a request.");
+    assert.equal(harness.shownNotifications[0].title, "好友请求");
+    assert.equal(harness.shownNotifications[0].options.body, "Alice 向你发送了好友请求。");
+});
+
+test("desktop-mode iPad uses the platform hint even when WorkerNavigator lacks touch information", async () => {
+    const harness = createHarness({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15",
+        platform: "MacIntel",
+        workerSearch: "?v=20261221-community-ios-event-title-v1&platform=ios"
+    });
+    await dispatchWithWaitUntil(harness.listeners.get("push"), {
+        data: { json: () => ({ title: "Liuyanlin Community", iosTitle: "好友請求已接受", body: "Alice 接受了好友請求。" }) }
+    });
+    assert.equal(harness.shownNotifications[0].title, "好友請求已接受");
+    assert.equal(harness.shownNotifications[0].options.body, "Alice 接受了好友請求。");
+});
+
+test("Windows and desktop Mac retain the original brand title even when iosTitle is provided", async () => {
+    for (const userAgent of [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
+    ]) {
+        const harness = createHarness({ userAgent, platform: "MacIntel" });
+        await dispatchWithWaitUntil(harness.listeners.get("push"), {
+            data: { json: () => ({ title: "Liuyanlin Community", iosTitle: "Friend request", body: "Alice sent a request." }) }
+        });
+        assert.equal(harness.shownNotifications[0].title, "Liuyanlin Community");
+        assert.equal(harness.shownNotifications[0].options.body, "Alice sent a request.");
+    }
+});
+
+test("iOS uses the message text for old payloads with no event title without duplicating the body", async () => {
+    const harness = createHarness({ userAgent: "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15" });
+    for (const iosTitle of [undefined, "", "Liuyanlin Community"]) {
+        await dispatchWithWaitUntil(harness.listeners.get("push"), {
+            data: { json: () => ({ title: "Liuyanlin Community", iosTitle, body: "Alice sent you a request." }) }
+        });
+        const notification = harness.shownNotifications.at(-1);
+        assert.equal(notification.title, "Alice sent you a request.");
+        assert.equal(notification.options.body, "");
+    }
 });
 
 test("push event rejects external targets and falls back when payload is not JSON", async () => {
