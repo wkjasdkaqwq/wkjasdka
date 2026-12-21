@@ -306,13 +306,18 @@ function registerLanguageSyncRoutes(app, { pool, ensureDatabaseInitialized, getA
             }
             if (includeAvatar) {
                 const profile = await pool.query(
-                    `SELECT profile.uid, to_jsonb(profile)->>'avatar_key' AS avatar_key
+                    `SELECT profile.uid, profile.first_name, profile.last_name,
+                            to_jsonb(profile)->>'avatar_key' AS avatar_key
                      FROM account_profiles profile
                      WHERE profile.username = $1
                      LIMIT 1`,
                     [connected.rows[0].username]
                 );
                 const account = profile.rows[0];
+                const firstName = typeof account?.first_name === "string" ? account.first_name.trim() : "";
+                const lastName = typeof account?.last_name === "string" ? account.last_name.trim() : "";
+                const accountName = firstName || lastName;
+                response.avatarInitial = Array.from(accountName)[0]?.toLocaleUpperCase() || "S";
                 response.avatarUrl = account?.avatar_key && typeof getAvatarReadUrl === "function"
                     ? await getAvatarReadUrl(account.avatar_key, account.uid)
                     : null;

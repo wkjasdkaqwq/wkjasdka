@@ -8,9 +8,10 @@ const root = path.resolve(__dirname, "../..");
 const scriptSource = fs.readFileSync(path.join(root, "script/site-account-avatar.js"), "utf8");
 const pageSource = fs.readFileSync(path.join(root, "wkjasdka.html"), "utf8");
 const aboutPageSource = fs.readFileSync(path.join(root, "about.html"), "utf8");
+const rootCommunityPageSource = fs.readFileSync(path.join(root, "community.html"), "utf8");
 const communityPageSource = fs.readFileSync(path.join(root, "script/render/_protected/community.html"), "utf8");
 
-function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true })) {
+function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true }), includeFallback = false) {
     const listeners = {};
     const documentListeners = {};
     const channelListeners = {};
@@ -25,6 +26,8 @@ function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true 
             if (name === "src") this.src = "";
         }
     };
+    const avatarFallback = { hidden: true };
+    const avatarInitial = { textContent: "S" };
     class BroadcastChannel {
         constructor(name) { this.name = name; }
         addEventListener(type, callback) { channelListeners[type] = callback; }
@@ -38,32 +41,39 @@ function createHarness(fetchImpl, syncReady = Promise.resolve({ connected: true 
     };
     const document = {
         visibilityState: "visible",
-        getElementById(id) { return id === "siteAccountAvatar" ? avatar : null; },
+        getElementById(id) {
+            if (id === "siteAccountAvatar") return avatar;
+            if (includeFallback && id === "siteAccountAvatarFallback") return avatarFallback;
+            if (includeFallback && id === "siteAccountAvatarInitial") return avatarInitial;
+            return null;
+        },
         addEventListener(type, callback) { documentListeners[type] = callback; }
     };
     vm.runInNewContext(scriptSource, { window, document, URL, Promise });
-    return { avatar, listeners, documentListeners, channelListeners };
+    return { avatar, avatarFallback, avatarInitial, listeners, documentListeners, channelListeners };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-test("the authenticated homepage loads and reveals the account avatar after the image loads", async () => {
+test("Community keeps a configured avatar image and reveals it after the image loads", async () => {
     let request;
     const harness = createHarness((url, options) => {
         request = { url, options };
         return Promise.resolve({
             ok: true,
-            async json() { return { success: true, connected: true, avatarUrl: "https://avatars.example.test/user.webp" }; }
+            async json() { return { success: true, connected: true, avatarUrl: "https://avatars.example.test/user.webp", avatarInitial: "A" }; }
         });
-    });
+    }, Promise.resolve({ connected: true }), true);
     await flush();
     assert.equal(request.url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1");
     assert.equal(request.options.credentials, "include");
     assert.equal(request.options.cache, "no-store");
     assert.equal(harness.avatar.hidden, true, "the image stays hidden until its source loads");
     assert.equal(harness.avatar.src, "https://avatars.example.test/user.webp");
+    assert.equal(harness.avatarFallback.hidden, true, "the initial frame stays hidden while a real avatar is available");
     harness.avatar.onload();
     assert.equal(harness.avatar.hidden, false);
+    assert.equal(harness.avatarFallback.hidden, true);
 });
 
 test("unauthenticated profile responses silently leave the avatar slot empty", async () => {
@@ -79,14 +89,16 @@ test("unauthenticated profile responses silently leave the avatar slot empty", a
     assert.equal(harness.listeners.login, undefined);
 });
 
-test("a signed-in profile without an avatar does not show a placeholder", async () => {
+test("a signed-in Community profile without an avatar shows the account-name initial in its frame", async () => {
     const harness = createHarness(async () => ({
         ok: true,
-        async json() { return { success: true, connected: true, avatarUrl: null }; }
-    }));
+        async json() { return { success: true, connected: true, avatarUrl: null, avatarInitial: "A" }; }
+    }), Promise.resolve({ connected: true }), true);
     await flush();
     assert.equal(harness.avatar.hidden, true);
     assert.equal(harness.avatar.src, "");
+    assert.equal(harness.avatarFallback.hidden, false);
+    assert.equal(harness.avatarInitial.textContent, "A");
 });
 
 test("session changes and returning to the page refresh the avatar without adding login prompts", async () => {
@@ -108,15 +120,23 @@ test("session changes and returning to the page refresh the avatar without addin
 
 test("homepage, About, and Community place a silent avatar slot before the menu control", () => {
     const pages = [
-        { source: pageSource, name: "homepage" },
-        { source: aboutPageSource, name: "About" },
-        { source: communityPageSource, name: "Community" }
+        { source: pageSource, name: "homepage", hasFallback: false },
+        { source: aboutPageSource, name: "About", hasFallback: false },
+        { source: rootCommunityPageSource, name: "Community root", hasFallback: true },
+        { source: communityPageSource, name: "Protected Community", hasFallback: true }
     ];
-    for (const { source, name } of pages) {
+    for (const { source, name, hasFallback } of pages) {
         const navbar = source.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/)?.[0] || "";
         assert.match(navbar, /<img[^>]*class="site-account-avatar"[^>]*id="siteAccountAvatar"[^>]*aria-hidden="true"[^>]*hidden>/, `${name} has a hidden avatar slot`);
         assert.match(navbar, /site-account-avatar[\s\S]*?<button[^>]*class="menu-btn"/, `${name} places avatar before the menu button`);
         assert.match(source, /script\/site-account-avatar\.js\?v=/, `${name} loads the shared avatar client`);
+        if (hasFallback) {
+            assert.match(navbar, /<div class="site-account-avatar-fallback" id="siteAccountAvatarFallback"[^>]*hidden><span id="siteAccountAvatarInitial"[^>]*>S<\/span><\/div>/, `${name} includes a hidden initial frame`);
+            assert.match(source, /\.site-account-avatar-fallback\s*\{/);
+            assert.match(source, /site-account-avatar\.js\?v=20261221-community-avatar-fallback-v1/);
+        } else {
+            assert.doesNotMatch(navbar, /siteAccountAvatarFallback/, `${name} keeps the original image-only avatar slot`);
+        }
     }
     assert.match(communityPageSource, /script\/site-account-avatar\.js\?v=[^" ]+" defer/, "Community runs the avatar client after parsing the navigation");
 });

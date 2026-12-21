@@ -3,6 +3,8 @@
 
   const avatar = document.getElementById('siteAccountAvatar');
   if (!avatar) return;
+  const avatarFallback = document.getElementById('siteAccountAvatarFallback');
+  const avatarInitial = document.getElementById('siteAccountAvatarInitial');
 
   const PROFILE_URL = 'https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1';
   const SESSION_SYNC_STORAGE_KEY = 'specialgo-auth-session-sync';
@@ -11,8 +13,23 @@
 
   function clearAvatar() {
     requestVersion += 1;
+    avatar.onload = null;
+    avatar.onerror = null;
     avatar.hidden = true;
     avatar.removeAttribute('src');
+    if (avatarFallback) avatarFallback.hidden = true;
+  }
+
+  function showInitial(profile) {
+    avatar.onload = null;
+    avatar.onerror = null;
+    avatar.hidden = true;
+    avatar.removeAttribute('src');
+    if (!avatarFallback) return;
+
+    const initialText = typeof profile?.avatarInitial === 'string' ? profile.avatarInitial.trim() : '';
+    if (avatarInitial) avatarInitial.textContent = Array.from(initialText)[0]?.toLocaleUpperCase() || 'S';
+    avatarFallback.hidden = false;
   }
 
   async function refreshAvatar() {
@@ -36,23 +53,29 @@
 
       const profile = await response.json();
       if (version !== requestVersion) return;
-      if (!profile || profile.success !== true || profile.connected !== true
-        || typeof profile.avatarUrl !== 'string' || !profile.avatarUrl.trim()) {
+      if (!profile || profile.success !== true || profile.connected !== true) {
         clearAvatar();
+        return;
+      }
+      if (typeof profile.avatarUrl !== 'string' || !profile.avatarUrl.trim()) {
+        showInitial(profile);
         return;
       }
 
       const imageUrl = new URL(profile.avatarUrl, window.location.href);
       if (imageUrl.protocol !== 'https:') {
-        clearAvatar();
+        showInitial(profile);
         return;
       }
 
       avatar.onload = () => {
-        if (version === requestVersion) avatar.hidden = false;
+        if (version === requestVersion) {
+          if (avatarFallback) avatarFallback.hidden = true;
+          avatar.hidden = false;
+        }
       };
       avatar.onerror = () => {
-        if (version === requestVersion) clearAvatar();
+        if (version === requestVersion) showInitial(profile);
       };
       avatar.src = imageUrl.href;
     } catch (_) {

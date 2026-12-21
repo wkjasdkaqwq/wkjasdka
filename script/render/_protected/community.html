@@ -265,7 +265,7 @@
     })();
   </script>
     <script src="./script/language-sync.js?v=20261220-community-manual-profile-refresh" data-auto-connect="false" data-manual-only="true"></script>
-    <script src="./script/site-account-avatar.js?v=20261214-account-avatar-v2" defer></script>
+    <script src="./script/site-account-avatar.js?v=20261221-community-avatar-fallback-v1" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/fontawesome.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/solid.min.css">
     <style>
@@ -445,6 +445,9 @@
         .site-account-avatar { position: absolute; top: 0; right: 4.125rem; bottom: 0; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid rgba(0, 0, 0, .16); border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
         .site-account-avatar[hidden] { display: none; }
         html.dark-mode .site-account-avatar { border-color: rgba(255, 255, 255, .24); background: #243545; }
+        .site-account-avatar-fallback { position: absolute; top: 0; right: 4.125rem; bottom: 0; display: grid; place-items: center; box-sizing: border-box; width: 2.375rem; height: 2.375rem; margin: auto 0; border: 1px solid #e2e7eb; border-radius: 50%; background: rgba(255, 128, 0, .13); color: #e97100; box-shadow: 0 1px 4px rgba(0, 0, 0, .16); font-size: 1rem; font-weight: 800; letter-spacing: .04em; }
+        .site-account-avatar-fallback[hidden] { display: none; }
+        html.dark-mode .site-account-avatar-fallback { border-color: #36434a; background: rgba(255, 138, 26, .18); color: #ff9f42; }
         .community-notification-button { position: absolute; z-index: 9001; top: 50%; right: calc(7rem + 5px); display: grid; place-items: center; box-sizing: border-box; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 50%; background: rgba(115,130,140,.09); cursor: pointer; transform: translateY(-50%); transition: background-color .18s ease, transform .14s ease; -webkit-tap-highlight-color: transparent; }
         .community-notification-button img { display: block; width: 18px; height: 18px; opacity: .76; pointer-events: none; }
         .community-notification-button:hover { background: rgba(115,130,140,.16); transform: translateY(-50%) scale(1.04); }
@@ -1765,6 +1768,7 @@
     </script>
     <nav class="navbar" id="navbar" aria-label="Site header" inert>
         <button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="/resource/icon/bootstrap-icons/bell.svg" alt="" aria-hidden="true"></button>
+        <div class="site-account-avatar-fallback" id="siteAccountAvatarFallback" role="img" aria-label="Account avatar" aria-hidden="true" hidden><span id="siteAccountAvatarInitial" aria-hidden="true">S</span></div>
         <img class="site-account-avatar" id="siteAccountAvatar" alt="" aria-hidden="true" hidden>
         <div class="menu-anchor">
             <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" data-i18n-aria-label="menuToggle" aria-controls="menuPanel" aria-expanded="false">

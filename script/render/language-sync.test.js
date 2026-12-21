@@ -300,7 +300,12 @@ test("preferences optionally includes a signed avatar URL only for an active lin
     });
     assert.equal(exchange.statusCode, 201);
     const accessToken = exchange.cookies.find(cookie => cookie.name === ACCESS_COOKIE).value;
-    harness.profiles.set("avataruser", { uid: 42, avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp" });
+    harness.profiles.set("avataruser", {
+        uid: 42,
+        first_name: "alice",
+        last_name: "Example",
+        avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp"
+    });
 
     const profile = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
         query: { includeAvatar: "1" },
@@ -308,20 +313,27 @@ test("preferences optionally includes a signed avatar URL only for an active lin
     });
     assert.equal(profile.body.connected, true);
     assert.equal(profile.body.avatarUrl, "https://avatar.example.test/42/123e4567-e89b-42d3-a456-426614174000.webp?signed=1");
+    assert.equal(profile.body.avatarInitial, "A", "avatar initials use the account center's first-name-first rule");
     assert.equal("primaryLocale" in profile.body, false, "avatar-only reads must not expose current account language");
     assert.equal("appearancePreference" in profile.body, false, "avatar-only reads must not expose current account appearance");
     assert.equal(profile.headers["Cache-Control"], "no-store");
     assert.equal("username" in profile.body, false);
 
-    harness.profiles.delete("avataruser");
+    harness.profiles.set("avataruser", { uid: 42, first_name: "alice", last_name: "Example" });
     const noAvatar = await harness.call("GET", "/api/wkjasdka-language-sync/preferences", {
         query: { includeAvatar: "1" },
         headers: { Cookie: `${ACCESS_COOKIE}=${accessToken}` }
     });
     assert.equal(noAvatar.body.connected, true);
     assert.equal(noAvatar.body.avatarUrl, null);
+    assert.equal(noAvatar.body.avatarInitial, "A");
 
-    harness.profiles.set("avataruser", { uid: 42, avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp" });
+    harness.profiles.set("avataruser", {
+        uid: 42,
+        first_name: "alice",
+        last_name: "Example",
+        avatar_key: "avatars/42/123e4567-e89b-42d3-a456-426614174000.webp"
+    });
     const accessHeader = `${ACCESS_COOKIE}=${accessToken}`;
     const disconnected = await harness.call("DELETE", "/api/wkjasdka-language-sync", {
         headers: { Origin: ORIGIN, Cookie: accessHeader }

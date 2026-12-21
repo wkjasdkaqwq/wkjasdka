@@ -1106,7 +1106,7 @@ test("profile post pagination has a visually hidden automatic sentinel and a vis
 
 
 test("Community navbar places an accessible circular bell button beside the account avatar", () => {
-    const notificationButton = /<button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="\/resource\/icon\/bootstrap-icons\/bell\.svg" alt="" aria-hidden="true"><\/button>\s*<img class="site-account-avatar"/;
+    const notificationButton = /<button class="community-notification-button" id="communityNotificationsButton" type="button" aria-label="Notifications" data-i18n-aria-label="communityNotifications"><img src="\/resource\/icon\/bootstrap-icons\/bell\.svg" alt="" aria-hidden="true"><\/button>\s*(?:<div class="site-account-avatar-fallback"[^>]*>[\s\S]*?<\/div>\s*)?<img class="site-account-avatar"/;
     assert.match(home, notificationButton);
     assert.match(protectedCommunity, notificationButton);
     for (const page of [home, protectedCommunity]) {
