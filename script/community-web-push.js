@@ -194,10 +194,18 @@
         } catch (error) {
             throw withDiagnostic(error, 'subscription_check');
         }
-        const pushManager = await runStage('service_worker_get_registration', async () => {
-            const registration = await window.navigator.serviceWorker.getRegistration('/');
-            return registration?.pushManager;
+        const existingRegistration = await runStage('service_worker_get_registration', async () => {
+            return window.navigator.serviceWorker.getRegistration('/');
         }, onStage);
+        if (!existingRegistration) return false;
+        const registration = await runStage('service_worker_register', async () => {
+            const updated = await window.navigator.serviceWorker.register(
+                SERVICE_WORKER_PATH,
+                { scope: '/', updateViaCache: 'none' }
+            );
+            return { pushManager: updated?.pushManager || existingRegistration.pushManager };
+        }, onStage);
+        const pushManager = registration.pushManager;
         if (!pushManager) return false;
         const subscription = await runStage('push_subscription_lookup', () => pushManager.getSubscription(), onStage);
         if (!subscription) return false;

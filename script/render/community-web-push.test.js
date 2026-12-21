@@ -162,8 +162,11 @@ test("an existing subscription is saved again for the current account without re
     };
     const harness = createHarness({ permission: "granted", existingSubscription });
     assert.equal(await harness.window.CommunityWebPush.syncExistingSubscription(), true);
-    assert.deepEqual(harness.calls.map(call => call.type), ["getRegistration", "getSubscription", "fetch"]);
+    assert.deepEqual(harness.calls.map(call => call.type), ["getRegistration", "register", "getSubscription", "fetch"]);
     assert.equal(harness.calls.at(-1).options.method, "POST");
+    const registerCall = harness.calls.find(call => call.type === "register");
+    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-notification-title-v2");
+    assert.equal(registerCall.options.updateViaCache, "none");
 });
 
 test("a missing VAPID public key leaves permission granted but reports setup failure", async () => {
@@ -511,6 +514,7 @@ test("sync emits its own stages, waits non-destructively, and retains boolean re
     gate.resolve();
     assert.equal(await pending, true);
     assert.deepEqual(events.slice(2), [
+        { stage: "service_worker_register", state: "started" },
         { stage: "push_subscription_lookup", state: "started" },
         { stage: "subscription_save", state: "started" }
     ]);
@@ -547,7 +551,7 @@ test("sync sanitizes failures in capability and registration property access", a
         const object = property === "permission" ? harness.window.Notification : harness.registration;
         Object.defineProperty(object, property, { get() { throw reason; } });
         await assert.rejects(harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => events.push({ ...event }) }), error => {
-            const stage = property === "permission" ? "subscription_check" : "service_worker_get_registration";
+            const stage = property === "permission" ? "subscription_check" : "service_worker_register";
             assert.equal(error.diagnosticCode, `${stage}:NetworkError`);
             assert.equal(error.message.includes("private-token"), false);
             assert.equal(error.cause, undefined);
@@ -569,7 +573,7 @@ test("a pending subscribe does not block or share callbacks with an independent 
     const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => subscribeEvents.push({ ...event }) });
     await until(() => subscribeEvents.some(event => event.stage === "service_worker_ready"));
     assert.equal(await harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => syncEvents.push({ ...event }) }), true);
-    assert.deepEqual(syncEvents.map(event => event.stage), ["service_worker_get_registration", "push_subscription_lookup", "subscription_save"]);
+    assert.deepEqual(syncEvents.map(event => event.stage), ["service_worker_get_registration", "service_worker_register", "push_subscription_lookup", "subscription_save"]);
     assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
     harness.clock.tick(15000);
     assert.deepEqual(subscribeEvents.at(-1), { stage: "service_worker_ready", state: "waiting" });
