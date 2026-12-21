@@ -823,6 +823,7 @@
         'QuotaExceededError', 'SecurityError', 'TimeoutError', 'UnknownError'
     ]);
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
+    const communityBottomTabViewSnapshots = new Map();
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
     const composerModal = document.getElementById('communityPostDialog');
@@ -3768,6 +3769,14 @@
         }
     }
 
+    function setCommunityBottomTabCurrent(tab) {
+        for (const link of communityBottomTabLinks) {
+            if (link.dataset.communityTab === tab) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+        if (mainContent) mainContent.dataset.communityTab = tab;
+    }
+
     function syncCommunityTabViewWithLocation() {
         if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
         const activeTab = communityTabFromLocation();
@@ -3777,11 +3786,7 @@
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
         if (communitySearchTabPage) communitySearchTabPage.hidden = activeTab !== 'search';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
-        for (const link of communityBottomTabLinks) {
-            if (link.dataset.communityTab === activeTab) link.setAttribute('aria-current', 'page');
-            else link.removeAttribute('aria-current');
-        }
-        if (mainContent) mainContent.dataset.communityTab = activeTab;
+        setCommunityBottomTabCurrent(activeTab);
         if (activeTab === 'notification') syncCommunityNotificationPermissionPrompt();
         if (activeTab === 'notification' || activeTab === 'friend') void loadCommunityNotifications();
         return activeTab;
@@ -3817,7 +3822,7 @@
         const link = target instanceof Element ? target.closest('.community-home-bottom-nav-item[data-community-tab]') : null;
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const tab = link.dataset.communityTab;
-        if (!['feed', 'friend', 'group', 'search'].includes(tab)) return;
+        if (!tab || !communityBottomTabLinks.includes(link)) return;
         event.preventDefault();
         const destination = new URL(link.href, window.location.href);
         destination.searchParams.set('tab', tab);
@@ -3827,8 +3832,37 @@
             syncCommunityRouteWithLocation();
             return;
         }
+        const activeLink = communityBottomTabLinks.find(item => item.getAttribute('aria-current') === 'page');
+        const currentTab = activeLink?.dataset.communityTab || communityTabFromLocation();
         try {
             rememberCurrentScroll();
+            if (currentTab !== tab && communityBottomTabLinks.some(item => item.dataset.communityTab === currentTab)) {
+                const currentState = window.history.state;
+                communityBottomTabViewSnapshots.set(currentTab, {
+                    url: window.location.href,
+                    state: currentState && typeof currentState === 'object' ? { ...currentState } : {},
+                    position: scrollPositionForNavigation(),
+                    epoch: scrollEpoch
+                });
+            }
+            const snapshot = communityBottomTabViewSnapshots.get(tab);
+            if (snapshot && snapshot.epoch === scrollEpoch && validScrollPosition(snapshot.position)) {
+                const savedDestination = new URL(snapshot.url, window.location.href);
+                if (savedDestination.origin === window.location.origin && savedDestination.href !== window.location.href) {
+                    const restoredState = {
+                        ...(snapshot.state && typeof snapshot.state === 'object' ? snapshot.state : {}),
+                        ...newScrollEntryState(),
+                        communityEntryScrollPosition: snapshot.position,
+                        communityEntryScrollEpoch: scrollEpoch
+                    };
+                    window.history.pushState(restoredState, '', `${savedDestination.pathname}${savedDestination.search}${savedDestination.hash}`);
+                    trackActiveScrollEntry();
+                    syncCommunityRouteWithLocation();
+                    setCommunityBottomTabCurrent(tab);
+                    restoreHistoryEntryScroll();
+                    return;
+                }
+            }
             window.history.pushState(historyStateWith({ communityView: tab, communityTab: tab, communityDetailPostId: null, ...newScrollEntryState() }), '', `${destination.pathname}${destination.search}`);
             trackActiveScrollEntry();
         } catch (_) {

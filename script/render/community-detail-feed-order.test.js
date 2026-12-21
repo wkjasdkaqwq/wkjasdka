@@ -809,6 +809,61 @@ test('the notification bell navigates in-page to tab=notification and renders fr
     assert.equal(harness.notificationButton.classList.contains('is-active'), false, 'leaving notifications should remove the highlight');
 });
 
+test('bottom-tab switching restores each tab scroll position without writing snapshots to persistent storage', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+
+    harness.main.scrollTop = 240;
+    harness.tabLinks.friend.click();
+    assert.equal(harness.main.scrollTop, 0, 'a first visit to another tab opens at the top');
+    harness.main.scrollTop = 86;
+    harness.tabLinks.group.click();
+    harness.main.scrollTop = 44;
+    harness.tabLinks.feed.click();
+    await waitFor(() => harness.main.scrollTop === 240, 'returning to the feed tab should restore its previous scroll position');
+    assert.equal(new URL(harness.window.location.href).search, '?tab=feed');
+    assert.equal(harness.historyEntries[harness.historyIndex()].state.communityEntryScrollPosition.mainContentScrollTop, 240);
+    assert.equal(harness.sessionStorage.getItem('community-bottom-tab-view-snapshots-v1'), null,
+        'tab snapshots are page-lifetime only and should not survive a refresh');
+
+    harness.tabLinks.friend.click();
+    await waitFor(() => harness.main.scrollTop === 86, 'each tab should retain its own independent scroll position');
+});
+
+test('bottom-tab switching automatically restores the prior post-detail route and scroll', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    clickPost(harness, feed[0].id);
+    assert.equal(harness.detail.hidden, false);
+    harness.main.scrollTop = 178;
+
+    harness.tabLinks.friend.click();
+    assert.equal(harness.friendPage.hidden, false);
+    harness.tabLinks.feed.click();
+    await waitFor(() => new URL(harness.window.location.href).searchParams.get('post') === feed[0].id
+        && !harness.detail.hidden && harness.main.scrollTop === 178,
+    'returning to the feed tab should restore the previously open post and its scroll');
+});
+
+test('bottom-tab switching automatically restores an SPA profile route and its scroll', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    harness.postsElement.querySelector('.community-home-post-avatar-link').click();
+    await waitFor(() => Boolean(harness.main.querySelector('.community-profile-layout')) && harness.profileIds().length > 0,
+        'profile did not load before leaving it');
+    harness.main.scrollTop = 132;
+
+    harness.tabLinks.friend.click();
+    assert.equal(harness.friendPage.hidden, false);
+    harness.tabLinks.feed.click();
+    await waitFor(() => new URL(harness.window.location.href).pathname === '/community/profile/@author'
+        && Boolean(harness.main.querySelector('.community-profile-layout')) && harness.main.scrollTop === 132,
+    'returning to the feed tab should restore the previous profile view without special-case tab code');
+    assert.equal(harness.tabLinks.feed.getAttribute('aria-current'), 'page',
+        'restoring a profile view should also restore its associated bottom-tab selection');
+    assert.equal(harness.tabLinks.friend.getAttribute('aria-current'), null);
+});
+
 test('allowing notifications requests browser permission and closes the permission card', async () => {
     const harness = createHarness('https://example.test/community?tab=notification', { notifications: [] });
     assert.equal(harness.notificationPermissionPrompt.hidden, false);
