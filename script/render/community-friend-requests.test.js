@@ -15,9 +15,10 @@ const CREATED_AT = "2026-12-20T12:00:00.000Z";
 function createHarness(options = {}) {
     const routes = new Map();
     const statements = [];
+    const pushNotifications = [];
     const profiles = options.profiles || [
-        { username: REQUESTER, handle: "alice-community" },
-        { username: RECIPIENT, handle: "bob-community" }
+        { username: REQUESTER, handle: "alice-community", nickname: "Alice A" },
+        { username: RECIPIENT, handle: "bob-community", nickname: "Bob B" }
     ];
     const guard = options.guard || ((_req, _res, next) => next());
     const state = {
@@ -105,7 +106,8 @@ function createHarness(options = {}) {
                     rows: [{
                         recipient_username: recipient.username,
                         recipient_handle: recipient.handle,
-                        requester_username: requester?.username || null
+                        requester_username: requester?.username || null,
+                        requester_display_name: requester?.nickname || requester?.handle || requester?.username || null
                     }]
                 };
             }
@@ -121,7 +123,10 @@ function createHarness(options = {}) {
     registerCommunityFriendRequestRoutes(app, {
         pool,
         ensureDatabaseInitialized: async () => { initializationCount += 1; },
-        requireRegisteredCommunitySession: guard
+        requireRegisteredCommunitySession: guard,
+        sendPushNotification: options.sendPushNotification || ((username, payload) => {
+            pushNotifications.push({ username, payload });
+        })
     });
 
     async function call({ body = { recipientHandle: "bob-community" }, username = REQUESTER } = {}) {
@@ -166,7 +171,7 @@ function createHarness(options = {}) {
         return response;
     }
 
-    return { call, callNotifications, routes, guard, statements, state, get initializationCount() { return initializationCount; } };
+    return { call, callNotifications, routes, guard, statements, state, pushNotifications, get initializationCount() { return initializationCount; } };
 }
 
 test("friend-request handles are normalized and reject malformed values", () => {
@@ -306,6 +311,15 @@ test("a request persists under the authenticated account, not a body-supplied se
     assert.equal(harness.state.committed, true);
     assert.equal(harness.state.rolledBack, false);
     assert.equal(harness.state.released, true);
+    assert.deepEqual(harness.pushNotifications, [{
+        username: RECIPIENT,
+        payload: {
+            title: "Community",
+            body: "Alice A sent you a friend request.",
+            tag: "community-friend-request-1",
+            url: "/community?tab=notification"
+        }
+    }]);
     const lookup = harness.statements.find(item => item.sql.includes("FROM community_profiles recipient"));
     assert.deepEqual(lookup.values, ["bob-community", REQUESTER]);
     const insert = harness.statements.find(item => item.sql.includes("INSERT INTO community_friend_requests"));
@@ -322,6 +336,7 @@ test("repeating an outgoing pending request is idempotent", async () => {
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.outcome, "already_pending");
     assert.equal(response.body.status, "pending");
+    assert.equal(harness.pushNotifications.length, 0);
     assert.equal(harness.statements.some(item => item.sql.includes("INSERT INTO community_friend_requests")), false);
     assert.equal(harness.state.committed, true);
 });
@@ -336,6 +351,15 @@ test("a reverse pending request is accepted when the recipient adds the requeste
     assert.equal(response.body.status, "accepted");
     assert.equal(response.body.outcome, "accepted");
     assert.equal(harness.state.existing.status, "accepted");
+    assert.deepEqual(harness.pushNotifications, [{
+        username: RECIPIENT,
+        payload: {
+            title: "Community",
+            body: "Alice A accepted your friend request.",
+            tag: "community-friend-request-reverse",
+            url: "/community?tab=notification"
+        }
+    }]);
     assert.ok(harness.statements.some(item => item.sql.includes("SET status = 'accepted'")));
     assert.equal(harness.statements.some(item => item.sql.includes("COUNT(*)::int AS request_count")), false);
 });

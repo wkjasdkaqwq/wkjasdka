@@ -73,7 +73,9 @@ const { ensureLanguageSyncSchema, registerLanguageSyncRoutes } = require("./lang
 const { registerCommunityPostRoutes } = require("./community-posts");
 const { registerCommunityPostInteractionRoutes } = require("./community-post-interactions");
 const { registerCommunityFriendRequestRoutes } = require("./community-friend-requests");
+const { createCommunityPushDelivery } = require("./community-push-delivery");
 const { registerCommunityPushSubscriptionRoutes } = require("./community-push-subscriptions");
+const webPush = require("web-push");
 const { ensureProfileDescriptionMigration } = require("./account-profile-descriptions");
 const {
     COMMUNITY_PROFILE_BACKFILL_FIELDS,
@@ -1605,16 +1607,25 @@ registerCommunityPostInteractionRoutes(app, {
     requireRegisteredCommunitySession,
     getAvatarReadUrl
 });
+const communityPushDelivery = createCommunityPushDelivery({
+    pool,
+    webPush,
+    publicKey: process.env.COMMUNITY_VAPID_PUBLIC_KEY,
+    privateKey: process.env.COMMUNITY_VAPID_PRIVATE_KEY,
+    subject: process.env.COMMUNITY_VAPID_SUBJECT
+});
 registerCommunityFriendRequestRoutes(app, {
     pool,
     ensureDatabaseInitialized,
-    requireRegisteredCommunitySession
+    requireRegisteredCommunitySession,
+    sendPushNotification: communityPushDelivery.sendToUser
 });
 registerCommunityPushSubscriptionRoutes(app, {
     pool,
     ensureDatabaseInitialized,
     requireRegisteredCommunitySession,
-    vapidPublicKey: process.env.COMMUNITY_VAPID_PUBLIC_KEY
+    vapidPublicKey: process.env.COMMUNITY_VAPID_PUBLIC_KEY,
+    pushConfigured: communityPushDelivery.isConfigured
 });
 
 app.get("/", (req, res) => {

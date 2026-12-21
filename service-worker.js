@@ -2,7 +2,10 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     let payload = {};
     try {
-      payload = event.data ? event.data.json() : {};
+      const parsedPayload = event.data ? event.data.json() : {};
+      payload = parsedPayload && typeof parsedPayload === "object" && !Array.isArray(parsedPayload)
+        ? parsedPayload
+        : {};
     } catch (_) {
       payload = { body: event.data?.text() || "You have a new Community notification." };
     }

@@ -8,7 +8,7 @@ const {
 } = require("./community-push-subscriptions");
 
 const USERNAME = "alice";
-const ENDPOINT = "https://push.example.test/send/opaque-token";
+const ENDPOINT = "https://fcm.googleapis.com/fcm/send/opaque-token";
 const SUBSCRIPTION = {
     endpoint: ENDPOINT,
     expirationTime: null,
@@ -16,7 +16,7 @@ const SUBSCRIPTION = {
 };
 const VAPID_PUBLIC_KEY = "C".repeat(87);
 
-function createHarness({ publicKey = VAPID_PUBLIC_KEY, queryResult = { rowCount: 1, rows: [] }, queryError = null } = {}) {
+function createHarness({ publicKey = VAPID_PUBLIC_KEY, pushConfigured = true, queryResult = { rowCount: 1, rows: [] }, queryError = null } = {}) {
     const routes = new Map();
     const statements = [];
     let initializationCount = 0;
@@ -36,7 +36,8 @@ function createHarness({ publicKey = VAPID_PUBLIC_KEY, queryResult = { rowCount:
         pool,
         ensureDatabaseInitialized: async () => { initializationCount += 1; },
         requireRegisteredCommunitySession: guard,
-        vapidPublicKey: publicKey
+        vapidPublicKey: publicKey,
+        pushConfigured
     });
 
     async function call(method, path, { username = USERNAME, body } = {}) {
@@ -60,13 +61,15 @@ function createHarness({ publicKey = VAPID_PUBLIC_KEY, queryResult = { rowCount:
     };
 }
 
-test("push subscription parsing accepts HTTPS endpoints and valid base64url keys only", () => {
+test("push subscription parsing accepts approved browser endpoints and valid base64url keys only", () => {
     assert.deepEqual(parsePushSubscription(SUBSCRIPTION), {
         endpoint: ENDPOINT,
         p256dh: SUBSCRIPTION.keys.p256dh,
         auth: SUBSCRIPTION.keys.auth
     });
-    assert.equal(parsePushSubscription({ ...SUBSCRIPTION, endpoint: "http://push.example.test/send" }), null);
+    assert.equal(parsePushSubscription({ ...SUBSCRIPTION, endpoint: "http://fcm.googleapis.com/send" }), null);
+    assert.equal(parsePushSubscription({ ...SUBSCRIPTION, endpoint: "https://push.example.test/send" }), null);
+    assert.equal(parsePushSubscription({ ...SUBSCRIPTION, endpoint: "https://fcm.googleapis.com.attacker.test/send" }), null);
     assert.equal(parsePushSubscription({ ...SUBSCRIPTION, keys: { ...SUBSCRIPTION.keys, auth: "not valid!" } }), null);
     assert.equal(parsePushSubscription(null), null);
 });
@@ -91,6 +94,16 @@ test("the public-key route reports missing or malformed VAPID configuration with
         assert.equal(response.body.success, false);
         assert.equal(response.body.publicKey, undefined);
     }
+});
+
+test("the public key and subscription writes stay disabled unless the complete sender is configured", async () => {
+    const harness = createHarness({ pushConfigured: false });
+    const publicKey = await harness.call("GET", COMMUNITY_PUSH_PUBLIC_KEY_PATH);
+    assert.equal(publicKey.statusCode, 503);
+    const save = await harness.call("POST", COMMUNITY_PUSH_SUBSCRIPTIONS_PATH, { body: SUBSCRIPTION });
+    assert.equal(save.statusCode, 503);
+    assert.equal(harness.initializationCount, 0);
+    assert.equal(harness.statements.length, 0);
 });
 
 test("a valid subscription is saved idempotently for the signed-in Community account", async () => {
@@ -135,7 +148,7 @@ test("subscription deletion is scoped to the signed-in account and endpoint", as
     assert.match(harness.statements[0].sql, /WHERE username = \$1 AND endpoint = \$2/);
 
     const invalid = await harness.call("DELETE", COMMUNITY_PUSH_SUBSCRIPTIONS_PATH, {
-        body: { endpoint: "http://push.example.test/send" }
+        body: { endpoint: "http://fcm.googleapis.com/send" }
     });
     assert.equal(invalid.statusCode, 400);
     assert.equal(harness.statements.length, 1);

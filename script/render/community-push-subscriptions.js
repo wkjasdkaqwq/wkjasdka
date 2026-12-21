@@ -2,6 +2,12 @@ const COMMUNITY_PUSH_SUBSCRIPTIONS_PATH = "/api/community/push-subscriptions";
 const COMMUNITY_PUSH_PUBLIC_KEY_PATH = `${COMMUNITY_PUSH_SUBSCRIPTIONS_PATH}/public-key`;
 const COMMUNITY_VAPID_PUBLIC_KEY_PATTERN = /^[A-Za-z0-9_-]{80,100}$/;
 const COMMUNITY_PUSH_KEY_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
+const COMMUNITY_PUSH_ENDPOINT_HOSTS = Object.freeze([
+    "fcm.googleapis.com",
+    "push.services.mozilla.com",
+    "web.push.apple.com",
+    "notify.windows.com"
+]);
 
 function jsonError(res, status, message) {
     return res.status(status).json({ success: false, message });
@@ -11,7 +17,15 @@ function isHttpsPushEndpoint(value) {
     if (typeof value !== "string" || value.length > 4096) return false;
     try {
         const endpoint = new URL(value);
-        return endpoint.protocol === "https:" && !endpoint.username && !endpoint.password;
+        const hostname = endpoint.hostname.toLowerCase().replace(/\.$/, "");
+        const trustedHost = COMMUNITY_PUSH_ENDPOINT_HOSTS.some(host =>
+            hostname === host || hostname.endsWith(`.${host}`)
+        );
+        return endpoint.protocol === "https:"
+            && (!endpoint.port || endpoint.port === "443")
+            && !endpoint.username
+            && !endpoint.password
+            && trustedHost;
     } catch (_) {
         return false;
     }
@@ -34,7 +48,8 @@ function registerCommunityPushSubscriptionRoutes(app, {
     pool,
     ensureDatabaseInitialized,
     requireRegisteredCommunitySession,
-    vapidPublicKey = process.env.COMMUNITY_VAPID_PUBLIC_KEY
+    vapidPublicKey = process.env.COMMUNITY_VAPID_PUBLIC_KEY,
+    pushConfigured = true
 }) {
     if (!app || !pool || typeof ensureDatabaseInitialized !== "function"
         || typeof requireRegisteredCommunitySession !== "function") {
@@ -45,7 +60,8 @@ function registerCommunityPushSubscriptionRoutes(app, {
         res.set("Cache-Control", "no-store");
         const username = req.communitySession?.username;
         if (typeof username !== "string" || !username) return jsonError(res, 401, "Unauthenticated");
-        if (typeof vapidPublicKey !== "string" || !COMMUNITY_VAPID_PUBLIC_KEY_PATTERN.test(vapidPublicKey)) {
+        if (pushConfigured !== true || typeof vapidPublicKey !== "string"
+            || !COMMUNITY_VAPID_PUBLIC_KEY_PATTERN.test(vapidPublicKey)) {
             return jsonError(res, 503, "Browser push is not configured.");
         }
         return res.status(200).json({ success: true, publicKey: vapidPublicKey });
@@ -55,6 +71,7 @@ function registerCommunityPushSubscriptionRoutes(app, {
         res.set("Cache-Control", "no-store");
         const username = req.communitySession?.username;
         if (typeof username !== "string" || !username) return jsonError(res, 401, "Unauthenticated");
+        if (pushConfigured !== true) return jsonError(res, 503, "Browser push is not configured.");
         const subscription = parsePushSubscription(req.body);
         if (!subscription) return jsonError(res, 400, "The push subscription is invalid.");
 
@@ -101,6 +118,7 @@ function registerCommunityPushSubscriptionRoutes(app, {
 module.exports = {
     COMMUNITY_PUSH_SUBSCRIPTIONS_PATH,
     COMMUNITY_PUSH_PUBLIC_KEY_PATH,
+    COMMUNITY_PUSH_ENDPOINT_HOSTS,
     COMMUNITY_VAPID_PUBLIC_KEY_PATTERN,
     isHttpsPushEndpoint,
     parsePushSubscription,

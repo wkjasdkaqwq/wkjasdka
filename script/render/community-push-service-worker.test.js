@@ -61,6 +61,11 @@ test("push event rejects external targets and falls back when payload is not JSO
         data: { json() { throw new Error("invalid JSON"); }, text: () => "Plain-text notification" }
     });
     assert.equal(harness.shownNotifications[1].options.body, "Plain-text notification");
+
+    await dispatchWithWaitUntil(harness.listeners.get("push"), {
+        data: { json: () => null }
+    });
+    assert.equal(harness.shownNotifications[2].options.body, "You have a new Community notification.");
 });
 
 test("notification click opens the default in-site page when no Community window is open", async () => {

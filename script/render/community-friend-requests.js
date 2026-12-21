@@ -31,10 +31,36 @@ function mapRequest(row, recipientHandle) {
     };
 }
 
+function cleanPushActorName(value, fallback) {
+    if (typeof value !== "string") return fallback;
+    const name = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80);
+    return name || fallback;
+}
+
+function triggerFriendPush(sendPushNotification, username, payload, eventType) {
+    if (typeof sendPushNotification !== "function") return;
+    try {
+        Promise.resolve(sendPushNotification(username, payload)).catch(error => {
+            const statusCode = Number(error?.statusCode);
+            console.error(
+                `Community ${eventType} push delivery failed.`,
+                Number.isInteger(statusCode) ? statusCode : "unknown"
+            );
+        });
+    } catch (error) {
+        const statusCode = Number(error?.statusCode);
+        console.error(
+            `Community ${eventType} push delivery failed.`,
+            Number.isInteger(statusCode) ? statusCode : "unknown"
+        );
+    }
+}
+
 function registerCommunityFriendRequestRoutes(app, {
     pool,
     ensureDatabaseInitialized,
-    requireRegisteredCommunitySession
+    requireRegisteredCommunitySession,
+    sendPushNotification
 }) {
     if (!app || !pool || typeof ensureDatabaseInitialized !== "function"
         || typeof requireRegisteredCommunitySession !== "function") {
@@ -121,7 +147,10 @@ function registerCommunityFriendRequestRoutes(app, {
             const recipientResult = await pool.query(
                 `SELECT recipient.username AS recipient_username,
                         recipient.community_username AS recipient_handle,
-                        requester.username AS requester_username
+                        requester.username AS requester_username,
+                        COALESCE(NULLIF(BTRIM(requester.nickname), ''),
+                                 NULLIF(BTRIM(requester.community_username), ''),
+                                 requester.username) AS requester_display_name
                  FROM community_profiles recipient
                  LEFT JOIN community_profiles requester ON requester.username = $2
                  WHERE LOWER(recipient.community_username) = LOWER($1)
@@ -234,6 +263,12 @@ function registerCommunityFriendRequestRoutes(app, {
                 );
                 await client.query("COMMIT");
                 transactionOpen = false;
+                triggerFriendPush(sendPushNotification, existing.requester_username, {
+                    title: "Community",
+                    body: `${cleanPushActorName(recipient.requester_display_name, "Someone")} accepted your friend request.`,
+                    tag: `community-friend-${existing.id}`,
+                    url: "/community?tab=notification"
+                }, "friend-accepted");
                 return res.status(200).json({
                     success: true,
                     status: "accepted",
@@ -275,6 +310,12 @@ function registerCommunityFriendRequestRoutes(app, {
                 );
             await client.query("COMMIT");
             transactionOpen = false;
+            triggerFriendPush(sendPushNotification, recipientUsername, {
+                title: "Community",
+                body: `${cleanPushActorName(recipient.requester_display_name, "Someone")} sent you a friend request.`,
+                tag: `community-friend-${created.rows[0].id}`,
+                url: "/community?tab=notification"
+            }, "friend-request");
             return res.status(existing ? 200 : 201).json({
                 success: true,
                 status: "pending",
