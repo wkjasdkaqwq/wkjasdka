@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "Les notifications sont bloquées dans les paramètres de votre navigateur. Autorisez-les pour ce site dans ses paramètres.",
     "communityNotificationPermissionAllow": "Autoriser les notifications",
     "communityNotificationPermissionClose": "Fermer",
+    "communityNotificationPushSetupInProgress": "Configuration des notifications du navigateur…",
+    "communityNotificationPushSetupWaiting": "La configuration prend plus de temps que prévu. Gardez cette page ouverte.",
     "communityNotificationLoading": "Chargement des notifications…",
     "communityNotificationLoadError": "Impossible de charger les notifications. Veuillez réessayer.",
     "communityNotificationEmptyTitle": "Vous êtes à jour",

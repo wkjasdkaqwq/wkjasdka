@@ -4,6 +4,19 @@
     const SUBSCRIPTIONS_PATH = '/community-api/push-subscriptions';
     const PUBLIC_KEY_PATH = `${SUBSCRIPTIONS_PATH}/public-key`;
     const SERVICE_WORKER_PATH = '/service-worker.js';
+    const STAGE_WAIT_MS = 15000;
+    const SAFE_ERROR_NAMES = new Set([
+        'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
+        'AbortError', 'ConstraintError', 'DataCloneError', 'DataError', 'EncodingError',
+        'InvalidAccessError', 'InvalidStateError', 'NetworkError', 'NotAllowedError',
+        'NotFoundError', 'NotReadableError', 'NotSupportedError', 'OperationError',
+        'QuotaExceededError', 'SecurityError', 'TimeoutError', 'UnknownError'
+    ]);
+    const SAFE_FEEDBACK_KEYS = new Set([
+        'communityNotificationLoadError',
+        'communityNotificationPermissionUnsupported',
+        'communityNotificationPermissionBlocked'
+    ]);
 
     function pushError(feedbackKey, message) {
         const error = new Error(message || feedbackKey);
@@ -12,17 +25,53 @@
     }
 
     function withDiagnostic(error, stage, status = null) {
-        const safeStatus = Number.isInteger(status) ? `:HTTP_${status}` : '';
-        const safeName = /^[A-Za-z]+Error$/.test(error?.name || '') ? `:${error.name}` : '';
-        error.diagnosticCode = `${stage}${safeStatus}${safeStatus ? '' : safeName}`;
-        return error;
+        // Never mutate or expose the original rejection: it may be a primitive,
+        // frozen, or contain sensitive browser/subscription details.
+        let name;
+        let feedbackKey;
+        try { name = error?.name; } catch (_) { /* An error can have throwing accessors. */ }
+        try { feedbackKey = error?.feedbackKey; } catch (_) { /* Ignore unsafe feedback. */ }
+        const safeName = SAFE_ERROR_NAMES.has(name) ? name : '';
+        const safeStatus = Number.isInteger(status) && status >= 100 && status <= 599
+            ? `:HTTP_${status}` : '';
+        const result = new Error('The push operation could not be completed.');
+        if (safeName) result.name = safeName;
+        if (SAFE_FEEDBACK_KEYS.has(feedbackKey)) result.feedbackKey = feedbackKey;
+        result.diagnosticCode = `${stage}${safeStatus}${safeStatus || !safeName ? '' : `:${safeName}`}`;
+        return result;
     }
 
-    async function runStage(stage, callback) {
+    function stageObserver(options) {
+        try {
+            const onStage = options?.onStage;
+            return typeof onStage === 'function' ? onStage : null;
+        }
+        catch (_) { return null; }
+    }
+
+    function notifyStage(onStage, stage, state) {
+        if (!onStage) return;
+        try {
+            // Ignore both synchronous exceptions and rejected async observers.
+            Promise.resolve(onStage({ stage, state })).catch(() => {});
+        } catch (_) { /* Diagnostics must not affect the operation. */ }
+    }
+
+    async function runStage(stage, callback, onStage) {
+        notifyStage(onStage, stage, 'started');
+        let timer = null;
+        if (onStage) {
+            timer = window.setTimeout(() => {
+                timer = null;
+                notifyStage(onStage, stage, 'waiting');
+            }, STAGE_WAIT_MS);
+        }
         try {
             return await callback();
         } catch (error) {
             throw withDiagnostic(error, stage);
+        } finally {
+            if (timer !== null) window.clearTimeout(timer);
         }
     }
 
@@ -63,30 +112,38 @@
         }
     }
 
-    async function fetchPublicKey() {
-        const response = await runStage('vapid_fetch', () => window.fetch(PUBLIC_KEY_PATH, {
-            method: 'GET',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: { Accept: 'application/json' }
-        }));
-        if (!response.ok) {
-            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push service is not configured.'), 'vapid_fetch', response.status);
+    async function fetchPublicKey(onStage) {
+        const fetched = await runStage('vapid_fetch', async () => {
+            const response = await window.fetch(PUBLIC_KEY_PATH, {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json' }
+            });
+            const ok = response.ok;
+            return { response, ok, status: ok ? null : response.status };
+        }, onStage);
+        if (!fetched.ok) {
+            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push service is not configured.'), 'vapid_fetch', fetched.status);
         }
-        const result = await runStage('vapid_response', () => response.json());
-        return runStage('vapid_key_validation', () => base64UrlToUint8Array(result?.publicKey));
+        const result = await runStage('vapid_response', () => fetched.response.json(), onStage);
+        return runStage('vapid_key_validation', () => base64UrlToUint8Array(result?.publicKey), onStage);
     }
 
-    async function saveSubscription(subscription) {
-        const response = await runStage('subscription_save', () => window.fetch(SUBSCRIPTIONS_PATH, {
-            method: 'POST',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(subscription.toJSON())
-        }));
-        if (!response.ok) {
-            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push subscription could not be saved.'), 'subscription_save', response.status);
+    async function saveSubscription(subscription, onStage) {
+        const saved = await runStage('subscription_save', async () => {
+            const response = await window.fetch(SUBSCRIPTIONS_PATH, {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(subscription.toJSON())
+            });
+            const ok = response.ok;
+            return { ok, status: ok ? null : response.status };
+        }, onStage);
+        if (!saved.ok) {
+            throw withDiagnostic(pushError('communityNotificationLoadError', 'The push subscription could not be saved.'), 'subscription_save', saved.status);
         }
     }
 
@@ -98,40 +155,53 @@
             && currentBytes.every((byte, index) => byte === expectedKey[index]);
     }
 
-    async function subscribe() {
+    async function subscribe(options = {}) {
+        const onStage = stageObserver(options);
         // Keep the permission request directly in the user's click flow.
-        await runStage('permission', requestPermission);
-        const applicationServerKey = await fetchPublicKey();
+        await runStage('permission', requestPermission, onStage);
+        const applicationServerKey = await fetchPublicKey(onStage);
         const registration = await runStage('service_worker_register', () => window.navigator.serviceWorker.register(
             SERVICE_WORKER_PATH,
             { scope: '/' }
-        ));
-        await runStage('service_worker_ready', () => window.navigator.serviceWorker.ready);
+        ), onStage);
+        await runStage('service_worker_ready', () => window.navigator.serviceWorker.ready, onStage);
 
-        let subscription = await runStage('push_subscription_lookup', () => registration.pushManager.getSubscription());
-        if (subscription && !sameApplicationServerKey(subscription, applicationServerKey)) {
-            await runStage('push_subscription_replace', () => subscription.unsubscribe());
+        const existing = await runStage('push_subscription_lookup', async () => {
+            const subscription = await registration.pushManager.getSubscription();
+            return { subscription, matches: !subscription || sameApplicationServerKey(subscription, applicationServerKey) };
+        }, onStage);
+        let subscription = existing.subscription;
+        if (subscription && !existing.matches) {
+            await runStage('push_subscription_replace', () => subscription.unsubscribe(), onStage);
             subscription = null;
         }
         if (!subscription) {
             subscription = await runStage('push_manager_subscribe', () => registration.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey
-            }));
+            }), onStage);
         }
-        await saveSubscription(subscription);
+        await saveSubscription(subscription, onStage);
         return subscription;
     }
 
-    async function syncExistingSubscription() {
-        if (window.Notification?.permission !== 'granted'
-            || !window.navigator?.serviceWorker
-            || !window.PushManager) return false;
-        const registration = await window.navigator.serviceWorker.getRegistration('/');
-        if (!registration?.pushManager) return false;
-        const subscription = await registration.pushManager.getSubscription();
+    async function syncExistingSubscription(options = {}) {
+        const onStage = stageObserver(options);
+        try {
+            if (window.Notification?.permission !== 'granted'
+                || !window.navigator?.serviceWorker
+                || !window.PushManager) return false;
+        } catch (error) {
+            throw withDiagnostic(error, 'subscription_check');
+        }
+        const pushManager = await runStage('service_worker_get_registration', async () => {
+            const registration = await window.navigator.serviceWorker.getRegistration('/');
+            return registration?.pushManager;
+        }, onStage);
+        if (!pushManager) return false;
+        const subscription = await runStage('push_subscription_lookup', () => pushManager.getSubscription(), onStage);
         if (!subscription) return false;
-        await saveSubscription(subscription);
+        await saveSubscription(subscription, onStage);
         return true;
     }
 

@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "通知权限已被浏览器阻止，请在浏览器的网站权限设置中允许此网站发送通知。",
     "communityNotificationPermissionAllow": "允许通知",
     "communityNotificationPermissionClose": "关闭",
+    "communityNotificationPushSetupInProgress": "正在设置浏览器通知…",
+    "communityNotificationPushSetupWaiting": "通知设置等待时间较长，请保持此页面打开。",
     "communityNotificationLoading": "正在加载通知…",
     "communityNotificationLoadError": "无法加载通知，请重试。",
     "communityNotificationEmptyTitle": "暂时没有新通知",

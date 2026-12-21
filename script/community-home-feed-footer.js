@@ -802,7 +802,26 @@
     const communityNotificationPermissionSnoozeKey = 'community-notification-permission-prompt-snoozed-until-v1';
     const communityNotificationPermissionSnoozeDuration = 7 * 24 * 60 * 60 * 1000;
     let communityPushSubscriptionSyncState = 'unknown';
-    let communityPushSubscriptionSyncPromise = null;
+    let communityPushSubscriptionGeneration = 0;
+    let communityPushFeedbackGeneration = 0;
+    let communityPushSubscribeInFlight = false;
+    let communityPushActiveAttempt = null;
+    let communityPushFeedbackKey = null;
+    let communityPushDiagnosticCode = '';
+    let communityNotificationSnoozedUntil = 0;
+    const communityPushStages = new Set([
+        'permission', 'vapid_fetch', 'vapid_response', 'vapid_key_validation',
+        'service_worker_register', 'service_worker_ready', 'service_worker_get_registration',
+        'push_subscription_lookup', 'push_subscription_replace', 'push_manager_subscribe',
+        'subscription_save', 'subscription_check', 'subscription_setup'
+    ]);
+    const communityPushErrorNames = new Set([
+        'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
+        'AbortError', 'ConstraintError', 'DataCloneError', 'DataError', 'EncodingError',
+        'InvalidAccessError', 'InvalidStateError', 'NetworkError', 'NotAllowedError',
+        'NotFoundError', 'NotReadableError', 'NotSupportedError', 'OperationError',
+        'QuotaExceededError', 'SecurityError', 'TimeoutError', 'UnknownError'
+    ]);
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
@@ -1078,6 +1097,8 @@
         communityNotificationPermissionDescription: 'Allow browser notifications so you don’t miss friend requests and friendship updates.',
         communityNotificationPermissionAllow: 'Allow notifications',
         communityNotificationPermissionClose: 'Close',
+        communityNotificationPushSetupInProgress: 'Setting up notifications…',
+        communityNotificationPushSetupWaiting: 'Still setting up notifications. Please wait…',
         communityNotificationEmptyTitle: 'You’re all caught up',
         communityNotificationEmptyDescription: 'New friend requests and friendship updates will appear here.',
         communityNotificationRetry: 'Retry',
@@ -1112,7 +1133,9 @@
 
     function translate(key, replacements) {
         if (window.SiteI18n && typeof window.SiteI18n.translate === 'function') {
-            return window.SiteI18n.translate(key, replacements, 'community');
+            const translated = window.SiteI18n.translate(key, replacements, 'community');
+            if (!['communityNotificationPushSetupInProgress', 'communityNotificationPushSetupWaiting'].includes(key)
+                || (translated && translated !== key)) return translated;
         }
         return String(fallbackText[key] || key).replace(/\{([A-Za-z0-9_]+)\}/g, (_match, name) => {
             return replacements && Object.prototype.hasOwnProperty.call(replacements, name)
@@ -3527,108 +3550,200 @@
         return 'feed';
     }
 
-    function setCommunityNotificationPermissionFeedback(messageKey, diagnosticCode = '') {
+    function safeCommunityPushDiagnostic(code) {
+        if (typeof code !== 'string') return '';
+        const parts = code.split(':');
+        if (parts.length > 2 || !communityPushStages.has(parts[0])) return '';
+        if (parts.length === 2 && parts[1] !== 'Waiting' && !communityPushErrorNames.has(parts[1])
+            && !(parts[1].length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(parts[1]))) return '';
+        return code;
+    }
+
+    function reportCommunityPushAttempt(stage, outcome, detail = '') {
+        const deadline = Date.parse('2026-12-22T13:00:00Z');
+        let userAgent;
+        try { userAgent = window.navigator?.userAgent || ''; } catch (_) { return; }
+        if (typeof userAgent !== 'string' || !/Windows NT/i.test(userAgent)
+            || !/(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent)
+            || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
+            || Date.now() >= deadline) return;
+        if ((stage !== 'setup' && !communityPushStages.has(stage))
+            || !['started', 'waiting', 'failed', 'succeeded'].includes(outcome)) return;
+        if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail)
+            && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) return;
+        // Never wait for telemetry, or include raw errors, endpoints, URLs or identifiers.
+        const body = JSON.stringify({ stage, outcome, detail });
+        Promise.resolve().then(() => {
+            if (Date.now() >= deadline) return;
+            return fetch('/community-api/push-subscriptions/diagnostics', {
+                method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body
+            });
+        }).catch(() => {});
+    }
+
+    function renderCommunityNotificationPermissionFeedback() {
         if (!communityNotificationPermissionStatus) return;
-        const diagnostic = typeof diagnosticCode === 'string' && /^[a-z_]+(?::[A-Za-z0-9_]+)?$/.test(diagnosticCode)
-            ? diagnosticCode
+        communityNotificationPermissionStatus.textContent = communityPushFeedbackKey
+            ? `${translate(communityPushFeedbackKey)}${communityPushDiagnosticCode ? ` (Diagnostic: ${communityPushDiagnosticCode})` : ''}`
             : '';
-        communityNotificationPermissionStatus.textContent = messageKey
-            ? `${translate(messageKey)}${diagnostic ? ` (Diagnostic: ${diagnostic})` : ''}`
-            : '';
-        communityNotificationPermissionStatus.hidden = !messageKey;
+        communityNotificationPermissionStatus.hidden = !communityPushFeedbackKey;
+    }
+
+    function setCommunityNotificationPermissionFeedback(messageKey, diagnosticCode = '') {
+        communityPushFeedbackKey = messageKey;
+        communityPushDiagnosticCode = safeCommunityPushDiagnostic(diagnosticCode);
+        renderCommunityNotificationPermissionFeedback();
+    }
+
+    function communityPushStageChanged(event) {
+        const stage = event?.stage;
+        if (typeof stage !== 'string' || !communityPushStages.has(stage)) return;
+        if (event.state === 'waiting') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPushSetupWaiting', `${stage}:Waiting`);
+        } else if (event.state === 'started' && communityPushFeedbackKey === 'communityNotificationPushSetupWaiting') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPushSetupInProgress');
+        } else return;
+        syncCommunityNotificationPermissionPrompt();
     }
 
     function syncCommunityNotificationPermissionPrompt() {
         if (!communityNotificationPermissionPrompt) return;
         const notificationApi = window.Notification;
         const permission = notificationApi?.permission;
+        if (permission !== 'granted' && ['saved', 'checking'].includes(communityPushSubscriptionSyncState)) {
+            // A permission reset can invalidate the browser's old subscription.
+            communityPushSubscriptionGeneration += 1;
+            communityPushSubscriptionSyncState = 'unknown';
+        }
         if (permission === 'granted' && communityPushSubscriptionSyncState === 'saved') {
             communityNotificationPermissionPrompt.hidden = true;
             setCommunityNotificationPermissionFeedback(null);
+            return;
+        }
+        try {
+            const storedUntil = window.localStorage?.getItem(communityNotificationPermissionSnoozeKey);
+            if (storedUntil !== null && storedUntil !== undefined) {
+                const parsed = Number(storedUntil);
+                if (Number.isFinite(parsed) && parsed > Date.now()) communityNotificationSnoozedUntil = parsed;
+                else {
+                    window.localStorage?.removeItem(communityNotificationPermissionSnoozeKey);
+                    communityNotificationSnoozedUntil = 0;
+                }
+            }
+        } catch (_) { /* Use the in-memory snooze if storage is unavailable. */ }
+        if (communityNotificationSnoozedUntil > Date.now()) {
+            communityNotificationPermissionPrompt.hidden = true;
+            return;
+        }
+        if (communityPushSubscribeInFlight) {
+            communityNotificationPermissionPrompt.hidden = false;
             return;
         }
         if (permission === 'granted' && communityPushSubscriptionSyncState === 'unknown') {
             const pushClient = window.CommunityWebPush;
             if (typeof pushClient?.syncExistingSubscription !== 'function') {
                 communityPushSubscriptionSyncState = 'missing';
-            } else if (!communityPushSubscriptionSyncPromise) {
+            } else {
                 communityPushSubscriptionSyncState = 'checking';
                 communityNotificationPermissionPrompt.hidden = true;
-                communityPushSubscriptionSyncPromise = Promise.resolve()
-                    .then(() => pushClient.syncExistingSubscription())
+                const generation = ++communityPushSubscriptionGeneration;
+                const isCurrent = () => generation === communityPushSubscriptionGeneration
+                    && communityPushSubscriptionSyncState === 'checking';
+                Promise.resolve()
+                    .then(() => isCurrent() ? pushClient.syncExistingSubscription({
+                        onStage: event => {
+                            if (!isCurrent()) return;
+                            if (event?.state === 'waiting') reportCommunityPushAttempt(event.stage, 'waiting', 'Waiting');
+                            communityPushStageChanged(event);
+                        }
+                    }) : false)
                     .then(saved => {
+                        if (!isCurrent()) return;
                         communityPushSubscriptionSyncState = saved ? 'saved' : 'missing';
+                        // A missing subscription is not an error, even after a slow check.
+                        setCommunityNotificationPermissionFeedback(null);
                         syncCommunityNotificationPermissionPrompt();
                     })
-                    .catch(() => {
+                    .catch(error => {
+                        if (!isCurrent()) return;
                         communityPushSubscriptionSyncState = 'missing';
+                        const diagnostic = safeCommunityPushDiagnostic(error?.diagnosticCode) || 'subscription_check:Error';
+                        const [stage, detail = ''] = diagnostic.split(':');
+                        reportCommunityPushAttempt(stage, 'failed', detail);
+                        setCommunityNotificationPermissionFeedback('communityNotificationLoadError', diagnostic);
                         syncCommunityNotificationPermissionPrompt();
-                    })
-                    .finally(() => { communityPushSubscriptionSyncPromise = null; });
-                return;
-            } else {
-                communityNotificationPermissionPrompt.hidden = true;
+                    });
                 return;
             }
         }
         if (permission === 'granted' && communityPushSubscriptionSyncState === 'checking') {
-            communityNotificationPermissionPrompt.hidden = true;
+            communityNotificationPermissionPrompt.hidden = !communityPushFeedbackKey;
             return;
         }
-        let snoozedUntil = 0;
-        try {
-            const storedUntil = window.localStorage?.getItem(communityNotificationPermissionSnoozeKey);
-            if (storedUntil !== null && storedUntil !== undefined) {
-                snoozedUntil = Number(storedUntil);
-                if (!Number.isFinite(snoozedUntil) || snoozedUntil <= Date.now()) {
-                    window.localStorage?.removeItem(communityNotificationPermissionSnoozeKey);
-                    snoozedUntil = 0;
-                }
-            }
-        } catch (_) {
-            snoozedUntil = 0;
-        }
-        communityNotificationPermissionPrompt.hidden = snoozedUntil > Date.now();
-        if (communityNotificationPermissionPrompt.hidden) {
-            setCommunityNotificationPermissionFeedback(null);
-        } else if (!notificationApi || typeof notificationApi.requestPermission !== 'function') {
+        communityNotificationPermissionPrompt.hidden = false;
+        // Navigation and rerenders must not erase a previous diagnostic.
+        if (!communityPushFeedbackKey && (!notificationApi || typeof notificationApi.requestPermission !== 'function')) {
             setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
-        } else if (permission === 'denied') {
+        } else if (!communityPushFeedbackKey && permission === 'denied') {
             setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
-        } else {
-            setCommunityNotificationPermissionFeedback(null);
         }
     }
 
     function closeCommunityNotificationPermissionPrompt() {
         if (!communityNotificationPermissionPrompt) return;
+        communityNotificationSnoozedUntil = Date.now() + communityNotificationPermissionSnoozeDuration;
         try {
-            window.localStorage?.setItem(
-                communityNotificationPermissionSnoozeKey,
-                String(Date.now() + communityNotificationPermissionSnoozeDuration)
-            );
+            window.localStorage?.setItem(communityNotificationPermissionSnoozeKey, String(communityNotificationSnoozedUntil));
         } catch (_) { /* Keep the card closed for this page when storage is unavailable. */ }
+        communityPushSubscriptionGeneration += 1;
+        communityPushFeedbackGeneration += 1;
+        if (communityPushSubscriptionSyncState === 'checking') communityPushSubscriptionSyncState = 'unknown';
         communityNotificationPermissionPrompt.hidden = true;
         setCommunityNotificationPermissionFeedback(null);
     }
 
     async function requestCommunityNotificationPermission() {
-        if (!communityNotificationPermissionPrompt) return;
+        if (!communityNotificationPermissionPrompt || communityPushSubscribeInFlight) return;
+        // Invalidate the older background check before starting the explicit request.
+        communityPushSubscriptionGeneration += 1;
+        const feedbackGeneration = ++communityPushFeedbackGeneration;
+        communityPushSubscriptionSyncState = 'missing';
+        setCommunityNotificationPermissionFeedback(null);
+        reportCommunityPushAttempt('setup', 'started');
         const notificationApi = window.Notification;
-        if (!notificationApi || typeof notificationApi.requestPermission !== 'function') {
-            setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
-            return;
-        }
         const pushClient = window.CommunityWebPush;
-        if (typeof pushClient?.subscribe !== 'function') {
+        if (!notificationApi || typeof notificationApi.requestPermission !== 'function'
+            || typeof pushClient?.subscribe !== 'function') {
             setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
+            reportCommunityPushAttempt('setup', 'failed', 'NotSupportedError');
             return;
         }
+        communityPushSubscribeInFlight = true;
+        if (communityNotificationPermissionAllow) communityNotificationPermissionAllow.disabled = true;
+        setCommunityNotificationPermissionFeedback('communityNotificationPushSetupInProgress');
+        const attempt = {};
+        communityPushActiveAttempt = attempt;
+        let lastStage = 'setup';
         try {
-            await pushClient.subscribe();
+            // Call directly in the click flow so the browser can request permission.
+            await pushClient.subscribe({
+                onStage: event => {
+                    if (communityPushActiveAttempt !== attempt) return;
+                    if (typeof event?.stage === 'string' && communityPushStages.has(event.stage)
+                        && (event.state === 'started' || event.state === 'waiting')) {
+                        lastStage = event.stage;
+                        if (event.state === 'waiting') {
+                            reportCommunityPushAttempt(event.stage, 'waiting', 'Waiting');
+                        }
+                    }
+                    if (communityPushSubscribeInFlight && feedbackGeneration === communityPushFeedbackGeneration) {
+                        communityPushStageChanged(event);
+                    }
+                }
+            });
             communityPushSubscriptionSyncState = 'saved';
-            communityNotificationPermissionPrompt.hidden = true;
             setCommunityNotificationPermissionFeedback(null);
+            reportCommunityPushAttempt('setup', 'succeeded');
         } catch (error) {
             const feedbackKey = [
                 'communityNotificationPermissionUnsupported',
@@ -3638,7 +3753,18 @@
                 ? error.feedbackKey
                 : 'communityNotificationLoadError';
             communityPushSubscriptionSyncState = 'missing';
-            setCommunityNotificationPermissionFeedback(feedbackKey, error?.diagnosticCode || '');
+            const safeDiagnostic = safeCommunityPushDiagnostic(error?.diagnosticCode);
+            const [failureStage, failureDetail = ''] = safeDiagnostic ? safeDiagnostic.split(':') : [lastStage, 'Error'];
+            reportCommunityPushAttempt(failureStage, 'failed', failureDetail);
+            if (feedbackGeneration === communityPushFeedbackGeneration) {
+                setCommunityNotificationPermissionFeedback(feedbackKey,
+                    safeDiagnostic || 'subscription_setup:Error');
+            }
+        } finally {
+            communityPushSubscribeInFlight = false;
+            communityPushActiveAttempt = null;
+            if (communityNotificationPermissionAllow) communityNotificationPermissionAllow.disabled = false;
+            syncCommunityNotificationPermissionPrompt();
         }
     }
 
@@ -4754,6 +4880,7 @@
     function onLanguageChange() {
         applyCurrentCommunityTranslations();
         syncDislikeHintTranslations();
+        renderCommunityNotificationPermissionFeedback();
         const firstStart = !started;
         started = true;
 

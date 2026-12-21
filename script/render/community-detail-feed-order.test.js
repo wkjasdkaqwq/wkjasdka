@@ -328,6 +328,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
     window.location = makeLocation(initialUrl);
     window.top = window.self = window;
+    window.navigator = { userAgent: options.userAgent || '' };
     window.SiteI18n = options.noInitialI18n ? null : { locale: 'en' };
     window.scrollX = options.initialScroll?.windowX ?? 0;
     window.scrollY = options.initialScroll?.windowY ?? 0;
@@ -341,6 +342,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         let notificationPermission = options.notificationPermission || 'default';
         window.Notification = {
             get permission() { return notificationPermission; },
+            set permission(value) { notificationPermission = value; },
             requestPermission() {
                 notificationPermissionRequests.push('requested');
                 notificationPermission = options.notificationPermissionResult || 'granted';
@@ -568,7 +570,10 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         requests.push(request);
         let data;
         let status = 200;
-        if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'GET') {
+        if (url.pathname === '/community-api/push-subscriptions/diagnostics' && requestOptions.method === 'POST') {
+            if (options.diagnosticsRequest) return options.diagnosticsRequest(request);
+            data = { success: true };
+        } else if (url.pathname === '/community-api/friend-requests' && requestOptions.method === 'GET') {
             const responseIndex = notificationCallIndex++;
             const configuredResponses = options.notificationResponses;
             const configured = Array.isArray(configuredResponses)
@@ -655,7 +660,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
     let resolveDetail;
     const deferredDetail = options.deferDetail ? { promise: new Promise(resolve => { resolveDetail = resolve; }) } : null;
-    const context = vm.createContext({ window, document, Element, URL, fetch, navigator: {}, performance, sessionStorage });
+    const clock = options.now === undefined ? Date : class extends Date { static now() { return options.now; } };
+    const context = vm.createContext({ window, document, Element, URL, fetch, navigator: window.navigator, performance, sessionStorage, Date: clock });
     vm.runInContext(feedScript, context, { filename: scriptPath });
     if (options.withLogo) {
         assert.ok(logoScript, 'expected the Community homepage Logo inline script');
@@ -836,6 +842,473 @@ test('a push setup failure shows a safe diagnostic code on the permission card',
     assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /secret endpoint/);
 });
 
+test('push setup is single-flight, reports a safe waiting stage, and accepts late success', async () => {
+    let resolveSubscribe;
+    let onStage;
+    let calls = 0;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [],
+        communityWebPush: {
+            subscribe(options) {
+                calls += 1;
+                onStage = options.onStage;
+                onStage({ stage: 'permission', state: 'started' });
+                return new Promise(resolve => { resolveSubscribe = resolve; });
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+
+    // Missing translation keys still use the English fallback.
+    harness.window.SiteI18n.translate = key => key;
+    harness.notificationPermissionAllow.click();
+    assert.equal(calls, 1);
+    assert.equal(harness.notificationPermissionAllow.disabled, true);
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Setting up notifications…');
+    harness.window.SiteI18n.translate = key => key === 'communityNotificationPushSetupInProgress' ? 'Localized progress' : key;
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Localized progress');
+    harness.window.SiteI18n.translate = key => key;
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    harness.notificationPermissionAllow.click();
+    // A synthetic event must not bypass the single-flight guard either.
+    harness.notificationPermissionAllow.dispatchEvent({ type: 'click', bubbles: true, button: 0 });
+    assert.equal(calls, 1);
+
+    onStage({ stage: 'permission', state: 'waiting' });
+    assert.match(harness.notificationPermissionStatus.textContent, /permission:Waiting/);
+    onStage({ stage: 'service_worker_ready', state: 'started' });
+    onStage({ stage: 'service_worker_ready:secret', state: 'waiting' });
+    onStage({ stage: 'secret_endpoint', state: 'waiting' });
+    onStage({ stage: 'service_worker_ready', state: 'unknown' });
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Setting up notifications…');
+    // The push client sends waiting only after the stage has exceeded 15 seconds.
+    onStage({ stage: 'service_worker_ready', state: 'started' });
+    onStage({ stage: 'service_worker_ready', state: 'waiting' });
+    assert.equal(harness.notificationPermissionStatus.textContent,
+        'Still setting up notifications. Please wait… (Diagnostic: service_worker_ready:Waiting)');
+    assert.equal(harness.notificationPermissionAllow.disabled, true);
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+
+    harness.window.SiteI18n.translate = key => ({
+        communityNotificationPushSetupWaiting: 'Translated waiting',
+        communityNotificationPushSetupInProgress: 'Translated progress'
+    })[key] || key;
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Translated waiting (Diagnostic: service_worker_ready:Waiting)');
+    onStage({ stage: 'subscription_save', state: 'started' });
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Translated progress');
+    onStage({ stage: 'subscription_save', state: 'waiting' });
+    assert.match(harness.notificationPermissionStatus.textContent, /subscription_save:Waiting/);
+    harness.window.Notification.permission = 'granted';
+    resolveSubscribe({ endpoint: 'not rendered' });
+    await waitFor(() => harness.notificationPermissionPrompt.hidden, 'late setup success should close the card');
+    assert.equal(harness.notificationPermissionAllow.disabled, false);
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+    onStage({ stage: 'subscription_save', state: 'waiting' });
+    assert.equal(harness.notificationPermissionStatus.hidden, true, 'a stale callback after success must be ignored');
+    harness.notificationButton.click();
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+});
+
+test('real push client waiting at 15 seconds keeps the card retry-disabled until its late success', async () => {
+    let resolveReady;
+    let readyRead = false;
+    const ready = new Promise(resolve => { resolveReady = resolve; });
+    const subscription = { toJSON: () => ({ endpoint: 'https://private.example/endpoint', keys: {} }) };
+    const registration = { pushManager: {
+        async getSubscription() { return null; },
+        async subscribe() { return subscription; }
+    } };
+    const harness = createHarness('https://example.test/community?tab=notification');
+    harness.window.PushManager = function PushManager() {};
+    harness.window.atob = value => Buffer.from(value, 'base64').toString('binary');
+    harness.window.navigator.serviceWorker = {
+        async register() { return registration; },
+        get ready() { readyRead = true; return ready; }
+    };
+    harness.window.fetch = async url => url.endsWith('/public-key')
+        ? { ok: true, async json() { return { publicKey: 'A'.repeat(87) }; } }
+        : { ok: true };
+    const pushScriptPath = path.join(__dirname, '..', 'community-web-push.js');
+    vm.runInNewContext(fs.readFileSync(pushScriptPath, 'utf8'), { window: harness.window }, { filename: pushScriptPath });
+
+    harness.notificationPermissionAllow.click();
+    await waitFor(() => readyRead, 'real push client did not reach service worker readiness');
+    assert.equal(harness.notificationPermissionAllow.disabled, true);
+    assert.equal(harness.runTimer(15000), true, 'the real stage must install its 15 second timer');
+    assert.match(harness.notificationPermissionStatus.textContent, /service_worker_ready:Waiting/);
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    resolveReady(registration);
+    await waitFor(() => harness.notificationPermissionPrompt.hidden, 'real setup did not finish after readiness resolved');
+    assert.equal(harness.notificationPermissionAllow.disabled, false);
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+});
+
+test('real push client reports permission waiting without cancelling a late grant', async () => {
+    let resolvePermission;
+    let calls = 0;
+    let saved = false;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        now: Date.parse('2026-12-21T00:00:00Z'), userAgent: 'Windows NT 10.0 Chrome/131.0.0.0'
+    });
+    harness.window.Notification.requestPermission = () => {
+        calls += 1;
+        return new Promise(resolve => { resolvePermission = resolve; });
+    };
+    harness.window.PushManager = function PushManager() {};
+    harness.window.atob = value => Buffer.from(value, 'base64').toString('binary');
+    const subscription = { toJSON: () => ({ endpoint: 'https://private.example/endpoint', keys: {} }) };
+    const registration = { pushManager: { async getSubscription() { return null; }, async subscribe() { return subscription; } } };
+    harness.window.navigator.serviceWorker = { async register() { return registration; }, ready: Promise.resolve(registration) };
+    harness.window.fetch = async url => {
+        if (url.endsWith('/public-key')) return { ok: true, async json() { return { publicKey: 'A'.repeat(87) }; } };
+        saved = true;
+        return { ok: true };
+    };
+    const pushScriptPath = path.join(__dirname, '..', 'community-web-push.js');
+    vm.runInNewContext(fs.readFileSync(pushScriptPath, 'utf8'), { window: harness.window }, { filename: pushScriptPath });
+
+    harness.notificationPermissionAllow.click();
+    assert.equal(calls, 1, 'the browser permission request stays in the click gesture');
+    assert.equal(harness.runTimer(15000), true);
+    assert.match(harness.notificationPermissionStatus.textContent, /permission:Waiting/);
+    assert.equal(harness.notificationPermissionAllow.disabled, true);
+    harness.window.Notification.permission = 'granted';
+    resolvePermission('granted');
+    await waitFor(() => saved && harness.notificationPermissionPrompt.hidden, 'a late grant must still save the subscription');
+    await waitFor(() => harness.requests.some(request => request.path.endsWith('/diagnostics') && request.body.stage === 'permission'),
+        'permission waiting was not reported');
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+});
+
+test('setup failures survive repeated notification navigation and language changes until retry or close', async () => {
+    let resolveRetry;
+    let calls = 0;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [],
+        communityWebPush: {
+            subscribe() {
+                calls += 1;
+                if (calls === 1) return Promise.reject(Object.assign(new Error('secret endpoint'), {
+                    feedbackKey: 'communityNotificationLoadError', diagnosticCode: 'push_manager_subscribe:NotAllowedError'
+                }));
+                return new Promise(resolve => { resolveRetry = resolve; });
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+    harness.notificationPermissionAllow.click();
+    await waitFor(() => harness.notificationPermissionStatus.textContent.includes('push_manager_subscribe:NotAllowedError'), 'setup failure not displayed');
+    assert.equal(harness.notificationPermissionAllow.disabled, false);
+    for (let index = 0; index < 3; index += 1) {
+        harness.notificationButton.click();
+        assert.equal(harness.notificationPermissionPrompt.hidden, false);
+        assert.match(harness.notificationPermissionStatus.textContent, /push_manager_subscribe:NotAllowedError/);
+    }
+    harness.tabLinks.feed.click();
+    harness.notificationButton.click();
+    harness.window.SiteI18n.translate = key => key === 'communityNotificationLoadError' ? 'Translated failure' : key;
+    harness.window.dispatchEvent({ type: 'site:languagechange' });
+    assert.equal(harness.notificationPermissionStatus.textContent, 'Translated failure (Diagnostic: push_manager_subscribe:NotAllowedError)');
+    harness.notificationPermissionAllow.click();
+    assert.equal(calls, 2);
+    assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /NotAllowedError/, 'a deliberate retry clears the previous diagnostic');
+    assert.equal(harness.notificationPermissionAllow.disabled, true);
+    harness.window.Notification.permission = 'granted';
+    resolveRetry({ endpoint: 'not rendered' });
+    await waitFor(() => harness.notificationPermissionPrompt.hidden, 'successful retry did not hide the prompt');
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+});
+
+test('background check reports waiting and safe failures, while a missing subscription is not an error', async () => {
+    let onStage;
+    let rejectCheck;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'granted', notifications: [],
+        communityWebPush: {
+            async subscribe() { return {}; },
+            syncExistingSubscription(options) {
+                onStage = options.onStage;
+                return new Promise((_resolve, reject) => { rejectCheck = reject; });
+            }
+        }
+    });
+    await waitFor(() => Boolean(onStage), 'background check did not start');
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+    onStage({ stage: 'service_worker_get_registration', state: 'waiting' });
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+    assert.match(harness.notificationPermissionStatus.textContent, /service_worker_get_registration:Waiting/);
+    assert.equal(harness.notificationPermissionAllow.disabled, false);
+    rejectCheck(Object.assign(new Error('private endpoint and token'), { diagnosticCode: 'subscription_save:HTTP_503' }));
+    await waitFor(() => harness.notificationPermissionStatus.textContent.includes('subscription_save:HTTP_503'), 'background diagnostic not displayed');
+    for (let index = 0; index < 2; index += 1) harness.notificationButton.click();
+    assert.match(harness.notificationPermissionStatus.textContent, /subscription_save:HTTP_503/);
+    assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /private endpoint|token/);
+    harness.notificationPermissionClose.click();
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+    harness.notificationButton.click();
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+
+    let finishMissing;
+    let missingStage;
+    const missing = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'granted', notifications: [],
+        communityWebPush: {
+            async subscribe() { return {}; },
+            syncExistingSubscription(options) {
+                missingStage = options.onStage;
+                return new Promise(resolve => { finishMissing = resolve; });
+            }
+        }
+    });
+    await waitFor(() => Boolean(missingStage), 'missing subscription check did not start');
+    missingStage({ stage: 'push_subscription_lookup', state: 'waiting' });
+    finishMissing(false);
+    await waitFor(() => !missing.notificationPermissionPrompt.hidden && missing.notificationPermissionStatus.hidden,
+        'a missing subscription should show the initial card without an error');
+});
+
+test('Windows background subscription checks report only safe waiting and failure details', async () => {
+    let onStage;
+    let rejectCheck;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'granted',
+        now: Date.parse('2026-12-21T00:00:00Z'),
+        userAgent: 'Windows NT 10.0 Chrome/131.0.0.0',
+        communityWebPush: {
+            async subscribe() { return {}; },
+            syncExistingSubscription(options) {
+                onStage = options.onStage;
+                return new Promise((_resolve, reject) => { rejectCheck = reject; });
+            }
+        }
+    });
+    await waitFor(() => Boolean(onStage), 'background check did not start');
+    onStage({ stage: 'service_worker_get_registration', state: 'waiting', endpoint: 'private' });
+    rejectCheck(Object.assign(new Error('private endpoint'), { diagnosticCode: 'subscription_save:HTTP_503' }));
+    await waitFor(() => harness.requests.filter(request => request.path.endsWith('/diagnostics')).length === 2,
+        'safe background reports were not sent');
+    const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics'));
+    assert.deepEqual(reports.map(request => request.body), [
+        { stage: 'service_worker_get_registration', outcome: 'waiting', detail: 'Waiting' },
+        { stage: 'subscription_save', outcome: 'failed', detail: 'HTTP_503' }
+    ]);
+    assert.doesNotMatch(JSON.stringify(reports.map(request => request.body)), /private|endpoint/i);
+});
+
+test('a background result or callback cannot override an explicit in-flight request or its success', async () => {
+    for (const outcome of ['false while pending', 'error while pending', 'false after success', 'error after success', 'true after failure']) {
+        let onCheckStage;
+        let resolveCheck;
+        let rejectCheck;
+        let resolveSubscribe;
+        let rejectSubscribe;
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            notificationPermission: 'granted', notifications: [],
+            communityWebPush: {
+                syncExistingSubscription(options) {
+                    onCheckStage = options.onStage;
+                    return new Promise((resolve, reject) => { resolveCheck = resolve; rejectCheck = reject; });
+                },
+                subscribe() {
+                    return new Promise((resolve, reject) => { resolveSubscribe = resolve; rejectSubscribe = reject; });
+                }
+            }
+        });
+        await waitFor(() => Boolean(onCheckStage), `${outcome}: background check did not start`);
+        onCheckStage({ stage: 'push_subscription_lookup', state: 'waiting' });
+        harness.notificationPermissionAllow.click();
+        assert.equal(harness.notificationPermissionAllow.disabled, true, outcome);
+        assert.match(harness.notificationPermissionStatus.textContent, /Setting up notifications/);
+        onCheckStage({ stage: 'subscription_save', state: 'waiting' });
+        assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /subscription_save:Waiting/, outcome);
+
+        const finishBackground = () => outcome.startsWith('error')
+            ? rejectCheck(Object.assign(new Error('old error'), { diagnosticCode: 'subscription_save:HTTP_503' }))
+            : resolveCheck(outcome.startsWith('true'));
+        if (outcome.endsWith('while pending')) {
+            finishBackground();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(harness.notificationPermissionPrompt.hidden, false, outcome);
+            assert.equal(harness.notificationPermissionAllow.disabled, true, outcome);
+            assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /HTTP_503/, outcome);
+        }
+        if (outcome.endsWith('after failure')) {
+            rejectSubscribe(Object.assign(new Error('explicit error'), { diagnosticCode: 'vapid_fetch:HTTP_503' }));
+            await waitFor(() => harness.notificationPermissionStatus.textContent.includes('vapid_fetch:HTTP_503'), 'explicit failure did not appear');
+            finishBackground();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(harness.notificationPermissionPrompt.hidden, false, outcome);
+            assert.match(harness.notificationPermissionStatus.textContent, /vapid_fetch:HTTP_503/, outcome);
+        } else {
+            resolveSubscribe({ endpoint: 'not rendered' });
+            await waitFor(() => harness.notificationPermissionPrompt.hidden, `${outcome}: explicit success did not hide card`);
+            if (outcome.endsWith('after success')) finishBackground();
+            await new Promise(resolve => setImmediate(resolve));
+            harness.notificationButton.click();
+            assert.equal(harness.notificationPermissionPrompt.hidden, true, outcome);
+            assert.equal(harness.notificationPermissionStatus.hidden, true, outcome);
+        }
+    }
+});
+
+test('closing an in-flight setup clears its feedback and late failure cannot undo the snooze', async () => {
+    let onStage;
+    let rejectSubscribe;
+    const storage = { getItem() { return null; }, setItem() { throw new Error('storage blocked'); } };
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        notifications: [], localStorage: storage,
+        communityWebPush: {
+            subscribe(options) {
+                onStage = options.onStage;
+                return new Promise((_resolve, reject) => { rejectSubscribe = reject; });
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+    harness.notificationPermissionAllow.click();
+    onStage({ stage: 'vapid_fetch', state: 'waiting' });
+    harness.notificationPermissionClose.click();
+    onStage({ stage: 'subscription_save', state: 'waiting' });
+    rejectSubscribe(Object.assign(new Error('private'), { diagnosticCode: 'vapid_fetch:HTTP_503' }));
+    await waitFor(() => !harness.notificationPermissionAllow.disabled, 'closed setup did not finish');
+    harness.notificationButton.click();
+    assert.equal(harness.notificationPermissionPrompt.hidden, true);
+    assert.equal(harness.notificationPermissionStatus.hidden, true);
+});
+
+test('temporary Windows Chrome attempt diagnostics are minimal, safe, and never block setup', async () => {
+    let onStage;
+    let resolveSubscribe;
+    let rejectSubscribe;
+    const secret = 'secret-token-private-endpoint';
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        now: Date.parse('2026-12-21T00:00:00Z'),
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        // Never resolving any diagnostic request must not keep setup pending.
+        diagnosticsRequest: () => new Promise(() => {}),
+        communityWebPush: {
+            subscribe(options) {
+                onStage = options.onStage;
+                return new Promise((resolve, reject) => { resolveSubscribe = resolve; rejectSubscribe = reject; });
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+    const reports = () => harness.requests.filter(request => request.path === '/community-api/push-subscriptions/diagnostics');
+    harness.notificationPermissionAllow.click();
+    onStage({ stage: 'permission', state: 'waiting' });
+    onStage({ stage: 'push_manager_subscribe', state: 'started', endpoint: secret });
+    onStage({ stage: 'push_manager_subscribe', state: 'waiting', endpoint: secret });
+    onStage({ stage: `push_manager_subscribe:${secret}`, state: 'waiting' });
+    const oldStage = onStage;
+    rejectSubscribe(Object.assign(new Error(secret), {
+        diagnosticCode: 'subscription_save:HTTP_503', endpoint: secret, username: secret
+    }));
+    await waitFor(() => !harness.notificationPermissionAllow.disabled, 'diagnostic requests must not block a failed attempt');
+    harness.notificationPermissionAllow.click();
+    oldStage({ stage: 'service_worker_ready', state: 'waiting' });
+    assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /service_worker_ready/);
+    harness.window.Notification.permission = 'granted';
+    resolveSubscribe({ endpoint: secret, key: secret });
+    await waitFor(() => harness.notificationPermissionPrompt.hidden, 'diagnostic requests must not block successful setup');
+    onStage({ stage: 'subscription_save', state: 'waiting' });
+    await waitFor(() => reports().length === 6, 'expected sanitized diagnostic reports');
+    assert.deepEqual(reports().map(request => request.body), [
+        { stage: 'setup', outcome: 'started', detail: '' },
+        { stage: 'permission', outcome: 'waiting', detail: 'Waiting' },
+        { stage: 'push_manager_subscribe', outcome: 'waiting', detail: 'Waiting' },
+        { stage: 'subscription_save', outcome: 'failed', detail: 'HTTP_503' },
+        { stage: 'setup', outcome: 'started', detail: '' },
+        { stage: 'setup', outcome: 'succeeded', detail: '' }
+    ]);
+    for (const report of reports()) {
+        assert.equal(report.method, 'POST');
+        assert.equal(report.credentials, 'include');
+        assert.deepEqual(Object.keys(report.body).sort(), ['detail', 'outcome', 'stage']);
+        assert.doesNotMatch(JSON.stringify(report.body), /secret|endpoint|username|token/i);
+    }
+
+    const unsafe = createHarness('https://example.test/community?tab=notification', {
+        now: Date.parse('2026-12-21T00:00:00Z'),
+        userAgent: 'Windows NT 10.0 Chrome/131.0.0.0',
+        communityWebPush: {
+            subscribe(options) {
+                options.onStage({ stage: 'vapid_fetch', state: 'started' });
+                return Promise.reject(Object.assign(new Error(secret), { diagnosticCode: `vapid_fetch:${secret}` }));
+            },
+            async syncExistingSubscription() { return false; }
+        }
+    });
+    unsafe.notificationPermissionAllow.click();
+    await waitFor(() => unsafe.requests.filter(request => request.path.endsWith('/diagnostics')).length === 2, 'unsafe failure was not reported');
+    const safeBody = unsafe.requests.filter(request => request.path.endsWith('/diagnostics'))[1].body;
+    assert.deepEqual(safeBody, { stage: 'vapid_fetch', outcome: 'failed', detail: 'Error' });
+    assert.doesNotMatch(JSON.stringify(safeBody), /secret|endpoint|token/i);
+});
+
+test('diagnostic HTTP statuses must not contain trailing line terminators', async () => {
+    for (const suffix of ['\n', '\r', '\u2028', '\u2029']) {
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            now: Date.parse('2026-12-21T00:00:00Z'), userAgent: 'Windows NT 10.0 Chrome/131.0.0.0',
+            communityWebPush: {
+                subscribe(options) {
+                    options.onStage({ stage: 'vapid_fetch', state: 'started' });
+                    return Promise.reject(Object.assign(new Error('private'), { diagnosticCode: `vapid_fetch:HTTP_503${suffix}` }));
+                },
+                async syncExistingSubscription() { return false; }
+            }
+        });
+        harness.notificationPermissionAllow.click();
+        await waitFor(() => harness.requests.filter(request => request.path.endsWith('/diagnostics')).length === 2,
+            'unsafe status failure was not reported');
+        const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics'));
+        assert.deepEqual(reports[1].body, { stage: 'vapid_fetch', outcome: 'failed', detail: 'Error' });
+        assert.doesNotMatch(harness.notificationPermissionStatus.textContent, /HTTP_503/);
+    }
+});
+
+test('diagnostic reporting is restricted to Windows Chrome or Chromium before the cutoff', async () => {
+    const before = Date.parse('2026-12-22T12:59:59Z');
+    const cutoff = Date.parse('2026-12-22T13:00:00Z');
+    const cases = [
+        ['Windows NT 10.0 Chrome/131.0.0.0', before, true],
+        ['Windows NT 10.0 Chromium/131.0.0.0', before, true],
+        ['Windows NT 10.0 Chrome/131.0.0.0 Edg/131.0.0.0', before, false],
+        ['Windows NT 10.0 Chrome/131.0.0.0 OPR/115.0.0.0', before, false],
+        ['Windows NT 10.0 Chrome/131.0.0.0 Vivaldi/7.0', before, false],
+        ['Windows NT 10.0 Chrome/131.0.0.0 YaBrowser/24.0', before, false],
+        ['Windows NT 10.0 Chrome Edg', before, false],
+        ['Windows NT 10.0 Chrome OPR', before, false],
+        ['Macintosh Chrome/131.0.0.0', before, false],
+        ['Windows NT 10.0 Firefox/131.0', before, false],
+        ['Windows NT 10.0 Chrome/131.0.0.0', cutoff, false],
+        ['Windows NT 10.0 Chrome/131.0.0.0', cutoff + 1000, false]
+    ];
+    for (const [userAgent, now, expected] of cases) {
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            userAgent, now,
+            diagnosticsRequest: () => Promise.reject(new Error('telemetry unavailable')),
+            communityWebPush: {
+                async subscribe() { return {}; },
+                async syncExistingSubscription() { return false; }
+            }
+        });
+        harness.notificationPermissionAllow.click();
+        harness.window.Notification.permission = 'granted';
+        await waitFor(() => harness.notificationPermissionPrompt.hidden, `${userAgent}: telemetry failure blocked setup`);
+        await new Promise(resolve => setImmediate(resolve));
+        const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics'));
+        assert.deepEqual(reports.map(request => request.body), expected ? [
+            { stage: 'setup', outcome: 'started', detail: '' },
+            { stage: 'setup', outcome: 'succeeded', detail: '' }
+        ] : [], userAgent);
+    }
+});
+
 test('closing the notification permission card snoozes it for one week and expired snoozes are cleared', () => {
     const localStorage = createSessionStorage();
     const harness = createHarness('https://example.test/community?tab=notification', { localStorage, notifications: [] });
@@ -862,10 +1335,23 @@ test('notification permission card remains available until this device has a sav
     });
     await waitFor(() => !grantedHarness.notificationPermissionPrompt.hidden, 'granted permission without a device subscription should still allow setup');
 
+    let subscriptionChecks = 0;
     const subscribedHarness = createHarness('https://example.test/community?tab=notification', {
-        notificationPermission: 'granted', pushSubscriptionExists: true, notifications: []
+        notificationPermission: 'granted', notifications: [],
+        communityWebPush: {
+            async subscribe() { return {}; },
+            async syncExistingSubscription() { return ++subscriptionChecks === 1; }
+        }
     });
+    await new Promise(resolve => setImmediate(resolve));
     await waitFor(() => subscribedHarness.notificationPermissionPrompt.hidden, 'a saved device subscription should hide the setup prompt');
+    subscribedHarness.window.Notification.permission = 'default';
+    subscribedHarness.notificationButton.click();
+    assert.equal(subscribedHarness.notificationPermissionPrompt.hidden, false, 'reset permission must not leave the saved subscription card hidden');
+    subscribedHarness.window.Notification.permission = 'granted';
+    subscribedHarness.notificationButton.click();
+    await waitFor(() => subscriptionChecks === 2 && !subscribedHarness.notificationPermissionPrompt.hidden,
+        'after regranting permission the previous subscription must be checked again');
 
     const deniedHarness = createHarness('https://example.test/community?tab=notification', {
         notificationPermission: 'denied', notifications: []

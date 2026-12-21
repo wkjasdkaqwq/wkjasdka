@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v3/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -71,7 +71,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
-        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1|20261217-community-post-detail-header-v1|20261220-community-isolated-locale-v1)/g, "script/i18n.js?v=<language-pack-version>")
+        .replace(/script\/i18n\.js\?v=(?:20261213-dynamic-html-lang-v2|20261215-community-language-pack-v1|20261215-community-hide-post-v1|20261215-community-hide-confirm-v1|20261215-community-delete-confirm-v1|20261217-community-post-detail-singular-v1|20261217-community-post-detail-header-v1|20261220-community-isolated-locale-v1|20261221-community-push-setup-v1)/g, "script/i18n.js?v=<language-pack-version>")
         .replace(/window\.requestAnimationFrame\(\(\) => \{\s*window\.syncCommunityDescriptionToggle\?\.\(\);\s*window\.setTimeout\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\), 120\);\s*\}\);\s*if \(document\.fonts && document\.fonts\.ready\) \{\s*document\.fonts\.ready\.then\(\(\) => window\.syncCommunityDescriptionToggle\?\.\(\)\);\s*\}/, "")
         .replace(/\s*window\.syncCommunityDescriptionToggle\?\.\(\);/g, "")
         .replace(/\n[ \t]+(?=\n)/g, "\n")
@@ -311,7 +311,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v3/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -927,7 +927,7 @@ test("homepage carries its generic page metadata and theme/i18n bootstrap", () =
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Community — W\.K\.Jasdka<\/title>/);
     assert.match(home, /script\/language-sync\.js\?v=20261220-community-manual-profile-refresh/);
-    assert.match(home, /script\/i18n\.js\?v=20261220-community-isolated-locale-v1/);
+    assert.match(home, /script\/i18n\.js\?v=20261221-community-push-setup-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
 });
@@ -1130,8 +1130,8 @@ test("notification page loads the Web Push client and keeps the permission reque
     const footer = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
-    assert.match(home, /community-web-push\.js\?v=20261221-community-web-push-v2/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v2/);
+    assert.match(home, /community-web-push\.js\?v=20261221-community-web-push-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-community-web-push-v3/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);
@@ -1151,6 +1151,7 @@ test("all eight Community locales provide notification and friend-request labels
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
         "communityNotificationPermissionUnsupported", "communityNotificationPermissionBlocked",
         "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
+        "communityNotificationPushSetupInProgress", "communityNotificationPushSetupWaiting",
         "communityNotificationLoading", "communityNotificationLoadError",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription", "communityNotificationRetry",
         "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",

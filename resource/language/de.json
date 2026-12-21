@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "Benachrichtigungen sind in den Browsereinstellungen blockiert. Erlaube sie in den Website-Einstellungen für diese Seite.",
     "communityNotificationPermissionAllow": "Benachrichtigungen zulassen",
     "communityNotificationPermissionClose": "Schließen",
+    "communityNotificationPushSetupInProgress": "Browserbenachrichtigungen werden eingerichtet…",
+    "communityNotificationPushSetupWaiting": "Die Einrichtung dauert länger als erwartet. Bitte lass diese Seite geöffnet.",
     "communityNotificationLoading": "Benachrichtigungen werden geladen…",
     "communityNotificationLoadError": "Benachrichtigungen konnten nicht geladen werden. Bitte versuche es erneut.",
     "communityNotificationEmptyTitle": "Du bist auf dem neuesten Stand",

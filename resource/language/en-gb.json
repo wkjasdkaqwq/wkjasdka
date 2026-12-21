@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "Notifications are blocked in your browser settings. Allow them for this site in your browser settings.",
     "communityNotificationPermissionAllow": "Allow notifications",
     "communityNotificationPermissionClose": "Close",
+    "communityNotificationPushSetupInProgress": "Setting up browser notifications…",
+    "communityNotificationPushSetupWaiting": "Notification setup is taking longer than expected. Please keep this page open.",
     "communityNotificationLoading": "Loading notifications…",
     "communityNotificationLoadError": "Notifications could not be loaded. Please try again.",
     "communityNotificationEmptyTitle": "You’re all caught up",

@@ -12,8 +12,57 @@ const SUBSCRIPTION_JSON = {
     keys: { p256dh: "B".repeat(87), auth: "C".repeat(24) }
 };
 
+function createClock() {
+    let now = 0;
+    let nextId = 1;
+    const timers = new Map();
+    return {
+        setTimeout(callback, delay) {
+            const id = nextId++;
+            timers.set(id, { callback, at: now + delay });
+            return id;
+        },
+        clearTimeout(id) { timers.delete(id); },
+        tick(ms) {
+            const target = now + ms;
+            while (true) {
+                const due = [...timers.entries()]
+                    .filter(([, timer]) => timer.at <= target)
+                    .sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+                if (!due) break;
+                timers.delete(due[0]);
+                now = due[1].at;
+                due[1].callback();
+            }
+            now = target;
+        },
+        pending() { return timers.size; }
+    };
+}
+
+function deferred() {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+}
+
+async function until(predicate, description) {
+    for (let i = 0; i < 100 && !predicate(); i++) await Promise.resolve();
+    assert.ok(predicate(), description || "expected async stage was not reached");
+}
+
+function gateMethod(object, name, gate) {
+    const original = object[name];
+    object[name] = function (...args) {
+        const result = original.apply(this, args);
+        return gate.promise.then(() => result);
+    };
+}
+
 function createHarness({ permission = "default", existingSubscription = null, saveStatus = 200, publicKey = VAPID_PUBLIC_KEY, registerError = null, subscribeError = null } = {}) {
     const calls = [];
+    const clock = createClock();
     let currentPermission = permission;
     const subscription = existingSubscription || {
         endpoint: SUBSCRIPTION_JSON.endpoint,
@@ -43,6 +92,8 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         isSecureContext: true,
         Notification: notification,
         PushManager: function PushManager() {},
+        setTimeout: clock.setTimeout,
+        clearTimeout: clock.clearTimeout,
         navigator: {
             serviceWorker: {
                 ready: Promise.resolve(registration),
@@ -64,7 +115,7 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         }
     };
     vm.runInNewContext(source, { window, Uint8Array });
-    return { window, calls, registration, subscription };
+    return { window, calls, registration, subscription, clock };
 }
 
 test("subscribe requests permission from the explicit call, registers the worker, subscribes, and saves the endpoint", async () => {
@@ -147,4 +198,426 @@ test("a failed subscription save is not reported as successful", async () => {
         assert.equal(error.diagnosticCode, "subscription_save:HTTP_503");
         return true;
     });
+});
+
+test("subscribe emits only predefined started stages and requests permission in the call stack", async () => {
+    const harness = createHarness();
+    const events = [];
+    const pending = harness.window.CommunityWebPush.subscribe({
+        onStage(event) { events.push({ ...event }); }
+    });
+    assert.deepEqual(events, [{ stage: "permission", state: "started" }]);
+    assert.equal(harness.calls[0].type, "requestPermission");
+    await pending;
+    assert.deepEqual(events, [
+        "permission", "vapid_fetch", "vapid_response", "vapid_key_validation",
+        "service_worker_register", "service_worker_ready", "push_subscription_lookup",
+        "push_manager_subscribe", "subscription_save"
+    ].map(stage => ({ stage, state: "started" })));
+    assert.equal(harness.clock.pending(), 0);
+    harness.clock.tick(60000);
+    assert.equal(events.some(event => event.state === "waiting"), false);
+});
+
+test("permission emits a non-error waiting event at 15 seconds and a late grant still saves", async () => {
+    const harness = createHarness();
+    const gate = deferred();
+    const events = [];
+    let settled = false;
+    // Model Chrome showing granted while the original permission promise is still pending.
+    gateMethod(harness.window.Notification, "requestPermission", gate);
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+    pending.then(() => { settled = true; }, () => { settled = true; });
+    assert.equal(harness.calls[0].type, "requestPermission");
+    assert.equal(harness.window.Notification.permission, "granted");
+    assert.deepEqual(events, [{ stage: "permission", state: "started" }]);
+    harness.clock.tick(14999);
+    assert.equal(events.length, 1);
+    harness.clock.tick(1);
+    assert.deepEqual(events.at(-1), { stage: "permission", state: "waiting" });
+    assert.equal(settled, false);
+    assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+    harness.clock.tick(60000);
+    assert.equal(events.filter(event => event.stage === "permission" && event.state === "waiting").length, 1);
+    gate.resolve();
+    assert.equal(await pending, harness.subscription);
+    assert.equal(harness.calls.at(-1).options.method, "POST");
+    assert.equal(harness.calls.filter(call => call.type === "requestPermission").length, 1);
+    assert.equal(harness.clock.pending(), 0);
+    const eventCount = events.length;
+    harness.clock.tick(60000);
+    assert.equal(events.length, eventCount);
+});
+
+for (const result of ["denied", "default"]) {
+    test(`waiting for user permission is not failure; a late ${result} result is handled normally`, async () => {
+        const harness = createHarness();
+        const gate = deferred();
+        const events = [];
+        let requests = 0;
+        harness.window.Notification.requestPermission = () => { requests++; return gate.promise; };
+        const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+        const rejected = assert.rejects(pending, error => {
+            assert.equal(error.diagnosticCode, "permission:Error");
+            assert.equal(error.feedbackKey, result === "denied"
+                ? "communityNotificationPermissionBlocked" : "communityNotificationLoadError");
+            return true;
+        });
+        assert.equal(requests, 1, "permission must be requested synchronously in the click call stack");
+        assert.equal(harness.window.Notification.permission, "default");
+        harness.clock.tick(15000);
+        assert.deepEqual(events, [
+            { stage: "permission", state: "started" },
+            { stage: "permission", state: "waiting" }
+        ]);
+        assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+        gate.resolve(result);
+        await rejected;
+        assert.equal(harness.clock.pending(), 0);
+        assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+    });
+}
+
+test("a pending permission rejection is sanitized after waiting without starting setup", async () => {
+    const harness = createHarness();
+    const gate = deferred();
+    const events = [];
+    harness.window.Notification.requestPermission = () => gate.promise;
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+    const rejected = assert.rejects(pending, error => {
+        assert.equal(error.diagnosticCode, "permission:NotAllowedError");
+        assert.equal(error.message.includes("private-token"), false);
+        assert.equal(error.cause, undefined);
+        return true;
+    });
+    harness.clock.tick(15000);
+    assert.deepEqual(events.at(-1), { stage: "permission", state: "waiting" });
+    gate.reject(Object.freeze(Object.assign(new Error("private-token"), { name: "NotAllowedError" })));
+    await rejected;
+    assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+    assert.equal(harness.clock.pending(), 0);
+});
+
+const delayedCases = [
+    {
+        stage: "vapid_fetch",
+        setup(harness, gate) {
+            const original = harness.window.fetch;
+            harness.window.fetch = function (url, options) {
+                const result = original.call(this, url, options);
+                return url.endsWith("/public-key") ? gate.promise.then(() => result) : result;
+            };
+        }
+    },
+    {
+        stage: "vapid_response",
+        setup(harness, gate) {
+            const original = harness.window.fetch;
+            harness.window.fetch = async function (url, options) {
+                const response = await original.call(this, url, options);
+                if (url.endsWith("/public-key")) gateMethod(response, "json", gate);
+                return response;
+            };
+        }
+    },
+    {
+        stage: "service_worker_register",
+        setup(harness, gate) { gateMethod(harness.window.navigator.serviceWorker, "register", gate); }
+    },
+    {
+        stage: "service_worker_ready",
+        setup(harness, gate) { harness.window.navigator.serviceWorker.ready = gate.promise.then(() => harness.registration); }
+    },
+    {
+        stage: "push_subscription_lookup",
+        setup(harness, gate) { gateMethod(harness.registration.pushManager, "getSubscription", gate); }
+    },
+    {
+        stage: "push_subscription_replace",
+        stale: true,
+        setup(harness, gate) { gateMethod(harness.subscription, "unsubscribe", gate); }
+    },
+    {
+        stage: "push_manager_subscribe",
+        setup(harness, gate) { gateMethod(harness.registration.pushManager, "subscribe", gate); }
+    },
+    {
+        stage: "subscription_save",
+        setup(harness, gate) {
+            const original = harness.window.fetch;
+            harness.window.fetch = function (url, options) {
+                const result = original.call(this, url, options);
+                return url.endsWith("/public-key") ? result : gate.promise.then(() => result);
+            };
+        }
+    }
+];
+
+for (const delayedCase of delayedCases) {
+    test(`${delayedCase.stage} emits waiting at 15 seconds without cancelling a late success`, async () => {
+        const stale = delayedCase.stale ? {
+            endpoint: SUBSCRIPTION_JSON.endpoint,
+            options: { applicationServerKey: new Uint8Array([1]) },
+            toJSON() { return SUBSCRIPTION_JSON; },
+            async unsubscribe() { return true; }
+        } : null;
+        const harness = createHarness({ permission: "granted", existingSubscription: stale });
+        const gate = deferred();
+        delayedCase.setup(harness, gate);
+        const events = [];
+        let settled = false;
+        const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+        pending.then(() => { settled = true; }, () => { settled = true; });
+        await until(() => events.some(event => event.stage === delayedCase.stage && event.state === "started"));
+        assert.equal(harness.clock.pending(), 1);
+        harness.clock.tick(14999);
+        assert.equal(events.some(event => event.state === "waiting"), false);
+        harness.clock.tick(1);
+        assert.deepEqual(events.at(-1), { stage: delayedCase.stage, state: "waiting" });
+        assert.equal(settled, false);
+        if (delayedCase.stage !== "subscription_save") {
+            assert.equal(harness.calls.some(call => call.type === "fetch" && call.options.method === "POST"), false);
+        }
+        harness.clock.tick(60000);
+        assert.equal(events.filter(event => event.stage === delayedCase.stage && event.state === "waiting").length, 1);
+        gate.resolve();
+        assert.equal(await pending, harness.subscription);
+        assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
+        assert.equal(harness.clock.pending(), 0);
+        const eventCount = events.length;
+        harness.clock.tick(60000);
+        assert.equal(events.length, eventCount);
+    });
+}
+
+test("a permanently pending ready stage is reported once and remains pending", async () => {
+    const harness = createHarness({ permission: "granted" });
+    harness.window.navigator.serviceWorker.ready = new Promise(() => {});
+    const events = [];
+    let settled = false;
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+    pending.then(() => { settled = true; }, () => { settled = true; });
+    await until(() => events.some(event => event.stage === "service_worker_ready" && event.state === "started"));
+    harness.clock.tick(15000);
+    harness.clock.tick(60000);
+    assert.equal(events.filter(event => event.state === "waiting").length, 1);
+    assert.deepEqual(events.at(-1), { stage: "service_worker_ready", state: "waiting" });
+    assert.equal(settled, false);
+    assert.equal(harness.calls.some(call => call.type === "getSubscription"), false);
+    assert.equal(harness.clock.pending(), 0);
+});
+
+test("observer throws and rejected observer promises cannot affect subscription or leak data", async () => {
+    const harness = createHarness();
+    const gate = deferred();
+    harness.window.navigator.serviceWorker.ready = gate.promise.then(() => harness.registration);
+    const events = [];
+    const pending = harness.window.CommunityWebPush.subscribe({
+        onStage(event) {
+            events.push({ ...event });
+            if (event.state === "waiting") return Promise.reject(new Error("observer rejection"));
+            throw new Error("observer exception");
+        }
+    });
+    await until(() => events.some(event => event.stage === "service_worker_ready"));
+    harness.clock.tick(15000);
+    gate.resolve();
+    assert.equal(await pending, harness.subscription);
+    assert.equal(harness.clock.pending(), 0);
+    assert.ok(events.some(event => event.state === "waiting"));
+    for (const event of events) {
+        assert.deepEqual(Object.keys(event).sort(), ["stage", "state"]);
+        assert.equal(JSON.stringify(event).includes("token"), false);
+    }
+});
+
+test("non-functions and a throwing observer accessor are ignored", async () => {
+    const first = createHarness();
+    await first.window.CommunityWebPush.subscribe({ onStage: "not a function" });
+    const second = createHarness();
+    const options = { get onStage() { throw new Error("observer accessor"); } };
+    await second.window.CommunityWebPush.subscribe(options);
+    assert.equal(first.clock.pending(), 0);
+    assert.equal(second.clock.pending(), 0);
+});
+
+test("stage errors sanitize primitive, frozen, unsafe-name and hostile rejections", async () => {
+    const frozen = Object.freeze(Object.assign(new Error("private-token"), {
+        name: "NotAllowedError", feedbackKey: "communityNotificationLoadError"
+    }));
+    const hostile = new Proxy({}, { get() { throw new Error("private-token"); } });
+    const unsafe = { name: "PrivateTokenError", message: "private-token", feedbackKey: "private-token" };
+    const cases = [
+        { reason: frozen, code: "service_worker_register:NotAllowedError", feedback: "communityNotificationLoadError" },
+        { reason: null, code: "service_worker_register" },
+        { reason: undefined, code: "service_worker_register" },
+        { reason: "private-token", code: "service_worker_register" },
+        { reason: 42, code: "service_worker_register" },
+        { reason: hostile, code: "service_worker_register" },
+        { reason: unsafe, code: "service_worker_register" }
+    ];
+    for (const entry of cases) {
+        const harness = createHarness({ permission: "granted" });
+        const events = [];
+        harness.window.navigator.serviceWorker.register = () => Promise.reject(entry.reason);
+        await assert.rejects(harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) }), error => {
+            assert.equal(error.diagnosticCode, entry.code);
+            assert.equal(error.feedbackKey, entry.feedback);
+            assert.equal(String(error.message).includes("private-token"), false);
+            assert.equal(String(error.name).includes("PrivateToken"), false);
+            assert.equal(error.cause, undefined);
+            return true;
+        });
+        assert.equal(JSON.stringify(events).includes("private-token"), false);
+        assert.equal(harness.clock.pending(), 0);
+        const eventCount = events.length;
+        harness.clock.tick(15000);
+        assert.equal(events.length, eventCount);
+    }
+});
+
+test("key validation and subscription replacement failures retain their stage and safe feedback", async () => {
+    const invalid = createHarness({ publicKey: "invalid" });
+    await assert.rejects(invalid.window.CommunityWebPush.subscribe(), error => {
+        assert.equal(error.feedbackKey, "communityNotificationLoadError");
+        assert.equal(error.diagnosticCode, "vapid_key_validation:Error");
+        return true;
+    });
+    const stale = {
+        options: { applicationServerKey: new Uint8Array([1]) },
+        toJSON() { return SUBSCRIPTION_JSON; },
+        unsubscribe() { throw Object.freeze(Object.assign(new Error("secret"), { name: "InvalidStateError" })); }
+    };
+    const replacement = createHarness({ permission: "granted", existingSubscription: stale });
+    await assert.rejects(replacement.window.CommunityWebPush.subscribe(), error => {
+        assert.equal(error.diagnosticCode, "push_subscription_replace:InvalidStateError");
+        return true;
+    });
+    assert.equal(replacement.calls.some(call => call.type === "fetch" && call.options.method === "POST"), false);
+});
+
+test("sync emits its own stages, waits non-destructively, and retains boolean results", async () => {
+    const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+    const harness = createHarness({ permission: "granted", existingSubscription });
+    const gate = deferred();
+    gateMethod(harness.window.navigator.serviceWorker, "getRegistration", gate);
+    const events = [];
+    const pending = harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => events.push({ ...event }) });
+    assert.deepEqual(events, [{ stage: "service_worker_get_registration", state: "started" }]);
+    harness.clock.tick(15000);
+    assert.deepEqual(events.at(-1), { stage: "service_worker_get_registration", state: "waiting" });
+    assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+    gate.resolve();
+    assert.equal(await pending, true);
+    assert.deepEqual(events.slice(2), [
+        { stage: "push_subscription_lookup", state: "started" },
+        { stage: "subscription_save", state: "started" }
+    ]);
+    assert.equal(harness.clock.pending(), 0);
+    assert.equal(await createHarness({ permission: "denied" }).window.CommunityWebPush.syncExistingSubscription(), false);
+    assert.equal(await createHarness({ permission: "granted" }).window.CommunityWebPush.syncExistingSubscription(), false);
+});
+
+test("sync reports a safe stage on registration, lookup, and save failures", async () => {
+    for (const stage of ["service_worker_get_registration", "push_subscription_lookup", "subscription_save"]) {
+        const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+        const harness = createHarness({ permission: "granted", existingSubscription });
+        const reason = Object.freeze(Object.assign(new Error("private-token"), { name: "NetworkError" }));
+        if (stage === "service_worker_get_registration") harness.window.navigator.serviceWorker.getRegistration = () => Promise.reject(reason);
+        if (stage === "push_subscription_lookup") harness.registration.pushManager.getSubscription = () => Promise.reject(reason);
+        if (stage === "subscription_save") harness.window.fetch = () => Promise.reject(reason);
+        const events = [];
+        await assert.rejects(harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => events.push({ ...event }) }), error => {
+            assert.equal(error.diagnosticCode, `${stage}:NetworkError`);
+            assert.equal(error.message.includes("private-token"), false);
+            return true;
+        });
+        assert.deepEqual(events.at(-1), { stage, state: "started" });
+        assert.equal(harness.clock.pending(), 0);
+    }
+});
+
+test("sync sanitizes failures in capability and registration property access", async () => {
+    for (const property of ["permission", "pushManager"]) {
+        const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+        const harness = createHarness({ permission: "granted", existingSubscription });
+        const events = [];
+        const reason = Object.freeze(Object.assign(new Error("private-token"), { name: "NetworkError" }));
+        const object = property === "permission" ? harness.window.Notification : harness.registration;
+        Object.defineProperty(object, property, { get() { throw reason; } });
+        await assert.rejects(harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => events.push({ ...event }) }), error => {
+            const stage = property === "permission" ? "subscription_check" : "service_worker_get_registration";
+            assert.equal(error.diagnosticCode, `${stage}:NetworkError`);
+            assert.equal(error.message.includes("private-token"), false);
+            assert.equal(error.cause, undefined);
+            return true;
+        });
+        assert.equal(JSON.stringify(events).includes("private-token"), false);
+        assert.equal(harness.calls.some(call => call.type === "fetch"), false);
+        assert.equal(harness.clock.pending(), 0);
+    }
+});
+
+test("a pending subscribe does not block or share callbacks with an independent sync", async () => {
+    const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+    const harness = createHarness({ permission: "granted", existingSubscription });
+    const gate = deferred();
+    harness.window.navigator.serviceWorker.ready = gate.promise.then(() => harness.registration);
+    const subscribeEvents = [];
+    const syncEvents = [];
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => subscribeEvents.push({ ...event }) });
+    await until(() => subscribeEvents.some(event => event.stage === "service_worker_ready"));
+    assert.equal(await harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => syncEvents.push({ ...event }) }), true);
+    assert.deepEqual(syncEvents.map(event => event.stage), ["service_worker_get_registration", "push_subscription_lookup", "subscription_save"]);
+    assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
+    harness.clock.tick(15000);
+    assert.deepEqual(subscribeEvents.at(-1), { stage: "service_worker_ready", state: "waiting" });
+    assert.equal(syncEvents.some(event => event.state === "waiting"), false);
+    gate.resolve();
+    assert.equal(await pending, existingSubscription);
+    assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 2);
+    assert.equal(harness.clock.pending(), 0);
+});
+
+for (const delayedStage of ["push_subscription_lookup", "subscription_save"]) {
+    test(`sync ${delayedStage} reports waiting and completes after late success`, async () => {
+        const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
+        const harness = createHarness({ permission: "granted", existingSubscription });
+        const gate = deferred();
+        if (delayedStage === "push_subscription_lookup") gateMethod(harness.registration.pushManager, "getSubscription", gate);
+        else gateMethod(harness.window, "fetch", gate);
+        const events = [];
+        const pending = harness.window.CommunityWebPush.syncExistingSubscription({ onStage: event => events.push({ ...event }) });
+        await until(() => events.some(event => event.stage === delayedStage && event.state === "started"));
+        harness.clock.tick(15000);
+        assert.deepEqual(events.at(-1), { stage: delayedStage, state: "waiting" });
+        gate.resolve();
+        assert.equal(await pending, true);
+        assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
+        assert.equal(harness.clock.pending(), 0);
+    });
+}
+
+test("a late stage rejection stays a failure and leaves no repeating waiting timer", async () => {
+    const harness = createHarness({ permission: "granted" });
+    const gate = deferred();
+    const events = [];
+    harness.window.navigator.serviceWorker.ready = gate.promise;
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+    // Attach a rejection handler before rejecting the gate.
+    const rejected = assert.rejects(pending, error => {
+        assert.equal(error.diagnosticCode, "service_worker_ready:NetworkError");
+        assert.equal(error.message.includes("private-token"), false);
+        return true;
+    });
+    await until(() => events.some(event => event.stage === "service_worker_ready"));
+    harness.clock.tick(15000);
+    gate.reject(Object.freeze(Object.assign(new Error("private-token"), { name: "NetworkError" })));
+    await rejected;
+    assert.deepEqual(events.at(-1), { stage: "service_worker_ready", state: "waiting" });
+    assert.equal(harness.clock.pending(), 0);
+    const eventCount = events.length;
+    harness.clock.tick(60000);
+    assert.equal(events.length, eventCount);
+    assert.equal(harness.calls.some(call => call.type === "fetch" && call.options.method === "POST"), false);
 });

@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "通知權限已被瀏覽器封鎖，請在瀏覽器的網站權限設定中允許此網站發送通知。",
     "communityNotificationPermissionAllow": "允許通知",
     "communityNotificationPermissionClose": "關閉",
+    "communityNotificationPushSetupInProgress": "正在設定瀏覽器通知…",
+    "communityNotificationPushSetupWaiting": "通知設定等待時間較長，請保持此頁面開啟。",
     "communityNotificationLoading": "正在載入通知…",
     "communityNotificationLoadError": "無法載入通知，請重試。",
     "communityNotificationEmptyTitle": "暫時沒有新通知",

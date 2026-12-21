@@ -229,6 +229,8 @@
     "communityNotificationPermissionBlocked": "Уведомления заблокированы в настройках браузера. Разрешите их для этого сайта в настройках браузера.",
     "communityNotificationPermissionAllow": "Разрешить уведомления",
     "communityNotificationPermissionClose": "Закрыть",
+    "communityNotificationPushSetupInProgress": "Настройка уведомлений браузера…",
+    "communityNotificationPushSetupWaiting": "Настройка занимает больше времени, чем ожидалось. Не закрывайте эту страницу.",
     "communityNotificationLoading": "Загрузка уведомлений…",
     "communityNotificationLoadError": "Не удалось загрузить уведомления. Попробуйте ещё раз.",
     "communityNotificationEmptyTitle": "Новых уведомлений нет",
