@@ -3544,6 +3544,8 @@
 
     function communityTabFromLocation() {
         const requestedTab = new URL(window.location.href).searchParams.get('tab');
+        if (requestedTab && Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'))
+            .some(link => link.dataset.communityTab === requestedTab)) return requestedTab;
         if (requestedTab === 'notification') return 'notification';
         if (requestedTab === 'friend' || requestedTab === 'friends') return 'friend';
         if (requestedTab === 'group' || requestedTab === 'groups') return 'group';

@@ -971,6 +971,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /communityBottomTabLinks\.includes\(link\)/);
     assert.match(feedScript, /communityBottomTabViewSnapshots\.set\(currentTab/);
     assert.match(feedScript, /communityBottomTabViewSnapshots\.get\(tab\)/);
+    assert.match(feedScript, /document\.querySelectorAll\('\.community-home-bottom-nav-item\[data-community-tab\]'\)[\s\S]*?link\.dataset\.communityTab === requestedTab/);
     assert.match(feedScript, /requestedTab === 'notification'\) return 'notification'/);
     assert.match(feedScript, /new URL\('\/community\?tab=notification', window\.location\.origin\)/);
     assert.match(feedScript, /function loadCommunityNotifications\(force = false\)/);
@@ -982,10 +983,14 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     const routeSource = feedScript.match(/function communityTabFromLocation\(\) \{[\s\S]*?\n    \}/);
     assert.ok(routeSource, "tab route parser should exist");
     const mockWindow = { location: { href: "https://example.test/community?tab=feed" } };
-    const routeParser = vm.runInNewContext(`(${routeSource[0]})`, { URL, window: mockWindow });
+    const mockBottomTabs = ["feed", "friend", "group", "search", "bookmarks"]
+        .map(communityTab => ({ dataset: { communityTab } }));
+    const routeParser = vm.runInNewContext(`(${routeSource[0]})`, {
+        URL, window: mockWindow, document: { querySelectorAll: () => mockBottomTabs }
+    });
     for (const [query, expected] of [
         ["?tab=feed", "feed"], ["?tab=friend", "friend"], ["?tab=group", "group"],
-        ["?tab=notification", "notification"], ["?tab=search", "search"],
+        ["?tab=notification", "notification"], ["?tab=search", "search"], ["?tab=bookmarks", "bookmarks"],
         ["?tab=friends", "friend"], ["?tab=groups", "group"], ["", "feed"]
     ]) {
         mockWindow.location.href = `https://example.test/community${query}`;
