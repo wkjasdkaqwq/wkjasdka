@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v2/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -309,7 +309,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261221-notification-permission-prompt-v2/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -993,6 +993,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
+        "communityNotificationPermissionUnsupported", "communityNotificationPermissionBlocked",
         "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription"
     ];
@@ -1120,6 +1121,7 @@ test("Community navbar places an accessible circular bell button beside the acco
 
 test("notification page uses an accessible permission card and explicit browser permission request", () => {
     assert.match(home, /id="communityNotificationPermissionPrompt"[^>]*role="group"[^>]*hidden/);
+    assert.match(home, /id="communityNotificationPermissionStatus"[^>]*role="status"[^>]*aria-live="polite"/);
     assert.match(home, /data-i18n="communityNotificationPermissionAllow"/);
     assert.match(home, /data-i18n="communityNotificationPermissionClose"/);
     assert.doesNotMatch(home, /communityNotificationPageDescription/);
@@ -1136,6 +1138,7 @@ test("all eight Community locales provide notification and friend-request labels
         "communityFriendRequestAccept",
         "communityFriendRequestError", "communityFriendRequestRateLimit",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
+        "communityNotificationPermissionUnsupported", "communityNotificationPermissionBlocked",
         "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
         "communityNotificationLoading", "communityNotificationLoadError",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription", "communityNotificationRetry",

@@ -258,6 +258,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const notificationList = document.add('communityNotificationList', notificationPage, 'div');
     const notificationEmpty = document.add('communityNotificationEmpty', notificationPage, 'div');
     const notificationPermissionPrompt = document.add('communityNotificationPermissionPrompt', notificationPage, 'div');
+    const notificationPermissionStatus = document.add('communityNotificationPermissionStatus', notificationPermissionPrompt, 'p');
     const notificationPermissionAllow = document.add('communityNotificationPermissionAllow', notificationPermissionPrompt, 'button');
     const notificationPermissionClose = document.add('communityNotificationPermissionClose', notificationPermissionPrompt, 'button');
     const friendStatus = document.add('communityFriendStatus', friendPage, 'p');
@@ -649,7 +650,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         page, friendPage, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
-        notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionAllow,
+        notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
@@ -818,17 +819,28 @@ test('closing the notification permission card snoozes it for one week and expir
     assert.equal(localStorage.getItem(snoozeKey), null, 'expired localStorage values should be removed');
 });
 
-test('notification permission card stays hidden when permission is already decided or unsupported', () => {
-    for (const permission of ['granted', 'denied']) {
-        const harness = createHarness('https://example.test/community?tab=notification', {
-            notificationPermission: permission, notifications: []
-        });
-        assert.equal(harness.notificationPermissionPrompt.hidden, true, `${permission} permission should not show the prompt`);
-    }
+test('notification permission card remains visible when permission is blocked or the API is unsupported', () => {
+    const grantedHarness = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'granted', notifications: []
+    });
+    assert.equal(grantedHarness.notificationPermissionPrompt.hidden, true, 'granted permission should not show the prompt');
+
+    const deniedHarness = createHarness('https://example.test/community?tab=notification', {
+        notificationPermission: 'denied', notifications: []
+    });
+    assert.equal(deniedHarness.notificationPermissionPrompt.hidden, false, 'blocked permission should leave the prompt visible');
+    assert.equal(deniedHarness.notificationPermissionStatus.hidden, false);
+    deniedHarness.notificationPermissionAllow.click();
+    assert.equal(deniedHarness.notificationPermissionPrompt.hidden, false, 'a blocked permission must not silently dismiss the prompt');
+
     const unsupportedHarness = createHarness('https://example.test/community?tab=notification', {
         notificationUnsupported: true, notifications: []
     });
-    assert.equal(unsupportedHarness.notificationPermissionPrompt.hidden, true);
+    assert.equal(unsupportedHarness.notificationPermissionPrompt.hidden, false, 'unsupported browsers should still see the card and its options');
+    assert.equal(unsupportedHarness.notificationPermissionStatus.hidden, false);
+    unsupportedHarness.notificationPermissionAllow.click();
+    assert.equal(unsupportedHarness.notificationPermissionPrompt.hidden, false, 'unsupported browsers should not silently dismiss the prompt');
+    assert.deepEqual(unsupportedHarness.notificationPermissionRequests, []);
 });
 
 test('an incoming friend notification can be accepted without changing its label and appears in the friend list', async () => {

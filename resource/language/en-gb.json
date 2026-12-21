@@ -225,6 +225,8 @@
     "communityNotifications": "Notifications",
     "communityNotificationPermissionTitle": "Allow notifications?",
     "communityNotificationPermissionDescription": "Allow browser notifications so you don’t miss friend requests and friendship updates.",
+    "communityNotificationPermissionUnsupported": "This browser does not support notifications. Open Community in a browser that supports them.",
+    "communityNotificationPermissionBlocked": "Notifications are blocked in your browser settings. Allow them for this site in your browser settings.",
     "communityNotificationPermissionAllow": "Allow notifications",
     "communityNotificationPermissionClose": "Close",
     "communityNotificationLoading": "Loading notifications…",

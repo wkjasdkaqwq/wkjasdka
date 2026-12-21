@@ -225,6 +225,8 @@
     "communityNotifications": "Notifications",
     "communityNotificationPermissionTitle": "Autoriser les notifications ?",
     "communityNotificationPermissionDescription": "Autorisez les notifications du navigateur pour ne manquer aucune demande d’amitié ni mise à jour de vos relations.",
+    "communityNotificationPermissionUnsupported": "Ce navigateur ne prend pas en charge les notifications. Ouvrez Community dans un navigateur compatible.",
+    "communityNotificationPermissionBlocked": "Les notifications sont bloquées dans les paramètres de votre navigateur. Autorisez-les pour ce site dans ses paramètres.",
     "communityNotificationPermissionAllow": "Autoriser les notifications",
     "communityNotificationPermissionClose": "Fermer",
     "communityNotificationLoading": "Chargement des notifications…",

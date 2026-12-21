@@ -225,6 +225,8 @@
     "communityNotifications": "Benachrichtigungen",
     "communityNotificationPermissionTitle": "Benachrichtigungen zulassen?",
     "communityNotificationPermissionDescription": "Erlaube Browserbenachrichtigungen, damit du keine Freundschaftsanfragen oder Neuigkeiten zu deinen Kontakten verpasst.",
+    "communityNotificationPermissionUnsupported": "Dieser Browser unterstützt keine Benachrichtigungen. Bitte öffne Community in einem unterstützten Browser.",
+    "communityNotificationPermissionBlocked": "Benachrichtigungen sind in den Browsereinstellungen blockiert. Erlaube sie in den Website-Einstellungen für diese Seite.",
     "communityNotificationPermissionAllow": "Benachrichtigungen zulassen",
     "communityNotificationPermissionClose": "Schließen",
     "communityNotificationLoading": "Benachrichtigungen werden geladen…",

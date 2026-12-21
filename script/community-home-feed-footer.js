@@ -796,6 +796,7 @@
     const communityNotificationEmpty = document.getElementById('communityNotificationEmpty');
     const communityNotificationRetry = document.getElementById('communityNotificationRetry');
     const communityNotificationPermissionPrompt = document.getElementById('communityNotificationPermissionPrompt');
+    const communityNotificationPermissionStatus = document.getElementById('communityNotificationPermissionStatus');
     const communityNotificationPermissionAllow = document.getElementById('communityNotificationPermissionAllow');
     const communityNotificationPermissionClose = document.getElementById('communityNotificationPermissionClose');
     const communityNotificationPermissionSnoozeKey = 'community-notification-permission-prompt-snoozed-until-v1';
@@ -3524,11 +3525,19 @@
         return 'feed';
     }
 
+    function setCommunityNotificationPermissionFeedback(messageKey) {
+        if (!communityNotificationPermissionStatus) return;
+        communityNotificationPermissionStatus.textContent = messageKey ? translate(messageKey) : '';
+        communityNotificationPermissionStatus.hidden = !messageKey;
+    }
+
     function syncCommunityNotificationPermissionPrompt() {
         if (!communityNotificationPermissionPrompt) return;
         const notificationApi = window.Notification;
-        if (!notificationApi || typeof notificationApi.requestPermission !== 'function' || notificationApi.permission !== 'default') {
+        const permission = notificationApi?.permission;
+        if (permission === 'granted') {
             communityNotificationPermissionPrompt.hidden = true;
+            setCommunityNotificationPermissionFeedback(null);
             return;
         }
         let snoozedUntil = 0;
@@ -3545,6 +3554,15 @@
             snoozedUntil = 0;
         }
         communityNotificationPermissionPrompt.hidden = snoozedUntil > Date.now();
+        if (communityNotificationPermissionPrompt.hidden) {
+            setCommunityNotificationPermissionFeedback(null);
+        } else if (!notificationApi || typeof notificationApi.requestPermission !== 'function') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
+        } else if (permission === 'denied') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
+        } else {
+            setCommunityNotificationPermissionFeedback(null);
+        }
     }
 
     function closeCommunityNotificationPermissionPrompt() {
@@ -3556,19 +3574,32 @@
             );
         } catch (_) { /* Keep the card closed for this page when storage is unavailable. */ }
         communityNotificationPermissionPrompt.hidden = true;
+        setCommunityNotificationPermissionFeedback(null);
     }
 
     async function requestCommunityNotificationPermission() {
+        if (!communityNotificationPermissionPrompt) return;
         const notificationApi = window.Notification;
-        if (!communityNotificationPermissionPrompt || !notificationApi
-            || typeof notificationApi.requestPermission !== 'function') {
-            if (communityNotificationPermissionPrompt) communityNotificationPermissionPrompt.hidden = true;
+        if (!notificationApi || typeof notificationApi.requestPermission !== 'function') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
+            return;
+        }
+        if (notificationApi.permission === 'granted') {
+            communityNotificationPermissionPrompt.hidden = true;
+            setCommunityNotificationPermissionFeedback(null);
+            return;
+        }
+        if (notificationApi.permission === 'denied') {
+            setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
             return;
         }
         try {
             const permission = await notificationApi.requestPermission();
-            if (permission === 'granted' || permission === 'denied') {
+            if (permission === 'granted') {
                 communityNotificationPermissionPrompt.hidden = true;
+                setCommunityNotificationPermissionFeedback(null);
+            } else if (permission === 'denied') {
+                setCommunityNotificationPermissionFeedback('communityNotificationPermissionBlocked');
             } else {
                 syncCommunityNotificationPermissionPrompt();
             }

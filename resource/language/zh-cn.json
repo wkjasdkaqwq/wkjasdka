@@ -225,6 +225,8 @@
     "communityNotifications": "通知",
     "communityNotificationPermissionTitle": "允许通知权限？",
     "communityNotificationPermissionDescription": "开启浏览器通知，及时接收好友请求和好友关系更新。",
+    "communityNotificationPermissionUnsupported": "当前浏览器不支持通知功能，请使用支持通知的浏览器打开 Community。",
+    "communityNotificationPermissionBlocked": "通知权限已被浏览器阻止，请在浏览器的网站权限设置中允许此网站发送通知。",
     "communityNotificationPermissionAllow": "允许通知",
     "communityNotificationPermissionClose": "关闭",
     "communityNotificationLoading": "正在加载通知…",

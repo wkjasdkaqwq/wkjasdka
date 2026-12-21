@@ -816,6 +816,7 @@
         .community-notification-permission-card[hidden] { display: none; }
         .community-notification-permission-title { margin: 0; color: #34444f; font-size: .96rem; font-weight: 700; line-height: 1.35; }
         .community-notification-permission-card p { margin: 5px 0 0; color: #778691; font-size: .84rem; line-height: 1.5; }
+        .community-notification-permission-card .community-notification-permission-status { margin: 0; color: #a65313; font-weight: 600; }
         .community-notification-permission-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .community-notification-permission-allow, .community-notification-permission-close { min-height: 36px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .16s ease; }
         .community-notification-permission-allow { border: 1px solid #ffb380; background: #ffdab9; color: #a65313; }
@@ -931,6 +932,7 @@
         html.dark-mode .community-notification-permission-card { border-color: #5b4434; background: #1a2e3c; }
         html.dark-mode .community-notification-permission-title { color: #e2eaf0; }
         html.dark-mode .community-notification-permission-card p { color: #9dafbb; }
+        html.dark-mode .community-notification-permission-card .community-notification-permission-status { color: #ffcf97; }
         html.dark-mode .community-notification-permission-allow { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
         html.dark-mode .community-notification-permission-allow:active { background: #4a382b; }
         html.dark-mode .community-notification-permission-close { color: #c6d0d7; }
@@ -1245,7 +1247,8 @@
                 <div class="community-notification-permission-card" id="communityNotificationPermissionPrompt" role="group" aria-labelledby="communityNotificationPermissionTitle" hidden>
                     <div>
                         <h2 class="community-notification-permission-title" id="communityNotificationPermissionTitle" data-i18n="communityNotificationPermissionTitle">Allow notifications?</h2>
-                        <p data-i18n="communityNotificationPermissionDescription">Allow browser notifications so you don’t miss friend requests and friendship updates.</p>
+                    <p data-i18n="communityNotificationPermissionDescription">Allow browser notifications so you don’t miss friend requests and friendship updates.</p>
+                    <p class="community-notification-permission-status" id="communityNotificationPermissionStatus" role="status" aria-live="polite" hidden></p>
                     </div>
                     <div class="community-notification-permission-actions">
                         <button class="community-notification-permission-allow" id="communityNotificationPermissionAllow" type="button" data-i18n="communityNotificationPermissionAllow">Allow notifications</button>
@@ -1309,7 +1312,7 @@
 </dialog>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
-<script src="/script/community-home-feed-footer.js?v=20261221-notification-permission-prompt-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261221-notification-permission-prompt-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

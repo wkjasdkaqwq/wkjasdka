@@ -225,6 +225,8 @@
     "communityNotifications": "通知",
     "communityNotificationPermissionTitle": "允許通知權限？",
     "communityNotificationPermissionDescription": "開啟瀏覽器通知，及時接收好友請求和好友關係更新。",
+    "communityNotificationPermissionUnsupported": "目前的瀏覽器不支援通知功能，請使用支援通知的瀏覽器開啟 Community。",
+    "communityNotificationPermissionBlocked": "通知權限已被瀏覽器封鎖，請在瀏覽器的網站權限設定中允許此網站發送通知。",
     "communityNotificationPermissionAllow": "允許通知",
     "communityNotificationPermissionClose": "關閉",
     "communityNotificationLoading": "正在載入通知…",

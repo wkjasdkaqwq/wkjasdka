@@ -225,6 +225,8 @@
     "communityNotifications": "Уведомления",
     "communityNotificationPermissionTitle": "Разрешить уведомления?",
     "communityNotificationPermissionDescription": "Разрешите уведомления браузера, чтобы не пропускать запросы в друзья и обновления о ваших контактах.",
+    "communityNotificationPermissionUnsupported": "Этот браузер не поддерживает уведомления. Откройте Community в браузере с поддержкой уведомлений.",
+    "communityNotificationPermissionBlocked": "Уведомления заблокированы в настройках браузера. Разрешите их для этого сайта в настройках браузера.",
     "communityNotificationPermissionAllow": "Разрешить уведомления",
     "communityNotificationPermissionClose": "Закрыть",
     "communityNotificationLoading": "Загрузка уведомлений…",
