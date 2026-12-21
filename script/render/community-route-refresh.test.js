@@ -35,7 +35,6 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
     let nextTimerId = 0;
     let intervalCallback = null;
     let fetchCount = 0;
-    const fallbackLink = { hidden: true };
     const classes = new Set(["community-auth-pending"]);
     const ClockDate = class extends Date {
         constructor(value) { super(arguments.length ? value : now); }
@@ -78,7 +77,7 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
             if (!documentListeners.has(name)) documentListeners.set(name, []);
             documentListeners.get(name).push(callback);
         },
-        getElementById(id) { return id === "communityConnectFallback" ? fallbackLink : null; },
+        getElementById() { return null; },
         documentElement: { classList: {
             add(name) { classes.add(name); },
             remove(name) { classes.delete(name); },
@@ -111,7 +110,6 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
         get redirectedTo() { return redirectedTo; },
         get redirectCount() { return redirectCount; },
         get authGateReleased() { return !classes.has("community-auth-pending"); },
-        get fallbackLink() { return fallbackLink; },
         get fetchCount() { return fetchCount; },
         get timerDelays() { return [...timers.values()].map(timer => timer.delay); },
         fireWindowEvent(name, event = {}) { for (const callback of windowListeners.get(name) || []) callback(event); },
@@ -130,15 +128,13 @@ function runAuthPage({ href, pendingPostId = null, pendingReturnLocation = null,
 }
 
 for (const [pageName, bootstrap] of authBootstraps) {
-    test(`${pageName}: a stalled session check exposes the manual Community connection link`, () => {
+    test(`${pageName}: a stalled session check never exposes a registration link on the loader`, () => {
         const stalledPage = runAuthPage({
             href: "https://example.test/community",
             sessionStalls: true,
             bootstrap
         });
-        assert.equal(stalledPage.fallbackLink.hidden, true, "manual entry should stay hidden during the initial wait");
-        stalledPage.fireTimer(8000);
-        assert.equal(stalledPage.fallbackLink.hidden, false, "manual entry should appear if validation is stalled");
+        assert.equal(stalledPage.timerDelays.includes(8000), false, "loader must not schedule a delayed registration link");
         assert.equal(stalledPage.authGateReleased, false, "the stalled page must remain locked behind the loader");
     });
 
@@ -155,6 +151,13 @@ for (const [pageName, bootstrap] of authBootstraps) {
         assert.equal(unregisteredPage.authGateReleased, false, "the main page must stay locked at the authentication progress boundary");
     });
 }
+
+test("public and protected Community loaders contain no Register for Community fallback button", () => {
+    for (const source of [page, protectedPage]) {
+        assert.doesNotMatch(source, /communityConnectFallback|loading-connect-fallback/);
+        assert.doesNotMatch(source, /manualConnectionFallbackTimer/);
+    }
+});
 
 for (const [pageName, bootstrap] of authBootstraps) {
     test(`${pageName}: temporary session failures retry with backoff without leaving loaded Community`, async () => {
