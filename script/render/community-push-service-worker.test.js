@@ -18,7 +18,9 @@ function createHarness({ existingWindows = [], userAgent = "", platform = "", ma
                 shownNotifications.push({ title, options });
             }
         },
+        async skipWaiting() { self.skipWaitingCalled = true; },
         clients: {
+            async claim() { self.claimCalled = true; },
             async matchAll() { return existingWindows; },
             async openWindow(url) { openedWindows.push(url); return { url }; }
         },
@@ -33,6 +35,14 @@ function dispatchWithWaitUntil(handler, event) {
     handler({ ...event, waitUntil(value) { pending = value; } });
     return pending;
 }
+
+test("updated service worker activates immediately and claims existing pages", async () => {
+    const harness = createHarness();
+    await dispatchWithWaitUntil(harness.listeners.get("install"), {});
+    await dispatchWithWaitUntil(harness.listeners.get("activate"), {});
+    assert.equal(harness.self.skipWaitingCalled, true);
+    assert.equal(harness.self.claimCalled, true);
+});
 
 test("push event displays a bounded notification and defaults to the Community notification page", async () => {
     const harness = createHarness();

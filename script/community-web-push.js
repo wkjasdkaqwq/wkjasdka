@@ -3,7 +3,7 @@
 
     const SUBSCRIPTIONS_PATH = '/community-api/push-subscriptions';
     const PUBLIC_KEY_PATH = `${SUBSCRIPTIONS_PATH}/public-key`;
-    const SERVICE_WORKER_PATH = '/service-worker.js';
+    const SERVICE_WORKER_PATH = '/service-worker.js?v=20261221-community-ios-notification-title-v2';
     const STAGE_WAIT_MS = 15000;
     const SAFE_ERROR_NAMES = new Set([
         'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
@@ -162,7 +162,7 @@
         const applicationServerKey = await fetchPublicKey(onStage);
         const registration = await runStage('service_worker_register', () => window.navigator.serviceWorker.register(
             SERVICE_WORKER_PATH,
-            { scope: '/' }
+            { scope: '/', updateViaCache: 'none' }
         ), onStage);
         await runStage('service_worker_ready', () => window.navigator.serviceWorker.ready, onStage);
 

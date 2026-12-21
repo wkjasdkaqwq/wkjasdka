@@ -126,8 +126,9 @@ test("subscribe requests permission from the explicit call, registers the worker
         "requestPermission", "fetch", "register", "getSubscription", "subscribe", "fetch"
     ]);
     const registerCall = harness.calls.find(call => call.type === "register");
-    assert.equal(registerCall.url, "/service-worker.js");
+    assert.equal(registerCall.url, "/service-worker.js?v=20261221-community-ios-notification-title-v2");
     assert.equal(registerCall.options.scope, "/");
+    assert.equal(registerCall.options.updateViaCache, "none");
     const subscribeCall = harness.calls.find(call => call.type === "subscribe");
     assert.equal(subscribeCall.options.userVisibleOnly, true);
     assert.equal(subscribeCall.options.applicationServerKey.length, 65);
