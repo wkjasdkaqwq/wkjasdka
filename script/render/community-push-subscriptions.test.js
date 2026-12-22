@@ -17,6 +17,15 @@ const SUBSCRIPTION = {
     keys: { p256dh: "A".repeat(87), auth: "B".repeat(24) }
 };
 const VAPID_PUBLIC_KEY = "C".repeat(87);
+const INSPECTION_DETAILS = {
+    android_worker_inspect: [
+        "WorkerActiveSameScope", "WorkerActiveOtherScope", "WorkerInactiveSameScope", "WorkerInactiveOtherScope",
+        "WorkerMissing", "WorkerUnexpectedScript", "WorkerInspectFailed"
+    ],
+    android_key_inspect: ["KeyValid", "KeyBadFormat", "KeyImportFailed", "KeyImportUnsupported", "KeyUnavailable"]
+};
+const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36";
+const WINDOWS_CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/156.0.0.0";
 
 function createHarness({ publicKey = VAPID_PUBLIC_KEY, pushConfigured = true, queryResult = { rowCount: 1, rows: [] }, queryError = null, now = COMMUNITY_PUSH_DIAGNOSTICS_END - 60000 } = {}) {
     const routes = new Map();
@@ -85,6 +94,152 @@ test("temporary diagnostics accept safe Windows and Android Chrome stages, behin
     assert.equal(harness.diagnostics.length, 2);
     assert.doesNotMatch(harness.diagnostics[1], /Android|Pixel|Chrome/);
     assert.equal(harness.statements.length, 0);
+});
+
+test("inspection stages accept only their fixed success details and log only those values", async () => {
+    for (const userAgent of [ANDROID_CHROME, WINDOWS_CHROME]) {
+        const harness = createHarness();
+        const expected = [];
+        for (const [stage, details] of Object.entries(INSPECTION_DETAILS)) {
+            for (const detail of details) {
+                const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, {
+                    body: { stage, outcome: "succeeded", detail }, userAgent
+                });
+                assert.equal(response.statusCode, 200, `${stage}: ${detail}`);
+                assert.equal(response.headers["Cache-Control"], "no-store");
+                assert.deepEqual(response.body, { success: true });
+                expected.push(`Community push diagnostic: ${stage} succeeded ${detail}`);
+            }
+        }
+        assert.deepEqual(harness.diagnostics, expected);
+        assert.doesNotMatch(harness.diagnostics.join(" "), /alice|fcm|opaque-token|Pixel|Chrome|Windows|Android/);
+        assert.equal(harness.statements.length, 0);
+        assert.equal(harness.initializationCount, 0);
+    }
+});
+
+test("inspection stages reject wrong outcomes, other stages' details and unsafe or missing details", async () => {
+    const harness = createHarness();
+    const invalidBodies = [];
+    for (const [stage, details] of Object.entries(INSPECTION_DETAILS)) {
+        const otherStage = stage === "android_worker_inspect" ? "android_key_inspect" : "android_worker_inspect";
+        for (const detail of details) {
+            for (const outcome of ["started", "waiting", "failed", "unknown", ""]) {
+                invalidBodies.push({ stage, outcome, detail });
+            }
+        }
+        for (const detail of INSPECTION_DETAILS[otherStage]) {
+            invalidBodies.push({ stage, outcome: "succeeded", detail });
+        }
+        for (const detail of ["", "Waiting", "Error", "AbortError", "HTTP_500", "AbortOther", "arbitrary",
+            ENDPOINT, VAPID_PUBLIC_KEY, SUBSCRIPTION.keys.auth, "Error: secret browser failure",
+            `${details[0]}\nprivate-token`, `${details[0]}\r\n`, null, 1, {}]) {
+            invalidBodies.push({ stage, outcome: "succeeded", detail });
+        }
+        invalidBodies.push({ stage, outcome: "succeeded" });
+        for (const [field, value] of Object.entries({
+            endpoint: ENDPOINT, key: VAPID_PUBLIC_KEY, keys: SUBSCRIPTION.keys,
+            error: "secret browser failure", message: "private-token", extra: "anything"
+        })) {
+            invalidBodies.push({ stage, outcome: "succeeded", detail: details[0], [field]: value });
+        }
+    }
+    for (const detail of Object.values(INSPECTION_DETAILS).flat()) {
+        invalidBodies.push({ stage: "setup", outcome: "succeeded", detail });
+        invalidBodies.push({ stage: "push_manager_subscribe", outcome: "failed", detail });
+    }
+    for (const body of invalidBodies) {
+        const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body, userAgent: ANDROID_CHROME });
+        assert.equal(response.statusCode, 400, JSON.stringify(body));
+        assert.deepEqual(response.body, { success: false, message: "Invalid diagnostic." });
+    }
+    assert.deepEqual(harness.diagnostics, []);
+    assert.equal(harness.statements.length, 0);
+});
+
+test("inspection diagnostics retain the session, browser, platform and deadline restrictions", async () => {
+    for (const [stage, details] of Object.entries(INSPECTION_DETAILS)) {
+        const body = { stage, outcome: "succeeded", detail: details[0] };
+        const harness = createHarness({ now: COMMUNITY_PUSH_DIAGNOSTICS_END - 1 });
+        assert.equal(harness.routes.get(`POST ${COMMUNITY_PUSH_DIAGNOSTICS_PATH}`)[0], harness.guard);
+        const unauthenticated = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { username: null, body });
+        assert.equal(unauthenticated.statusCode, 401);
+        for (const userAgent of [
+            "Mozilla/5.0 (Macintosh) Chrome/156.0",
+            "Mozilla/5.0 (Linux; Android 15) Firefox/131.0",
+            "Mozilla/5.0 (Linux; Android 15) Chrome/131.0 SamsungBrowser/28.0",
+            "Mozilla/5.0 (Windows NT 10.0) Chrome/156.0 Edg/156.0"
+        ]) {
+            const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body, userAgent });
+            assert.equal(response.statusCode, 200);
+        }
+        assert.deepEqual(harness.diagnostics, []);
+        await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body, userAgent: ANDROID_CHROME });
+        assert.deepEqual(harness.diagnostics, [`Community push diagnostic: ${stage} succeeded ${details[0]}`]);
+        harness.setNow(COMMUNITY_PUSH_DIAGNOSTICS_END);
+        const expired = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body, userAgent: ANDROID_CHROME });
+        assert.equal(expired.statusCode, 200);
+        assert.equal(harness.diagnostics.length, 1);
+        const expiredUnauthenticated = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { username: null, body });
+        assert.equal(expiredUnauthenticated.statusCode, 401);
+        assert.equal(harness.diagnostics.length, 1);
+    }
+});
+
+test("inspection stages share the existing per-account rate limit with other diagnostics", async () => {
+    const start = COMMUNITY_PUSH_DIAGNOSTICS_END - 120000;
+    const harness = createHarness({ now: start });
+    const bodies = [
+        { stage: "setup", outcome: "started" },
+        { stage: "android_worker_inspect", outcome: "succeeded", detail: "WorkerMissing" },
+        { stage: "android_key_inspect", outcome: "succeeded", detail: "KeyValid" }
+    ];
+    for (let index = 0; index < 20; index += 1) {
+        const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body: bodies[index % bodies.length] });
+        assert.equal(response.statusCode, 200);
+    }
+    for (const body of bodies) {
+        const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body });
+        assert.equal(response.statusCode, 200);
+    }
+    assert.equal(harness.diagnostics.length, 20);
+    await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { username: "other", body: bodies[1] });
+    assert.equal(harness.diagnostics.length, 21);
+    harness.setNow(start + 60000);
+    await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body: bodies[2] });
+    assert.equal(harness.diagnostics.length, 22);
+    assert.equal(harness.diagnostics.at(-1), "Community push diagnostic: android_key_inspect succeeded KeyValid");
+});
+
+test("all existing diagnostic stages retain their outcomes and common detail whitelist", async () => {
+    const stages = [
+        "setup", "permission", "vapid_fetch", "vapid_response", "vapid_key_validation",
+        "service_worker_register", "service_worker_ready", "service_worker_get_registration", "push_subscription_lookup",
+        "push_subscription_replace", "push_manager_subscribe", "subscription_save", "subscription_check", "subscription_setup",
+        "existing_registration_lookup", "existing_subscription_lookup"
+    ];
+    const details = [
+        undefined, "", "Waiting", "Error", "AbortError", "NotAllowedError", "NotSupportedError", "SecurityError",
+        "TypeError", "RangeError", "ReferenceError", "URIError", "EvalError", "InvalidStateError", "NetworkError",
+        "TimeoutError", "NotFoundError", "NotReadableError", "ConstraintError", "DataCloneError", "EncodingError",
+        "InvalidAccessError", "OperationError", "DataError", "UnknownError", "SyntaxError", "QuotaExceededError",
+        "HTTP_100", "HTTP_199", "HTTP_200", "HTTP_299", "HTTP_300", "HTTP_399", "HTTP_400", "HTTP_499", "HTTP_500", "HTTP_599"
+    ];
+    const harness = createHarness();
+    const expected = [];
+    for (const stage of stages) {
+        for (const outcome of ["started", "waiting", "failed", "succeeded"]) {
+            for (const [index, detail] of details.entries()) {
+                const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, {
+                    username: `${stage}-${outcome}-${Math.floor(index / 20)}`,
+                    body: { stage, outcome, ...(detail === undefined ? {} : { detail }) }
+                });
+                assert.equal(response.statusCode, 200, `${stage} ${outcome} ${detail}`);
+                expected.push(`Community push diagnostic: ${stage} ${outcome}${detail ? ` ${detail}` : ""}`);
+            }
+        }
+    }
+    assert.deepEqual(harness.diagnostics, expected);
 });
 
 test("diagnostics accept UI-safe subscription check and setup stages without extra data", async () => {

@@ -805,6 +805,7 @@
     let communityPushSubscriptionGeneration = 0;
     let communityPushFeedbackGeneration = 0;
     let communityPushSubscribeInFlight = false;
+    let communityPushInspectionStarted = false;
     let communityPushActiveAttempt = null;
     let communityPushFeedbackKey = null;
     let communityPushDiagnosticCode = '';
@@ -4021,6 +4022,15 @@
         'AbortPublicKeyUnavailable', 'AbortRendererShutdown', 'AbortNoServerKey', 'AbortUnsupportedSender',
         'AbortWorkerContextUnavailable', 'AbortOther'
     ]);
+    const communityPushInspectionCategories = new Map([
+        ['android_worker_inspect', new Set([
+            'WorkerActiveSameScope', 'WorkerActiveOtherScope', 'WorkerInactiveSameScope',
+            'WorkerInactiveOtherScope', 'WorkerMissing', 'WorkerUnexpectedScript', 'WorkerInspectFailed'
+        ])],
+        ['android_key_inspect', new Set([
+            'KeyValid', 'KeyBadFormat', 'KeyImportFailed', 'KeyImportUnsupported', 'KeyUnavailable'
+        ])]
+    ]);
 
     function reportCommunityPushAttempt(stage, outcome, detail = '') {
         const deadline = Date.parse('2026-12-22T13:00:00Z');
@@ -4032,12 +4042,17 @@
         if (!isSupportedPlatform || !isChrome
             || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
             || Date.now() >= deadline) return;
-        if ((stage !== 'setup' && !communityPushStages.has(stage))
-            || !['started', 'waiting', 'failed', 'succeeded'].includes(outcome)) return;
-        const isAbortCategory = stage === 'push_manager_subscribe' && outcome === 'failed'
-            && communityPushAbortCategories.has(detail);
-        if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail) && !isAbortCategory
-            && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) return;
+        const inspectionCategories = communityPushInspectionCategories.get(stage);
+        if (inspectionCategories) {
+            if (outcome !== 'succeeded' || !inspectionCategories.has(detail)) return;
+        } else {
+            if ((stage !== 'setup' && !communityPushStages.has(stage))
+                || !['started', 'waiting', 'failed', 'succeeded'].includes(outcome)) return;
+            const isAbortCategory = stage === 'push_manager_subscribe' && outcome === 'failed'
+                && communityPushAbortCategories.has(detail);
+            if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail) && !isAbortCategory
+                && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) return;
+        }
         // Never wait for telemetry, or include raw errors, endpoints, URLs or identifiers.
         const body = JSON.stringify({ stage, outcome, detail });
         Promise.resolve().then(() => {
@@ -4046,6 +4061,22 @@
                 method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body
             });
         }).catch(() => {});
+    }
+
+    function inspectAndroidPushSetup() {
+        if (communityPushInspectionStarted || Date.now() >= Date.parse('2026-12-22T13:00:00Z')) return;
+        let userAgent;
+        try { userAgent = window.navigator?.userAgent || ''; } catch (_) { return; }
+        if (typeof userAgent !== 'string' || !/Android/i.test(userAgent)
+            || !/(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent)
+            || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
+            || typeof window.CommunityWebPush?.inspectSetup !== 'function') return;
+        communityPushInspectionStarted = true;
+        try {
+            Promise.resolve(window.CommunityWebPush.inspectSetup({
+                onResult: event => reportCommunityPushAttempt(event?.stage, event?.outcome, event?.detail)
+            })).catch(() => {});
+        } catch (_) { /* Diagnostics must not affect notifications. */ }
     }
 
     function renderCommunityNotificationPermissionFeedback() {
@@ -4127,6 +4158,7 @@
                     .then(saved => {
                         if (!isCurrent()) return;
                         communityPushSubscriptionSyncState = saved ? 'saved' : 'missing';
+                        if (!saved) inspectAndroidPushSetup();
                         // A missing subscription is not an error, even after a slow check.
                         setCommunityNotificationPermissionFeedback(null);
                         syncCommunityNotificationPermissionPrompt();

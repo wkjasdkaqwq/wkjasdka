@@ -6,7 +6,7 @@ const COMMUNITY_PUSH_DIAGNOSTIC_STAGES = new Set([
     "setup", "permission", "vapid_fetch", "vapid_response", "vapid_key_validation",
     "service_worker_register", "service_worker_ready", "service_worker_get_registration", "push_subscription_lookup",
     "push_subscription_replace", "push_manager_subscribe", "subscription_save", "subscription_check", "subscription_setup",
-    "existing_registration_lookup", "existing_subscription_lookup"
+    "existing_registration_lookup", "existing_subscription_lookup", "android_worker_inspect", "android_key_inspect"
 ]);
 const COMMUNITY_PUSH_DIAGNOSTIC_OUTCOMES = new Set(["started", "waiting", "failed", "succeeded"]);
 const COMMUNITY_PUSH_DIAGNOSTIC_DETAILS = new Set([
@@ -14,6 +14,15 @@ const COMMUNITY_PUSH_DIAGNOSTIC_DETAILS = new Set([
     "TypeError", "RangeError", "ReferenceError", "URIError", "EvalError", "InvalidStateError", "NetworkError",
     "TimeoutError", "NotFoundError", "NotReadableError", "ConstraintError", "DataCloneError", "EncodingError",
     "InvalidAccessError", "OperationError", "DataError", "UnknownError", "SyntaxError", "QuotaExceededError"
+]);
+const COMMUNITY_PUSH_INSPECTION_DETAILS = new Map([
+    ["android_worker_inspect", new Set([
+        "WorkerActiveSameScope", "WorkerActiveOtherScope", "WorkerInactiveSameScope", "WorkerInactiveOtherScope",
+        "WorkerMissing", "WorkerUnexpectedScript", "WorkerInspectFailed"
+    ])],
+    ["android_key_inspect", new Set([
+        "KeyValid", "KeyBadFormat", "KeyImportFailed", "KeyImportUnsupported", "KeyUnavailable"
+    ])]
 ]);
 const COMMUNITY_PUSH_ABORT_CATEGORIES = new Set([
     "AbortNoActiveWorker", "AbortNoServiceWorker", "AbortPushServiceUnavailable", "AbortRegistrationLimit",
@@ -112,8 +121,11 @@ function registerCommunityPushSubscriptionRoutes(app, {
         // exact length so status details cannot inject extra log lines.
         const isAbortCategory = body.stage === "push_manager_subscribe" && body.outcome === "failed"
             && COMMUNITY_PUSH_ABORT_CATEGORIES.has(detail);
-        if (!COMMUNITY_PUSH_DIAGNOSTIC_DETAILS.has(detail) && !isAbortCategory
-            && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) {
+        const inspectionDetails = COMMUNITY_PUSH_INSPECTION_DETAILS.get(body.stage);
+        if (inspectionDetails
+            ? body.outcome !== "succeeded" || !inspectionDetails.has(detail)
+            : !COMMUNITY_PUSH_DIAGNOSTIC_DETAILS.has(detail) && !isAbortCategory
+                && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) {
             return jsonError(res, 400, "Invalid diagnostic.");
         }
         let limit = diagnosticRateLimits.get(username);

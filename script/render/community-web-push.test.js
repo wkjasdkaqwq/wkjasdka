@@ -789,3 +789,88 @@ test("a late stage rejection stays a failure and leaves no repeating waiting tim
     assert.equal(events.length, eventCount);
     assert.equal(harness.calls.some(call => call.type === "fetch" && call.options.method === "POST"), false);
 });
+
+function realPublicKey() {
+    const { generateKeyPairSync } = require('node:crypto');
+    const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const jwk = publicKey.export({ format: 'jwk' });
+    return Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url');
+}
+
+test('Android setup inspection reads the root worker and a real public key without mutating subscriptions', async () => {
+    const harness = createHarness({ permission: 'granted', publicKey: realPublicKey() });
+    harness.window.location.href = 'https://community.example.test/community?tab=notification';
+    harness.window.crypto = require('node:crypto').webcrypto;
+    harness.registration.scope = 'https://community.example.test/';
+    harness.registration.active = { scriptURL: 'https://community.example.test/service-worker.js?v=1', state: 'activated' };
+    harness.window.navigator.serviceWorker.getRegistration = async scope => {
+        harness.calls.push({ type: 'getRegistration', scope });
+        return harness.registration;
+    };
+    const results = [];
+    await harness.window.CommunityWebPush.inspectSetup({ onResult: event => results.push({ ...event }) });
+    assert.deepEqual(results.sort((a, b) => a.stage.localeCompare(b.stage)), [
+        { stage: 'android_key_inspect', outcome: 'succeeded', detail: 'KeyValid' },
+        { stage: 'android_worker_inspect', outcome: 'succeeded', detail: 'WorkerActiveSameScope' }
+    ]);
+    assert.deepEqual(harness.calls.map(call => call.type).sort(), ['fetch', 'getRegistration', 'getRegistration']);
+    assert.equal(harness.calls.find(call => call.type === 'fetch').options.method, 'GET');
+    assert.doesNotMatch(JSON.stringify(results), /endpoint|token|p256dh|auth|publicKey|service-worker\.js/i);
+});
+
+test('Android worker inspection reports only fixed categories for registration and scope states', async () => {
+    for (const [kind, expected] of [
+        ['active-same', 'WorkerActiveSameScope'], ['active-other', 'WorkerActiveOtherScope'],
+        ['inactive-same', 'WorkerInactiveSameScope'], ['inactive-other', 'WorkerInactiveOtherScope'],
+        ['missing', 'WorkerMissing'], ['other-script', 'WorkerUnexpectedScript'], ['error', 'WorkerInspectFailed']
+    ]) {
+        const harness = createHarness({ permission: 'granted' });
+        harness.window.location.href = 'https://community.example.test/community';
+        const root = { scope: 'https://community.example.test/' };
+        if (kind.startsWith('active') || kind === 'other-script') {
+            root.active = { scriptURL: kind === 'other-script'
+                ? 'https://community.example.test/private-token.js' : 'https://community.example.test/service-worker.js' };
+        }
+        harness.window.navigator.serviceWorker.getRegistration = async scope => {
+            if (kind === 'error') throw new Error('private-token-endpoint');
+            if (kind === 'missing') return null;
+            return scope === '/' || kind.endsWith('same') ? root : { scope: 'https://community.example.test/community/' };
+        };
+        const results = [];
+        await harness.window.CommunityWebPush.inspectSetup({ onResult: event => results.push({ ...event }) });
+        assert.equal(results.find(event => event.stage === 'android_worker_inspect').detail, expected, kind);
+        assert.doesNotMatch(JSON.stringify(results), /private-token|endpoint/);
+    }
+});
+
+test('Android key inspection distinguishes malformed, unavailable and unimportable keys without reporting raw content', async () => {
+    const cases = [
+        { publicKey: 'private-token', expected: 'KeyBadFormat' },
+        { publicKey: 'A'.repeat(87), expected: 'KeyBadFormat' },
+        { publicKey: null, expected: 'KeyUnavailable' },
+        { publicKey: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString('base64url'), crypto: require('node:crypto').webcrypto, expected: 'KeyImportFailed' },
+        { publicKey: realPublicKey(), expected: 'KeyImportUnsupported' }
+    ];
+    for (const entry of cases) {
+        const harness = createHarness({ permission: 'granted', publicKey: entry.publicKey });
+        harness.window.crypto = entry.crypto;
+        const results = [];
+        await harness.window.CommunityWebPush.inspectSetup({ onResult: event => results.push({ ...event }) });
+        assert.equal(results.find(event => event.stage === 'android_key_inspect').detail, entry.expected);
+        assert.doesNotMatch(JSON.stringify(results), /private-token|publicKey|endpoint/);
+        assert.equal(harness.calls.some(call => ['register', 'subscribe', 'unsubscribe'].includes(call.type)), false);
+    }
+});
+
+test('a stalled key request does not prevent reporting the worker inspection', async () => {
+    const harness = createHarness({ permission: 'granted' });
+    const gate = deferred();
+    harness.window.fetch = () => gate.promise;
+    const results = [];
+    const pending = harness.window.CommunityWebPush.inspectSetup({ onResult: event => results.push({ ...event }) });
+    await until(() => results.some(event => event.stage === 'android_worker_inspect'));
+    assert.equal(results.find(event => event.stage === 'android_worker_inspect').detail, 'WorkerMissing');
+    gate.resolve({ ok: false, status: 503 });
+    await pending;
+    assert.equal(results.find(event => event.stage === 'android_key_inspect').detail, 'KeyUnavailable');
+});

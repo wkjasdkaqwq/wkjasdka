@@ -4543,3 +4543,91 @@ test('returning to another user profile refreshes only its Community profile wit
     assert.equal(harness.main.scrollTop, 83);
     assert.ok(harness.requests.every(request => request.path.startsWith('/community-api/')), 'must not request Account Centre');
 });
+
+
+test('Android missing-subscription inspection is read-only, once per page, and reports only fixed categories', async () => {
+    for (const [userAgent, permission, saved, now, expected] of [
+        ['Linux; Android 15 Chrome/131.0.0.0 Mobile Safari/537.36', 'granted', false, Date.parse('2026-12-22T12:00:00Z'), true],
+        ['Linux; Android 15 Chrome/131.0.0.0 Mobile Safari/537.36', 'granted', true, Date.parse('2026-12-22T12:00:00Z'), false],
+        ['Linux; Android 15 Chrome/131.0.0.0 Mobile Safari/537.36', 'denied', false, Date.parse('2026-12-22T12:00:00Z'), false],
+        ['Linux; Android 15 Chrome/131.0.0.0 Mobile Safari/537.36', 'granted', false, Date.parse('2026-12-22T13:00:00Z'), false],
+        ['Windows NT 10.0 Chrome/131.0.0.0', 'granted', false, Date.parse('2026-12-22T12:00:00Z'), false],
+        ['Linux; Android 15 Chrome/131.0.0.0 SamsungBrowser/28.0', 'granted', false, Date.parse('2026-12-22T12:00:00Z'), false]
+    ]) {
+        let inspected = 0;
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            now, userAgent, notificationPermission: permission, notifications: [],
+            communityWebPush: {
+                async syncExistingSubscription() { return saved; },
+                inspectSetup({ onResult }) {
+                    inspected++;
+                    onResult({ stage: 'android_worker_inspect', outcome: 'succeeded', detail: 'WorkerActiveSameScope', endpoint: 'private-token' });
+                    onResult({ stage: 'android_key_inspect', outcome: 'succeeded', detail: 'KeyValid', publicKey: 'private-token' });
+                    onResult({ stage: 'android_key_inspect', outcome: 'succeeded', detail: 'private-token' });
+                    onResult({ stage: 'android_key_inspect', outcome: 'succeeded', detail: 'WorkerActiveSameScope' });
+                    onResult({ stage: 'android_worker_inspect', outcome: 'failed', detail: 'WorkerActiveSameScope' });
+                    return Promise.reject(new Error('private-token'));
+                }
+            }
+        });
+        await new Promise(resolve => setImmediate(resolve));
+        await new Promise(resolve => setImmediate(resolve));
+        const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics')).map(request => request.body);
+        assert.equal(inspected, expected ? 1 : 0, userAgent);
+        assert.deepEqual(reports, expected ? [
+            { stage: 'android_worker_inspect', outcome: 'succeeded', detail: 'WorkerActiveSameScope' },
+            { stage: 'android_key_inspect', outcome: 'succeeded', detail: 'KeyValid' }
+        ] : []);
+        assert.doesNotMatch(JSON.stringify(reports), /private-token|endpoint|publicKey/);
+        if (expected) {
+            harness.notificationButton.click();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(inspected, 1);
+            assert.equal(harness.notificationPermissionPrompt.hidden, false);
+        }
+    }
+});
+
+
+test('real Android client produces the anonymous read-only snapshot without a new subscription', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        now: Date.parse('2026-12-22T12:00:00Z'),
+        userAgent: 'Linux; Android 15 Chrome/131.0.0.0 Mobile Safari/537.36'
+    });
+    const crypto = require('node:crypto');
+    const jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'jwk' });
+    const key = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url');
+    const calls = [];
+    const root = {
+        scope: 'https://example.test/',
+        active: { scriptURL: 'https://example.test/service-worker.js?v=1', state: 'activated' },
+        pushManager: {
+            async getSubscription() { calls.push('getSubscription'); return null; },
+            async subscribe() { calls.push('subscribe'); throw new Error('must not subscribe'); }
+        }
+    };
+    harness.window.PushManager = function PushManager() {};
+    harness.window.crypto = crypto.webcrypto;
+    harness.window.atob = value => Buffer.from(value, 'base64').toString('binary');
+    harness.window.navigator.serviceWorker = {
+        async getRegistration() { calls.push('getRegistration'); return root; },
+        async register() { calls.push('register'); return root; }
+    };
+    harness.window.fetch = async (url, options) => {
+        calls.push(options.method);
+        assert.equal(url, '/community-api/push-subscriptions/public-key');
+        return { ok: true, async json() { return { publicKey: key }; } };
+    };
+    const pushScriptPath = path.join(__dirname, '..', 'community-web-push.js');
+    vm.runInNewContext(fs.readFileSync(pushScriptPath, 'utf8'), { window: harness.window, URL, Uint8Array }, { filename: pushScriptPath });
+    harness.window.Notification.permission = 'granted';
+    harness.notificationButton.click();
+    await waitFor(() => harness.requests.some(request => request.body?.detail === 'KeyValid'), 'actual key snapshot was not reported');
+    const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics')).map(request => request.body);
+    assert.ok(reports.some(report => report.detail === 'WorkerActiveSameScope'));
+    assert.ok(reports.some(report => report.detail === 'KeyValid'));
+    assert.equal(calls.includes('subscribe'), false);
+    assert.equal(calls.filter(call => call === 'register').length, 1, 'only the pre-existing sync updates a worker');
+    assert.doesNotMatch(JSON.stringify(reports), new RegExp(key));
+    assert.equal(harness.notificationPermissionPrompt.hidden, false);
+});

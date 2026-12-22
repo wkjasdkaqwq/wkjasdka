@@ -309,9 +309,63 @@
         return true;
     }
 
+    // Short-lived diagnostics: inspect only, never register or alter a subscription.
+    async function inspectSetup({ onResult } = {}) {
+        function emit(stage, detail) {
+            if (typeof onResult !== 'function') return;
+            try { Promise.resolve(onResult({ stage, outcome: 'succeeded', detail })).catch(() => {}); }
+            catch (_) { /* Diagnostics must not affect the page. */ }
+        }
+
+        async function inspectWorker() {
+            try {
+                const serviceWorker = window.navigator?.serviceWorker;
+                if (!serviceWorker || typeof serviceWorker.getRegistration !== 'function') return 'WorkerInspectFailed';
+                const root = await serviceWorker.getRegistration('/');
+                if (!root) return 'WorkerMissing';
+                const scope = new URL(root.scope);
+                if (scope.origin !== window.location.origin || scope.pathname !== '/') return 'WorkerUnexpectedScript';
+                const worker = root.active || root.waiting || root.installing;
+                if (worker) {
+                    const script = new URL(worker.scriptURL, window.location.origin);
+                    if (script.origin !== window.location.origin || script.pathname !== '/service-worker.js') {
+                        return 'WorkerUnexpectedScript';
+                    }
+                }
+                const page = await serviceWorker.getRegistration(window.location.href);
+                const same = !!page && page.scope === root.scope;
+                return root.active
+                    ? (same ? 'WorkerActiveSameScope' : 'WorkerActiveOtherScope')
+                    : (same ? 'WorkerInactiveSameScope' : 'WorkerInactiveOtherScope');
+            } catch (_) { return 'WorkerInspectFailed'; }
+        }
+
+        async function inspectKey() {
+            try {
+                const key = await fetchPublicKey(null);
+                if (key.length !== 65 || key[0] !== 4) return 'KeyBadFormat';
+                const subtle = window.crypto?.subtle;
+                if (!subtle || typeof subtle.importKey !== 'function') return 'KeyImportUnsupported';
+                try {
+                    await subtle.importKey('raw', key, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+                    return 'KeyValid';
+                } catch (_) { return 'KeyImportFailed'; }
+            } catch (error) {
+                return error?.diagnosticCode?.startsWith('vapid_key_validation:') ? 'KeyBadFormat' : 'KeyUnavailable';
+            }
+        }
+
+        // Report independently: a stalled network request must not hide worker state.
+        await Promise.all([
+            inspectWorker().then(detail => emit('android_worker_inspect', detail)),
+            inspectKey().then(detail => emit('android_key_inspect', detail))
+        ]);
+    }
+
     window.CommunityWebPush = Object.freeze({
         base64UrlToUint8Array,
         subscribe,
-        syncExistingSubscription
+        syncExistingSubscription,
+        inspectSetup
     });
 })(window);
