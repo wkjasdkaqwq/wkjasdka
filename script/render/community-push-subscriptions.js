@@ -73,7 +73,7 @@ function registerCommunityPushSubscriptionRoutes(app, {
         throw new TypeError("Community push-subscription routes require the application, database, initializer, and session guard.");
     }
 
-    // Short-lived, non-identifying diagnostics for Windows Chrome push setup.
+    // Short-lived, non-identifying diagnostics for Windows and Android Chrome push setup.
     // No username, user agent, endpoint, keys, error message, or request body is logged.
     const diagnosticRateLimits = new Map();
     app.post(COMMUNITY_PUSH_DIAGNOSTICS_PATH, requireRegisteredCommunitySession, async (req, res) => {
@@ -86,8 +86,10 @@ function registerCommunityPushSubscriptionRoutes(app, {
             return res.status(200).json({ success: true });
         }
         const userAgent = req.headers?.["user-agent"] || "";
-        if (typeof userAgent !== "string" || !/Windows NT/i.test(userAgent)
-            || !/(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent)
+        if (typeof userAgent !== "string") return res.status(200).json({ success: true });
+        const isChrome = /(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent);
+        const isSupportedPlatform = /Windows NT/i.test(userAgent) || /Android/i.test(userAgent);
+        if (!isSupportedPlatform || !isChrome
             || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)) {
             return res.status(200).json({ success: true });
         }

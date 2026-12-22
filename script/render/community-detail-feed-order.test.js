@@ -1279,7 +1279,7 @@ test('closing an in-flight setup clears its feedback and late failure cannot und
     assert.equal(harness.notificationPermissionStatus.hidden, true);
 });
 
-test('temporary Windows Chrome attempt diagnostics are minimal, safe, and never block setup', async () => {
+test('temporary supported Chrome attempt diagnostics are minimal, safe, and never block setup', async () => {
     let onStage;
     let resolveSubscribe;
     let rejectSubscribe;
@@ -1315,10 +1315,11 @@ test('temporary Windows Chrome attempt diagnostics are minimal, safe, and never 
     resolveSubscribe({ endpoint: secret, key: secret });
     await waitFor(() => harness.notificationPermissionPrompt.hidden, 'diagnostic requests must not block successful setup');
     onStage({ stage: 'subscription_save', state: 'waiting' });
-    await waitFor(() => reports().length === 6, 'expected sanitized diagnostic reports');
+    await waitFor(() => reports().length >= 7, 'expected sanitized diagnostic reports');
     assert.deepEqual(reports().map(request => request.body), [
         { stage: 'setup', outcome: 'started', detail: '' },
         { stage: 'permission', outcome: 'waiting', detail: 'Waiting' },
+        { stage: 'push_manager_subscribe', outcome: 'started', detail: '' },
         { stage: 'push_manager_subscribe', outcome: 'waiting', detail: 'Waiting' },
         { stage: 'subscription_save', outcome: 'failed', detail: 'HTTP_503' },
         { stage: 'setup', outcome: 'started', detail: '' },
@@ -1370,12 +1371,15 @@ test('diagnostic HTTP statuses must not contain trailing line terminators', asyn
     }
 });
 
-test('diagnostic reporting is restricted to Windows Chrome or Chromium before the cutoff', async () => {
+test('diagnostic reporting is restricted to Windows or Android Chrome before the cutoff', async () => {
     const before = Date.parse('2026-12-22T12:59:59Z');
     const cutoff = Date.parse('2026-12-22T13:00:00Z');
     const cases = [
         ['Windows NT 10.0 Chrome/131.0.0.0', before, true],
         ['Windows NT 10.0 Chromium/131.0.0.0', before, true],
+        ['Linux; Android 15; Pixel 9 Chrome/131.0.0.0 Mobile Safari/537.36', before, true],
+        ['Linux; Android 15 Chrome/131.0.0.0 Edg/131.0.0.0', before, false],
+        ['Linux; Android 15 Chrome/131.0.0.0 SamsungBrowser/28.0', before, false],
         ['Windows NT 10.0 Chrome/131.0.0.0 Edg/131.0.0.0', before, false],
         ['Windows NT 10.0 Chrome/131.0.0.0 OPR/115.0.0.0', before, false],
         ['Windows NT 10.0 Chrome/131.0.0.0 Vivaldi/7.0', before, false],
@@ -1392,7 +1396,10 @@ test('diagnostic reporting is restricted to Windows Chrome or Chromium before th
             userAgent, now,
             diagnosticsRequest: () => Promise.reject(new Error('telemetry unavailable')),
             communityWebPush: {
-                async subscribe() { return {}; },
+                async subscribe(options) {
+                    options.onStage({ stage: 'push_manager_subscribe', state: 'started' });
+                    return {};
+                },
                 async syncExistingSubscription() { return false; }
             }
         });
@@ -1403,6 +1410,7 @@ test('diagnostic reporting is restricted to Windows Chrome or Chromium before th
         const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics'));
         assert.deepEqual(reports.map(request => request.body), expected ? [
             { stage: 'setup', outcome: 'started', detail: '' },
+            { stage: 'push_manager_subscribe', outcome: 'started', detail: '' },
             { stage: 'setup', outcome: 'succeeded', detail: '' }
         ] : [], userAgent);
     }

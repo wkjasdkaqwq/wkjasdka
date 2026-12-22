@@ -67,7 +67,7 @@ function createHarness({ publicKey = VAPID_PUBLIC_KEY, pushConfigured = true, qu
     };
 }
 
-test("temporary diagnostics accept only safe Windows Chrome stages, behind the session guard", async () => {
+test("temporary diagnostics accept safe Windows and Android Chrome stages, behind the session guard", async () => {
     const harness = createHarness();
     assert.equal(harness.routes.get(`POST ${COMMUNITY_PUSH_DIAGNOSTICS_PATH}`)[0], harness.guard);
     const body = { stage: "push_manager_subscribe", outcome: "failed", detail: "AbortError" };
@@ -78,6 +78,12 @@ test("temporary diagnostics accept only safe Windows Chrome stages, behind the s
     assert.equal(response.headers["Cache-Control"], "no-store");
     assert.deepEqual(harness.diagnostics, ["Community push diagnostic: push_manager_subscribe failed AbortError"]);
     assert.doesNotMatch(harness.diagnostics[0], /alice|fcm|opaque-token|Windows/);
+    const androidResponse = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, {
+        body, userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
+    });
+    assert.equal(androidResponse.statusCode, 200);
+    assert.equal(harness.diagnostics.length, 2);
+    assert.doesNotMatch(harness.diagnostics[1], /Android|Pixel|Chrome/);
     assert.equal(harness.statements.length, 0);
 });
 
@@ -133,7 +139,7 @@ test("diagnostic details accept only known names or HTTP statuses from 100 throu
     assert.equal(harness.diagnostics.length, acceptedCount);
 });
 
-test("diagnostics exclude identifiable non-Chrome Windows browsers", async () => {
+test("diagnostics exclude identifiable non-Chrome browsers on supported platforms", async () => {
     const harness = createHarness();
     const body = { stage: "setup", outcome: "started" };
     for (const browser of ["Edg/", "Edge/", "Edg", "OPR/", "Opera/", "Vivaldi/", "YaBrowser/", "QQBrowser/"]) {
@@ -150,6 +156,14 @@ test("diagnostics exclude identifiable non-Chrome Windows browsers", async () =>
     await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, {
         body, userAgent: "Mozilla/5.0 (Windows NT 10.0) Chromium/131.0.0.0"
     });
+    assert.equal(harness.diagnostics.length, 1);
+    for (const userAgent of [
+        "Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Edg/131.0.0.0",
+        "Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 SamsungBrowser/28.0",
+        "Mozilla/5.0 (Linux; Android 15) Firefox/131.0"
+    ]) {
+        await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body, userAgent });
+    }
     assert.equal(harness.diagnostics.length, 1);
 });
 

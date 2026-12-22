@@ -4019,8 +4019,10 @@
         const deadline = Date.parse('2026-12-22T13:00:00Z');
         let userAgent;
         try { userAgent = window.navigator?.userAgent || ''; } catch (_) { return; }
-        if (typeof userAgent !== 'string' || !/Windows NT/i.test(userAgent)
-            || !/(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent)
+        const isChrome = typeof userAgent === 'string' && /(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent);
+        const isSupportedPlatform = typeof userAgent === 'string'
+            && (/Windows NT/i.test(userAgent) || /Android/i.test(userAgent));
+        if (!isSupportedPlatform || !isChrome
             || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
             || Date.now() >= deadline) return;
         if ((stage !== 'setup' && !communityPushStages.has(stage))
@@ -4190,6 +4192,9 @@
                         lastStage = event.stage;
                         if (event.state === 'waiting') {
                             reportCommunityPushAttempt(event.stage, 'waiting', 'Waiting');
+                        }
+                        if (event.stage === 'push_manager_subscribe' && event.state === 'started') {
+                            reportCommunityPushAttempt(event.stage, 'started');
                         }
                     }
                     if (communityPushSubscribeInFlight && feedbackGeneration === communityPushFeedbackGeneration) {
