@@ -925,12 +925,13 @@
         .community-tab-page { display: grid; align-content: start; gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; min-height: min(560px, calc(100dvh - 220px)); margin: 0 auto; padding: 0 0 116px; color: #23313d; }
         .community-tab-page[hidden], .community-home-page[hidden] { display: none !important; }
         .community-friend-options { position: fixed; z-index: 9001; top: calc(var(--community-navbar-height) + 36px); left: 50%; display: flex; align-items: center; justify-content: center; gap: 16px; width: max-content; max-width: 100%; margin: 0; padding: 8px 16px; transform: translate(-50%, -50%); }
-        .community-home-button.community-friend-option-link { display: grid; flex: 0 0 44px; place-items: center; box-sizing: border-box; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; text-decoration: none; touch-action: manipulation; transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), border-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1); }
+        .community-home-button.community-friend-option-link { --community-friend-active-background: #ffb46b; --community-friend-active-border: #ff8d40; --community-friend-active-color: #8a3d08; --community-friend-active-shadow: 0 3px 8px rgba(198,86,12,.32); display: grid; flex: 0 0 44px; place-items: center; box-sizing: border-box; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; text-decoration: none; touch-action: manipulation; transition: transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), border-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1); }
         .community-friend-options, .community-friend-option-link, .community-friend-option-link img { -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; }
         .community-friend-option-link img { display: block; width: 20px; height: 20px; filter: invert(49%) sepia(89%) saturate(1235%) hue-rotate(346deg) brightness(95%) contrast(90%); -webkit-user-drag: none; }
-        .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled) { border-color: #e98232; background-color: #e98232; color: #fff; box-shadow: 0 4px 12px rgba(201,99,18,.24); }
-        .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled) img { filter: brightness(0) invert(1); }
-        .community-friend-option-link[aria-current="page"] img { opacity: 1; filter: brightness(0) invert(1); }
+        .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled),
+        .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled),
+        .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
+        .community-friend-option-link[aria-current="page"] img { opacity: 1; }
         .community-friend-option-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-tab-page-header { display: flex; align-items: center; gap: 15px; box-sizing: border-box; padding: 20px; border: 1px solid #e0e7ec; border-radius: 22px; background: #fff; box-shadow: 0 8px 26px rgba(30,48,60,.045); }
         .community-tab-page-header-icon { display: grid; flex: 0 0 48px; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #fff0e2; }
@@ -1051,9 +1052,12 @@
         html.dark-mode .community-home-comment-input:focus { border-color: #e99a50; }
         html.dark-mode .community-home-comment-submit, html.dark-mode .community-home-comments-retry { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
         html.dark-mode .community-tab-page { color: #e2eaf0; }
+        html.dark-mode .community-home-button.community-friend-option-link { --community-friend-active-background: #ffd08a; --community-friend-active-border: #ff9b47; --community-friend-active-color: #74400d; --community-friend-active-shadow: 0 3px 8px rgba(255,176,96,.3); }
+        html.dark-mode .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
+        html.dark-mode .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled),
+        html.dark-mode .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
         html.dark-mode .community-friend-option-link img { filter: invert(79%) sepia(47%) saturate(683%) hue-rotate(328deg) brightness(102%) contrast(102%); }
-        html.dark-mode .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled) { border-color: #d9772b; background-color: #d9772b; color: #fff; }
-        html.dark-mode .community-friend-option-link[aria-current="page"] img { filter: brightness(0) invert(1); }
+        html.dark-mode .community-friend-option-link[aria-current="page"] img { filter: invert(49%) sepia(89%) saturate(1235%) hue-rotate(346deg) brightness(95%) contrast(90%); }
         html.dark-mode .community-tab-page-header { border-color: #2a4051; background: #11283a; box-shadow: 0 8px 26px rgba(0,0,0,.14); }
         html.dark-mode .community-tab-page-header-icon, html.dark-mode .community-tab-empty-icon { border-color: #5b4434; background: #34291f; }
         html.dark-mode .community-tab-page-header h1, html.dark-mode .community-tab-empty-state h2 { color: #e2eaf0; }
