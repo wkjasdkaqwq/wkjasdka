@@ -5231,6 +5231,7 @@
     const exampleButtonPressedTouches = new Set();
     const profileTabsReleasedByPointer = new WeakSet();
     const profileTabReleaseAnimations = new WeakMap();
+    const friendOptionSelectionTimers = new WeakMap();
     let exampleButtonDocumentListenersBound = false;
 
     function cancelProfileTabReleaseAnimation(button) {
@@ -5258,6 +5259,19 @@
         } catch (_) {}
     }
 
+    function animateFriendOptionSelection(button) {
+        const existingTimer = friendOptionSelectionTimers.get(button);
+        if (existingTimer) window.clearTimeout(existingTimer);
+        button.classList.remove('is-friend-option-opening');
+        void button.offsetWidth;
+        button.classList.add('is-friend-option-opening');
+        const timer = window.setTimeout(() => {
+            button.classList.remove('is-friend-option-opening');
+            friendOptionSelectionTimers.delete(button);
+        }, 680);
+        friendOptionSelectionTimers.set(button, timer);
+    }
+
     function bindExampleButtonFeedback(button) {
         button.addEventListener('pointerdown', event => {
             const pointerType = event.pointerType || 'touch';
@@ -5271,7 +5285,10 @@
             exampleButtonPressedTouches.add(button);
             button.classList.add('is-touch-pressed');
         }, { capture: true, passive: true });
-        button.addEventListener('click', () => button.classList.add('is-highlighted'));
+        button.addEventListener('click', () => {
+            button.classList.add('is-highlighted');
+            if (button.matches('.community-friend-option-link')) animateFriendOptionSelection(button);
+        });
         if (exampleButtonDocumentListenersBound) return;
         exampleButtonDocumentListenersBound = true;
         ['pointerup', 'pointercancel'].forEach(type => {
