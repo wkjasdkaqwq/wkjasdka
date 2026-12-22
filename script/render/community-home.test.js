@@ -1011,7 +1011,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
-    assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%;[^}]*transition: transform \.4s cubic-bezier\(\.34,1\.56,\.64,1\)/);
+    assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*display: flex; flex: 0 1 auto;[^}]*width: max-content; max-width: 44px; height: 44px; min-width: 44px; min-height: 44px; gap: 0; padding: 0; border-radius: 50%; overflow: hidden;[^}]*transition: max-width \.4s ease-in-out/);
+    assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/);
+    assert.match(home, /\.community-friend-option-label \{[^}]*max-width: 0;[^}]*opacity: 0;/);
+    assert.match(home, /\.community-friend-option-link\[aria-current="page"\] \.community-friend-option-label \{ max-width: 120px; opacity: 1; transform: translateX\(0\); \}/);
     assert.match(home, /\.community-home-button\.community-friend-option-link \{ --community-friend-active-background: #FFC38D; --community-friend-active-border: #FF9C5A; --community-friend-active-color: #E67E22; --community-friend-active-shadow: 0 2px 6px rgba\(255,218,185,\.5\);/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.community-friend-option-link\[aria-current="page"\]:not\(:disabled\),[\s\S]*?\.community-home-button\.community-home-example-button\.community-friend-option-link\.is-touch-pressed:not\(:disabled\) \{ border-color: var\(--community-friend-active-border\); background-color: var\(--community-friend-active-background\);/);
     assert.match(home, /html\.dark-mode \.community-home-button\.community-friend-option-link \{ --community-friend-active-background: #FFCF97; --community-friend-active-border: #FF8142; --community-friend-active-color: #E67E22; --community-friend-active-shadow: 0 2px 6px rgba\(255,218,185,\.5\);/);
@@ -1023,7 +1026,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-profile-example-icon \{[^}]*background-color: currentColor;/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
         assert.match(home, new RegExp(`href="\/community\\?tab=friend&amp;option=${option}" data-community-friend-option="${option}"`));
-        assert.match(home, new RegExp(`class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url\\('\/resource\/icon\/bootstrap-icons\/${icon}\\.svg'\\)" aria-hidden="true"`));
+        assert.match(home, new RegExp(`class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url\\('\/resource\\/icon\\/bootstrap-icons\\/${icon}\\.svg'\\)" aria-hidden="true"`));
+    }
+    for (const labelKey of ["communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting"]) {
+        assert.match(home, new RegExp(`data-i18n="${labelKey}" aria-hidden="true">[^<]+<\\/span>`));
     }
     assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
     assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
@@ -1067,6 +1073,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.equal(localeFiles.length, 8);
     const emptyStateKeys = [
         "communityFriendRequestsOption",
+        "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting",
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
@@ -1078,6 +1085,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
         for (const key of emptyStateKeys) assert.ok(dictionary.community[key], `${file} is missing ${key}`);
     }
+    const zhCn = JSON.parse(fs.readFileSync(path.join(root, "resource/language/zh-cn.json"), "utf8")).community;
+    const enGb = JSON.parse(fs.readFileSync(path.join(root, "resource/language/en-gb.json"), "utf8")).community;
+    assert.deepEqual([zhCn.communityFriendOptionLabelFriend, zhCn.communityFriendOptionLabelRequest, zhCn.communityFriendOptionLabelSearch, zhCn.communityFriendOptionLabelSetting], ["好友", "申请", "搜索", "设置"]);
+    assert.deepEqual([enGb.communityFriendOptionLabelFriend, enGb.communityFriendOptionLabelRequest, enGb.communityFriendOptionLabelSearch, enGb.communityFriendOptionLabelSetting], ["Friend", "Request", "Search", "Setting"]);
 });
 
 
