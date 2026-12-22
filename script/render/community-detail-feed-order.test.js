@@ -56,7 +56,10 @@ class Element extends EventTarget {
         this.className = '';
         this.dataset = {};
         this.attributes = new Map();
-        this.style = {};
+        this.style = {
+            setProperty(name, value) { this[name] = String(value); },
+            removeProperty(name) { delete this[name]; }
+        };
         this.value = '';
         this.scrollTop = 0;
         this.animations = [];
@@ -285,6 +288,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     document.add('communityDislikeHintDontShowAgain', dislikeHintCard, 'button', 'community-dislike-hint-dismiss');
     document.add('communityDislikeHintClose', dislikeHintCard, 'button', 'community-dislike-hint-close');
     const friendRequestToast = document.add('communityFriendRequestToast', document.body, 'aside');
+    friendRequestToast.offsetWidth = friendRequestToast.clientWidth = 320;
     friendRequestToast.hidden = true;
     friendRequestToast.inert = true;
     friendRequestToast.setAttribute('aria-hidden', 'true');
@@ -398,7 +402,9 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         if (position.top !== undefined) main.scrollTop = position.top;
     };
     window.matchMedia = () => ({ matches: Boolean(options.reducedMotion) });
-    window.getSelection = () => ({ isCollapsed: true });
+    let selection = { isCollapsed: true, rangeCount: 0 };
+    window.getSelection = () => selection;
+    window.getComputedStyle = element => ({ backgroundSize: element.style.backgroundSize || '0% 100%' });
     window.requestAnimationFrame = callback => queueMicrotask(callback);
     const observers = [];
     if (options.intersectionObserver) {
@@ -686,6 +692,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         friendRequestToast, friendRequestToastMessage, friendRequestToastUndo, friendRequestToastClose,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
+        setSelection: value => { selection = value; },
         pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,
         historyIndex: () => historyIndex,
         feedIds: () => cardIds(postsElement), detailIds: () => cardIds(detailContent),
@@ -3346,6 +3353,81 @@ test('closing the friend-request toast hides it but does not cancel the countdow
     assert.equal(harness.runTimer(5000), true, 'the countdown should remain active after closing the toast');
     await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'closing the toast should not stop the send');
     assert.equal(harness.requests.find(request => request.path === '/community-api/friend-requests').body.recipientHandle, 'author');
+});
+
+test('hovering the friend-request toast pauses and resets progress before a fresh five-second countdown', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('58585858-5858-4585-8585-585858585858', 'Toast hover target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+
+    harness.friendRequestToast.dispatchEvent({ type: 'pointerenter', pointerType: 'mouse' });
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), true);
+    assert.equal(harness.friendRequestToast.style.backgroundSize, '0% 100%', 'hover should reset the visual progress');
+    assert.equal(harness.runTimer(5000), false, 'the send timer must pause while hovered');
+    assert.equal(harness.runTimer(150), true, 'the progress reset should settle after 150ms');
+    harness.friendRequestToast.dispatchEvent({ type: 'pointerleave', pointerType: 'mouse' });
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), false);
+    assert.equal(harness.runTimer(5000), true, 'leaving should restart a full five-second countdown');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests' && request.method === 'POST'), 'friend request was not sent after hover resume');
+});
+
+test('selecting text in the friend-request toast pauses and resets its progress until the selection clears', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('61616161-6161-4616-8616-616161616161', 'Toast selection target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+
+    harness.setSelection({ isCollapsed: false, rangeCount: 1, getRangeAt: () => ({ intersectsNode: node => node === harness.friendRequestToast }) });
+    harness.document.dispatchEvent({ type: 'selectionchange' });
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), true);
+    assert.equal(harness.runTimer(5000), false, 'selected text should suspend the send timer');
+    assert.equal(harness.runTimer(150), true, 'selection should reset the progress after 150ms');
+    harness.setSelection({ isCollapsed: true, rangeCount: 0 });
+    harness.document.dispatchEvent({ type: 'selectionchange' });
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), false);
+    assert.equal(harness.runTimer(5000), true, 'clearing the selection should start a fresh countdown');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests' && request.method === 'POST'), 'friend request was not sent after selection cleared');
+});
+
+test('touch swipe follows the finger in real time and dismisses only the toast, not the scheduled request', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('59595959-5959-4595-8595-595959595959', 'Toast swipe target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+
+    harness.friendRequestToast.dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 7, clientX: 100, clientY: 30, bubbles: true });
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), true, 'touch should pause and reset progress');
+    harness.document.dispatchEvent({ type: 'pointermove', pointerId: 7, clientX: 150, clientY: 32, bubbles: true });
+    assert.equal(harness.friendRequestToast.classList.contains('is-swiping'), true);
+    assert.equal(harness.friendRequestToast.style['--friend-request-toast-drag-x'], '50px', 'toast position should track the current pointer delta');
+    harness.document.dispatchEvent({ type: 'pointermove', pointerId: 7, clientX: 210, clientY: 34, bubbles: true });
+    assert.equal(harness.friendRequestToast.style['--friend-request-toast-drag-x'], '110px', 'drag position should update continuously');
+    harness.document.dispatchEvent({ type: 'pointerup', pointerId: 7, clientX: 210, clientY: 34, bubbles: true });
+    assert.equal(harness.friendRequestToast.classList.contains('is-visible'), false, 'right swipe should dismiss the toast');
+    assert.equal(harness.friendRequestToast.classList.contains('is-swipe-dismissing'), true);
+    assert.equal(harness.runTimer(5000), true, 'swipe dismissal must leave the friend-request send countdown running');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests' && request.method === 'POST'), 'swiping the toast should not cancel the request');
+    assert.equal(harness.requests.find(request => request.path === '/community-api/friend-requests' && request.method === 'POST').body.recipientHandle, 'author');
+});
+
+test('pointercancel ends touch pause and resumes a fresh countdown after progress reset', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('60606060-6060-4606-8606-606060606060', 'Toast cancel target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+
+    harness.friendRequestToast.dispatchEvent({ type: 'pointerdown', pointerType: 'touch', pointerId: 9, clientX: 40, clientY: 20, bubbles: true });
+    harness.document.dispatchEvent({ type: 'pointercancel', pointerId: 9, clientX: 42, clientY: 21, bubbles: true });
+    assert.equal(harness.friendRequestToast.style['--friend-request-toast-drag-x'], undefined);
+    assert.equal(harness.runTimer(150), true, 'pointer cancellation should finish the progress reset');
+    assert.equal(harness.friendRequestToast.classList.contains('is-paused'), false);
+    assert.equal(harness.runTimer(5000), true, 'pointer cancellation should resume the full send countdown');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests' && request.method === 'POST'), 'friend request was not sent after pointer cancellation');
 });
 
 test('undoing a scheduled friend request cancels it before it is sent', async () => {

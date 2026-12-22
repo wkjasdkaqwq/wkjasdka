@@ -944,9 +944,11 @@
     const pendingFriendRequests = new Set();
     const pendingFriendRemovals = new Set();
     const friendRequestToastDelayMs = 5000;
+    const friendRequestToastResetMs = 150;
     let pendingFriendRequestSchedule = null;
     let friendRequestToastHideTimer = null;
-    let friendRequestToastProgressAnimation = null;
+    let friendRequestToastEntryAnimation = null;
+    let friendRequestToastSwipeGesture = null;
     let communityNotificationItems = [];
     let communityFriendItems = [];
     let communityNotificationLoadPromise = null;
@@ -1314,13 +1316,141 @@
         friendRequestToastClose?.setAttribute('aria-label', translate('communityFriendRequestToastClose'));
     }
 
+    function friendRequestToastInteractionActive(schedule) {
+        return Boolean(schedule && (schedule.mouseHovering || schedule.touching || schedule.textSelected));
+    }
+
+    function setFriendRequestToastInlineStyle(property, value, cssProperty = property) {
+        if (!friendRequestToast?.style) return;
+        if (value === null) {
+            if (typeof friendRequestToast.style.removeProperty === 'function') friendRequestToast.style.removeProperty(cssProperty);
+            else delete friendRequestToast.style[property];
+            return;
+        }
+        if (cssProperty.startsWith('--') && typeof friendRequestToast.style.setProperty === 'function') {
+            friendRequestToast.style.setProperty(cssProperty, value);
+        } else friendRequestToast.style[property] = value;
+    }
+
+    function clearFriendRequestToastProgressReset(schedule) {
+        if (schedule?.resetTimer !== null && schedule?.resetTimer !== undefined) window.clearTimeout(schedule.resetTimer);
+        if (schedule) schedule.resetTimer = null;
+        setFriendRequestToastInlineStyle('backgroundSize', null, 'background-size');
+        setFriendRequestToastInlineStyle('animation', null);
+    }
+
+    function finishFriendRequestToastEntry() {
+        const animation = friendRequestToastEntryAnimation;
+        friendRequestToastEntryAnimation = null;
+        if (animation) animation.cancel?.();
+        friendRequestToast.classList.remove('is-entering');
+    }
+
+    function toastHasSelectedText() {
+        const selection = window.getSelection?.();
+        if (!selection || selection.isCollapsed) return false;
+        for (let index = 0; index < selection.rangeCount; index += 1) {
+            try {
+                if (selection.getRangeAt(index).intersectsNode(friendRequestToast)) return true;
+            } catch (_) {}
+        }
+        return false;
+    }
+
+    function completeScheduledFriendRequest(schedule) {
+        if (pendingFriendRequestSchedule !== schedule) return;
+        schedule.timer = null;
+        pendingFriendRequestSchedule = null;
+        clearFriendRequestToastProgressReset(schedule);
+        finishFriendRequestToastEntry();
+        hideFriendRequestToast();
+        syncFriendRequestActionsForUser(schedule.key);
+        syncAllFriendRequestActions();
+        void submitFriendRequest(schedule.post, schedule.menuToggle);
+    }
+
+    function startFriendRequestSendTimer(schedule) {
+        if (!schedule || pendingFriendRequestSchedule !== schedule) return;
+        if (schedule.timer !== null) window.clearTimeout(schedule.timer);
+        schedule.timer = window.setTimeout(() => completeScheduledFriendRequest(schedule), friendRequestToastDelayMs);
+    }
+
+    function finishFriendRequestToastProgressReset(schedule) {
+        clearFriendRequestToastProgressReset(schedule);
+        if (pendingFriendRequestSchedule !== schedule || !friendRequestToast.classList.contains('is-visible')
+            || friendRequestToastInteractionActive(schedule) || friendRequestToast.classList.contains('is-swipe-dismissing')) return;
+        friendRequestToast.classList.remove('is-paused');
+        startFriendRequestSendTimer(schedule);
+    }
+
+    function pauseAndResetFriendRequestToastCountdown(schedule) {
+        if (pendingFriendRequestSchedule !== schedule) return;
+        if (schedule.timer !== null) window.clearTimeout(schedule.timer);
+        schedule.timer = null;
+        if (!friendRequestToast.classList.contains('is-visible')) return;
+
+        const computed = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(friendRequestToast) : null;
+        const progressWidth = String(computed?.backgroundSize || friendRequestToast.style.backgroundSize || '0% 100%').split(/\s+/)[0];
+        const progressValue = Number.parseFloat(progressWidth);
+        const progressPercent = progressWidth.endsWith('%')
+            ? progressValue
+            : ((friendRequestToast.clientWidth || friendRequestToast.offsetWidth)
+                ? progressValue / (friendRequestToast.clientWidth || friendRequestToast.offsetWidth) * 100
+                : 0);
+        const currentProgressPercent = Math.min(100, Math.max(0, Number.isFinite(progressPercent) ? progressPercent : 0));
+        friendRequestToast.classList.add('is-paused');
+        if (schedule.resetTimer !== null) window.clearTimeout(schedule.resetTimer);
+        schedule.resetTimer = null;
+        setFriendRequestToastInlineStyle('animation', 'none');
+        setFriendRequestToastInlineStyle('backgroundSize', `${currentProgressPercent}% 100%`, 'background-size');
+        void friendRequestToast.offsetWidth;
+        setFriendRequestToastInlineStyle('backgroundSize', '0% 100%', 'background-size');
+        schedule.resetTimer = window.setTimeout(() => finishFriendRequestToastProgressReset(schedule), friendRequestToastResetMs);
+    }
+
+    function resumeFriendRequestToastCountdown(schedule) {
+        if (pendingFriendRequestSchedule !== schedule || !friendRequestToast.classList.contains('is-visible')
+            || friendRequestToastInteractionActive(schedule) || friendRequestToast.classList.contains('is-swipe-dismissing')
+            || schedule.resetTimer !== null) return;
+        clearFriendRequestToastProgressReset(schedule);
+        friendRequestToast.classList.remove('is-paused');
+        startFriendRequestSendTimer(schedule);
+    }
+
+    function setFriendRequestToastInteraction(schedule, kind, active) {
+        const wasActive = friendRequestToastInteractionActive(schedule);
+        if (kind === 'mouse') schedule.mouseHovering = active;
+        if (kind === 'touch') schedule.touching = active;
+        if (kind === 'selection') schedule.textSelected = active;
+        const isActive = friendRequestToastInteractionActive(schedule);
+        if (pendingFriendRequestSchedule !== schedule || !friendRequestToast.classList.contains('is-visible') || wasActive === isActive) return;
+        if (isActive) pauseAndResetFriendRequestToastCountdown(schedule);
+        else resumeFriendRequestToastCountdown(schedule);
+    }
+
+    function continueFriendRequestAfterToastDismissal(schedule) {
+        if (pendingFriendRequestSchedule !== schedule) return;
+        const needsRestart = schedule.timer === null;
+        schedule.mouseHovering = false;
+        schedule.touching = false;
+        schedule.textSelected = false;
+        clearFriendRequestToastProgressReset(schedule);
+        friendRequestToast.classList.remove('is-paused', 'is-swiping');
+        setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+        if (needsRestart) startFriendRequestSendTimer(schedule);
+    }
+
     function hideFriendRequestToast(immediate = false) {
         if (!friendRequestToast) return;
         if (friendRequestToastHideTimer !== null) window.clearTimeout(friendRequestToastHideTimer);
         friendRequestToastHideTimer = null;
-        friendRequestToast.classList.remove('is-visible');
+        finishFriendRequestToastEntry();
+        friendRequestToast.classList.remove('is-visible', 'is-paused', 'is-swiping', 'is-swipe-dismissing');
         friendRequestToast.inert = true;
         friendRequestToast.setAttribute('aria-hidden', 'true');
+        setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+        setFriendRequestToastInlineStyle('backgroundSize', null, 'background-size');
+        setFriendRequestToastInlineStyle('animation', null);
         const finish = () => {
             if (!friendRequestToast.classList.contains('is-visible')) friendRequestToast.hidden = true;
             friendRequestToastHideTimer = null;
@@ -1329,26 +1459,40 @@
         else friendRequestToastHideTimer = window.setTimeout(finish, 180);
     }
 
+    function animateFriendRequestToastEntry() {
+        const canAnimate = typeof friendRequestToast.animate === 'function'
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!canAnimate) {
+            friendRequestToast.classList.add('is-visible');
+            return;
+        }
+        friendRequestToast.classList.add('is-entering');
+        void friendRequestToast.offsetWidth;
+        friendRequestToast.classList.add('is-visible');
+        const animation = friendRequestToast.animate([
+            { opacity: 0, transform: 'translateX(calc(100% + 32px))' },
+            { opacity: 1, transform: 'translateX(0)' }
+        ], { duration: 320, easing: 'cubic-bezier(.22, .75, .25, 1)', fill: 'both' });
+        friendRequestToastEntryAnimation = animation;
+        animation.onfinish = () => {
+            if (friendRequestToastEntryAnimation === animation) finishFriendRequestToastEntry();
+        };
+    }
+
     function showFriendRequestToast() {
         if (!friendRequestToast) return;
         if (friendRequestToastHideTimer !== null) window.clearTimeout(friendRequestToastHideTimer);
         friendRequestToastHideTimer = null;
+        finishFriendRequestToastEntry();
+        setFriendRequestToastInlineStyle('backgroundSize', null, 'background-size');
+        setFriendRequestToastInlineStyle('animation', null);
+        setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+        friendRequestToast.classList.remove('is-visible', 'is-paused', 'is-swiping', 'is-swipe-dismissing');
         syncFriendRequestToastTranslations();
         friendRequestToast.hidden = false;
         friendRequestToast.inert = false;
         friendRequestToast.setAttribute('aria-hidden', 'false');
-        friendRequestToast.classList.remove('is-visible');
-        if (friendRequestToast) {
-            friendRequestToastProgressAnimation?.cancel?.();
-            friendRequestToastProgressAnimation = friendRequestToast.animate?.([
-                { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }
-            ], { duration: friendRequestToastDelayMs, easing: 'linear', fill: 'forwards' }) || null;
-        }
-        const reveal = () => {
-            if (!friendRequestToast.hidden && !friendRequestToast.inert) friendRequestToast.classList.add('is-visible');
-        };
-        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reveal);
-        else reveal();
+        animateFriendRequestToastEntry();
     }
 
     function syncAllFriendRequestActions() {
@@ -1360,20 +1504,126 @@
     function cancelScheduledFriendRequest() {
         const schedule = pendingFriendRequestSchedule;
         if (!schedule) return;
-        window.clearTimeout(schedule.timer);
+        if (schedule.timer !== null) window.clearTimeout(schedule.timer);
+        if (schedule.resetTimer !== null) window.clearTimeout(schedule.resetTimer);
+        schedule.timer = null;
+        schedule.resetTimer = null;
         pendingFriendRequestSchedule = null;
-        friendRequestToastProgressAnimation?.cancel?.();
-        friendRequestToastProgressAnimation = null;
+        schedule.mouseHovering = false;
+        schedule.touching = false;
+        schedule.textSelected = false;
         hideFriendRequestToast();
         syncFriendRequestActionsForUser(schedule.key);
         syncAllFriendRequestActions();
     }
 
+    function closeFriendRequestToast() {
+        continueFriendRequestAfterToastDismissal(pendingFriendRequestSchedule);
+        hideFriendRequestToast();
+    }
+
     function initializeFriendRequestToast() {
         if (!friendRequestToast) return;
         syncFriendRequestToastTranslations();
-        friendRequestToastClose?.addEventListener('click', () => hideFriendRequestToast());
+        friendRequestToastClose?.addEventListener('click', closeFriendRequestToast);
         friendRequestToastUndo?.addEventListener('click', cancelScheduledFriendRequest);
+        friendRequestToast.addEventListener('pointerenter', event => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule && event.pointerType !== 'touch') setFriendRequestToastInteraction(schedule, 'mouse', true);
+        });
+        friendRequestToast.addEventListener('pointerleave', event => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule && event.pointerType !== 'touch') setFriendRequestToastInteraction(schedule, 'mouse', false);
+        });
+        friendRequestToast.addEventListener('pointerdown', event => {
+            const schedule = pendingFriendRequestSchedule;
+            if (!schedule || event.pointerType !== 'touch' || !friendRequestToast.classList.contains('is-visible')) return;
+            finishFriendRequestToastEntry();
+            schedule.touchStartX = event.clientX;
+            schedule.touchStartY = event.clientY;
+            schedule.touchPointerId = event.pointerId;
+            friendRequestToastSwipeGesture = { schedule, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, swiping: false };
+            try { event.target.setPointerCapture(event.pointerId); } catch (_) {}
+            setFriendRequestToastInteraction(schedule, 'touch', true);
+        });
+        friendRequestToast.addEventListener('select', () => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule) setFriendRequestToastInteraction(schedule, 'selection', toastHasSelectedText());
+        });
+        friendRequestToast.addEventListener('keyup', () => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule) setFriendRequestToastInteraction(schedule, 'selection', toastHasSelectedText());
+        });
+        friendRequestToast.addEventListener('focusin', () => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule) setFriendRequestToastInteraction(schedule, 'selection', toastHasSelectedText());
+        });
+        friendRequestToast.addEventListener('focusout', () => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule) setFriendRequestToastInteraction(schedule, 'selection', toastHasSelectedText());
+        });
+        document.addEventListener('pointermove', event => {
+            const gesture = friendRequestToastSwipeGesture;
+            if (!gesture || gesture.pointerId !== event.pointerId) return;
+            const deltaX = event.clientX - gesture.startX;
+            const deltaY = event.clientY - gesture.startY;
+            if (deltaX > 8 && deltaX > Math.abs(deltaY) * 1.1) {
+                gesture.swiping = true;
+                friendRequestToast.classList.add('is-swiping');
+                setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', `${deltaX}px`, '--friend-request-toast-drag-x');
+            } else {
+                gesture.swiping = false;
+                friendRequestToast.classList.remove('is-swiping');
+                setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+            }
+        });
+        document.addEventListener('pointerup', event => {
+            const gesture = friendRequestToastSwipeGesture;
+            if (!gesture || gesture.pointerId !== event.pointerId) return;
+            const { schedule } = gesture;
+            const deltaX = event.clientX - gesture.startX;
+            const deltaY = event.clientY - gesture.startY;
+            const dismissBySwipe = gesture.swiping
+                && deltaX >= Math.max(72, (friendRequestToast.offsetWidth || 0) * .25)
+                && deltaX > Math.abs(deltaY) * 1.15;
+            friendRequestToastSwipeGesture = null;
+            schedule.touchStartX = null;
+            schedule.touchStartY = null;
+            schedule.touchPointerId = null;
+            if (dismissBySwipe && pendingFriendRequestSchedule === schedule) {
+                continueFriendRequestAfterToastDismissal(schedule);
+                friendRequestToast.classList.remove('is-visible', 'is-paused', 'is-swiping');
+                friendRequestToast.classList.add('is-swipe-dismissing');
+                friendRequestToast.inert = true;
+                friendRequestToast.setAttribute('aria-hidden', 'true');
+                setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+                if (friendRequestToastHideTimer !== null) window.clearTimeout(friendRequestToastHideTimer);
+                friendRequestToastHideTimer = window.setTimeout(() => {
+                    friendRequestToast.classList.remove('is-swipe-dismissing');
+                    friendRequestToast.hidden = true;
+                    friendRequestToastHideTimer = null;
+                }, 360);
+            } else {
+                friendRequestToast.classList.remove('is-swiping');
+                setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+                setFriendRequestToastInteraction(schedule, 'touch', false);
+            }
+        });
+        document.addEventListener('pointercancel', event => {
+            const gesture = friendRequestToastSwipeGesture;
+            if (!gesture || gesture.pointerId !== event.pointerId) return;
+            friendRequestToastSwipeGesture = null;
+            gesture.schedule.touchStartX = null;
+            gesture.schedule.touchStartY = null;
+            gesture.schedule.touchPointerId = null;
+            friendRequestToast.classList.remove('is-swiping');
+            setFriendRequestToastInlineStyle('--friend-request-toast-drag-x', null, '--friend-request-toast-drag-x');
+            setFriendRequestToastInteraction(gesture.schedule, 'touch', false);
+        });
+        document.addEventListener('selectionchange', () => {
+            const schedule = pendingFriendRequestSchedule;
+            if (schedule) setFriendRequestToastInteraction(schedule, 'selection', toastHasSelectedText());
+        });
         window.addEventListener('site:languagechange', syncFriendRequestToastTranslations);
     }
 
@@ -2440,20 +2690,16 @@
         if (status === 'incoming_pending') return submitFriendRequest(post, menuToggle);
         if (status !== 'none' || pendingFriendRequestSchedule) return;
 
-        const schedule = { key, post, button, label, menuToggle, timer: null };
+        const schedule = {
+            key, post, button, label, menuToggle, timer: null, resetTimer: null,
+            mouseHovering: false, touching: false, textSelected: false,
+            touchStartX: null, touchStartY: null, touchPointerId: null
+        };
         pendingFriendRequestSchedule = schedule;
         syncAllFriendRequestActions();
         closeOpenPostMenus(true);
         showFriendRequestToast();
-        schedule.timer = window.setTimeout(() => {
-            if (pendingFriendRequestSchedule !== schedule) return;
-            pendingFriendRequestSchedule = null;
-            friendRequestToastProgressAnimation = null;
-            hideFriendRequestToast();
-            syncFriendRequestActionsForUser(key);
-            syncAllFriendRequestActions();
-            void submitFriendRequest(post, menuToggle);
-        }, friendRequestToastDelayMs);
+        startFriendRequestSendTimer(schedule);
     }
 
     async function submitFriendRequest(post, menuToggle) {
