@@ -85,7 +85,7 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     assert.match(home, /id="communityPortalClip"/);
     assert.match(home, /if \(pageScrollTop > 0 \|\| contentScrollTop > 0\) \{[\s\S]*?return;\s*\}\s*\n\s*const currentUrl = new URL\(window\.location\.href\);/);
     assert.match(home, /if \(typeof window\.communityReturnFromProfile === 'function'\) window\.communityReturnFromProfile\(\);\s*else window\.location\.assign\('\/community\?tab=feed'\);/);
-    assert.match(home, /const isFeedHome = currentUrl\.pathname === '\/community'[\s\S]*?if \(!isFeedHome\) \{[\s\S]*?window\.history\.back\(\);[\s\S]*?window\.location\.assign\('\/community'\);/);
+    assert.match(home, /const isFeedHome = currentUrl\.pathname === '\/community'[\s\S]*?if \(!isFeedHome\) \{[\s\S]*?window\.history\.back\(\);[\s\S]*?const feedLink = document\.querySelector\('\.community-home-bottom-nav-item\[data-community-tab="feed"\]'\);\s*if \(feedLink\) feedLink\.click\(\);/);
     assert.match(home, /@keyframes community-loader-zoom/);
 });
 
@@ -900,7 +900,7 @@ test("mobile homepage menu follows an upward swipe in real time and closes by dr
     assert.match(home, /panel\.classList\.remove\('dragging'\)/);
 });
 
-test("clicking the homepage logo replays the reverse zoom and logo fade before reloading", () => {
+test("clicking the Community logo scrolls up first, returns to feed without reloading, and keeps feed refresh animation", () => {
     assert.match(home, /@keyframes community-loader-zoom-reverse/);
     assert.match(home, /@keyframes community-loader-logo-reverse/);
     assert.match(home, /logoLink\?\.addEventListener\('click'/);
@@ -908,6 +908,8 @@ test("clicking the homepage logo replays the reverse zoom and logo fade before r
     assert.match(home, /loading\.classList\.add\('is-soft-refresh-logo-visible'\)/);
     assert.match(home, /community-loader-zoom-reverse/);
     assert.match(home, /community-loader-logo-reverse/);
+    assert.match(home, /if \(pageScrollTop > 0 \|\| contentScrollTop > 0\) \{\s*const scroller = contentScrollTop > 0 \? main : window;\s*scroller\.scrollTo\(/);
+    assert.match(home, /const feedLink = document\.querySelector\('\.community-home-bottom-nav-item\[data-community-tab="feed"\]'\);\s*if \(feedLink\) feedLink\.click\(\);\s*else window\.location\.assign\('\/community\?tab=feed'\);/);
     assert.match(home, /const activeTab = currentUrl\.searchParams\.get\('tab'\);\s*const isFeedHome = currentUrl\.pathname === '\/community'\s*&& !currentUrl\.searchParams\.has\('post'\)\s*&& \(!currentUrl\.searchParams\.has\('tab'\) \|\| activeTab === 'feed'\);/);
     assert.match(home, /destination\.location\.reload\(\)/);
     assert.doesNotMatch(home, /community-api\/community-page/);

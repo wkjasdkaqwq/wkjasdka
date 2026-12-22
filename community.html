@@ -1638,7 +1638,9 @@
                 if (state && typeof state === 'object' && ['profile', 'detail'].includes(state.communityView)) {
                     window.history.back();
                 } else {
-                    window.location.assign('/community');
+                    const feedLink = document.querySelector('.community-home-bottom-nav-item[data-community-tab="feed"]');
+                    if (feedLink) feedLink.click();
+                    else window.location.assign('/community?tab=feed');
                 }
                 return;
             }
