@@ -4015,6 +4015,13 @@
         return code;
     }
 
+    const communityPushAbortCategories = new Set([
+        'AbortNoActiveWorker', 'AbortNoServiceWorker', 'AbortPushServiceUnavailable', 'AbortRegistrationLimit',
+        'AbortPushServiceError', 'AbortNetworkFailure', 'AbortStorageError', 'AbortStorageCorrupt',
+        'AbortPublicKeyUnavailable', 'AbortRendererShutdown', 'AbortNoServerKey', 'AbortUnsupportedSender',
+        'AbortWorkerContextUnavailable', 'AbortOther'
+    ]);
+
     function reportCommunityPushAttempt(stage, outcome, detail = '') {
         const deadline = Date.parse('2026-12-22T13:00:00Z');
         let userAgent;
@@ -4027,7 +4034,9 @@
             || Date.now() >= deadline) return;
         if ((stage !== 'setup' && !communityPushStages.has(stage))
             || !['started', 'waiting', 'failed', 'succeeded'].includes(outcome)) return;
-        if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail)
+        const isAbortCategory = stage === 'push_manager_subscribe' && outcome === 'failed'
+            && communityPushAbortCategories.has(detail);
+        if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail) && !isAbortCategory
             && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) return;
         // Never wait for telemetry, or include raw errors, endpoints, URLs or identifiers.
         const body = JSON.stringify({ stage, outcome, detail });
@@ -4217,6 +4226,10 @@
             const safeDiagnostic = safeCommunityPushDiagnostic(error?.diagnosticCode);
             const [failureStage, failureDetail = ''] = safeDiagnostic ? safeDiagnostic.split(':') : [lastStage, 'Error'];
             reportCommunityPushAttempt(failureStage, 'failed', failureDetail);
+            if (failureStage === 'push_manager_subscribe' && failureDetail === 'AbortError'
+                && communityPushAbortCategories.has(error?.pushAbortCategory)) {
+                reportCommunityPushAttempt(failureStage, 'failed', error.pushAbortCategory);
+            }
             if (feedbackGeneration === communityPushFeedbackGeneration) {
                 setCommunityNotificationPermissionFeedback(feedbackKey,
                     safeDiagnostic || 'subscription_setup:Error');

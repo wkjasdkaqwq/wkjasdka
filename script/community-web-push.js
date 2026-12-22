@@ -199,15 +199,46 @@
             && currentBytes.every((byte, index) => byte === expectedKey[index]);
     }
 
+    function classifyPushAbort(error) {
+        let name;
+        let message;
+        try { name = error?.name; message = error?.message; } catch (_) { return 'AbortOther'; }
+        if (name !== 'AbortError' || typeof message !== 'string' || message.length > 1024) return 'AbortOther';
+        // Map only fixed Chromium messages to fixed codes. Never retain the message.
+        const known = [
+            ['Subscription failed - no active Service Worker', 'AbortNoActiveWorker'],
+            ['Registration failed - no Service Worker', 'AbortNoServiceWorker'],
+            ['Registration failed - push service not available', 'AbortPushServiceUnavailable'],
+            ['Registration failed - registration limit has been reached', 'AbortRegistrationLimit'],
+            ['Registration failed - push service error', 'AbortPushServiceError'],
+            ['Registration failed - could not connect to push server', 'AbortNetworkFailure'],
+            ['Registration failed - storage error', 'AbortStorageError'],
+            ['Registration failed - storage corrupt', 'AbortStorageCorrupt'],
+            ['Registration failed - could not retrieve the public key', 'AbortPublicKeyUnavailable'],
+            ['Registration failed - renderer shutdown', 'AbortRendererShutdown'],
+            ['Registration failed - missing applicationServerKey, and gcm_sender_id not found in manifest', 'AbortNoServerKey'],
+            ['Registration failed - missing applicationServerKey, and manifest empty or missing', 'AbortNoServerKey'],
+            ['Registration failed - GCM Sender IDs are no longer supported, please upgrade to VAPID authentication instead', 'AbortUnsupportedSender'],
+            ['The service worker context is not available.', 'AbortWorkerContextUnavailable']
+        ];
+        return known.find(([text]) => message === text || message.endsWith(`: ${text}`))?.[1] || 'AbortOther';
+    }
+
     async function subscribeWithAbortRetry(registration, applicationServerKey, onStage) {
         for (let attempt = 0; ; attempt += 1) {
+            let abortCategory = 'AbortOther';
             try {
-                return await runStage('push_manager_subscribe', () => registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey
-                }), onStage);
+                return await runStage('push_manager_subscribe', async () => {
+                    try {
+                        return await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+                    } catch (error) {
+                        abortCategory = classifyPushAbort(error);
+                        throw error;
+                    }
+                }, onStage);
             } catch (error) {
                 const delay = PUSH_SUBSCRIBE_RETRY_DELAYS_MS[attempt];
+                if (error?.name === 'AbortError') error.pushAbortCategory = abortCategory;
                 if (error?.name !== 'AbortError' || delay === undefined) throw error;
 
                 await new Promise(resolve => window.setTimeout(resolve, delay));

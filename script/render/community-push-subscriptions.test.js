@@ -139,6 +139,30 @@ test("diagnostic details accept only known names or HTTP statuses from 100 throu
     assert.equal(harness.diagnostics.length, acceptedCount);
 });
 
+test("only predefined subscribe failure categories are accepted without raw browser details", async () => {
+    const harness = createHarness();
+    for (const detail of ["AbortNoActiveWorker", "AbortNoServiceWorker", "AbortPushServiceUnavailable", "AbortRegistrationLimit",
+        "AbortPushServiceError", "AbortNetworkFailure", "AbortStorageError", "AbortStorageCorrupt",
+        "AbortPublicKeyUnavailable", "AbortRendererShutdown", "AbortNoServerKey", "AbortUnsupportedSender",
+        "AbortWorkerContextUnavailable", "AbortOther"]) {
+        const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, {
+            body: { stage: "push_manager_subscribe", outcome: "failed", detail }
+        });
+        assert.equal(response.statusCode, 200, detail);
+    }
+    for (const body of [
+        { stage: "setup", outcome: "failed", detail: "AbortNetworkFailure" },
+        { stage: "push_manager_subscribe", outcome: "started", detail: "AbortNetworkFailure" },
+        { stage: "push_manager_subscribe", outcome: "failed", detail: "AbortNetworkFailure\nprivate-token" },
+        { stage: "push_manager_subscribe", outcome: "failed", detail: "Registration failed - push service error" }
+    ]) {
+        const response = await harness.call("POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { body });
+        assert.equal(response.statusCode, 400);
+    }
+    assert.equal(harness.diagnostics.length, 14);
+    assert.doesNotMatch(harness.diagnostics.join(" "), /private-token|Registration failed/);
+});
+
 test("diagnostics exclude identifiable non-Chrome browsers on supported platforms", async () => {
     const harness = createHarness();
     const body = { stage: "setup", outcome: "started" };

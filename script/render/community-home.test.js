@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-push-diagnostics-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-abort-category-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -326,7 +326,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-push-diagnostics-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-abort-category-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1178,8 +1178,8 @@ test("notification page loads the Web Push client and keeps the permission reque
     const footer = fs.readFileSync(path.join(root, "script/community-home-feed-footer.js"), "utf8");
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
-    assert.match(home, /community-web-push\.js\?v=20261222-community-android-abort-retry-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-push-diagnostics-v1/);
+    assert.match(home, /community-web-push\.js\?v=20261222-community-abort-category-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-android-abort-category-v1/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

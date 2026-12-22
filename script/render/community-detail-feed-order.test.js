@@ -1350,6 +1350,66 @@ test('temporary supported Chrome attempt diagnostics are minimal, safe, and neve
     assert.doesNotMatch(JSON.stringify(safeBody), /secret|endpoint|token/i);
 });
 
+test('subscribe AbortError reports only an allowed category and keeps the visible diagnostic unchanged', async () => {
+    for (const [category, expected] of [['AbortNoActiveWorker', true], ['private-token-endpoint', false]]) {
+        const harness = createHarness('https://example.test/community?tab=notification', {
+            now: Date.parse('2026-12-21T00:00:00Z'),
+            userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Mobile Safari/537.36',
+            communityWebPush: {
+                async subscribe(options) {
+                    options.onStage({ stage: 'push_manager_subscribe', state: 'started' });
+                    throw Object.assign(new Error('private-token-endpoint'), {
+                        diagnosticCode: 'push_manager_subscribe:AbortError', pushAbortCategory: category
+                    });
+                },
+                async syncExistingSubscription() { return false; }
+            }
+        });
+        harness.notificationPermissionAllow.click();
+        await waitFor(() => !harness.notificationPermissionAllow.disabled, 'subscribe failure did not complete');
+        await waitFor(() => harness.requests.filter(request => request.path.endsWith('/diagnostics')).length >= (expected ? 4 : 3), 'expected diagnostic reports');
+        const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics')).map(request => request.body);
+        assert.equal(reports.some(report => report.detail === 'AbortNoActiveWorker'), expected);
+        assert.ok(reports.some(report => report.detail === 'AbortError'));
+        assert.match(harness.notificationPermissionStatus.textContent, /push_manager_subscribe:AbortError/);
+        assert.doesNotMatch(JSON.stringify(reports), /private-token-endpoint/);
+    }
+});
+
+test('real Android push client reports the fixed AbortError category after bounded retries', async () => {
+    let attempts = 0;
+    const harness = createHarness('https://example.test/community?tab=notification', {
+        now: Date.parse('2026-12-21T00:00:00Z'),
+        userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Mobile Safari/537.36'
+    });
+    harness.window.PushManager = function PushManager() {};
+    harness.window.atob = value => Buffer.from(value, 'base64').toString('binary');
+    const originalTimeout = harness.window.setTimeout;
+    harness.window.setTimeout = (callback, delay) => {
+        if (delay === 500 || delay === 1500) { queueMicrotask(callback); return 0; }
+        return originalTimeout(callback, delay);
+    };
+    const registration = { pushManager: {
+        async getSubscription() { return null; },
+        async subscribe() {
+            attempts += 1;
+            throw Object.assign(new Error('Registration failed - push service error'), { name: 'AbortError' });
+        }
+    } };
+    harness.window.navigator.serviceWorker = { async register() { return registration; }, ready: Promise.resolve(registration) };
+    harness.window.fetch = async () => ({ ok: true, async json() { return { publicKey: 'A'.repeat(87) }; } });
+    const pushScriptPath = path.join(__dirname, '..', 'community-web-push.js');
+    vm.runInNewContext(fs.readFileSync(pushScriptPath, 'utf8'), { window: harness.window }, { filename: pushScriptPath });
+    harness.notificationPermissionAllow.click();
+    await waitFor(() => !harness.notificationPermissionAllow.disabled, 'real subscribe did not fail');
+    await waitFor(() => harness.requests.some(request => request.body?.detail === 'AbortPushServiceError'), 'fixed category was not reported');
+    assert.equal(attempts, 3);
+    const reports = harness.requests.filter(request => request.path.endsWith('/diagnostics')).map(request => request.body);
+    assert.ok(reports.some(report => report.detail === 'AbortError'));
+    assert.ok(reports.some(report => report.detail === 'AbortPushServiceError'));
+    assert.doesNotMatch(JSON.stringify(reports), /Registration failed - push service error/);
+});
+
 test('diagnostic HTTP statuses must not contain trailing line terminators', async () => {
     for (const suffix of ['\n', '\r', '\u2028', '\u2029']) {
         const harness = createHarness('https://example.test/community?tab=notification', {

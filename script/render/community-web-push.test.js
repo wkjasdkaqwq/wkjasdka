@@ -627,6 +627,42 @@ test("repeated AbortErrors stop after bounded retries and retain subscribe diagn
     assert.equal(harness.clock.pending(), 0);
 });
 
+test("subscribe classifies fixed Chromium AbortError messages without exposing the original message", async () => {
+    const cases = [
+        ["Subscription failed - no active Service Worker", "AbortNoActiveWorker"],
+        ["Registration failed - no Service Worker", "AbortNoServiceWorker"],
+        ["Registration failed - push service not available", "AbortPushServiceUnavailable"],
+        ["Registration failed - registration limit has been reached", "AbortRegistrationLimit"],
+        ["Registration failed - push service error", "AbortPushServiceError"],
+        ["Registration failed - could not connect to push server", "AbortNetworkFailure"],
+        ["Registration failed - storage error", "AbortStorageError"],
+        ["Registration failed - storage corrupt", "AbortStorageCorrupt"],
+        ["Registration failed - could not retrieve the public key", "AbortPublicKeyUnavailable"],
+        ["Registration failed - renderer shutdown", "AbortRendererShutdown"],
+        ["Registration failed - missing applicationServerKey, and gcm_sender_id not found in manifest", "AbortNoServerKey"],
+        ["Registration failed - missing applicationServerKey, and manifest empty or missing", "AbortNoServerKey"],
+        ["Registration failed - GCM Sender IDs are no longer supported, please upgrade to VAPID authentication instead", "AbortUnsupportedSender"],
+        ["The service worker context is not available.", "AbortWorkerContextUnavailable"],
+        ["Registration failed - permission denied", "AbortOther"],
+        ["private-token-endpoint", "AbortOther"],
+        ["Registration failed - push service error private-token-endpoint", "AbortOther"],
+        ["Failed to execute 'subscribe' on 'PushManager': Registration failed - push service error", "AbortPushServiceError"]
+    ];
+    for (const [message, category] of cases) {
+        const abort = Object.freeze(Object.assign(new Error(message), { name: "AbortError" }));
+        const harness = createHarness({ permission: "granted", subscribeError: abort });
+        harness.window.setTimeout = callback => { queueMicrotask(callback); return 1; };
+        await assert.rejects(harness.window.CommunityWebPush.subscribe(), error => {
+            assert.equal(error.diagnosticCode, "push_manager_subscribe:AbortError");
+            assert.equal(error.pushAbortCategory, category);
+            assert.equal(error.message.includes(message), false);
+            assert.equal(error.cause, undefined);
+            return true;
+        });
+        assert.equal(harness.calls.filter(call => call.type === "subscribe").length, 3);
+    }
+});
+
 test("sync emits its own stages, waits non-destructively, and retains boolean results", async () => {
     const existingSubscription = { endpoint: SUBSCRIPTION_JSON.endpoint, toJSON() { return SUBSCRIPTION_JSON; } };
     const harness = createHarness({ permission: "granted", existingSubscription });

@@ -15,6 +15,12 @@ const COMMUNITY_PUSH_DIAGNOSTIC_DETAILS = new Set([
     "TimeoutError", "NotFoundError", "NotReadableError", "ConstraintError", "DataCloneError", "EncodingError",
     "InvalidAccessError", "OperationError", "DataError", "UnknownError", "SyntaxError", "QuotaExceededError"
 ]);
+const COMMUNITY_PUSH_ABORT_CATEGORIES = new Set([
+    "AbortNoActiveWorker", "AbortNoServiceWorker", "AbortPushServiceUnavailable", "AbortRegistrationLimit",
+    "AbortPushServiceError", "AbortNetworkFailure", "AbortStorageError", "AbortStorageCorrupt",
+    "AbortPublicKeyUnavailable", "AbortRendererShutdown", "AbortNoServerKey", "AbortUnsupportedSender",
+    "AbortWorkerContextUnavailable", "AbortOther"
+]);
 const COMMUNITY_VAPID_PUBLIC_KEY_PATTERN = /^[A-Za-z0-9_-]{80,100}$/;
 const COMMUNITY_PUSH_KEY_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
 const COMMUNITY_PUSH_ENDPOINT_HOSTS = Object.freeze([
@@ -104,7 +110,9 @@ function registerCommunityPushSubscriptionRoutes(app, {
         const detail = body.detail || "";
         // JavaScript's $ also matches before a final line terminator; require
         // exact length so status details cannot inject extra log lines.
-        if (!COMMUNITY_PUSH_DIAGNOSTIC_DETAILS.has(detail)
+        const isAbortCategory = body.stage === "push_manager_subscribe" && body.outcome === "failed"
+            && COMMUNITY_PUSH_ABORT_CATEGORIES.has(detail);
+        if (!COMMUNITY_PUSH_DIAGNOSTIC_DETAILS.has(detail) && !isAbortCategory
             && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) {
             return jsonError(res, 400, "Invalid diagnostic.");
         }
