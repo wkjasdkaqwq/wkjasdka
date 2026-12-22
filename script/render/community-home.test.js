@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-border-v6/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -311,7 +311,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-border-v6/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -637,7 +637,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
 });
 
-test("the dislike hint floats to the right of the dislike action with a left-pointing arrow and no row-spacing impact", () => {
+test("the dislike hint slides right from the dislike action with a left-pointing arrow and no row-spacing impact", () => {
     assert.match(home, /<\/nav>\s*<aside class="community-dislike-hint" id="communityDislikeHintCard"[^>]*role="status"[^>]*hidden inert>/);
     assert.match(home, /id="communityDislikeHintMessage"[^>]*data-i18n="communityDislikeLongPressHint"/);
     assert.match(home, /id="communityDislikeHintDontShowAgain"[^>]*data-i18n="communityDislikeHintDontShowAgain"/);
@@ -645,8 +645,8 @@ test("the dislike hint floats to the right of the dislike action with a left-poi
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/x.svg")), "the close icon resource should exist");
     assert.match(home, /\.community-home-post-footer \{ position: relative;/);
     assert.match(home, /\.community-dislike-hint \{[^}]*position: absolute[^}]*top: var\(--community-dislike-hint-top, 50%\)[^}]*left: var\(--community-dislike-hint-left, 34px\)/);
-    assert.match(home, /\.community-dislike-hint \{[^}]*transform: translateY\(calc\(-50% - 12px\)\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
-    assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*transform: translateY\(-50%\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
+    assert.match(home, /\.community-dislike-hint \{[^}]*transform: translate\(-12px, -50%\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
+    assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*transform: translate\(0, -50%\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
     assert.doesNotMatch(home, /\.community-dislike-hint(?:\.is-visible)?\s*\{[^}]*scale\(/);
     assert.match(home, /\.community-dislike-hint::before, \.community-dislike-hint::after \{[^}]*top: 50%[^}]*transform: translateY\(-50%\)/);
     assert.match(home, /\.community-dislike-hint::before \{ left: -9px; border-top: 9px solid transparent; border-right: 9px solid rgba\(255,153,102,\.7\); border-bottom: 9px solid transparent; \}/);
@@ -1152,7 +1152,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-border-v6/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);
