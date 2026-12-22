@@ -815,9 +815,9 @@
         .community-home-post-action.is-selected:disabled { color: #a4a4a4; }
         html.dark-mode .community-home-post-action:disabled,
         html.dark-mode .community-home-post-action.is-selected:disabled { color: #777; }
-        .community-dislike-hint { position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: min(480px, 100%); margin: 9px 0 0; padding: 12px 10px 12px 15px; border: 1px solid rgba(255,153,102,.7); border-radius: 16px; background: #fff7f0; color: #4a382b; box-shadow: 0 8px 26px rgba(70,42,20,.2); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(12px) scale(.98); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; }
+        .community-dislike-hint { position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: min(480px, 100%); margin: 9px 0 0; padding: 12px 10px 12px 15px; border: 1px solid rgba(255,153,102,.7); border-radius: 16px; background: #fff7f0; color: #4a382b; box-shadow: 0 8px 26px rgba(70,42,20,.2); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-12px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s linear .18s; }
         .community-dislike-hint[hidden] { display: none !important; }
-        .community-dislike-hint.is-visible { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1); transition: opacity .18s ease, transform .18s ease, visibility 0s; }
+        .community-dislike-hint.is-visible { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s; }
         @media (prefers-reduced-motion: reduce) { .community-dislike-hint { transition-duration: .01ms; } }
         .community-dislike-hint-message { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .88rem; font-weight: 550; line-height: 1.4; }
         .community-dislike-hint-dismiss { flex: 0 0 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #9b4f1c; font: inherit; font-size: .78rem; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1401,7 +1401,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261221-community-ios-event-title-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-dislike-hint-slide-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-dislike-hint-slide-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {
