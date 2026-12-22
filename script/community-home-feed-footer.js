@@ -1240,15 +1240,21 @@
         try {
             const anchorRect = anchor.getBoundingClientRect();
             const target = button.getBoundingClientRect();
-            if (!Number.isFinite(anchorRect.left) || !Number.isFinite(anchorRect.width) || anchorRect.width <= 0
-                || !Number.isFinite(target.left)) return;
-            const left = Math.max(0, Math.min(anchorRect.width, target.left - anchorRect.left - 12));
-            const width = Math.min(480, anchorRect.width - left);
+            if (!Number.isFinite(anchorRect.left) || !Number.isFinite(target.right)
+                || !Number.isFinite(target.top) || !Number.isFinite(target.height)) return;
+            const gap = 8;
+            const left = Math.max(0, target.right - anchorRect.left + gap);
+            const viewportWidth = Math.max(
+                Number(window.innerWidth) || 0,
+                Number(document.documentElement?.clientWidth) || 0,
+                target.right + 12
+            );
+            const width = Math.min(340, Math.max(1, viewportWidth - target.right - 12));
             if (width <= 0) return;
-            const arrowX = Math.max(1, Math.min(width - 1, target.left - anchorRect.left - left));
+            const top = target.top + target.height / 2 - anchorRect.top;
             dislikeHintCard.style.setProperty('--community-dislike-hint-left', `${left}px`);
             dislikeHintCard.style.setProperty('--community-dislike-hint-width', `${width}px`);
-            dislikeHintCard.style.setProperty('--community-dislike-hint-arrow-x', `${arrowX}px`);
+            dislikeHintCard.style.setProperty('--community-dislike-hint-top', `${top}px`);
         } catch (_) {}
     }
 
