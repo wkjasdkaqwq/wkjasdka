@@ -1008,10 +1008,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     }
     assert.match(home, /id="communityNotificationsButton"/);
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
-    assert.match(home, /<p class="community-notification-status" id="communityFriendStatus" role="status" aria-live="polite" hidden><\/p>/);
-    assert.match(home, /id="communityFriendRetry"[^>]*data-i18n="communityNotificationRetry"[^>]*hidden/);
-    assert.match(home, /id="communityFriendList" role="list" aria-live="polite" aria-busy="false"><\/div>/);
-    assert.match(home, /<div class="community-tab-empty-state" id="communityFriendEmpty" role="status" hidden>/);
+    assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden><\/section>/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
     assert.match(home, /<section class="community-tab-page" id="communitySearchTabView" aria-labelledby="communitySearchTabHeading" hidden>[\s\S]*search\.svg[\s\S]*data-i18n="communityNavSearch"[\s\S]*data-i18n="communitySearchPageDescription"/);
     assert.match(feedScript, /communityBottomTabViewSnapshots = new Map\(\)/);
