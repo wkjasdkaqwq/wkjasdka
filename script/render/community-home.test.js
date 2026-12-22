@@ -332,10 +332,10 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
     assert.match(home, /\.community-inline-employee-badge \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row\.has-membership-nickname > \.community-profile-name,[\s\S]*?\.community-home-post-name-row\.has-membership-nickname > \.community-home-post-author,[\s\S]*?\.community-home-comment-meta\.has-membership-nickname > \.community-home-comment-author/);
-    assert.match(home, /background-image: repeating-linear-gradient\(90deg, #d5a315 0%, #e2b32c 16%, #ff6a00 25%, #e2b32c 34%, #d5a315 50%\); background-size: 200% 100%/);
+    assert.match(home, /background-image: linear-gradient\(90deg, #d5a315 0%, #d5a315 33%, #e2b32c 42%, #ff6a00 50%, #e2b32c 58%, #d5a315 67%, #d5a315 100%\); background-size: 300% 100%/);
     assert.match(home, /animation: community-membership-nickname-gradient 4\.7s linear infinite/);
     assert.match(home, /@keyframes community-membership-nickname-gradient \{ 0% \{ background-position: 100% 50%; \} 68\.0851%, 100% \{ background-position: 0% 50%; \} \}/);
-    assert.match(home, /@media \(prefers-reduced-motion: reduce\) \{ \.community-profile-name-row\.has-membership-nickname[\s\S]*?animation: none;/);
+    assert.match(home, /@media \(prefers-reduced-motion: reduce\) \{ \.community-profile-name-row\.has-membership-nickname[\s\S]*?animation: none; background-position: 0% 50%;/);
     assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #50565d 0%, #9da4aa 48%, #d7dbdf 100%\); \}/);
     assert.match(home, /html\.dark-mode \.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #f5f7f8 0%, #c1c7cc 48%, #858e96 100%\); \}/);
     assert.match(home, /\.community-profile-badge-membership-icon \{ background: linear-gradient\(135deg, #c8f0ff 0%, #75cefa 48%, #4d9ee0 100%\); \}/);
