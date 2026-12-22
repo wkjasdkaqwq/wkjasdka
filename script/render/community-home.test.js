@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-success-dismiss-v8/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -311,7 +311,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-success-dismiss-v8/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -704,6 +704,16 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-mo.json": "發佈",
         "zh-tw.json": "發布"
     };
+    const expectedDislikeHintLabels = {
+        "de.json": "Interaktion durch langes Drücken",
+        "en-gb.json": "Long-press interaction",
+        "fr.json": "Interaction par appui long",
+        "ru.json": "Взаимодействие долгим нажатием",
+        "zh-cn.json": "长按交互",
+        "zh-hk.json": "長按互動",
+        "zh-mo.json": "長按互動",
+        "zh-tw.json": "長按互動"
+    };
     const expectedAddFriendLabels = {
         "de.json": "Freund hinzufügen",
         "en-gb.json": "Add friend",
@@ -839,6 +849,7 @@ test("all eight Community language resources include the dynamic composer and fe
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of requiredKeys) assert.equal(typeof dictionary[key], "string", `${locale} is missing ${key}`);
         assert.equal(dictionary.communityPostAction, expectedPostLabels[locale], `${locale} has an unexpected publish action label`);
+        assert.equal(dictionary.communityDislikeLongPressHint, expectedDislikeHintLabels[locale], `${locale} has an unexpected long-press hint`);
         assert.equal(dictionary.communityAddFriend, expectedAddFriendLabels[locale], `${locale} has an unexpected add-friend label`);
         assert.equal(dictionary.communityFriendRemove, expectedRemoveFriendLabels[locale], `${locale} has an unexpected remove-friend label`);
         assert.equal(dictionary.communityNavSearch, expectedSearchLabels[locale], `${locale} has an unexpected search label`);
@@ -1152,7 +1163,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-side-slide-v7/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-success-dismiss-v8/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

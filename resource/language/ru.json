@@ -255,7 +255,7 @@
     "communityPostPublished": "Опубликовано",
     "communityPostDislike": "Не нравится",
     "communityPostActionError": "Не удалось сохранить действие. Попробуйте ещё раз.",
-    "communityDislikeLongPressHint": "Нажмите и удерживайте 200 мс, чтобы отметить публикацию как не понравившуюся.",
+    "communityDislikeLongPressHint": "Взаимодействие долгим нажатием",
     "communityDislikeHintDontShowAgain": "Больше не показывать",
     "communityDislikeHintClose": "Закрыть",
     "communityPostCommentsHeading": "Комментарии",

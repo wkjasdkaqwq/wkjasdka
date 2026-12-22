@@ -255,7 +255,7 @@
     "communityPostPublished": "Publié",
     "communityPostDislike": "Je n’aime pas",
     "communityPostActionError": "Cette action n’a pas pu être enregistrée. Veuillez réessayer.",
-    "communityDislikeLongPressHint": "Maintenez pendant 200 ms pour ne pas aimer cette publication.",
+    "communityDislikeLongPressHint": "Interaction par appui long",
     "communityDislikeHintDontShowAgain": "Ne plus afficher",
     "communityDislikeHintClose": "Fermer",
     "communityPostCommentsHeading": "Commentaires",

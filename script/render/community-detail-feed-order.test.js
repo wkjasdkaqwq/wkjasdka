@@ -3110,7 +3110,7 @@ test('a short dislike press only shows the hint and never submits a reaction', a
     assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true);
     assert.equal(harness.dislikeHintCard.parentElement.className, 'community-home-post-footer', 'the hint should be anchored to the post action area');
     assert.equal(harness.dislikeHintCard.parentElement.parentElement, card, 'the hint should remain inside the post that was tapped');
-    assert.match(harness.document.getElementById('communityDislikeHintMessage').textContent, /200 ms/);
+    assert.equal(harness.document.getElementById('communityDislikeHintMessage').textContent, 'Long-press interaction');
     assert.equal(card.querySelector('.community-home-post-action-status').hidden, true, 'showing guidance is not an action error');
 });
 
@@ -3132,6 +3132,28 @@ test('a dislike reaction is submitted exactly once only after the 200 ms thresho
     await settle();
     assert.equal(harness.requests.filter(request => request.path.endsWith('/reaction')).length, 1, 'the compatibility click must not submit a second reaction');
     assert.equal(harness.dislikeHintCard.hidden, true, 'a completed long press should not display the short-press hint');
+});
+
+test('a successful long press dismisses an open hint with its closing animation', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const dislike = action(card, 'dislike');
+    tapDislike(dislike, 7);
+    await settle();
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true, 'a short tap should open the hint first');
+
+    const pointer = { bubbles: true, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, clientX: 20, clientY: 20 };
+    dislike.dispatchEvent({ type: 'pointerdown', ...pointer });
+    assert.equal(harness.runTimer(200), true, 'the long-press threshold should trigger the reaction');
+    await waitFor(() => harness.requests.some(request => request.path.endsWith('/reaction')), 'the long press did not submit a reaction');
+    dislike.dispatchEvent({ type: 'pointerup', ...pointer });
+    await waitFor(() => !harness.dislikeHintCard.classList.contains('is-visible'), 'a successful reaction should start the hint close animation');
+
+    assert.equal(harness.dislikeHintCard.hidden, false, 'the hint should remain mounted while its close animation runs');
+    assert.equal(harness.dislikeHintCard.getAttribute('aria-hidden'), 'true');
+    assert.equal(harness.runTimer(180), true, 'the close animation timer should complete');
+    assert.equal(harness.dislikeHintCard.hidden, true, 'the hint should be hidden after the close animation');
 });
 
 test('cancelling a dislike press does not submit or show the hint', async () => {

@@ -255,7 +255,7 @@
     "communityPostPublished": "發佈時間",
     "communityPostDislike": "倒讚",
     "communityPostActionError": "無法儲存此操作，請重試。",
-    "communityDislikeLongPressHint": "稍微長按 200 毫秒即可倒讚這則貼文。",
+    "communityDislikeLongPressHint": "長按互動",
     "communityDislikeHintDontShowAgain": "不再提示",
     "communityDislikeHintClose": "關閉",
     "communityPostCommentsHeading": "留言",

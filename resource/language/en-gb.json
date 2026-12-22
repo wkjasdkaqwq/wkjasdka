@@ -255,7 +255,7 @@
     "communityPostPublished": "Published",
     "communityPostDislike": "Dislike",
     "communityPostActionError": "This action could not be saved. Please try again.",
-    "communityDislikeLongPressHint": "Press and hold for 200 ms to dislike this post.",
+    "communityDislikeLongPressHint": "Long-press interaction",
     "communityDislikeHintDontShowAgain": "Don’t show again",
     "communityDislikeHintClose": "Close",
     "communityPostCommentsHeading": "Comments",

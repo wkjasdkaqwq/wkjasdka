@@ -1164,7 +1164,7 @@
         communityNotificationFriendAccepted: 'You and {name} are now friends.',
         communityNotificationAccepting: 'Accepting…',
         communityNotificationAcceptError: 'Could not accept this friend request. Please try again.',
-        communityDislikeLongPressHint: 'Press and hold for 200 ms to dislike this post.',
+        communityDislikeLongPressHint: 'Long-press interaction',
         communityDislikeHintDontShowAgain: "Don't show again",
         communityDislikeHintClose: 'Close',
         communityPostSave: 'Save',
@@ -2392,6 +2392,8 @@
             const nextReaction = post.viewerReaction === reaction ? null : reaction;
             const data = await requestPostAction(post, '/reaction', 'PUT', { reaction: nextReaction });
             applyInteractionStats(post, data);
+            if (reaction === 'dislike' && dislikeHintCard?.classList.contains('is-visible')
+                && dislikeHintCard.parentElement?.parentElement === postCardFor(post.id)) hideDislikeHint();
         } catch (error) {
             state.actionStatusKey = reaction === 'dislike' && error?.status === 403 && sameIdentity(currentViewer, post)
                 ? null
