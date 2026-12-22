@@ -1010,6 +1010,9 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
+    assert.match(home, /\.community-friend-option-link \{[^}]*border-radius: 4px; background: linear-gradient\(#fff, #ececec\); box-shadow: 0 1px 1px rgba\(0,0,0,\.12\);/);
+    assert.doesNotMatch(home, /\.community-friend-option-link \{[^}]*border-radius: 50%;/);
+    assert.match(home, /\.community-friend-option-link:active \{ transform: translateY\(1px\); box-shadow: inset 0 1px 2px rgba\(0,0,0,\.18\); \}/);
     assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-link img \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
     assert.match(home, /\.community-friend-option-link img \{[^}]*-webkit-user-drag: none;/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
