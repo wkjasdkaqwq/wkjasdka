@@ -924,6 +924,14 @@
         .community-home-comments-retry { margin-top: 6px; }
         .community-tab-page { display: grid; align-content: start; gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; min-height: min(560px, calc(100dvh - 220px)); margin: 0 auto; padding: 0 0 116px; color: #23313d; }
         .community-tab-page[hidden], .community-home-page[hidden] { display: none !important; }
+        .community-friend-options { display: flex; align-items: center; justify-content: center; gap: 16px; width: max-content; max-width: 100%; margin: 0 auto; padding: 8px 16px; }
+        .community-friend-option-link { display: grid; flex: 0 0 44px; place-items: center; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid #e0e7ec; border-radius: 50%; background: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+        .community-friend-option-link img { display: block; width: 20px; height: 20px; opacity: .72; }
+        .community-friend-option-link:hover { border-color: #ffd2ad; background: #fff0e2; }
+        .community-friend-option-link[aria-current="page"] { border-color: #e98232; background: #e98232; box-shadow: 0 4px 12px rgba(201,99,18,.24); }
+        .community-friend-option-link[aria-current="page"] img { opacity: 1; filter: brightness(0) invert(1); }
+        .community-friend-option-link:active { transform: translateY(1px) scale(.97); }
+        .community-friend-option-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-tab-page-header { display: flex; align-items: center; gap: 15px; box-sizing: border-box; padding: 20px; border: 1px solid #e0e7ec; border-radius: 22px; background: #fff; box-shadow: 0 8px 26px rgba(30,48,60,.045); }
         .community-tab-page-header-icon { display: grid; flex: 0 0 48px; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #fff0e2; }
         .community-tab-page-header-icon img { display: block; width: 23px; height: 23px; object-fit: contain; filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
@@ -1043,6 +1051,11 @@
         html.dark-mode .community-home-comment-input:focus { border-color: #e99a50; }
         html.dark-mode .community-home-comment-submit, html.dark-mode .community-home-comments-retry { border-color: #a66a3d; background: #3b3028; color: #ffc08a; }
         html.dark-mode .community-tab-page { color: #e2eaf0; }
+        html.dark-mode .community-friend-option-link { border-color: #355064; background: #11283a; }
+        html.dark-mode .community-friend-option-link img { filter: invert(.76); }
+        html.dark-mode .community-friend-option-link:hover { border-color: #805735; background: #34291f; }
+        html.dark-mode .community-friend-option-link[aria-current="page"] { border-color: #d9772b; background: #d9772b; }
+        html.dark-mode .community-friend-option-link[aria-current="page"] img { filter: brightness(0) invert(1); }
         html.dark-mode .community-tab-page-header { border-color: #2a4051; background: #11283a; box-shadow: 0 8px 26px rgba(0,0,0,.14); }
         html.dark-mode .community-tab-page-header-icon, html.dark-mode .community-tab-empty-icon { border-color: #5b4434; background: #34291f; }
         html.dark-mode .community-tab-page-header h1, html.dark-mode .community-tab-empty-state h2 { color: #e2eaf0; }
@@ -1337,7 +1350,14 @@
             <div class="community-home-posts" id="communityPosts" role="feed" aria-label="Community updates" data-i18n-aria-label="communityUpdatesLabel" aria-busy="false"></div>
         </section>
 </div>
-    <section class="community-tab-page" id="communityFriendTabView" hidden></section>
+    <section class="community-tab-page" id="communityFriendTabView" hidden>
+        <nav class="community-friend-options" aria-label="Friends" data-i18n-aria-label="communityNavFriends">
+            <a class="community-friend-option-link" href="/community?tab=friend&amp;option=friend" data-community-friend-option="friend" aria-current="page" aria-label="Friends" data-i18n-aria-label="communityNavFriends" title="Friends" data-i18n-title="communityNavFriends"><img src="/resource/icon/bootstrap-icons/person-fill.svg" alt="" aria-hidden="true"></a>
+            <a class="community-friend-option-link" href="/community?tab=friend&amp;option=request" data-community-friend-option="request" aria-label="Friend requests" data-i18n-aria-label="communityFriendRequestsOption" title="Friend requests" data-i18n-title="communityFriendRequestsOption"><img src="/resource/icon/bootstrap-icons/envelope-fill.svg" alt="" aria-hidden="true"></a>
+            <a class="community-friend-option-link" href="/community?tab=friend&amp;option=search" data-community-friend-option="search" aria-label="Search" data-i18n-aria-label="communityNavSearch" title="Search" data-i18n-title="communityNavSearch"><img src="/resource/icon/bootstrap-icons/search.svg" alt="" aria-hidden="true"></a>
+            <a class="community-friend-option-link" href="/community?tab=friend&amp;option=setting" data-community-friend-option="setting" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><img src="/resource/icon/bootstrap-icons/gear-fill.svg" alt="" aria-hidden="true"></a>
+        </nav>
+    </section>
     <section class="community-tab-page" id="communityGroupTabView" aria-labelledby="communityGroupTabHeading" hidden>
         <header class="community-tab-page-header">
             <span class="community-tab-page-header-icon" aria-hidden="true"><img src="/resource/icon/fontawesome/users.svg" alt=""></span>

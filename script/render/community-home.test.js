@@ -1008,7 +1008,16 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     }
     assert.match(home, /id="communityNotificationsButton"/);
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
-    assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden><\/section>/);
+    assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
+    for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
+        assert.match(home, new RegExp(`href="\/community\\?tab=friend&amp;option=${option}" data-community-friend-option="${option}"`));
+        assert.match(home, new RegExp(`\/resource\/icon\/bootstrap-icons\/${icon}\\.svg`));
+    }
+    assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
+    assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
+    assert.match(feedScript, /document\.addEventListener\('click', handleCommunityFriendOptionNavigation\)/);
+    assert.match(feedScript, /communityView: 'friend', communityTab: 'friend', communityDetailPostId: null/);
+    assert.match(home, /data-i18n-aria-label="communityFriendRequestsOption"/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
     assert.match(home, /<section class="community-tab-page" id="communitySearchTabView" aria-labelledby="communitySearchTabHeading" hidden>[\s\S]*search\.svg[\s\S]*data-i18n="communityNavSearch"[\s\S]*data-i18n="communitySearchPageDescription"/);
     assert.match(feedScript, /communityBottomTabViewSnapshots = new Map\(\)/);
@@ -1034,7 +1043,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     });
     for (const [query, expected] of [
         ["?tab=feed", "feed"], ["?tab=friend", "friend"], ["?tab=group", "group"],
-        ["?tab=notification", "notification"], ["?tab=search", "search"], ["?tab=bookmarks", "bookmarks"],
+        ["?tab=notification", "notification"], ["?tab=search", "search"], ["?tab=friend&option=search", "friend"], ["?tab=bookmarks", "bookmarks"],
         ["?tab=friends", "friend"], ["?tab=groups", "group"], ["", "feed"]
     ]) {
         mockWindow.location.href = `https://example.test/community${query}`;
@@ -1044,6 +1053,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     const localeFiles = fs.readdirSync(path.join(root, "resource/language")).filter(file => file.endsWith(".json"));
     assert.equal(localeFiles.length, 8);
     const emptyStateKeys = [
+        "communityFriendRequestsOption",
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",

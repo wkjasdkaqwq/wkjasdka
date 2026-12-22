@@ -784,6 +784,7 @@
     const mainContent = document.getElementById('mainContent');
     const communityFeedPage = mainContent && mainContent.querySelector('.community-home-page');
     const communityFriendTabPage = document.getElementById('communityFriendTabView');
+    const communityFriendOptionLinks = Array.from(document.querySelectorAll('.community-friend-option-link[data-community-friend-option]'));
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
@@ -4283,6 +4284,20 @@
         if (mainContent) mainContent.dataset.communityTab = tab;
     }
 
+    function communityFriendOptionFromLocation() {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('tab') !== 'friend') return '';
+        const option = url.searchParams.get('option');
+        return communityFriendOptionLinks.some(link => link.dataset.communityFriendOption === option) ? option : 'friend';
+    }
+
+    function setCommunityFriendOptionCurrent(option) {
+        for (const link of communityFriendOptionLinks) {
+            if (link.dataset.communityFriendOption === option) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
+    }
+
     function syncCommunityTabViewWithLocation() {
         if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
         const activeTab = communityTabFromLocation();
@@ -4291,6 +4306,7 @@
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
         if (communitySearchTabPage) communitySearchTabPage.hidden = activeTab !== 'search';
+        setCommunityFriendOptionCurrent(activeTab === 'friend' ? communityFriendOptionFromLocation() : '');
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
         if (activeTab === 'notification') syncCommunityNotificationPermissionPrompt();
@@ -4316,6 +4332,28 @@
                 communityNotificationReturnLocation: notificationReturnLocation,
                 ...newScrollEntryState()
             }), '', `${destination.pathname}${destination.search}`);
+            trackActiveScrollEntry();
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        syncCommunityRouteWithLocation();
+        scrollToPageTop();
+    }
+
+    function handleCommunityFriendOptionNavigation(event) {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('.community-friend-option-link[data-community-friend-option]') : null;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+        event.preventDefault();
+        const destination = new URL(link.href, window.location.href);
+        if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash === window.location.hash) {
+            syncCommunityRouteWithLocation();
+            return;
+        }
+        try {
+            rememberCurrentScroll();
+            window.history.pushState(historyStateWith({ communityView: 'friend', communityTab: 'friend', communityDetailPostId: null, ...newScrollEntryState() }), '', `${destination.pathname}${destination.search}`);
             trackActiveScrollEntry();
         } catch (_) {
             window.location.assign(destination.href);
@@ -5267,6 +5305,7 @@
 
     function bindUiEvents() {
         document.addEventListener('click', handleProfileNavigation);
+        document.addEventListener('click', handleCommunityFriendOptionNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
         communityNotificationButton?.addEventListener('click', handleCommunityNotificationNavigation);
         communityNotificationPermissionAllow?.addEventListener('click', () => { void requestCommunityNotificationPermission(); });
