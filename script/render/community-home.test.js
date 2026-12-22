@@ -647,6 +647,7 @@ test("the dislike hint slides right from the dislike action with a left-pointing
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/x.svg")), "the close icon resource should exist");
     assert.match(home, /\.community-home-post-footer \{ position: relative;/);
     assert.match(home, /\.community-dislike-hint \{[^}]*position: absolute[^}]*top: var\(--community-dislike-hint-top, 50%\)[^}]*left: var\(--community-dislike-hint-left, 34px\)/);
+    assert.match(home, /\.community-dislike-hint \{[^}]*width: max-content; max-width: var\(--community-dislike-hint-width, min\(340px, calc\(100vw - 24px\)\)\)/);
     assert.match(home, /\.community-dislike-hint \{[^}]*transform: translate\(-12px, -50%\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
     assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*transform: translate\(0, -50%\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
     assert.doesNotMatch(home, /\.community-dislike-hint(?:\.is-visible)?\s*\{[^}]*scale\(/);
