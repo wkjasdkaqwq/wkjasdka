@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-membership-name-gradient-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-option-button-template-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -326,7 +326,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-membership-name-gradient-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-option-button-template-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1010,9 +1010,11 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
-    assert.match(home, /\.community-friend-option-link \{[^}]*border-radius: 4px; background: linear-gradient\(#fff, #ececec\); box-shadow: 0 1px 1px rgba\(0,0,0,\.12\);/);
-    assert.doesNotMatch(home, /\.community-friend-option-link \{[^}]*border-radius: 50%;/);
-    assert.match(home, /\.community-friend-option-link:active \{ transform: translateY\(1px\); box-shadow: inset 0 1px 2px rgba\(0,0,0,\.18\); \}/);
+    assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
+    assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%;[^}]*transition: transform \.4s cubic-bezier\(\.34,1\.56,\.64,1\)/);
+    assert.match(home, /\.community-home-button\.community-home-example-button\.community-friend-option-link\[aria-current="page"\]:not\(:disabled\) \{ border-color: #e98232; background-color: #e98232;/);
+    assert.match(home, /html\.dark-mode \.community-home-button\.community-home-example-button\.community-friend-option-link\[aria-current="page"\]:not\(:disabled\) \{ border-color: #d9772b; background-color: #d9772b;/);
+    assert.match(home, /class="community-home-button community-home-example-button community-friend-option-link" href="\/community\?tab=friend&amp;option=friend"/);
     assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-link img \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
     assert.match(home, /\.community-friend-option-link img \{[^}]*-webkit-user-drag: none;/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
@@ -1021,6 +1023,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     }
     assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
     assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
+    assert.match(feedScript, /communityFriendOptionLinks\.forEach\(bindExampleButtonFeedback\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityFriendOptionNavigation\)/);
     assert.match(feedScript, /communityView: 'friend', communityTab: 'friend', communityDetailPostId: null/);
     assert.match(home, /data-i18n-aria-label="communityFriendRequestsOption"/);
@@ -1199,7 +1202,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-membership-name-gradient-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-option-button-template-v1/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

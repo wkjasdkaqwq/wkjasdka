@@ -5304,6 +5304,7 @@
     }
 
     function bindUiEvents() {
+        communityFriendOptionLinks.forEach(bindExampleButtonFeedback);
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityFriendOptionNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);
