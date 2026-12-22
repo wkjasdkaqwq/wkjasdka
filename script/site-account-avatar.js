@@ -22,6 +22,11 @@
     if (accountMenuToggle) accountMenuToggle.hidden = true;
   }
 
+  function setAvatarInitial(profile) {
+    const initialText = typeof profile?.avatarInitial === 'string' ? profile.avatarInitial.trim() : '';
+    if (avatarInitial) avatarInitial.textContent = Array.from(initialText)[0]?.toLocaleUpperCase() || 'S';
+  }
+
   function showInitial(profile) {
     avatar.onload = null;
     avatar.onerror = null;
@@ -29,14 +34,14 @@
     avatar.removeAttribute('src');
     if (!avatarFallback) return;
 
-    const initialText = typeof profile?.avatarInitial === 'string' ? profile.avatarInitial.trim() : '';
-    if (avatarInitial) avatarInitial.textContent = Array.from(initialText)[0]?.toLocaleUpperCase() || 'S';
+    setAvatarInitial(profile);
     avatarFallback.hidden = false;
     if (accountMenuToggle) accountMenuToggle.hidden = false;
   }
 
   async function refreshAvatar() {
     const version = ++requestVersion;
+    if (avatar.hidden && avatarFallback && avatarFallback.hidden) showInitial(null);
     try {
       if (window.WkjasdkaLanguageSync && window.WkjasdkaLanguageSync.ready) {
         await window.WkjasdkaLanguageSync.ready;
@@ -60,6 +65,7 @@
         clearAvatar();
         return;
       }
+      setAvatarInitial(profile);
       if (typeof profile.avatarUrl !== 'string' || !profile.avatarUrl.trim()) {
         showInitial(profile);
         return;
@@ -83,7 +89,7 @@
       };
       avatar.src = imageUrl.href;
     } catch (_) {
-      // Authentication and network failures are intentionally silent on the public site.
+      // Preserve the silent initial fallback when a refresh fails temporarily.
     }
   }
 

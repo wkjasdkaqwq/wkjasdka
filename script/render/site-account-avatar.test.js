@@ -66,13 +66,16 @@ test("Community keeps a configured avatar image and reveals it after the image l
             async json() { return { success: true, connected: true, avatarUrl: "https://avatars.example.test/user.webp", avatarInitial: "A" }; }
         });
     }, Promise.resolve({ connected: true }), true);
+    assert.equal(harness.avatarFallback.hidden, false, "the initial frame is visible immediately instead of leaving an empty slot");
+    assert.equal(harness.accountMenuToggle.hidden, false, "the account control remains available while the profile loads");
     await flush();
     assert.equal(request.url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1");
     assert.equal(request.options.credentials, "include");
     assert.equal(request.options.cache, "no-store");
     assert.equal(harness.avatar.hidden, true, "the image stays hidden until its source loads");
     assert.equal(harness.avatar.src, "https://avatars.example.test/user.webp");
-    assert.equal(harness.avatarFallback.hidden, true, "the initial frame stays hidden while a real avatar is available");
+    assert.equal(harness.avatarFallback.hidden, false, "the initial frame remains visible while the real image is loading");
+    assert.equal(harness.avatarInitial.textContent, "A", "the placeholder uses the account initial while the image loads");
     harness.avatar.onload();
     assert.equal(harness.avatar.hidden, false);
     assert.equal(harness.avatarFallback.hidden, true);
@@ -84,13 +87,27 @@ test("unauthenticated profile responses silently leave the avatar slot empty", a
     const harness = createHarness(async () => {
         calls += 1;
         return { ok: false, status: 401 };
-    });
+    }, Promise.resolve({ connected: true }), true);
     await flush();
     assert.equal(calls, 1);
     assert.equal(harness.avatar.hidden, true);
     assert.equal(harness.avatar.src, "");
+    assert.equal(harness.avatarFallback.hidden, true, "the initial placeholder is cleared when the session is unauthenticated");
     assert.equal(harness.accountMenuToggle.hidden, true, "the menu trigger remains unavailable when signed out");
     assert.equal(harness.listeners.login, undefined);
+});
+
+test("temporary profile lookup failures retain the initial avatar and account menu", async () => {
+    const networkFailure = createHarness(async () => { throw new Error("temporary network failure"); }, Promise.resolve({ connected: true }), true);
+    assert.equal(networkFailure.avatarFallback.hidden, false, "the initial avatar is shown before the network request completes");
+    await flush();
+    assert.equal(networkFailure.avatarFallback.hidden, false);
+    assert.equal(networkFailure.accountMenuToggle.hidden, false);
+
+    const serverFailure = createHarness(async () => ({ ok: false, status: 503 }), Promise.resolve({ connected: true }), true);
+    await flush();
+    assert.equal(serverFailure.avatarFallback.hidden, false, "a transient server error does not blank the avatar slot");
+    assert.equal(serverFailure.accountMenuToggle.hidden, false);
 });
 
 test("a signed-in Community profile without an avatar shows the account-name initial in its frame", async () => {
@@ -138,7 +155,7 @@ test("homepage, About, and Community place a silent avatar slot before the menu 
         if (hasFallback) {
             assert.match(navbar, /<div class="site-account-avatar-fallback" id="siteAccountAvatarFallback"[^>]*hidden><span id="siteAccountAvatarInitial"[^>]*>S<\/span><\/div>/, `${name} includes a hidden initial frame`);
             assert.match(source, /\.site-account-avatar-fallback\s*\{/);
-            assert.match(source, /site-account-avatar\.js\?v=20261221-avatar-account-menu-v1/);
+            assert.match(source, /site-account-avatar\.js\?v=20261222-avatar-pending-fallback-v1/);
         } else {
             assert.doesNotMatch(navbar, /siteAccountAvatarFallback/, `${name} keeps the original image-only avatar slot`);
         }
@@ -153,11 +170,13 @@ test("avatar lookup waits for the account language authorization handoff to fini
     const harness = createHarness(async () => {
         calls += 1;
         return { ok: false, status: 401 };
-    }, syncReady);
+    }, syncReady, true);
+    assert.equal(harness.avatarFallback.hidden, false, "the navbar is not blank while authorization is pending");
     await Promise.resolve();
     assert.equal(calls, 0);
     finishSync({ connected: true });
     await flush();
     assert.equal(calls, 1);
     assert.equal(harness.avatar.hidden, true);
+    assert.equal(harness.avatarFallback.hidden, true, "the fallback clears after the endpoint confirms there is no session");
 });
