@@ -1010,6 +1010,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" role="list"[\s\S]*id="communityFriendEmpty"/);
+    assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should clear the fixed friend option buttons");
     assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
