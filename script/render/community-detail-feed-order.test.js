@@ -291,7 +291,6 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const friendRequestToastMessage = document.add('communityFriendRequestToastMessage', friendRequestToast, 'p');
     const friendRequestToastUndo = document.add('communityFriendRequestToastUndo', friendRequestToast, 'button');
     const friendRequestToastClose = document.add('communityFriendRequestToastClose', friendRequestToast, 'button');
-    const friendRequestToastProgress = document.add('communityFriendRequestToastProgress', friendRequestToast, 'span');
     const composerSection = document.add('testComposerSection', page, 'section', 'community-home-composer');
     const composer = document.add('communityPostDialog', composerSection, 'div', 'language-modal community-home-post-modal');
     const composerDialog = document.add('composerDialog', composer, 'section', 'language-dialog');
@@ -684,7 +683,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
-        friendRequestToast, friendRequestToastMessage, friendRequestToastUndo, friendRequestToastClose, friendRequestToastProgress,
+        friendRequestToast, friendRequestToastMessage, friendRequestToastUndo, friendRequestToastClose,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
         pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,

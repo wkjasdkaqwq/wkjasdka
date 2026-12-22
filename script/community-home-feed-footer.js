@@ -862,7 +862,6 @@
     const friendRequestToastMessage = document.getElementById('communityFriendRequestToastMessage');
     const friendRequestToastUndo = document.getElementById('communityFriendRequestToastUndo');
     const friendRequestToastClose = document.getElementById('communityFriendRequestToastClose');
-    const friendRequestToastProgress = document.getElementById('communityFriendRequestToastProgress');
     const postDetailView = document.getElementById('communityPostDetail');
     const postDetailBack = document.getElementById('communityPostDetailBack');
     const postDetailStatus = document.getElementById('communityPostDetailStatus');
@@ -1339,10 +1338,10 @@
         friendRequestToast.inert = false;
         friendRequestToast.setAttribute('aria-hidden', 'false');
         friendRequestToast.classList.remove('is-visible');
-        if (friendRequestToastProgress) {
+        if (friendRequestToast) {
             friendRequestToastProgressAnimation?.cancel?.();
-            friendRequestToastProgressAnimation = friendRequestToastProgress.animate?.([
-                { transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }
+            friendRequestToastProgressAnimation = friendRequestToast.animate?.([
+                { backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }
             ], { duration: friendRequestToastDelayMs, easing: 'linear', fill: 'forwards' }) || null;
         }
         const reveal = () => {

@@ -832,21 +832,21 @@
         .community-dislike-hint-close:active { transform: translate(1px, 1px); }
         .community-dislike-hint-close img { display: block; width: 15px; height: 15px; opacity: .72; }
         .community-dislike-hint-dismiss:focus-visible, .community-dislike-hint-close:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
-        .community-friend-request-toast { position: fixed; z-index: 10030; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, calc(env(safe-area-inset-right, 0px) + 12px)); display: flex; flex-direction: column; box-sizing: border-box; gap: 7px; width: max-content; max-width: min(420px, calc(100vw - 24px)); padding: 9px 10px 7px 14px; border: 1px solid rgba(255,153,102,.7); border-radius: 14px; background: #fff7f0; color: #4a382b; box-shadow: 0 8px 26px rgba(70,42,20,.2); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-8px); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; }
+        .community-friend-request-toast { position: fixed; z-index: 10030; top: calc(env(safe-area-inset-top, 0px) + 24px); right: max(48px, calc(env(safe-area-inset-right, 0px) + 12px)); display: flex; box-sizing: border-box; align-items: center; gap: 10px; width: fit-content; max-width: min(420px, calc(100vw - 96px)); padding: 14px 16px; border: 1px solid rgba(255,128,0,.24); border-radius: 12px; --friend-request-toast-progress: rgba(220,38,38,.12); background-color: #fff; background-image: linear-gradient(var(--friend-request-toast-progress), var(--friend-request-toast-progress)); background-position: right top; background-repeat: no-repeat; background-size: 0% 100%; color: #000; box-shadow: 0 12px 32px rgba(32,44,54,.16); font-size: .88rem; line-height: 1.5; opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(calc(100% + 32px)); touch-action: none; transition: transform .32s cubic-bezier(.22,.75,.25,1), opacity .24s ease, background-size .15s ease-out, visibility 0s linear .24s; }
         .community-friend-request-toast[hidden] { display: none !important; }
-        .community-friend-request-toast.is-visible { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); transition: opacity .18s ease, transform .18s ease, visibility 0s; }
-        .community-friend-request-toast-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
-        .community-friend-request-toast-message { flex: 1 1 auto; min-width: 0; margin: 0; font-size: .88rem; font-weight: 550; line-height: 1.4; }
-        .community-friend-request-toast-undo { flex: 0 0 auto; min-height: 34px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: #9b4f1c; font: inherit; font-size: .82rem; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .community-friend-request-toast.is-visible { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(0); transition: transform .32s cubic-bezier(.22,.75,.25,1), opacity .24s ease, background-size .15s ease-out, visibility 0s; }
+        .community-friend-request-toast-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .community-friend-request-toast-message { flex: 1 1 auto; min-width: 0; margin: 0; font-size: inherit; font-weight: 550; line-height: 1.5; }
+        .community-friend-request-toast-undo { flex: 0 0 auto; min-height: 28px; padding: 0 4px; border: 0; border-radius: 999px; background: transparent; color: #9b4f1c; font: inherit; font-size: .82rem; font-weight: 650; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .community-friend-request-toast-undo:hover { color: #bd5c0d; }
         .community-friend-request-toast-undo:active { transform: translate(1px, 1px); }
-        .community-friend-request-toast-close { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #795b47; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        .community-friend-request-toast-close:hover { background: rgba(155,79,28,.1); }
+        .community-friend-request-toast-close { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color .16s ease, color .16s ease; -webkit-tap-highlight-color: transparent; }
+        .community-friend-request-toast-close:hover { background: rgba(125,139,148,.14); color: inherit; }
         .community-friend-request-toast-close:active { transform: translate(1px, 1px); }
-        .community-friend-request-toast-close img { display: block; width: 15px; height: 15px; opacity: .72; }
-        .community-friend-request-toast-undo:focus-visible, .community-friend-request-toast-close:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
-        .community-friend-request-toast-progress { display: block; width: 100%; height: 2px; overflow: hidden; border-radius: 999px; background: rgba(155,79,28,.14); }
-        .community-friend-request-toast-progress > span { display: block; width: 100%; height: 100%; border-radius: inherit; background: #e98232; transform: scaleX(1); transform-origin: left center; }
+        .community-friend-request-toast-close img { display: block; width: 16px; height: 16px; opacity: .78; }
+        .community-friend-request-toast-undo:focus-visible, .community-friend-request-toast-close:focus-visible { outline: 2px solid #ff922b; outline-offset: 2px; }
+        @media (max-width: 760px) { .community-friend-request-toast { top: calc(env(safe-area-inset-top, 0px) + 14px); right: max(38px, calc(env(safe-area-inset-right, 0px) + 12px)); max-width: min(420px, calc(100vw - 76px)); } }
+        @media (prefers-reduced-motion: reduce) { .community-friend-request-toast { transition-duration: .01ms; } }
         html.dark-mode .community-dislike-hint { border-color: rgba(255,153,102,.72); background: #2d211c; color: #f3e4d8; box-shadow: 0 8px 26px rgba(0,0,0,.42); }
         html.dark-mode .community-dislike-hint::after { border-right-color: #2d211c; }
         html.dark-mode .community-dislike-hint-dismiss { color: #ffd1ad; }
@@ -855,14 +855,12 @@
         html.dark-mode .community-dislike-hint-close { color: #d5bba8; }
         html.dark-mode .community-dislike-hint-close img { filter: invert(1); }
         html.dark-mode .community-dislike-hint-close:hover { background: rgba(255,209,173,.12); }
-        html.dark-mode .community-friend-request-toast { border-color: rgba(255,153,102,.72); background: #2d211c; color: #f3e4d8; box-shadow: 0 8px 26px rgba(0,0,0,.42); }
+        html.dark-mode .community-friend-request-toast { --friend-request-toast-progress: rgba(255,69,58,.2); border-color: rgba(255,128,0,.24); background-color: #252a2d; color: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.38); }
         html.dark-mode .community-friend-request-toast-undo { color: #ffd1ad; }
         html.dark-mode .community-friend-request-toast-undo:hover { color: #ffb77a; }
         html.dark-mode .community-friend-request-toast-close { color: #d5bba8; }
         html.dark-mode .community-friend-request-toast-close img { filter: invert(1); }
-        html.dark-mode .community-friend-request-toast-close:hover { background: rgba(255,209,173,.12); }
-        html.dark-mode .community-friend-request-toast-progress { background: rgba(255,209,173,.18); }
-        @media (prefers-reduced-motion: reduce) { .community-friend-request-toast { transition-duration: .01ms; } }
+        html.dark-mode .community-friend-request-toast-close:hover { background: rgba(125,139,148,.14); }
         .community-home-post-action-count { font-size: .7rem; font-weight: 550; font-variant-numeric: tabular-nums; line-height: 1; }
         .community-home-post-meta-wrap { position: relative; display: inline-flex; align-items: center; z-index: 1; }
         .community-home-post-meta-wrap.is-open { z-index: 5; }
@@ -1419,7 +1417,6 @@
         <button class="community-friend-request-toast-undo" id="communityFriendRequestToastUndo" type="button" data-i18n="communityFriendRequestUndo">Undo</button>
         <button class="community-friend-request-toast-close" id="communityFriendRequestToastClose" type="button" aria-label="Dismiss notification" data-i18n-aria-label="communityFriendRequestToastClose"><img src="/resource/icon/bootstrap-icons/x.svg" alt="" draggable="false"></button>
     </div>
-    <span class="community-friend-request-toast-progress" aria-hidden="true"><span id="communityFriendRequestToastProgress"></span></span>
 </aside>
 <dialog class="account-avatar-preview-dialog" id="communityAvatarPreviewDialog" aria-label="Avatar preview">
     <div class="account-avatar-preview-backdrop" id="communityAvatarPreviewBackdrop" aria-hidden="true"></div>
@@ -1437,7 +1434,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261221-community-ios-event-title-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-friend-request-toast-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-friend-request-toast-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {
