@@ -233,21 +233,27 @@ function registerCommunityFriendRequestRoutes(app, {
             );
             const existing = existingResult.rows[0];
             if (req.body?.action === "remove") {
-                if (existing?.status !== "accepted") {
+                const removableStatus = existing?.status === "accepted"
+                    ? "accepted"
+                    : existing?.status === "pending" && existing.requester_username === requesterUsername
+                        ? "pending"
+                        : null;
+                if (!removableStatus) {
                     await client.query("ROLLBACK");
                     transactionOpen = false;
-                    return jsonError(res, 409, "There is no accepted friendship to remove.");
+                    return jsonError(res, 409, "There is no friendship or outgoing request to remove.");
                 }
                 const removed = await client.query(
                     `DELETE FROM community_friend_requests
-                     WHERE id = $1 AND status = 'accepted'
+                     WHERE id = $1 AND status = $2
+                       AND ($2 = 'accepted' OR requester_username = $3)
                      RETURNING id`,
-                    [existing.id]
+                    [existing.id, removableStatus, requesterUsername]
                 );
                 if (!removed.rows[0]) {
                     await client.query("ROLLBACK");
                     transactionOpen = false;
-                    return jsonError(res, 409, "There is no accepted friendship to remove.");
+                    return jsonError(res, 409, "There is no friendship or outgoing request to remove.");
                 }
                 await client.query("COMMIT");
                 transactionOpen = false;

@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-focus-dismiss-v9/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -91,6 +91,9 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
 
 test("homepage provides a localized composer and unframed community feed", () => {
     assert.match(home, /<base href="\/">/);
+    assert.match(home, /<aside class="community-friend-request-toast" id="communityFriendRequestToast" role="status" aria-live="polite" aria-hidden="true" hidden inert>[\s\S]*data-i18n="communityFriendRequestToast"[\s\S]*id="communityFriendRequestToastUndo"[^>]*data-i18n="communityFriendRequestUndo">Undo<\/button>[\s\S]*id="communityFriendRequestToastClose"[^>]*><img src="\/resource\/icon\/bootstrap-icons\/x\.svg"/);
+    assert.match(home, /\.community-friend-request-toast \{ position: fixed; z-index: 10030; top: calc\(env\(safe-area-inset-top, 0px\) \+ 12px\); right: max\(12px, calc\(env\(safe-area-inset-right, 0px\) \+ 12px\)\)/);
+    assert.match(home, /\.community-friend-request-toast-progress > span \{ display: block; width: 100%; height: 100%; border-radius: inherit; background: #e98232; transform: scaleX\(1\); transform-origin: left center; \}/);
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
@@ -313,7 +316,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-focus-dismiss-v9/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -590,7 +593,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /event\.key !== 'Tab'/);
     assert.match(feedScript, /composerReturnFocus\.focus\(\{ preventScroll: true \}\)/);
     assert.match(feedScript, /function bindUiEvents\(\)\s*\{[\s\S]*?composeTrigger\.addEventListener\('click', openComposer\)/);
-    assert.ok(feedScript.indexOf("    bindUiEvents();") < feedScript.indexOf("window.addEventListener('site:languagechange'"), "composer listeners should bind before locale readiness");
+    assert.ok(feedScript.indexOf("    bindUiEvents();") < feedScript.lastIndexOf("window.addEventListener('site:languagechange'"), "composer listeners should bind before locale readiness");
     assert.match(feedScript, /function bindExampleButtonFeedback\(button\)/);
     assert.match(feedScript, /bindExampleButtonFeedback\(composeTrigger\)/);
     assert.match(feedScript, /bindExampleButtonFeedback\(submitButton\)/);
@@ -691,7 +694,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityLoadingPosts", "communityEmptyPosts", "communityEmptyDescription", "communityFeedLoadError",
         "communityPostPublishError", "communityPostPublishSuccess", "communityPostRateLimit", "communityPostTooLong",
         "communityRegistrationRequired", "communityRegistrationLink", "communitySessionExpired", "communityPostingAs",
-        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityAddFriend", "communityFriendRemove", "communityFriendRemoveError", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
+        "communityCharacterCount", "communityUpdatesLabel", "communityProfileNoDescription", "communityProfileSections", "communityProfileTabFeed", "communityProfileTabBadge", "communityProfileTabDescription", "communityProfileBirthday", "communityProfileGender", "communityProfileGenderMale", "communityProfileGenderFemale", "communityProfileGenderPreferNotToSay", "communityProfileNotProvided", "communityProfileNoBadges", "communityProfileBadgeOfficialVerified", "communityProfileBadgeDetailOrganizationTitle", "communityProfileBadgeDetailOrganizationDescription", "communityProfileBadgeDetailVerifiedTitle", "communityProfileBadgeDetailVerifiedDescription", "communityProfileBadgeDetailEmployeeTitle", "communityProfileBadgeDetailEmployeeDescription", "communityProfileBadgeDetailCareTitle", "communityProfileBadgeDetailCareDescription", "communityProfileBadgeDetailMembershipTitle", "communityProfileBadgeDetailMembershipDescription", "communityPostOptions", "communityAddFriend", "communityFriendRequestCancel", "communityFriendRequestToast", "communityFriendRequestUndo", "communityFriendRequestToastClose", "communityFriendRemove", "communityFriendRemoveError", "communityPostLike", "communityPostDislike", "communityPostSave", "communityPostComment", "communityPostShare", "communityPostViews", "communityPostLastEdited", "communityPostPublished", "communityPostNoChanges", "communityDeletePost", "communityDeleteConfirmHeading", "communityDeleteConfirm",
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
@@ -1166,7 +1169,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-focus-dismiss-v9/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v1/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

@@ -858,6 +858,11 @@
     const dislikeHintMessage = document.getElementById('communityDislikeHintMessage');
     const dislikeHintDontShowAgain = document.getElementById('communityDislikeHintDontShowAgain');
     const dislikeHintClose = document.getElementById('communityDislikeHintClose');
+    const friendRequestToast = document.getElementById('communityFriendRequestToast');
+    const friendRequestToastMessage = document.getElementById('communityFriendRequestToastMessage');
+    const friendRequestToastUndo = document.getElementById('communityFriendRequestToastUndo');
+    const friendRequestToastClose = document.getElementById('communityFriendRequestToastClose');
+    const friendRequestToastProgress = document.getElementById('communityFriendRequestToastProgress');
     const postDetailView = document.getElementById('communityPostDetail');
     const postDetailBack = document.getElementById('communityPostDetailBack');
     const postDetailStatus = document.getElementById('communityPostDetailStatus');
@@ -939,6 +944,10 @@
     const friendRequestOverrides = new Map();
     const pendingFriendRequests = new Set();
     const pendingFriendRemovals = new Set();
+    const friendRequestToastDelayMs = 5000;
+    let pendingFriendRequestSchedule = null;
+    let friendRequestToastHideTimer = null;
+    let friendRequestToastProgressAnimation = null;
     let communityNotificationItems = [];
     let communityFriendItems = [];
     let communityNotificationLoadPromise = null;
@@ -1140,6 +1149,10 @@
         communityPostLike: 'Like',
         communityPostDislike: 'Dislike',
         communityAddFriend: 'Add friend',
+        communityFriendRequestCancel: 'Cancel friend request',
+        communityFriendRequestToast: 'Your friend request will be sent shortly.',
+        communityFriendRequestUndo: 'Undo',
+        communityFriendRequestToastClose: 'Dismiss notification',
         communityFriendRemove: 'Remove friend',
         communityFriendRemoveError: 'Could not remove this friend. Please try again.',
         communityFriendRequestAccept: 'Accept request',
@@ -1294,6 +1307,75 @@
             try { window.localStorage?.setItem(dislikeHintPreferenceKey, '1'); } catch (_) { /* Keep the dismissal for this page even when storage is unavailable. */ }
             hideDislikeHint();
         });
+    }
+
+    function syncFriendRequestToastTranslations() {
+        if (friendRequestToastMessage) friendRequestToastMessage.textContent = translate('communityFriendRequestToast');
+        friendRequestToastUndo?.setAttribute('aria-label', translate('communityFriendRequestUndo'));
+        friendRequestToastClose?.setAttribute('aria-label', translate('communityFriendRequestToastClose'));
+    }
+
+    function hideFriendRequestToast(immediate = false) {
+        if (!friendRequestToast) return;
+        if (friendRequestToastHideTimer !== null) window.clearTimeout(friendRequestToastHideTimer);
+        friendRequestToastHideTimer = null;
+        friendRequestToast.classList.remove('is-visible');
+        friendRequestToast.inert = true;
+        friendRequestToast.setAttribute('aria-hidden', 'true');
+        const finish = () => {
+            if (!friendRequestToast.classList.contains('is-visible')) friendRequestToast.hidden = true;
+            friendRequestToastHideTimer = null;
+        };
+        if (immediate) finish();
+        else friendRequestToastHideTimer = window.setTimeout(finish, 180);
+    }
+
+    function showFriendRequestToast() {
+        if (!friendRequestToast) return;
+        if (friendRequestToastHideTimer !== null) window.clearTimeout(friendRequestToastHideTimer);
+        friendRequestToastHideTimer = null;
+        syncFriendRequestToastTranslations();
+        friendRequestToast.hidden = false;
+        friendRequestToast.inert = false;
+        friendRequestToast.setAttribute('aria-hidden', 'false');
+        friendRequestToast.classList.remove('is-visible');
+        if (friendRequestToastProgress) {
+            friendRequestToastProgressAnimation?.cancel?.();
+            friendRequestToastProgressAnimation = friendRequestToastProgress.animate?.([
+                { transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }
+            ], { duration: friendRequestToastDelayMs, easing: 'linear', fill: 'forwards' }) || null;
+        }
+        const reveal = () => {
+            if (!friendRequestToast.hidden && !friendRequestToast.inert) friendRequestToast.classList.add('is-visible');
+        };
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reveal);
+        else reveal();
+    }
+
+    function syncAllFriendRequestActions() {
+        for (const button of document.querySelectorAll('.community-home-post-add-friend')) {
+            button.communitySyncFriendRequestAction?.();
+        }
+    }
+
+    function cancelScheduledFriendRequest() {
+        const schedule = pendingFriendRequestSchedule;
+        if (!schedule) return;
+        window.clearTimeout(schedule.timer);
+        pendingFriendRequestSchedule = null;
+        friendRequestToastProgressAnimation?.cancel?.();
+        friendRequestToastProgressAnimation = null;
+        hideFriendRequestToast();
+        syncFriendRequestActionsForUser(schedule.key);
+        syncAllFriendRequestActions();
+    }
+
+    function initializeFriendRequestToast() {
+        if (!friendRequestToast) return;
+        syncFriendRequestToastTranslations();
+        friendRequestToastClose?.addEventListener('click', () => hideFriendRequestToast());
+        friendRequestToastUndo?.addEventListener('click', cancelScheduledFriendRequest);
+        window.addEventListener('site:languagechange', syncFriendRequestToastTranslations);
     }
 
     if (initialDetailPostId) {
@@ -2275,13 +2357,16 @@
         const status = friendRequestStatusFor(post);
         const pending = Boolean(key && pendingFriendRequests.has(key));
         const removing = Boolean(key && pendingFriendRemovals.has(key));
+        const scheduled = Boolean(key && pendingFriendRequestSchedule?.key === key);
+        const blockedBySchedule = Boolean(pendingFriendRequestSchedule && !scheduled);
         const labelKey = status === 'accepted' ? 'communityFriendRemove'
             : status === 'incoming_pending' ? 'communityFriendRequestAccept'
-                : 'communityAddFriend';
+                : status === 'outgoing_pending' ? 'communityFriendRequestCancel'
+                    : 'communityAddFriend';
         label.textContent = translate(labelKey);
         button.querySelector('.community-home-post-add-friend-icon')?.classList.toggle('is-remove-friend', status === 'accepted');
-        button.disabled = removing || pending || status === 'outgoing_pending';
-        button.setAttribute('aria-busy', String(pending || removing));
+        button.disabled = removing || pending || scheduled || blockedBySchedule;
+        button.setAttribute('aria-busy', String(pending || removing || scheduled));
         button.setAttribute('aria-label', translate(labelKey));
     }
 
@@ -2312,7 +2397,8 @@
 
     async function removeFriend(post, menuToggle) {
         const key = friendRequestKey(post);
-        if (!key || !post?.handle || friendRequestStatusFor(post) !== 'accepted' || pendingFriendRemovals.has(key)) return;
+        const status = friendRequestStatusFor(post);
+        if (!key || !post?.handle || !['accepted', 'outgoing_pending'].includes(status) || pendingFriendRemovals.has(key)) return;
 
         const state = interactionState(post);
         pendingFriendRemovals.add(key);
@@ -2329,9 +2415,11 @@
                 body: JSON.stringify({ recipientHandle: post.handle, action: 'remove' })
             });
             const result = await readResponse(response);
-            if (result.status !== 'removed') throw new Error('Community friend-removal response is invalid');
-            communityFriendItems = communityFriendItems.filter(friend => String(friend.username || '').toLocaleLowerCase() !== key);
-            renderCommunityFriends();
+            if (result.status !== 'removed') throw new Error('Community friendship-removal response is invalid');
+            if (status === 'accepted') {
+                communityFriendItems = communityFriendItems.filter(friend => String(friend.username || '').toLocaleLowerCase() !== key);
+                renderCommunityFriends();
+            }
             updateFriendRequestStatus(post.username, 'none');
             state.actionStatusKey = null;
         } catch (error) {
@@ -2346,7 +2434,30 @@
         }
     }
 
-    async function sendFriendRequest(post, button, label, menuToggle) {
+    function sendFriendRequest(post, button, label, menuToggle) {
+        const key = friendRequestKey(post);
+        const status = friendRequestStatusFor(post);
+        if (!key || !post?.handle || status === 'accepted' || status === 'outgoing_pending' || pendingFriendRequests.has(key)) return;
+        if (status === 'incoming_pending') return submitFriendRequest(post, menuToggle);
+        if (status !== 'none' || pendingFriendRequestSchedule) return;
+
+        const schedule = { key, post, button, label, menuToggle, timer: null };
+        pendingFriendRequestSchedule = schedule;
+        syncAllFriendRequestActions();
+        closeOpenPostMenus(true);
+        showFriendRequestToast();
+        schedule.timer = window.setTimeout(() => {
+            if (pendingFriendRequestSchedule !== schedule) return;
+            pendingFriendRequestSchedule = null;
+            friendRequestToastProgressAnimation = null;
+            hideFriendRequestToast();
+            syncFriendRequestActionsForUser(key);
+            syncAllFriendRequestActions();
+            void submitFriendRequest(post, menuToggle);
+        }, friendRequestToastDelayMs);
+    }
+
+    async function submitFriendRequest(post, menuToggle) {
         const key = friendRequestKey(post);
         const status = friendRequestStatusFor(post);
         if (!key || !post?.handle || status === 'outgoing_pending' || status === 'accepted' || pendingFriendRequests.has(key)) return;
@@ -3044,7 +3155,7 @@
                 addFriendButton.append(addFriendIcon, addFriendLabel);
                 addFriendButton.communitySyncFriendRequestAction = () => syncFriendRequestMenu(addFriendButton, addFriendLabel, post);
                 addFriendButton.communitySyncFriendRequestAction();
-                addFriendButton.addEventListener('click', () => friendRequestStatusFor(post) === 'accepted'
+                addFriendButton.addEventListener('click', () => ['accepted', 'outgoing_pending'].includes(friendRequestStatusFor(post))
                     ? removeFriend(post, menuToggle)
                     : sendFriendRequest(post, addFriendButton, addFriendLabel, menuToggle));
                 menu.append(addFriendButton);
@@ -5089,6 +5200,7 @@
     trackActiveScrollEntry();
     bindUiEvents();
     initializeDislikeHint();
+    initializeFriendRequestToast();
     if (initialProfileMatch) {
         ensureProfileTagInLocation();
         savedFeedView = [...mainContent.childNodes];

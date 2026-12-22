@@ -284,6 +284,14 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     document.add('communityDislikeHintMessage', dislikeHintCard, 'p', 'community-dislike-hint-message');
     document.add('communityDislikeHintDontShowAgain', dislikeHintCard, 'button', 'community-dislike-hint-dismiss');
     document.add('communityDislikeHintClose', dislikeHintCard, 'button', 'community-dislike-hint-close');
+    const friendRequestToast = document.add('communityFriendRequestToast', document.body, 'aside');
+    friendRequestToast.hidden = true;
+    friendRequestToast.inert = true;
+    friendRequestToast.setAttribute('aria-hidden', 'true');
+    const friendRequestToastMessage = document.add('communityFriendRequestToastMessage', friendRequestToast, 'p');
+    const friendRequestToastUndo = document.add('communityFriendRequestToastUndo', friendRequestToast, 'button');
+    const friendRequestToastClose = document.add('communityFriendRequestToastClose', friendRequestToast, 'button');
+    const friendRequestToastProgress = document.add('communityFriendRequestToastProgress', friendRequestToast, 'span');
     const composerSection = document.add('testComposerSection', page, 'section', 'community-home-composer');
     const composer = document.add('communityPostDialog', composerSection, 'div', 'language-modal community-home-post-modal');
     const composerDialog = document.add('composerDialog', composer, 'section', 'language-dialog');
@@ -676,6 +684,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
+        friendRequestToast, friendRequestToastMessage, friendRequestToastUndo, friendRequestToastClose, friendRequestToastProgress,
         viewerAvatar: document.getElementById('communityViewerAvatar'), images, historyEntries: entries,
         requests, navigations, navigationCalls, scrollCalls, historyCalls, timers, runTimer, runTimers, resolveDetail, pendingProfileResponses,
         pendingFeedResponses, pendingCommentsResponses, pendingFriendRequestResponses, observers,
@@ -3307,6 +3316,10 @@ test('every feed post has a three-dot menu with an add-friend item for other aut
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(firstMenu.hidden, false);
     firstMenu.querySelector('.community-home-post-add-friend').click();
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false, 'the request must wait for the countdown');
+    assert.equal(harness.friendRequestToast.hidden, false, 'the toast should appear immediately');
+    assert.equal(harness.friendRequestToastMessage.textContent, 'Your friend request will be sent shortly.');
+    assert.equal(harness.runTimer(5000), true, 'the countdown should schedule a five-second send');
     await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend request was not submitted');
     await waitFor(() => cards[0].querySelector('.community-home-post-add-friend').getAttribute('aria-busy') === 'false', 'friend request did not finish');
     const request = harness.requests.find(item => item.path === '/community-api/friend-requests');
@@ -3316,10 +3329,37 @@ test('every feed post has a three-dot menu with an add-friend item for other aut
     assert.deepEqual(request.body, { recipientHandle: 'author' });
     assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'selecting the item should close its menu');
     assert.equal(harness.document.activeElement, toggle, 'focus should return to the options button');
-    assert.equal(cards[0].querySelector('.community-home-post-add-friend').disabled, true);
-    assert.equal(cards[0].querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
+    assert.equal(cards[0].querySelector('.community-home-post-add-friend').disabled, false);
+    assert.equal(cards[0].querySelector('.community-home-post-add-friend-label').textContent, 'Cancel friend request');
     assert.equal(cards[0].querySelector('.community-home-post-action-status').hidden, true, 'successful requests should not display a result notice');
     assert.equal(cards[0].querySelector('.community-home-post-action-status').textContent, '');
+});
+
+test('closing the friend-request toast hides it but does not cancel the countdown', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('56565656-5656-4565-8565-565656565656', 'Toast close target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
+    harness.friendRequestToastClose.click();
+    assert.equal(harness.friendRequestToast.classList.contains('is-visible'), false, 'X should only close the toast');
+    assert.equal(harness.runTimer(5000), true, 'the countdown should remain active after closing the toast');
+    await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'closing the toast should not stop the send');
+    assert.equal(harness.requests.find(request => request.path === '/community-api/friend-requests').body.recipientHandle, 'author');
+});
+
+test('undoing a scheduled friend request cancels it before it is sent', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [post('57575757-5757-4575-8575-575757575757', 'Undo target')] });
+    await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    card.querySelector('.community-home-post-menu-toggle').click();
+    card.querySelector('.community-home-post-add-friend').click();
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
+    harness.friendRequestToastUndo.click();
+    assert.equal(harness.runTimer(5000), false, 'Undo should clear the scheduled send timer');
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests' && request.method === 'POST'), false);
+    assert.equal(card.querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
 });
 
 test('sending a friend request disables matching actions until the response settles', async () => {
@@ -3333,6 +3373,8 @@ test('sending a friend request disables matching actions until the response sett
     cards[0].querySelector('.community-home-post-menu-toggle').click();
     const button = cards[0].querySelector('.community-home-post-add-friend');
     button.click();
+    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false, 'the network request should wait for the toast countdown');
+    harness.runTimer(5000);
     await waitFor(() => harness.requests.some(request => request.path === '/community-api/friend-requests'), 'friend request was not submitted');
     assert.equal(button.disabled, true);
     assert.equal(button.getAttribute('aria-busy'), 'true');
@@ -3373,15 +3415,20 @@ test('accepted relationships display the removable-friend action and person-dash
     assert.equal(icon.classList.contains('is-remove-friend'), true);
 });
 
-test('already-pending relationships do not send duplicate requests', async () => {
+test('an outgoing pending request can be withdrawn from the three-dot menu', async () => {
     const target = { ...post('99999999-9999-4999-8999-999999999999', 'Existing relationship'), friendRequestStatus: 'outgoing_pending' };
-    const harness = createHarness('https://example.test/community?tab=feed', { feedPosts: [target] });
+    const harness = createHarness('https://example.test/community?tab=feed', {
+        feedPosts: [target], friendRequestResponse: { status: 200, response: { success: true, status: 'removed', outcome: 'removed' } }
+    });
     await waitFor(() => harness.feedIds().length === 1, 'feed did not load');
-    const button = harness.postsElement.querySelector('.community-home-post-add-friend');
-    assert.equal(button.disabled, true);
-    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Add friend');
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const button = card.querySelector('.community-home-post-add-friend');
+    assert.equal(button.disabled, false);
+    assert.equal(button.querySelector('.community-home-post-add-friend-label').textContent, 'Cancel friend request');
     button.click();
-    assert.equal(harness.requests.some(request => request.path === '/community-api/friend-requests'), false);
+    await waitFor(() => button.querySelector('.community-home-post-add-friend-label').textContent === 'Add friend', 'pending request was not withdrawn');
+    const request = harness.requests.find(item => item.path === '/community-api/friend-requests' && item.method === 'POST');
+    assert.deepEqual(request.body, { recipientHandle: 'author', action: 'remove' });
 });
 
 test('removing a friend resets the menu state without a success notice', async () => {
@@ -3454,6 +3501,7 @@ test('friend-request failures preserve retryability and show session, rate-limit
         const card = harness.postsElement.querySelector('.community-home-post');
         const button = card.querySelector('.community-home-post-add-friend');
         button.click();
+        harness.runTimer(5000);
         await waitFor(() => !card.querySelector('.community-home-post-action-status').hidden, `HTTP ${status} feedback was not shown`);
         assert.equal(card.querySelector('.community-home-post-action-status').textContent, expected);
         assert.equal(button.disabled, false, `HTTP ${status} should leave the action retryable`);
