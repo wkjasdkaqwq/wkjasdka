@@ -1233,8 +1233,9 @@
         }, 180);
     }
 
-    function showDislikeHint() {
+    function showDislikeHint(article) {
         if (!dislikeHintCard || isDislikeHintSuppressed()) return;
+        if (article && typeof article.append === 'function') article.append(dislikeHintCard);
         if (dislikeHintCloseTimer !== null) window.clearTimeout(dislikeHintCloseTimer);
         dislikeHintCloseTimer = null;
         syncDislikeHintTranslations();
@@ -2717,7 +2718,7 @@
                     if (!press || (press.pointerId !== null && event.pointerId !== undefined && event.pointerId !== press.pointerId)) return;
                     if (press.timer !== null) window.clearTimeout(press.timer);
                     activePress = null;
-                    if (!cancelled && !press.triggered) showDislikeHint();
+                    if (!cancelled && !press.triggered) showDislikeHint(article);
                 };
                 button.addEventListener('pointerdown', event => {
                     if (button.disabled || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
