@@ -1015,10 +1015,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/);
     assert.match(home, /\.community-friend-option-label \{[^}]*max-width: 0;[^}]*opacity: 0;/);
     assert.match(home, /\.community-friend-option-link\[aria-current="page"\] \.community-friend-option-label \{ max-width: 120px; opacity: 1; transform: translateX\(0\); \}/);
-    assert.match(home, /\.community-friend-option-link\.is-friend-option-opening\[aria-current="page"\] \{ transition-delay: \.38s, \.38s, \.38s, \.38s, 0s, 0s, 0s, 0s, 0s; \}/);
-    assert.match(home, /\.community-friend-option-link\.is-friend-option-opening\[aria-current="page"\] \.community-friend-option-label \{ transition-delay: \.38s, \.38s, \.38s; \}/);
-    assert.match(home, /\.community-home-button\.community-home-example-button\.is-touch-pressed:not\(:disabled\)[^}]*transform: translateY\(2px\) scale\(\.98\);/);
-    assert.doesNotMatch(home, /community-home-button\.community-home-example-button\.community-friend-option-link:active[^}]*transform: none;/);
+    assert.match(home, /\.community-friend-option-link\.is-friend-option-opening \{ animation: community-friend-option-pop-open \.32s cubic-bezier\(\.34,1\.56,\.64,1\) both; \}/);
+    assert.match(home, /\.community-friend-option-link\.is-friend-option-opening\[aria-current="page"\] \{ transition-delay: \.2s, \.2s, \.2s, \.2s, 0s, 0s, 0s, 0s, 0s; \}/);
+    assert.match(home, /@keyframes community-friend-option-pop-open \{ 0% \{ transform: translateY\(0\) scale\(1\); \} 55% \{ transform: translateY\(-2px\) scale\(1\.08\); \} 100% \{ transform: translateY\(0\) scale\(1\); \} \}/);
+    assert.match(home, /@media \(hover: none\), \(pointer: coarse\) \{ \.community-home-button\.community-home-example-button\.community-friend-option-link:active:not\(:disabled\), \.community-home-button\.community-home-example-button\.community-friend-option-link\.is-touch-pressed:not\(:disabled\) \{ transform: none; \} \}/);
     assert.match(home, /\.community-home-button\.community-friend-option-link \{ --community-friend-active-background: #FFC38D; --community-friend-active-border: #FF9C5A; --community-friend-active-color: #E67E22; --community-friend-active-shadow: 0 2px 6px rgba\(255,218,185,\.5\);/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.community-friend-option-link\[aria-current="page"\]:not\(:disabled\),[\s\S]*?\.community-home-button\.community-home-example-button\.community-friend-option-link\.is-touch-pressed:not\(:disabled\) \{ border-color: var\(--community-friend-active-border\); background-color: var\(--community-friend-active-background\);/);
     assert.match(home, /html\.dark-mode \.community-home-button\.community-friend-option-link \{ --community-friend-active-background: #FFCF97; --community-friend-active-border: #FF8142; --community-friend-active-color: #E67E22; --community-friend-active-shadow: 0 2px 6px rgba\(255,218,185,\.5\);/);
@@ -1036,8 +1036,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         assert.match(home, new RegExp(`data-i18n="${labelKey}" aria-hidden="true">[^<]+<\\/span>`));
     }
     assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
-    assert.match(feedScript, /function prepareFriendOptionExpansion\(button\)/);
-    assert.match(feedScript, /if \(button\.matches\('\.community-friend-option-link'\)\) prepareFriendOptionExpansion\(button\)/);
+    assert.match(feedScript, /function animateFriendOptionSelection\(button\)/);
+    assert.match(feedScript, /if \(button\.matches\('\.community-friend-option-link'\)\) animateFriendOptionSelection\(button\)/);
     assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
     assert.match(feedScript, /communityFriendOptionLinks\.forEach\(bindExampleButtonFeedback\)/);
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityFriendOptionNavigation\)/);
