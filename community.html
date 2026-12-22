@@ -806,7 +806,8 @@
         .community-home-post-footer-secondary-group { gap: 18px; }
         .community-home-post-footer-meta-stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
         .community-home-post-footer-icon { display: inline-block; flex: 0 0 20px; width: 20px; height: 20px; background-color: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
-        .community-home-post-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; min-height: 26px; padding: 2px 3px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: color .14s ease, background-color .14s ease, transform .12s ease; }
+        .community-home-post-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; min-height: 26px; padding: 2px 3px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: color .14s ease, background-color .14s ease, transform .12s ease; }
+        .community-home-post-action * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
         .community-home-post-action:hover:not(:disabled) { background: transparent; }
         .community-home-post-action:active:not(:disabled) { background: transparent; transform: translateY(1px) scale(.96); }
         .community-home-post-action:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
@@ -1405,7 +1406,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261221-community-ios-event-title-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-dislike-hint-success-dismiss-v8"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-dislike-hint-focus-dismiss-v9"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

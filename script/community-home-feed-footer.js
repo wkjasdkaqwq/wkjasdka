@@ -1233,6 +1233,12 @@
         }, 180);
     }
 
+    function dismissDislikeHintOnOutsideInteraction(event) {
+        if (!dislikeHintCard || dislikeHintCard.hidden || !dislikeHintCard.classList.contains('is-visible')) return;
+        if (dislikeHintCard.contains(event.target)) return;
+        hideDislikeHint();
+    }
+
     function alignDislikeHintArrow(anchor, button) {
         if (!anchor || typeof anchor.getBoundingClientRect !== 'function'
             || !button || typeof button.getBoundingClientRect !== 'function'
@@ -1278,6 +1284,11 @@
     function initializeDislikeHint() {
         if (!dislikeHintCard) return;
         syncDislikeHintTranslations();
+        document.addEventListener('pointerdown', dismissDislikeHintOnOutsideInteraction, true);
+        document.addEventListener('focusin', dismissDislikeHintOnOutsideInteraction, true);
+        window.addEventListener('blur', () => {
+            if (!dislikeHintCard.hidden && dislikeHintCard.classList.contains('is-visible')) hideDislikeHint();
+        });
         dislikeHintClose?.addEventListener('click', hideDislikeHint);
         dislikeHintDontShowAgain?.addEventListener('click', () => {
             try { window.localStorage?.setItem(dislikeHintPreferenceKey, '1'); } catch (_) { /* Keep the dismissal for this page even when storage is unavailable. */ }

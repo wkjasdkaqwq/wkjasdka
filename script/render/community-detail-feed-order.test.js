@@ -3156,6 +3156,42 @@ test('a successful long press dismisses an open hint with its closing animation'
     assert.equal(harness.dislikeHintCard.hidden, true, 'the hint should be hidden after the close animation');
 });
 
+test('the dislike hint closes with its animation when pointer interaction leaves the bubble', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const dislike = action(card, 'dislike');
+    const like = action(card, 'like');
+    tapDislike(dislike);
+    await settle();
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true);
+
+    harness.dislikeHintCard.dispatchEvent({ type: 'pointerdown', bubbles: true });
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true, 'interaction inside the bubble should keep it open');
+    like.dispatchEvent({ type: 'pointerdown', bubbles: true });
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), false, 'pointer interaction outside should start the closing animation');
+    assert.equal(harness.dislikeHintCard.hidden, false, 'the bubble should remain mounted during the animation');
+    assert.equal(harness.runTimer(180), true);
+    assert.equal(harness.dislikeHintCard.hidden, true);
+});
+
+test('the dislike hint closes with its animation when keyboard focus leaves the bubble', async () => {
+    const harness = createHarness('https://example.test/community?tab=feed');
+    await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
+    const card = harness.postsElement.querySelectorAll('.community-home-post')[0];
+    const dislike = action(card, 'dislike');
+    const like = action(card, 'like');
+    tapDislike(dislike);
+    await settle();
+
+    harness.dislikeHintCard.dispatchEvent({ type: 'focusin', bubbles: true });
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true, 'focus within the bubble should keep it open');
+    like.dispatchEvent({ type: 'focusin', bubbles: true });
+    assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), false, 'focus moving outside should start the closing animation');
+    assert.equal(harness.runTimer(180), true);
+    assert.equal(harness.dislikeHintCard.hidden, true);
+});
+
 test('cancelling a dislike press does not submit or show the hint', async () => {
     const harness = createHarness('https://example.test/community?tab=feed');
     await waitFor(() => harness.feedIds().length === feed.length, 'feed did not load');
