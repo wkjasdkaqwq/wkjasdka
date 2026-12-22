@@ -978,6 +978,12 @@
         .community-friend-content { min-width: 0; }
         .community-friend-name { margin: 0; color: #34444f; font-size: .94rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
         .community-friend-handle { margin: 3px 0 0; color: #85929b; font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
+        .community-friend-item-platform { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .14s ease, border-color .16s ease, box-shadow .16s ease; }
+        .community-friend-item-platform:hover { border-color: #ffb380; box-shadow: 0 7px 20px rgba(201,99,18,.1); }
+        .community-friend-item-platform:active { transform: translateY(1px) scale(.995); }
+        .community-friend-item-platform:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
+        .community-friend-avatar-platform { border-color: #e0e7ec; border-radius: 13px; background: #fff; }
+        .community-friend-avatar-platform img { display: block; width: 28px; height: 28px; object-fit: contain; }
         .community-notification-accept:disabled, .community-notification-reject:disabled { opacity: .58; cursor: wait; }
         .community-notification-action-error { flex-basis: 100%; margin: 0; color: #a65313; font-size: .8rem; line-height: 1.4; }
         .community-notification-retry:focus-visible, .community-notification-accept:focus-visible, .community-notification-reject:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
@@ -1454,7 +1460,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-friend-option-button-template-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-echo-platform-support-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

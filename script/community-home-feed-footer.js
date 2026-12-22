@@ -4484,9 +4484,44 @@
         });
     }
 
+    function createCommunityPlatformSupportEntry() {
+        const card = document.createElement('a');
+        card.className = 'community-friend-item community-friend-item-platform';
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('href', 'mailto:wkjasdkayeah@yeah.net?subject=Echo%20Platforms%20Support');
+        card.setAttribute('aria-label', translate('communityPlatformSupportLink'));
+        card.setAttribute('data-i18n-aria-label', 'communityPlatformSupportLink');
+        card.setAttribute('title', translate('communityPlatformSupportLink'));
+        card.setAttribute('data-i18n-title', 'communityPlatformSupportLink');
+
+        const avatar = document.createElement('span');
+        avatar.className = 'community-friend-avatar community-friend-avatar-platform';
+        avatar.setAttribute('aria-hidden', 'true');
+        const logo = document.createElement('img');
+        logo.src = '/resource/echo%20logo.png';
+        logo.alt = '';
+        logo.draggable = false;
+        logo.setAttribute('aria-hidden', 'true');
+        avatar.append(logo);
+
+        const content = document.createElement('div');
+        content.className = 'community-friend-content';
+        const name = document.createElement('p');
+        name.className = 'community-friend-name';
+        name.textContent = 'Echo Platforms';
+        const description = document.createElement('p');
+        description.className = 'community-friend-handle';
+        description.textContent = translate('communityPlatformSupportDescription');
+        description.setAttribute('data-i18n', 'communityPlatformSupportDescription');
+        content.append(name, description);
+        card.append(avatar, content);
+        return card;
+    }
+
     function renderCommunityFriends() {
         if (!communityFriendList) return;
         communityFriendList.replaceChildren();
+        communityFriendList.append(createCommunityPlatformSupportEntry());
         for (const friend of communityFriendItems) {
             const displayName = friend.displayName || friend.handle || friend.username || translate('communityMember');
             const card = document.createElement('article');
@@ -4510,6 +4545,7 @@
         }
         if (communityFriendEmpty) communityFriendEmpty.hidden = communityFriendItems.length > 0;
     }
+    renderCommunityFriends();
 
     function renderCommunityNotifications() {
         if (!communityNotificationList) return;
