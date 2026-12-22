@@ -1233,7 +1233,23 @@
         }, 180);
     }
 
-    function showDislikeHint(article) {
+    function alignDislikeHintArrow(button) {
+        if (!button || typeof button.getBoundingClientRect !== 'function'
+            || typeof dislikeHintCard?.getBoundingClientRect !== 'function'
+            || typeof dislikeHintCard.style?.setProperty !== 'function') return;
+        try {
+            const target = button.getBoundingClientRect();
+            const bubble = dislikeHintCard.getBoundingClientRect();
+            if (!Number.isFinite(target.left) || !Number.isFinite(target.width)
+                || !Number.isFinite(bubble.left) || !Number.isFinite(bubble.width) || bubble.width <= 0) return;
+            const inset = Math.min(12, bubble.width / 2);
+            const targetCenter = target.left + target.width / 2 - bubble.left;
+            const arrowX = Math.max(inset, Math.min(bubble.width - inset, targetCenter));
+            dislikeHintCard.style.setProperty('--community-dislike-hint-arrow-x', `${arrowX}px`);
+        } catch (_) {}
+    }
+
+    function showDislikeHint(article, button) {
         if (!dislikeHintCard || isDislikeHintSuppressed()) return;
         if (article && typeof article.append === 'function') article.append(dislikeHintCard);
         if (dislikeHintCloseTimer !== null) window.clearTimeout(dislikeHintCloseTimer);
@@ -1242,6 +1258,7 @@
         dislikeHintCard.hidden = false;
         dislikeHintCard.inert = false;
         dislikeHintCard.setAttribute('aria-hidden', 'false');
+        alignDislikeHintArrow(button);
         const reveal = () => {
             if (!dislikeHintCard.hidden && !dislikeHintCard.inert) dislikeHintCard.classList.add('is-visible');
         };
@@ -2718,7 +2735,7 @@
                     if (!press || (press.pointerId !== null && event.pointerId !== undefined && event.pointerId !== press.pointerId)) return;
                     if (press.timer !== null) window.clearTimeout(press.timer);
                     activePress = null;
-                    if (!cancelled && !press.triggered) showDislikeHint(article);
+                    if (!cancelled && !press.triggered) showDislikeHint(article, button);
                 };
                 button.addEventListener('pointerdown', event => {
                     if (button.disabled || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
