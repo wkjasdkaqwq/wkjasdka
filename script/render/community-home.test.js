@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v4/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -95,6 +95,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-friend-request-toast \{ position: fixed; z-index: 10030; top: calc\(env\(safe-area-inset-top, 0px\) \+ 24px\); right: max\(48px,/);
     assert.match(home, /transform: translateX\(calc\(100% \+ 32px\)\); touch-action: none; transition: transform \.32s cubic-bezier/);
     assert.match(home, /background-position: right top; background-repeat: no-repeat; background-size: 0% 100%/);
+    assert.match(home, /--friend-request-toast-progress: rgba\(233,130,50,\.16\)/);
+    assert.match(home, /html\.dark-mode \.community-friend-request-toast \{ --friend-request-toast-progress: rgba\(255,209,173,\.18\);/);
     assert.match(home, /\.community-friend-request-toast\.is-visible \{[^}]*animation: community-friend-request-toast-progress var\(--friend-request-toast-duration, 5000ms\) linear forwards;/);
     assert.match(home, /\.community-friend-request-toast\.is-visible\.is-paused \{ animation-play-state: paused; \}/);
     assert.match(home, /\.community-friend-request-toast\.is-visible\.is-swiping \{[^}]*transform: translateX\(var\(--friend-request-toast-drag-x, 0px\)\); \}/);
@@ -324,7 +326,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v4/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1177,7 +1179,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-friend-request-toast-v4/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);
