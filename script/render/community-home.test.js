@@ -1018,11 +1018,12 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /html\.dark-mode \.community-home-button\.community-home-example-button\.community-friend-option-link\[aria-current="page"\]:not\(:disabled\) \{ border-color: var\(--community-friend-active-border\); background-color: var\(--community-friend-active-background\);/);
     assert.match(home, /html\.dark-mode \.community-home-button\.community-home-example-button\.community-friend-option-link\.is-touch-pressed:not\(:disabled\) \{ border-color: var\(--community-friend-active-border\); background-color: var\(--community-friend-active-background\);/);
     assert.match(home, /class="community-home-button community-home-example-button community-friend-option-link" href="\/community\?tab=friend&amp;option=friend"/);
-    assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-link img \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
-    assert.match(home, /\.community-friend-option-link img \{[^}]*-webkit-user-drag: none;/);
+    assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-icon \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
+    assert.match(home, /\.community-friend-option-icon \{[^}]*-webkit-mask-image: var\(--community-friend-option-icon-mask\); mask-image: var\(--community-friend-option-icon-mask\);/);
+    assert.match(home, /\.community-profile-example-icon \{[^}]*background-color: currentColor;/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
         assert.match(home, new RegExp(`href="\/community\\?tab=friend&amp;option=${option}" data-community-friend-option="${option}"`));
-        assert.match(home, new RegExp(`\/resource\/icon\/bootstrap-icons\/${icon}\\.svg" alt="" aria-hidden="true" draggable="false"`));
+        assert.match(home, new RegExp(`class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url\\('\/resource\/icon\/bootstrap-icons\/${icon}\\.svg'\\)" aria-hidden="true"`));
     }
     assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
     assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
