@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -326,7 +326,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1009,6 +1009,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /id="communityNotificationsButton"/);
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
+    assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" role="list"[\s\S]*id="communityFriendEmpty"/);
+    assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
     assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*display: flex; flex: 0 1 auto;[^}]*width: max-content; max-width: 44px; height: 44px; min-width: 44px; min-height: 44px; gap: 0; padding: 0; border-radius: 50%; overflow: hidden;[^}]*transition: max-width \.4s ease-in-out/);
@@ -1218,7 +1220,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

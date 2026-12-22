@@ -254,6 +254,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const main = document.add('mainContent', document.body, 'main');
     const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
     const friendPage = document.add('communityFriendTabView', main, 'section', 'community-tab-page');
+    const friendPanel = document.add('communityFriendListPanel', friendPage, 'div', 'community-friend-list-panel');
     const groupPage = document.add('communityGroupTabView', main, 'section', 'community-tab-page');
     const notificationPage = document.add('communityNotificationTabView', main, 'section', 'community-tab-page');
     const notificationStatus = document.add('communityNotificationStatus', notificationPage, 'p');
@@ -264,11 +265,12 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const notificationPermissionStatus = document.add('communityNotificationPermissionStatus', notificationPermissionPrompt, 'p');
     const notificationPermissionAllow = document.add('communityNotificationPermissionAllow', notificationPermissionPrompt, 'button');
     const notificationPermissionClose = document.add('communityNotificationPermissionClose', notificationPermissionPrompt, 'button');
-    const friendStatus = document.add('communityFriendStatus', friendPage, 'p');
-    const friendRetry = document.add('communityFriendRetry', friendPage, 'button');
-    const friendList = document.add('communityFriendList', friendPage, 'div');
-    const friendEmpty = document.add('communityFriendEmpty', friendPage, 'div');
+    const friendStatus = document.add('communityFriendStatus', friendPanel, 'p');
+    const friendRetry = document.add('communityFriendRetry', friendPanel, 'button');
+    const friendList = document.add('communityFriendList', friendPanel, 'div');
+    const friendEmpty = document.add('communityFriendEmpty', friendPanel, 'div');
     friendPage.hidden = groupPage.hidden = true;
+    friendPanel.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = friendEmpty.hidden = true;
@@ -685,7 +687,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        page, friendPage, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
+        page, friendPage, friendPanel, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
@@ -1586,6 +1588,7 @@ test('declining an incoming friend request removes it from notifications', async
 
 test('Echo Platforms is always rendered as a support entry, not as a saved friendship', async () => {
     const harness = createHarness('https://example.test/community?tab=friend', { friends: [] });
+    assert.equal(harness.friendPanel.hidden, false, 'the Friend route should reveal its list panel');
     assert.equal(harness.friendList.children.length, 1, 'the platform entry should be present before friend data loads');
     const supportCard = harness.friendList.children[0];
     assert.equal(supportCard.tagName, 'A');

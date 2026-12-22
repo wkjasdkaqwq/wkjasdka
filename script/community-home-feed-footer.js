@@ -785,6 +785,7 @@
     const communityFeedPage = mainContent && mainContent.querySelector('.community-home-page');
     const communityFriendTabPage = document.getElementById('communityFriendTabView');
     const communityFriendOptionLinks = Array.from(document.querySelectorAll('.community-friend-option-link[data-community-friend-option]'));
+    const communityFriendListPanel = document.getElementById('communityFriendListPanel');
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
@@ -4306,7 +4307,9 @@
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
         if (communitySearchTabPage) communitySearchTabPage.hidden = activeTab !== 'search';
-        setCommunityFriendOptionCurrent(activeTab === 'friend' ? communityFriendOptionFromLocation() : '');
+        const selectedFriendOption = activeTab === 'friend' ? communityFriendOptionFromLocation() : '';
+        setCommunityFriendOptionCurrent(selectedFriendOption);
+        if (communityFriendListPanel) communityFriendListPanel.hidden = selectedFriendOption !== 'friend';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
         if (activeTab === 'notification') syncCommunityNotificationPermissionPrompt();

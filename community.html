@@ -973,6 +973,8 @@
         .community-notification-meta time { font-variant-numeric: tabular-nums; }
         .community-notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 11px; }
         .community-friend-list { display: grid; gap: 11px; }
+        .community-friend-list-panel { display: grid; gap: 11px; }
+        .community-friend-list-panel[hidden] { display: none !important; }
         .community-friend-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
         .community-friend-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; user-select: none; }
         .community-friend-content { min-width: 0; }
@@ -1366,6 +1368,16 @@
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=search" data-community-friend-option="search" aria-label="Search" data-i18n-aria-label="communityNavSearch" title="Search" data-i18n-title="communityNavSearch"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/search.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSearch" aria-hidden="true">Search</span></a>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=setting" data-community-friend-option="setting" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/gear-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSetting" aria-hidden="true">Setting</span></a>
         </nav>
+        <div class="community-friend-list-panel" id="communityFriendListPanel" hidden>
+            <p class="community-notification-status" id="communityFriendStatus" role="status" aria-live="polite" hidden></p>
+            <button class="community-notification-retry" id="communityFriendRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
+            <div class="community-friend-list" id="communityFriendList" role="list" aria-live="polite" aria-busy="false"></div>
+            <div class="community-tab-empty-state" id="communityFriendEmpty" role="status" hidden>
+                <span class="community-tab-empty-icon" aria-hidden="true"><img src="/resource/icon/bootstrap-icons/person-fill.svg" alt=""></span>
+                <h2 data-i18n="communityFriendEmptyTitle">Your friend list is empty for now</h2>
+                <p data-i18n="communityFriendEmptyDescription">Friends you connect with will appear here.</p>
+            </div>
+        </div>
     </section>
     <section class="community-tab-page" id="communityGroupTabView" aria-labelledby="communityGroupTabHeading" hidden>
         <header class="community-tab-page-header">
@@ -1460,7 +1472,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-echo-platform-support-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-echo-platform-support-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {
