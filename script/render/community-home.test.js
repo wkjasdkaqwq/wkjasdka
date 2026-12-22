@@ -332,7 +332,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
     assert.match(home, /\.community-inline-employee-badge \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row\.has-membership-nickname > \.community-profile-name,[\s\S]*?\.community-home-post-name-row\.has-membership-nickname > \.community-home-post-author,[\s\S]*?\.community-home-comment-meta\.has-membership-nickname > \.community-home-comment-author/);
-    assert.match(home, /background-image: repeating-linear-gradient\(90deg, #a96c00 0%, #e4ad12 12\.5%, #fff0a0 25%, #e4ad12 37\.5%, #a96c00 50%\); background-size: 200% 100%/);
+    assert.match(home, /background-image: repeating-linear-gradient\(90deg, #c58b00 0%, #df8614 12\.5%, #ed741e 25%, #df8614 37\.5%, #c58b00 50%\); background-size: 200% 100%/);
     assert.match(home, /@keyframes community-membership-nickname-gradient \{ from \{ background-position: 100% 50%; \} to \{ background-position: 0% 50%; \} \}/);
     assert.match(home, /@media \(prefers-reduced-motion: reduce\) \{ \.community-profile-name-row\.has-membership-nickname[\s\S]*?animation: none;/);
     assert.match(home, /\.community-profile-badge-employee-icon \{ background: linear-gradient\(135deg, #50565d 0%, #9da4aa 48%, #d7dbdf 100%\); \}/);
