@@ -602,6 +602,11 @@
         .community-profile-username { overflow: hidden; color: #82909a; font-size: .875rem; font-weight: 400; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
         html.dark-mode .community-profile-name { color: #e6edf2; }
         html.dark-mode .community-profile-username { color: #91a3af; }
+        .community-profile-name-row.has-membership-nickname > .community-profile-name,
+        .community-home-post-name-row.has-membership-nickname > .community-home-post-author,
+        .community-home-comment-meta.has-membership-nickname > .community-home-comment-author { color: #b57900; background-image: linear-gradient(90deg, #a96c00 0%, #e4ad12 28%, #fff0a0 50%, #e4ad12 72%, #a96c00 100%); background-size: 200% 100%; background-position: 100% 50%; background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: community-membership-nickname-gradient 3.2s linear infinite; }
+        @keyframes community-membership-nickname-gradient { from { background-position: 100% 50%; } to { background-position: 0% 50%; } }
+        @media (prefers-reduced-motion: reduce) { .community-profile-name-row.has-membership-nickname > .community-profile-name, .community-home-post-name-row.has-membership-nickname > .community-home-post-author, .community-home-comment-meta.has-membership-nickname > .community-home-comment-author { animation: none; background-position: 50% 50%; } }
         .community-profile-description { box-sizing: border-box; margin: 16px 20px 0; color: #526573; font-size: .94rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
         html.dark-mode .community-profile-description { color: #aebdc7; }
         .community-profile-layout { --community-home-divider-color: #e8edf1; }
@@ -1439,7 +1444,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261222-android-readonly-inspect-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261222-membership-name-gradient-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

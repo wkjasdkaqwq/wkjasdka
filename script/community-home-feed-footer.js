@@ -423,6 +423,7 @@
 
     function appendNicknameBadges(parent, username, { profileIdentity = false } = {}) {
         if (!parent) return;
+        parent.classList.toggle('has-membership-nickname', hasCommunityMembershipBadge(username));
         const badges = [];
         if (hasEchoOrganizationBadge(username)) {
             badges.push(createEchoOrganizationBadge(profileIdentity ? '' : 'community-inline-organization-badge'));

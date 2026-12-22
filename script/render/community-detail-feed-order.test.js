@@ -1769,6 +1769,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     const targetNameRow = targetCard.querySelector('.community-home-post-name-row');
     const inlineOrganization = targetNameRow.querySelector('.community-inline-organization-badge');
     const inlineMembership = targetNameRow.querySelector('.community-inline-membership-badge');
+    assert.equal(targetNameRow.classList.contains('has-membership-nickname'), true, 'member nickname rows receive the animated name style hook');
     assert.equal(targetNameRow.querySelector('.community-inline-official-badge'), null, 'the verified badge should no longer be beside the author name');
     assert.ok(inlineOrganization, 'the Echo organization logo should remain beside the target author outside their profile');
     assert.ok(inlineMembership, 'the membership badge should appear beside the target author outside their profile');
@@ -1782,6 +1783,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(targetCard.querySelector('.community-profile-badge-community'), null, 'the community award must not appear on feed posts');
     assert.ok(targetCard.querySelector('.community-inline-membership-badge'), 'the membership badge should appear inline on feed posts');
     const regularCard = outsideProfile.postsElement.querySelectorAll('.community-home-post').find(card => card.dataset.postId === regularPost.id);
+    assert.equal(regularCard.querySelector('.community-home-post-name-row').classList.contains('has-membership-nickname'), false, 'non-member nickname rows keep their normal color');
     assert.equal(regularCard.querySelector('.community-home-avatar-badge-slot'), null);
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
 
@@ -1809,6 +1811,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     const targetProfileMembership = targetProfileNameRow?.querySelector('.community-profile-badge-membership-name');
     assert.ok(targetProfileOrganization, 'the profile identity should retain its organization logo');
     assert.ok(targetProfileMembership, 'the profile identity should show the membership badge beside the nickname');
+    assert.equal(targetProfileNameRow.classList.contains('has-membership-nickname'), true, 'the profile nickname row receives the membership style hook');
     assert.ok(targetProfileNameRow.children.indexOf(targetProfileOrganization) < targetProfileNameRow.children.indexOf(targetProfileMembership));
     assert.equal([...targetProfileNameRow.children].filter(child => child.classList.contains('community-profile-organization-logo-container') || child.classList.contains('community-profile-badge')).length, 2);
     const targetBadgePanel = targetProfile.main.querySelector('.community-profile-badges-panel');
@@ -1858,6 +1861,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(commentMeta.querySelector('.community-inline-official-badge'), null);
     const commentMembership = commentMeta.querySelector('.community-inline-membership-badge');
     assert.ok(commentMembership, 'the target membership badge should appear beside their comment name');
+    assert.equal(commentMeta.classList.contains('has-membership-nickname'), true, 'member comment names receive the membership style hook');
     assert.ok(commentMeta.querySelector('.community-inline-organization-badge'));
     assert.ok(commentMeta.children.indexOf(commentMeta.querySelector('.community-inline-organization-badge')) < commentMeta.children.indexOf(commentMembership));
     assert.ok(commentMeta.children.indexOf(commentMembership) < commentMeta.children.indexOf(commentMeta.querySelector('.community-home-comment-author')));
