@@ -66,6 +66,7 @@ function createHarness({ permission = "default", existingSubscription = null, sa
     const windowListeners = new Map();
     const documentListeners = new Map();
     let currentPermission = permission;
+    let currentSubscription = null;
     const subscription = existingSubscription || {
         endpoint: SUBSCRIPTION_JSON.endpoint,
         options: { applicationServerKey: new Uint8Array(65).fill(0) },
@@ -73,14 +74,17 @@ function createHarness({ permission = "default", existingSubscription = null, sa
         async unsubscribe() { calls.push({ type: "unsubscribe" }); return true; }
     };
     const pushManager = {
-        async getSubscription() { calls.push({ type: "getSubscription" }); return existingSubscription ? subscription : null; },
+        async getSubscription() { calls.push({ type: "getSubscription" }); return currentSubscription; },
         async subscribe(options) {
             calls.push({ type: "subscribe", options });
-            if (subscribeError) throw subscribeError;
+            const error = Array.isArray(subscribeError) ? subscribeError.shift() : subscribeError;
+            if (error) throw error;
             subscription.options.applicationServerKey = options.applicationServerKey;
+            currentSubscription = subscription;
             return subscription;
         }
     };
+    if (existingSubscription) currentSubscription = subscription;
     const registration = { pushManager };
     const notification = {
         get permission() { return currentPermission; },
@@ -548,6 +552,79 @@ test("key validation and subscription replacement failures retain their stage an
         return true;
     });
     assert.equal(replacement.calls.some(call => call.type === "fetch" && call.options.method === "POST"), false);
+});
+
+test("an AbortError during subscribe is retried once and then saved on success", async () => {
+    const abort = new Error("temporary push service failure");
+    abort.name = "AbortError";
+    const harness = createHarness({ permission: "granted", subscribeError: [abort] });
+    const events = [];
+    const pending = harness.window.CommunityWebPush.subscribe({ onStage: event => events.push({ ...event }) });
+    await until(() => harness.calls.filter(call => call.type === "subscribe").length === 1);
+    for (let tick = 0; tick < 4 && harness.calls.filter(call => call.type === "subscribe").length < 2; tick += 1) {
+        await Promise.resolve();
+        harness.clock.tick(500);
+    }
+    await until(() => harness.calls.filter(call => call.type === "subscribe").length === 2);
+    const result = await pending;
+    assert.equal(result, harness.subscription);
+    assert.equal(harness.calls.filter(call => call.type === "subscribe").length, 2);
+    assert.equal(harness.calls.filter(call => call.type === "getSubscription").length, 2);
+    assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
+    assert.equal(events.filter(event => event.stage === "push_manager_subscribe" && event.state === "started").length, 2);
+    assert.equal(harness.clock.pending(), 0);
+});
+
+test("a matching subscription created before AbortError is reused without another subscribe call", async () => {
+    const harness = createHarness({ permission: "granted" });
+    let lookupCount = 0;
+    let subscribeCount = 0;
+    harness.registration.pushManager.getSubscription = async () => {
+        harness.calls.push({ type: "getSubscription" });
+        lookupCount += 1;
+        return lookupCount === 1 ? null : harness.subscription;
+    };
+    harness.registration.pushManager.subscribe = async options => {
+        harness.calls.push({ type: "subscribe", options });
+        subscribeCount += 1;
+        harness.subscription.options.applicationServerKey = options.applicationServerKey;
+        const abort = new Error("response interrupted after subscription creation");
+        abort.name = "AbortError";
+        throw abort;
+    };
+    const pending = harness.window.CommunityWebPush.subscribe();
+    await until(() => harness.calls.some(call => call.type === "subscribe"));
+    await until(() => harness.clock.pending() > 0);
+    harness.clock.tick(500);
+    const result = await pending;
+    assert.equal(result, harness.subscription);
+    assert.equal(subscribeCount, 1);
+    assert.equal(harness.calls.filter(call => call.type === "fetch" && call.options.method === "POST").length, 1);
+    assert.equal(harness.clock.pending(), 0);
+});
+
+test("repeated AbortErrors stop after bounded retries and retain subscribe diagnostics", async () => {
+    const makeAbort = () => {
+        const error = new Error("temporary push service failure");
+        error.name = "AbortError";
+        return error;
+    };
+    const harness = createHarness({ permission: "granted", subscribeError: [makeAbort(), makeAbort(), makeAbort()] });
+    const pending = harness.window.CommunityWebPush.subscribe();
+    await until(() => harness.calls.filter(call => call.type === "subscribe").length === 1);
+    await until(() => harness.clock.pending() > 0);
+    harness.clock.tick(500);
+    await until(() => harness.calls.filter(call => call.type === "subscribe").length === 2);
+    await until(() => harness.clock.pending() > 0);
+    harness.clock.tick(1500);
+    await until(() => harness.calls.filter(call => call.type === "subscribe").length === 3);
+    await assert.rejects(pending, error => {
+        assert.equal(error.name, "AbortError");
+        assert.equal(error.diagnosticCode, "push_manager_subscribe:AbortError");
+        return true;
+    });
+    assert.equal(harness.calls.filter(call => call.type === "subscribe").length, 3);
+    assert.equal(harness.clock.pending(), 0);
 });
 
 test("sync emits its own stages, waits non-destructively, and retains boolean results", async () => {

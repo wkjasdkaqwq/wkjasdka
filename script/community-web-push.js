@@ -5,6 +5,7 @@
     const PUBLIC_KEY_PATH = `${SUBSCRIPTIONS_PATH}/public-key`;
     const SERVICE_WORKER_PATH = '/service-worker.js?v=20261221-community-ios-event-title-v1';
     const STAGE_WAIT_MS = 15000;
+    const PUSH_SUBSCRIBE_RETRY_DELAYS_MS = [500, 1500];
     const SAFE_ERROR_NAMES = new Set([
         'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError',
         'AbortError', 'ConstraintError', 'DataCloneError', 'DataError', 'EncodingError',
@@ -198,6 +199,30 @@
             && currentBytes.every((byte, index) => byte === expectedKey[index]);
     }
 
+    async function subscribeWithAbortRetry(registration, applicationServerKey, onStage) {
+        for (let attempt = 0; ; attempt += 1) {
+            try {
+                return await runStage('push_manager_subscribe', () => registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey
+                }), onStage);
+            } catch (error) {
+                const delay = PUSH_SUBSCRIBE_RETRY_DELAYS_MS[attempt];
+                if (error?.name !== 'AbortError' || delay === undefined) throw error;
+
+                await new Promise(resolve => window.setTimeout(resolve, delay));
+                // Some push services can reject after the subscription was created.
+                // Reuse a matching subscription instead of creating a duplicate.
+                const current = await runStage('push_subscription_lookup', () => registration.pushManager.getSubscription(), onStage);
+                if (current) {
+                    if (sameApplicationServerKey(current, applicationServerKey)) return current;
+                    // Do not replace a subscription that appeared concurrently.
+                    throw error;
+                }
+            }
+        }
+    }
+
     async function subscribe(options = {}) {
         const onStage = stageObserver(options);
         // Keep the permission request directly in the user's click flow.
@@ -219,10 +244,7 @@
             subscription = null;
         }
         if (!subscription) {
-            subscription = await runStage('push_manager_subscribe', () => registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey
-            }), onStage);
+            subscription = await subscribeWithAbortRetry(registration, applicationServerKey, onStage);
         }
         await saveSubscription(subscription, onStage);
         return subscription;
