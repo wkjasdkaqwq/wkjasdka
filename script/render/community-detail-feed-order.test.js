@@ -3108,7 +3108,8 @@ test('a short dislike press only shows the hint and never submits a reaction', a
     assert.equal(harness.runTimer(200), false, 'pointerup must cancel the pending long-press timer');
     assert.equal(harness.dislikeHintCard.hidden, false, 'the first short press should reveal the hint');
     assert.equal(harness.dislikeHintCard.classList.contains('is-visible'), true);
-    assert.equal(harness.dislikeHintCard.parentElement, card, 'the hint should be anchored inside the post that was tapped');
+    assert.equal(harness.dislikeHintCard.parentElement.className, 'community-home-post-footer', 'the hint should be anchored to the post action area');
+    assert.equal(harness.dislikeHintCard.parentElement.parentElement, card, 'the hint should remain inside the post that was tapped');
     assert.match(harness.document.getElementById('communityDislikeHintMessage').textContent, /200 ms/);
     assert.equal(card.querySelector('.community-home-post-action-status').hidden, true, 'showing guidance is not an action error');
 });

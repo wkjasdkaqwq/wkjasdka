@@ -1233,32 +1233,35 @@
         }, 180);
     }
 
-    function alignDislikeHintArrow(button) {
-        if (!button || typeof button.getBoundingClientRect !== 'function'
-            || typeof dislikeHintCard?.getBoundingClientRect !== 'function'
+    function alignDislikeHintArrow(anchor, button) {
+        if (!anchor || typeof anchor.getBoundingClientRect !== 'function'
+            || !button || typeof button.getBoundingClientRect !== 'function'
             || typeof dislikeHintCard.style?.setProperty !== 'function') return;
         try {
+            const anchorRect = anchor.getBoundingClientRect();
             const target = button.getBoundingClientRect();
-            const bubble = dislikeHintCard.getBoundingClientRect();
-            if (!Number.isFinite(target.left) || !Number.isFinite(target.width)
-                || !Number.isFinite(bubble.left) || !Number.isFinite(bubble.width) || bubble.width <= 0) return;
-            const inset = Math.min(12, bubble.width / 2);
-            const targetCenter = target.left + target.width / 2 - bubble.left;
-            const arrowX = Math.max(inset, Math.min(bubble.width - inset, targetCenter));
+            if (!Number.isFinite(anchorRect.left) || !Number.isFinite(anchorRect.width) || anchorRect.width <= 0
+                || !Number.isFinite(target.left)) return;
+            const left = Math.max(0, Math.min(anchorRect.width, target.left - anchorRect.left - 12));
+            const width = Math.min(480, anchorRect.width - left);
+            if (width <= 0) return;
+            const arrowX = Math.max(1, Math.min(width - 1, target.left - anchorRect.left - left));
+            dislikeHintCard.style.setProperty('--community-dislike-hint-left', `${left}px`);
+            dislikeHintCard.style.setProperty('--community-dislike-hint-width', `${width}px`);
             dislikeHintCard.style.setProperty('--community-dislike-hint-arrow-x', `${arrowX}px`);
         } catch (_) {}
     }
 
-    function showDislikeHint(article, button) {
+    function showDislikeHint(footer, button) {
         if (!dislikeHintCard || isDislikeHintSuppressed()) return;
-        if (article && typeof article.append === 'function') article.append(dislikeHintCard);
+        if (footer && typeof footer.append === 'function') footer.append(dislikeHintCard);
         if (dislikeHintCloseTimer !== null) window.clearTimeout(dislikeHintCloseTimer);
         dislikeHintCloseTimer = null;
         syncDislikeHintTranslations();
         dislikeHintCard.hidden = false;
         dislikeHintCard.inert = false;
         dislikeHintCard.setAttribute('aria-hidden', 'false');
-        alignDislikeHintArrow(button);
+        alignDislikeHintArrow(footer, button);
         const reveal = () => {
             if (!dislikeHintCard.hidden && !dislikeHintCard.inert) dislikeHintCard.classList.add('is-visible');
         };
@@ -2735,7 +2738,7 @@
                     if (!press || (press.pointerId !== null && event.pointerId !== undefined && event.pointerId !== press.pointerId)) return;
                     if (press.timer !== null) window.clearTimeout(press.timer);
                     activePress = null;
-                    if (!cancelled && !press.triggered) showDislikeHint(article, button);
+                    if (!cancelled && !press.triggered) showDislikeHint(footer, button);
                 };
                 button.addEventListener('pointerdown', event => {
                     if (button.disabled || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;

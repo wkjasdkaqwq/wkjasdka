@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v4/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
     assert.match(home, /const apiUrl = '\/community-api\/session'/);
     assert.match(home, /const ssoStartUrl = new URL\('\/community\/sso\/start'/);
@@ -141,7 +141,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-profile-avatar-trigger \{ box-shadow: 0 0 0 6px #0C1F30; \}/);
     assert.match(home, /\.community-home-post-content \{ position: relative; margin: 5px 0 0 var\(--community-home-post-content-offset\); padding-bottom: 9px;/);
     assert.match(home, /\.community-home-post-content:not\(\.community-home-post-open\)::after \{[^}]*height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\);/);
-    assert.match(home, /\.community-home-post-footer \{ display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
+    assert.match(home, /\.community-home-post-footer \{ position: relative; display: flex; align-items: center; gap: 12px; min-height: 16px; margin-top: 13px;/);
     assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 18px; \}/);
     assert.match(home, /\.community-home-post-footer-secondary-group \{ gap: 11px; \}/);
     assert.match(home, /\.community-home-post-meta-wrap-dates \.community-home-post-meta-tooltip \{ left: auto; right: 19px; transform: translate\(-4px, -50%\) scale\(\.96\); transform-origin: right center; \}/);
@@ -311,7 +311,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v4/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -637,19 +637,21 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /\.community-home-post-open\s*\{[^}]*-webkit-touch-callout:\s*none/);
 });
 
-test("the dislike long-press hint is accessible, dismissible, and slides in below the post action area", () => {
+test("the dislike hint floats below the action area without changing row spacing", () => {
     assert.match(home, /<\/nav>\s*<aside class="community-dislike-hint" id="communityDislikeHintCard"[^>]*role="status"[^>]*hidden inert>/);
     assert.match(home, /id="communityDislikeHintMessage"[^>]*data-i18n="communityDislikeLongPressHint"/);
     assert.match(home, /id="communityDislikeHintDontShowAgain"[^>]*data-i18n="communityDislikeHintDontShowAgain"/);
     assert.match(home, /id="communityDislikeHintClose"[^>]*><img src="\/resource\/icon\/bootstrap-icons\/x\.svg"/);
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/x.svg")), "the close icon resource should exist");
-    assert.match(home, /\.community-dislike-hint \{[^}]*position: relative[^}]*transform: translateY\(-12px\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
+    assert.match(home, /\.community-home-post-footer \{ position: relative;/);
+    assert.match(home, /\.community-dislike-hint \{[^}]*position: absolute[^}]*top: calc\(100% \+ 9px\)[^}]*left: var\(--community-dislike-hint-left, 0px\)/);
+    assert.match(home, /\.community-dislike-hint \{[^}]*transform: translateY\(-12px\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
     assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*transform: translateY\(0\)[^}]*transition: opacity \.18s ease-out, transform \.18s ease-out/);
     assert.doesNotMatch(home, /\.community-dislike-hint(?:\.is-visible)?\s*\{[^}]*scale\(/);
-    assert.match(home, /\.community-dislike-hint \{[^}]*margin: 9px 0 0 auto/);
     assert.match(home, /\.community-dislike-hint::before, \.community-dislike-hint::after \{[^}]*left: var\(--community-dislike-hint-arrow-x, 50%\)/);
-    assert.match(feedScript, /function alignDislikeHintArrow\(button\)/);
-    assert.match(feedScript, /getBoundingClientRect\(\)[\s\S]*setProperty\('--community-dislike-hint-arrow-x'/);
+    assert.match(feedScript, /function alignDislikeHintArrow\(anchor, button\)/);
+    assert.match(feedScript, /target\.left - anchorRect\.left - 12/);
+    assert.match(feedScript, /setProperty\('--community-dislike-hint-arrow-x'/);
     assert.match(home, /@media \(prefers-reduced-motion: reduce\) \{ \.community-dislike-hint \{ transition-duration: \.01ms; \} \}/);
     assert.match(home, /\.community-dislike-hint\.is-visible \{[^}]*pointer-events: auto/);
     assert.match(feedScript, /press\.timer = window\.setTimeout\([\s\S]*?\}, 200\)/);
@@ -1146,7 +1148,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261221-community-ios-event-title-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261222-dislike-hint-slide-v4/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);
