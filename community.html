@@ -931,15 +931,12 @@
         .community-home-button.community-friend-option-link[aria-current="page"] { max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; }
         .community-friend-option-label { flex: 0 1 auto; min-width: 0; max-width: 0; overflow: hidden; opacity: 0; transform: translateX(-4px); font-size: .78rem; font-weight: 600; line-height: 1; white-space: nowrap; transition: max-width .4s ease-in-out, opacity .22s ease-in-out, transform .4s ease-in-out; }
         .community-friend-option-link[aria-current="page"] .community-friend-option-label { max-width: 120px; opacity: 1; transform: translateX(0); }
-        .community-friend-option-link.is-friend-option-opening { animation: community-friend-option-pop-open .32s cubic-bezier(.34,1.56,.64,1) both; }
-        .community-friend-option-link.is-friend-option-opening[aria-current="page"] { transition-delay: .2s, .2s, .2s, .2s, 0s, 0s, 0s, 0s, 0s; }
-        .community-friend-option-link.is-friend-option-opening[aria-current="page"] .community-friend-option-label { transition-delay: .2s, .2s, .2s; }
-        @keyframes community-friend-option-pop-open { 0% { transform: translateY(0) scale(1); } 55% { transform: translateY(-2px) scale(1.08); } 100% { transform: translateY(0) scale(1); } }
+        .community-friend-option-link.is-friend-option-opening[aria-current="page"] { transition-delay: .38s, .38s, .38s, .38s, 0s, 0s, 0s, 0s, 0s; }
+        .community-friend-option-link.is-friend-option-opening[aria-current="page"] .community-friend-option-label { transition-delay: .38s, .38s, .38s; }
         .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
         .community-friend-option-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
-        @media (hover: none), (pointer: coarse) { .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled), .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { transform: none; } }
         @media (max-width: 360px) { .community-friend-options { gap: 10px; padding-inline: 8px; } }
         .community-tab-page-header { display: flex; align-items: center; gap: 15px; box-sizing: border-box; padding: 20px; border: 1px solid #e0e7ec; border-radius: 22px; background: #fff; box-shadow: 0 8px 26px rgba(30,48,60,.045); }
         .community-tab-page-header-icon { display: grid; flex: 0 0 48px; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: #fff0e2; }

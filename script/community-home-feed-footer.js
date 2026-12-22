@@ -5259,7 +5259,7 @@
         } catch (_) {}
     }
 
-    function animateFriendOptionSelection(button) {
+    function prepareFriendOptionExpansion(button) {
         const existingTimer = friendOptionSelectionTimers.get(button);
         if (existingTimer) window.clearTimeout(existingTimer);
         button.classList.remove('is-friend-option-opening');
@@ -5268,7 +5268,7 @@
         const timer = window.setTimeout(() => {
             button.classList.remove('is-friend-option-opening');
             friendOptionSelectionTimers.delete(button);
-        }, 680);
+        }, 840);
         friendOptionSelectionTimers.set(button, timer);
     }
 
@@ -5287,7 +5287,7 @@
         }, { capture: true, passive: true });
         button.addEventListener('click', () => {
             button.classList.add('is-highlighted');
-            if (button.matches('.community-friend-option-link')) animateFriendOptionSelection(button);
+            if (button.matches('.community-friend-option-link')) prepareFriendOptionExpansion(button);
         });
         if (exampleButtonDocumentListenersBound) return;
         exampleButtonDocumentListenersBound = true;
