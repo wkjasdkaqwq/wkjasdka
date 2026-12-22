@@ -1009,9 +1009,11 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /id="communityNotificationsButton"/);
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
+    assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-link img \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
+    assert.match(home, /\.community-friend-option-link img \{[^}]*-webkit-user-drag: none;/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
         assert.match(home, new RegExp(`href="\/community\\?tab=friend&amp;option=${option}" data-community-friend-option="${option}"`));
-        assert.match(home, new RegExp(`\/resource\/icon\/bootstrap-icons\/${icon}\\.svg`));
+        assert.match(home, new RegExp(`\/resource\/icon\/bootstrap-icons\/${icon}\\.svg" alt="" aria-hidden="true" draggable="false"`));
     }
     assert.match(feedScript, /function communityFriendOptionFromLocation\(\)/);
     assert.match(feedScript, /function handleCommunityFriendOptionNavigation\(event\)/);
