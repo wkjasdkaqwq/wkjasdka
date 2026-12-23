@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-communication-top-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-jitter-stability-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-communication-top-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-jitter-stability-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1020,7 +1020,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-friend-contact-groups \{ display: grid; gap: 34px;/, "nickname letter groups should have visibly more separation than the 11px card gap");
     assert.match(home, /\.community-friend-alphabet \{ position: fixed; top: var\(--community-friend-alphabet-top-inset, calc\(var\(--community-navbar-height\) \+ 8px\)\); right: max\(0px, calc\(50vw - 380px\)\);/);
     assert.match(home, /\.community-friend-alphabet \{[^}]*bottom: var\(--community-friend-alphabet-bottom-inset, calc\(78px \+ env\(safe-area-inset-bottom, 0px\)\)\);/, "the alphabet rail should stop at the measured top edge of the bottom navigation");
-    assert.match(home, /\.community-friend-alphabet \{[^}]*overflow-y: auto; overscroll-behavior: contain;/, "letters beyond the safe area should be clipped and remain scrollable above the navigation");
+    assert.match(home, /\.community-friend-alphabet \{[^}]*overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;/, "letters beyond the safe area should remain scrollable without browser scroll anchoring");
     assert.match(home, /\.community-friend-alphabet \{ right: 20px; \}/, "mobile alphabet rail should align to the contact list's padded edge");
     assert.match(home, /\.community-friend-alphabet-link:disabled \{[^}]*cursor: default;/);
     assert.match(home, /\.community-friend-alphabet-link:focus-visible \{ outline: 2px solid #bd5c0d;/);
@@ -1240,7 +1240,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-communication-top-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-index-jitter-stability-v1/);
     assert.match(footer, /function syncCommunityFriendAlphabetBounds\(\)/);
     assert.match(footer, /communityFriendAlphabetBottomNav\.getBoundingClientRect\(\)\.top/);
     assert.match(footer, /document\.documentElement\.style\.setProperty\('--community-friend-alphabet-bottom-inset'/);

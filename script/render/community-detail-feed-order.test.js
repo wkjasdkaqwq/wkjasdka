@@ -1743,9 +1743,9 @@ test('friend alphabet top follows the communication section and clamps below the
     assert.ok(communicationSection, 'the communication section should be rendered');
     const topInset = () => harness.document.documentElement.style['--community-friend-alphabet-top-inset'];
 
-    communicationSection.getBoundingClientRect = () => ({ top: 360 });
+    communicationSection.getBoundingClientRect = () => ({ top: 360.4 });
     harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
-    assert.equal(topInset(), '360px', 'the index should begin at the communication section top');
+    assert.equal(topInset(), '361px', 'the index should align to the communication section on whole CSS pixels');
 
     communicationSection.getBoundingClientRect = () => ({ top: 32 });
     harness.main.dispatchEvent({ type: 'scroll', bubbles: false });

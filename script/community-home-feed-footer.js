@@ -4601,23 +4601,32 @@
     const communityFriendAlphabetTopNav = document.getElementById('navbar');
     const communityFriendMainContent = document.getElementById('mainContent');
     let communityFriendAlphabetCommunicationSection = null;
+    let lastCommunityFriendAlphabetTopInset = null;
+    let lastCommunityFriendAlphabetBottomInset = null;
 
     function syncCommunityFriendAlphabetBounds() {
         if (!communityFriendAlphabetBottomNav || typeof communityFriendAlphabetBottomNav.getBoundingClientRect !== 'function') return;
         const viewportHeight = Number(window.innerHeight) || Number(document.documentElement?.clientHeight);
         const bottomNavigationTop = communityFriendAlphabetBottomNav.getBoundingClientRect().top;
         if (!Number.isFinite(viewportHeight) || viewportHeight <= 0 || !Number.isFinite(bottomNavigationTop)) return;
-        const bottomInset = Math.max(0, viewportHeight - bottomNavigationTop);
+        const safeBottomEdge = Math.floor(viewportHeight - Math.ceil(viewportHeight - bottomNavigationTop));
+        const bottomInset = Math.max(0, viewportHeight - safeBottomEdge);
         const topNavigationBottom = typeof communityFriendAlphabetTopNav?.getBoundingClientRect === 'function'
             ? communityFriendAlphabetTopNav.getBoundingClientRect().bottom
             : 60;
-        const minimumTop = (Number.isFinite(topNavigationBottom) ? topNavigationBottom : 60) + 8;
+        const minimumTop = Math.ceil((Number.isFinite(topNavigationBottom) ? topNavigationBottom : 60) + 8);
         const communicationTop = typeof communityFriendAlphabetCommunicationSection?.getBoundingClientRect === 'function'
             ? communityFriendAlphabetCommunicationSection.getBoundingClientRect().top
             : minimumTop;
-        const topInset = Math.min(Math.max(minimumTop, Number.isFinite(communicationTop) ? communicationTop : minimumTop), bottomNavigationTop);
-        document.documentElement.style.setProperty('--community-friend-alphabet-top-inset', `${Math.max(0, topInset)}px`);
-        document.documentElement.style.setProperty('--community-friend-alphabet-bottom-inset', `${bottomInset}px`);
+        const topInset = Math.max(0, Math.ceil(Math.min(Math.max(minimumTop, Number.isFinite(communicationTop) ? communicationTop : minimumTop), safeBottomEdge)));
+        if (topInset !== lastCommunityFriendAlphabetTopInset) {
+            document.documentElement.style.setProperty('--community-friend-alphabet-top-inset', `${topInset}px`);
+            lastCommunityFriendAlphabetTopInset = topInset;
+        }
+        if (bottomInset !== lastCommunityFriendAlphabetBottomInset) {
+            document.documentElement.style.setProperty('--community-friend-alphabet-bottom-inset', `${bottomInset}px`);
+            lastCommunityFriendAlphabetBottomInset = bottomInset;
+        }
     }
 
     syncCommunityFriendAlphabetBounds();
