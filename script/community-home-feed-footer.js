@@ -4618,6 +4618,8 @@
 
     let communityFriendAlphabetHeightFrame = 0;
     let communityFriendActiveLetterFrame = 0;
+    let communityFriendPendingActiveGroupId = '';
+    let communityFriendPendingActiveDeadline = 0;
     function setCommunityFriendActiveLetter(button) {
         const alphabetNav = button?.closest('.community-friend-alphabet');
         if (!alphabetNav || button.classList.contains('is-current')) return;
@@ -4655,12 +4657,29 @@
             const topNav = document.querySelector('.navbar');
             const groups = Array.from(communityFriendList?.querySelectorAll('.community-friend-letter-group') || []);
             if (!alphabetNav || groups.length === 0) return;
-            const activationLine = (topNav?.getBoundingClientRect().bottom ?? 0) + 16;
-            let currentGroup = groups[0];
-            for (const group of groups) {
-                if (typeof group.getBoundingClientRect !== 'function') break;
-                if (group.getBoundingClientRect().top > activationLine) break;
-                currentGroup = group;
+            const activationLine = (topNav?.getBoundingClientRect().bottom ?? 0) + 20;
+            let currentGroup = null;
+            if (communityFriendPendingActiveGroupId) {
+                const pendingGroup = groups.find(group => group.id === communityFriendPendingActiveGroupId);
+                if (pendingGroup && typeof pendingGroup.getBoundingClientRect === 'function') {
+                    if (pendingGroup.getBoundingClientRect().top <= activationLine + 4 || Date.now() >= communityFriendPendingActiveDeadline) {
+                        currentGroup = pendingGroup;
+                    } else {
+                        const pendingButton = alphabetNav.querySelector(`[aria-controls="${pendingGroup.id}"]`);
+                        if (pendingButton) setCommunityFriendActiveLetter(pendingButton);
+                        return;
+                    }
+                }
+                communityFriendPendingActiveGroupId = '';
+                communityFriendPendingActiveDeadline = 0;
+            }
+            if (!currentGroup) {
+                currentGroup = groups[0];
+                for (const group of groups) {
+                    if (typeof group.getBoundingClientRect !== 'function') break;
+                    if (group.getBoundingClientRect().top > activationLine) break;
+                    currentGroup = group;
+                }
             }
             const button = alphabetNav.querySelector(`[aria-controls="${currentGroup.id}"]`);
             if (button) setCommunityFriendActiveLetter(button);
@@ -4780,6 +4799,8 @@
             if (target) {
                 button.setAttribute('aria-controls', target.id);
                 button.addEventListener('click', () => {
+                    communityFriendPendingActiveGroupId = target.id;
+                    communityFriendPendingActiveDeadline = Date.now() + 2000;
                     setCommunityFriendActiveLetter(button);
                     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });

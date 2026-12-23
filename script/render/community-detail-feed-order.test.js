@@ -1710,6 +1710,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     const activeLetter = alphabetButtons.find(button => !button.disabled);
     const targetGroup = groups.find(group => group.id === activeLetter.getAttribute('aria-controls'));
     activeLetter.click();
+    assert.equal(activeLetter.getAttribute('aria-current'), 'location', 'the clicked alphabet letter should become selected immediately');
     assert.equal(targetGroup.scrollIntoViewOptions.behavior, 'smooth', 'alphabet labels should scroll smoothly');
     assert.equal(targetGroup.scrollIntoViewOptions.block, 'start', 'alphabet labels should align the target group at the top');
     assert.equal(
