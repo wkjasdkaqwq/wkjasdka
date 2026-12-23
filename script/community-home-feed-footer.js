@@ -4597,6 +4597,21 @@
     }
 
     const communityFriendAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const communityFriendAlphabetBottomNav = document.querySelector('.community-home-bottom-nav');
+
+    function syncCommunityFriendAlphabetBottomInset() {
+        if (!communityFriendAlphabetBottomNav || typeof communityFriendAlphabetBottomNav.getBoundingClientRect !== 'function') return;
+        const viewportHeight = Number(window.innerHeight) || Number(document.documentElement?.clientHeight);
+        const bottomNavigationTop = communityFriendAlphabetBottomNav.getBoundingClientRect().top;
+        if (!Number.isFinite(viewportHeight) || viewportHeight <= 0 || !Number.isFinite(bottomNavigationTop)) return;
+        const bottomInset = Math.max(0, viewportHeight - bottomNavigationTop);
+        document.documentElement.style.setProperty('--community-friend-alphabet-bottom-inset', `${bottomInset}px`);
+    }
+
+    syncCommunityFriendAlphabetBottomInset();
+    window.addEventListener('resize', syncCommunityFriendAlphabetBottomInset, { passive: true });
+    window.addEventListener('orientationchange', syncCommunityFriendAlphabetBottomInset, { passive: true });
+    window.visualViewport?.addEventListener?.('resize', syncCommunityFriendAlphabetBottomInset, { passive: true });
 
     function communityFriendDisplayName(friend) {
         return friend.displayName || friend.handle || friend.username || translate('communityMember');
