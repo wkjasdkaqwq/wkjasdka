@@ -4596,6 +4596,26 @@
         return friends;
     }
 
+    const communityFriendAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+    function communityFriendDisplayName(friend) {
+        return friend.displayName || friend.handle || friend.username || translate('communityMember');
+    }
+
+    function communityFriendLetterKey(displayName) {
+        const initial = Array.from(String(displayName || '').trim())[0] || '';
+        const normalized = initial.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase();
+        return /^[A-Z]$/.test(normalized) ? normalized : '#';
+    }
+
+    function compareCommunityFriendsByNickname(left, right) {
+        const leftName = communityFriendDisplayName(left);
+        const rightName = communityFriendDisplayName(right);
+        return leftName.localeCompare(rightName, 'en', { sensitivity: 'base', numeric: true })
+            || leftName.localeCompare(rightName, 'en', { numeric: true })
+            || String(left.handle || left.username || '').localeCompare(String(right.handle || right.username || ''), 'en', { sensitivity: 'base' });
+    }
+
     function renderCommunityFriends() {
         if (!communityFriendList) return;
         communityFriendList.replaceChildren();
@@ -4603,36 +4623,89 @@
         serviceItems.append(createCommunityPlatformSupportEntry());
         createCommunityFriendSection('communityFriendSectionPinned', 'communityFriendPinnedEmpty');
         const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
+        const communicationSection = communicationItems.parentElement;
+        const contactLayout = document.createElement('div');
+        contactLayout.className = 'community-friend-contact-layout';
+        communicationItems.classList.add('community-friend-contact-groups');
+        communicationItems.removeAttribute('role');
+        const alphabetNav = document.createElement('nav');
+        alphabetNav.className = 'community-friend-alphabet';
+        alphabetNav.setAttribute('aria-label', 'A–Z nickname index');
+        contactLayout.append(communicationItems, alphabetNav);
+        communicationSection.append(contactLayout);
+
         const friendsToRender = [...communityFriendItems];
         if (isDemoFriendOwner(currentViewer)) friendsToRender.push(...createDemoCommunityFriends(friendsToRender));
-        const friendsByHandle = friendsToRender.sort((left, right) => {
-            const leftHandle = String(left.handle || left.username || '');
-            const rightHandle = String(right.handle || right.username || '');
-            return leftHandle.localeCompare(rightHandle, 'en', { sensitivity: 'base' })
-                || leftHandle.localeCompare(rightHandle, 'en');
-        });
-        for (const friend of friendsByHandle) {
-            const displayName = friend.displayName || friend.handle || friend.username || translate('communityMember');
-            const card = document.createElement('article');
-            card.className = 'community-friend-item';
-            if (friend.isDemo) card.classList.add('community-friend-item-demo');
-            card.setAttribute('role', 'listitem');
-            const avatar = document.createElement('span');
-            avatar.className = 'community-friend-avatar';
-            avatar.setAttribute('aria-hidden', 'true');
-            avatar.textContent = Array.from(displayName.trim())[0] || '?';
-            const content = document.createElement('div');
-            content.className = 'community-friend-content';
-            const name = document.createElement('p');
-            name.className = 'community-friend-name';
-            name.textContent = displayName;
-            const handle = document.createElement('p');
-            handle.className = 'community-friend-handle';
-            handle.textContent = `@${friend.handle || friend.username || ''}`;
-            content.append(name, handle);
-            card.append(avatar, content);
-            communicationItems.append(card);
+
+        const groupedFriends = new Map([['#', []], ...communityFriendAlphabet.map(letter => [letter, []])]);
+        for (const friend of friendsToRender) {
+            const displayName = communityFriendDisplayName(friend);
+            groupedFriends.get(communityFriendLetterKey(displayName)).push(friend);
         }
+        const orderedLetters = ['#', ...communityFriendAlphabet].filter(letter => groupedFriends.get(letter).length > 0);
+        const groupElements = new Map();
+
+        for (const letter of orderedLetters) {
+            const friends = groupedFriends.get(letter).sort(compareCommunityFriendsByNickname);
+            const letterGroup = document.createElement('section');
+            letterGroup.className = 'community-friend-letter-group';
+            const groupId = `community-friend-letter-${letter === '#' ? 'other' : letter.toLocaleLowerCase()}`;
+            letterGroup.id = groupId;
+            letterGroup.setAttribute('role', 'group');
+            const heading = document.createElement('h3');
+            heading.id = `${groupId}-heading`;
+            heading.className = 'community-friend-letter-heading';
+            heading.textContent = letter.toLocaleLowerCase();
+            letterGroup.setAttribute('aria-labelledby', heading.id);
+            const letterItems = document.createElement('div');
+            letterItems.className = 'community-friend-letter-items';
+            letterItems.setAttribute('role', 'list');
+
+            for (const friend of friends) {
+                const displayName = communityFriendDisplayName(friend);
+                const card = document.createElement('article');
+                card.className = 'community-friend-item';
+                if (friend.isDemo) card.classList.add('community-friend-item-demo');
+                card.setAttribute('role', 'listitem');
+                const avatar = document.createElement('span');
+                avatar.className = 'community-friend-avatar';
+                avatar.setAttribute('aria-hidden', 'true');
+                avatar.textContent = Array.from(displayName.trim())[0] || '?';
+                const content = document.createElement('div');
+                content.className = 'community-friend-content';
+                const name = document.createElement('p');
+                name.className = 'community-friend-name';
+                name.textContent = displayName;
+                const handle = document.createElement('p');
+                handle.className = 'community-friend-handle';
+                handle.textContent = `@${friend.handle || friend.username || ''}`;
+                content.append(name, handle);
+                card.append(avatar, content);
+                letterItems.append(card);
+            }
+
+            letterGroup.append(heading, letterItems);
+            communicationItems.append(letterGroup);
+            groupElements.set(letter, letterGroup);
+        }
+
+        for (const letter of [...(groupElements.has('#') ? ['#'] : []), ...communityFriendAlphabet]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'community-friend-alphabet-link';
+            button.textContent = letter === '#' ? '#' : letter.toLocaleLowerCase();
+            button.disabled = !groupElements.has(letter);
+            button.setAttribute('aria-label', letter === '#' ? 'Other names' : letter.toLocaleLowerCase());
+            const target = groupElements.get(letter);
+            if (target) {
+                button.setAttribute('aria-controls', target.id);
+                button.addEventListener('click', () => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            }
+            alphabetNav.append(button);
+        }
+
+        const hasContacts = orderedLetters.length > 0;
+        contactLayout.hidden = !hasContacts;
     }
     renderCommunityFriends();
 

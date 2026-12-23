@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-nickname-index-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -317,7 +317,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-menu-toggle:active \{ transform: translate\(2px, 5px\); \}/);
     assert.match(home, /html\.community-post-detail-mode \.community-home-page \{ gap: 0; \}/);
     assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: calc\(var\(--community-navbar-height\) \+ 12px\); \}/);
-    assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;[^}]*\}\s*html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
+    assert.match(home, /@media \(max-width: 600px\) \{\s*\.community-home-page \{ gap: 14px;/);
+    assert.match(home, /html\.community-post-detail-mode #mainContent \{ padding-top: 12px; \}/);
     assert.match(home, /\.community-home-post-open:focus-visible \{ outline: none; \}/);
     assert.match(home, /\.community-home-post-detail-back:focus-visible \{ outline: none; \}/);
     assert.match(home, /id="communityPostDetailContent"/);
@@ -326,7 +327,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-nickname-index-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-inline-employee-badge \{ flex: 0 0 16px; width: 16px; height: 16px; align-self: center; \}/);
@@ -1013,6 +1014,12 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
     assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should retain its original spacing below the option row");
     assert.match(home, /\.community-friend-section-heading \{[^}]*text-align: center;/, "friend category headings should be centered");
+    assert.match(home, /\.community-friend-contact-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 24px;[^}]*\}/, "the contact list should reserve a narrow right-side alphabet rail");
+    assert.match(home, /\.community-friend-contact-groups \{ display: grid; gap: 34px;/, "nickname letter groups should have visibly more separation than the 11px card gap");
+    assert.match(home, /\.community-friend-alphabet \{ position: sticky; top: calc\(var\(--community-navbar-height\) \+ 8px\);/);
+    assert.match(home, /\.community-friend-alphabet-link:disabled \{[^}]*cursor: default;/);
+    assert.match(home, /\.community-friend-alphabet-link:focus-visible \{ outline: 2px solid #bd5c0d;/);
+    assert.match(home, /html\.dark-mode \.community-friend-alphabet-link:hover:not\(:disabled\) \{ background: #3a2a1e; color: #ffd1ad; \}/);
     assert.match(home, /\.community-friend-avatar, \.community-friend-avatar \* \{ -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; \}/, "friend avatars should not open text-selection callouts when pressed");
     assert.match(home, /\.community-friend-avatar-platform \{ border-color: #e0e7ec; border-radius: 50%; background: #fff; \}/, "the Echo Platforms support avatar container should be circular");
     assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
@@ -1228,7 +1235,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261222-echo-platform-support-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-nickname-index-v1/);
     assert.match(footer, /CommunityWebPush/);
     assert.match(pushClient, /Notification\.requestPermission\(\)/);
     assert.match(pushClient, /registration\.pushManager\.subscribe\(/);

@@ -702,6 +702,14 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
 }
 
+function communicationFriendCards(harness) {
+    return harness.friendList.children[2]?.querySelectorAll('.community-friend-item') || [];
+}
+
+function communicationFriendGroups(harness) {
+    return harness.friendList.children[2]?.querySelectorAll('.community-friend-letter-group') || [];
+}
+
 async function waitFor(predicate, message) {
     for (let attempt = 0; attempt < 30; attempt += 1) {
         if (predicate()) return;
@@ -1565,8 +1573,8 @@ test('an incoming friend notification can be accepted without changing its label
     assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should contain no friends for now');
     assert.equal(harness.friendList.children[1].children[2].getAttribute('data-i18n'), 'communityFriendPinnedEmpty');
     assert.equal(harness.friendList.children[2].children[0].getAttribute('data-i18n'), 'communityFriendSectionContacts');
-    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'Alice');
-    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-handle').textContent, '@alice');
+    assert.equal(communicationFriendCards(harness)[0].querySelector('.community-friend-name').textContent, 'Alice');
+    assert.equal(communicationFriendCards(harness)[0].querySelector('.community-friend-handle').textContent, '@alice');
     const acceptRequest = harness.requests.find(request => request.method === 'POST' && request.path === '/community-api/friend-requests');
     assert.ok(acceptRequest, 'accept action should call the existing friend-request endpoint');
     assert.deepEqual(acceptRequest.body, { recipientHandle: 'alice' });
@@ -1607,7 +1615,7 @@ test('Echo Platforms is always rendered as a support entry, not as a saved frien
     assert.equal(serviceItems.children.length, 1, 'the service section should keep its platform entry');
     assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should not contain friend cards');
     assert.equal(harness.friendList.children[1].children[2].getAttribute('data-i18n'), 'communityFriendPinnedEmpty');
-    assert.equal(harness.friendList.children[2].children[1].children.length, 0, 'the communication section should be empty when there are no accepted friends');
+    assert.equal(communicationFriendCards(harness).length, 0, 'the communication section should be empty when there are no accepted friends');
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null, 'an empty friend response should not create an empty-state card');
     assert.equal(harness.requests.some(request => request.method === 'POST' && request.body?.recipientHandle === 'echo-platforms'), false);
 });
@@ -1616,15 +1624,15 @@ test('the friend tab renders accepted friendships from either side of the relati
     const harness = createHarness('https://example.test/community?tab=friend', {
         friends: [{ id: 'friend-1', username: 'david', handle: 'david-handle', displayName: 'David' }]
     });
-    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 1, 'accepted friendships did not load in the communication section');
+    await waitFor(() => communicationFriendCards(harness).length === 1, 'accepted friendships did not load in the communication section');
     assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
-    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'David');
-    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-handle').textContent, '@david-handle');
+    assert.equal(communicationFriendCards(harness)[0].querySelector('.community-friend-name').textContent, 'David');
+    assert.equal(communicationFriendCards(harness)[0].querySelector('.community-friend-handle').textContent, '@david-handle');
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
 
-test('the friend list sorts by displayed @handle A to Z and keeps Echo Platforms first', async () => {
+test('the friend list groups and sorts contacts by displayed nickname A to Z and keeps Echo Platforms first', async () => {
     const harness = createHarness('https://example.test/community?tab=friend', {
         friends: [
             { id: 'friend-z', username: 'alpha-account', handle: 'zulu', displayName: 'Aiden' },
@@ -1632,16 +1640,21 @@ test('the friend list sorts by displayed @handle A to Z and keeps Echo Platforms
             { id: 'friend-a', username: 'bravo-account', handle: 'Alpha', displayName: 'Mia' }
         ]
     });
-    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 3, 'accepted friendships did not load in the communication section');
+    await waitFor(() => communicationFriendCards(harness).length === 3, 'accepted friendships did not load in the communication section');
     assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.deepEqual(
-        harness.friendList.children[2].children[1].children.map(card => card.querySelector('.community-friend-handle').textContent),
-        ['@Alpha', '@bravo', '@zulu']
+        communicationFriendGroups(harness).map(group => group.querySelector('.community-friend-letter-heading').textContent),
+        ['a', 'm', 'z']
     );
     assert.deepEqual(
-        harness.friendList.children[2].children[1].children.map(card => card.querySelector('.community-friend-name').textContent),
-        ['Mia', 'Zoe', 'Aiden'],
-        'friend ordering should follow @handles rather than display names or usernames'
+        communicationFriendCards(harness).map(card => card.querySelector('.community-friend-name').textContent),
+        ['Aiden', 'Mia', 'Zoe'],
+        'friend ordering should follow displayed nicknames'
+    );
+    assert.deepEqual(
+        communicationFriendCards(harness).map(card => card.querySelector('.community-friend-handle').textContent),
+        ['@zulu', '@Alpha', '@bravo'],
+        'handles should remain visible while nickname initials determine ordering'
     );
 });
 
@@ -1656,12 +1669,12 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     });
     await waitFor(
         () => harness.viewerAvatar.href === '/community/profile/@wkjasdkaqwq'
-            && harness.friendList.children[2]?.children[1]?.children
+            && communicationFriendCards(harness)
                 .filter(card => card.classList.contains('community-friend-item-demo')).length === 50,
         'the owner viewer did not receive exactly 50 local demo friends'
     );
 
-    const demoFriends = harness.friendList.children[2].children[1].children
+    const demoFriends = communicationFriendCards(harness)
         .filter(card => card.classList.contains('community-friend-item-demo'));
     const usernames = demoFriends.map(card => card.querySelector('.community-friend-handle').textContent.slice(1));
     const nicknames = demoFriends.map(card => card.querySelector('.community-friend-name').textContent);
@@ -1671,11 +1684,31 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.equal(new Set(usernames).size, 50, 'demo usernames must be unique');
     assert.equal(new Set(nicknames).size, 50, 'demo nicknames must be unique');
     assert.deepEqual(
-        usernames,
-        [...usernames].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base' })
-            || left.localeCompare(right, 'en')),
-        'demo contacts should follow the existing @handle A–Z ordering'
+        nicknames,
+        [...nicknames].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base', numeric: true })
+            || left.localeCompare(right, 'en', { numeric: true })),
+        'demo contacts should follow displayed nickname A–Z ordering'
     );
+    const groups = communicationFriendGroups(harness);
+    const groupLabels = groups.map(group => group.querySelector('.community-friend-letter-heading').textContent);
+    assert.deepEqual(groupLabels, [...groupLabels].sort((left, right) => left === '#' ? -1 : right === '#' ? 1 : left.localeCompare(right)));
+    for (const group of groups) {
+        const groupLabel = group.querySelector('.community-friend-letter-heading').textContent.toLocaleUpperCase();
+        for (const card of group.querySelectorAll('.community-friend-item')) {
+            const firstCharacter = card.querySelector('.community-friend-name').textContent.trim()[0];
+            assert.equal(/^[A-Z]$/i.test(firstCharacter || '') ? firstCharacter.toLocaleUpperCase() : '#', groupLabel);
+        }
+    }
+    const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
+    assert.deepEqual(alphabetButtons.filter(button => /^[a-z]$/.test(button.textContent)).map(button => button.textContent), [...'abcdefghijklmnopqrstuvwxyz']);
+    for (const button of alphabetButtons) {
+        assert.equal(button.disabled, !groupLabels.includes(button.textContent.toLocaleLowerCase()));
+    }
+    const activeLetter = alphabetButtons.find(button => !button.disabled);
+    const targetGroup = groups.find(group => group.id === activeLetter.getAttribute('aria-controls'));
+    activeLetter.click();
+    assert.equal(targetGroup.scrollIntoViewOptions.behavior, 'smooth', 'alphabet labels should scroll smoothly');
+    assert.equal(targetGroup.scrollIntoViewOptions.block, 'start', 'alphabet labels should align the target group at the top');
     assert.equal(
         harness.requests.some(request => request.method === 'POST' && request.path === '/community-api/friend-requests'),
         false,
@@ -1697,7 +1730,7 @@ test('other viewers do not see local demo friends', async () => {
             && harness.friendStatus.hidden,
         'the non-owner viewer identity was not loaded'
     );
-    const demoFriends = harness.friendList.children[2].children[1].children
+    const demoFriends = communicationFriendCards(harness)
         .filter(card => card.classList.contains('community-friend-item-demo'));
     assert.equal(demoFriends.length, 0);
 });
@@ -1711,7 +1744,7 @@ test('reopening the Friend tab refreshes accepted friendships after the cached l
         ]
     });
     await waitFor(() => harness.friendStatus.hidden && harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 1, 'the initial empty friend list did not load');
-    assert.equal(harness.friendList.children[2].children[1].children.length, 0);
+    assert.equal(communicationFriendCards(harness).length, 0);
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
 
     harness.tabLinks.feed.click();
@@ -1721,8 +1754,8 @@ test('reopening the Friend tab refreshes accepted friendships after the cached l
         () => harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 2,
         'reopening the Friend tab did not refresh its cached relationship list'
     );
-    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 1, 'the newly accepted friend did not appear in the communication section');
-    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'David');
+    await waitFor(() => communicationFriendCards(harness).length === 1, 'the newly accepted friend did not appear in the communication section');
+    assert.equal(communicationFriendCards(harness)[0].querySelector('.community-friend-name').textContent, 'David');
 });
 
 test('the notification page shows its empty state when there are no friend events', async () => {
