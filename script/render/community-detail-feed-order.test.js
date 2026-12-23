@@ -1702,6 +1702,10 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     const contactLayout = harness.friendList.children[2].querySelector('.community-friend-contact-layout');
     const alphabetNav = contactLayout.querySelector('.community-friend-alphabet');
     assert.equal(alphabetNav.parentElement, contactLayout, 'the alphabet rail should remain in the same scrolling grid as the friend groups');
+    const alphabetIndicatorCss = homeHtml.match(/\.community-friend-alphabet-indicator\s*\{([^}]*)\}/)?.[1] || '';
+    const alphabetLinkCss = homeHtml.match(/\.community-friend-alphabet-link\s*\{([^}]*)\}/)?.[1] || '';
+    assert.match(alphabetIndicatorCss, /z-index:\s*0\b/, 'the moving highlight should stay behind alphabet labels');
+    assert.match(alphabetLinkCss, /z-index:\s*2\b/, 'alphabet labels should remain painted above the moving highlight');
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
     assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {
