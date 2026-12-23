@@ -83,11 +83,12 @@ test('friend rail is bounded during scrolling and simulated bottom bounce in a r
                 const bottom = await runCheck(page, `${width}px bottom`);
                 if (width <= 600) assert.equal(bottom.main.overscroll, 'contain', `${width}px page bounce must remain enabled`);
                 // Chromium cannot generate iOS native rubber-band scrolling in
-                // headless mode. Translate the common content ancestor to model
-                // its geometry while exercising the production updater and CSS.
+                // headless mode. Translate the scrolling friend groups while
+                // verifying the viewport-fixed rail does not follow their bounce.
                 for (const displacement of [-30, -80, -160, 0]) {
-                    await page.evaluate(value => { document.querySelector('.community-friend-contact-layout').style.transform = `translateY(${value}px)`; }, displacement);
+                    await page.evaluate(value => { document.querySelector('.community-friend-contact-groups').style.transform = `translateY(${value}px)`; }, displacement);
                     const during = await runCheck(page, `${width}px bounce ${displacement}`);
+                    assert.ok(Math.abs(during.rail.top - bottom.rail.top) < 0.75, `${width}px: rail top must stay fixed while list content bounces`);
                     if (displacement < 0) assert.ok(during.rail.height <= bottom.rail.height + 0.75, `${width}px: bounce must not lengthen the rail`);
                     else assert.ok(Math.abs(during.rail.height - bottom.rail.height) < 0.75, `${width}px: rail size should recover after bounce`);
                 }
@@ -142,7 +143,7 @@ test('friend rail letters do not move or change selection during simulated elast
             for (const distance of [30, 60, 90, 120, 150, 120, 90, 60, 30]) {
                 await page.evaluate(value => {
                     window.__elasticDistance = value;
-                    document.querySelector('.community-friend-contact-layout').style.transform = `translateY(${-value}px)`;
+                    document.querySelector('.community-friend-contact-groups').style.transform = `translateY(${-value}px)`;
                     document.querySelector('#mainContent').dispatchEvent(new Event('scroll'));
                 }, distance);
                 await page.waitForTimeout(60);
@@ -153,7 +154,7 @@ test('friend rail letters do not move or change selection during simulated elast
             }
             await page.evaluate(() => {
                 window.__elasticDistance = 0;
-                document.querySelector('.community-friend-contact-layout').style.transform = '';
+                document.querySelector('.community-friend-contact-groups').style.transform = '';
                 document.querySelector('#mainContent').dispatchEvent(new Event('scrollend'));
                 window.updateCommunityFriendAlphabetHeight();
                 window.updateCommunityFriendActiveLetter();
@@ -172,7 +173,7 @@ test('friend rail letters do not move or change selection during simulated elast
             await page.waitForTimeout(45);
             await page.evaluate(() => {
                 window.__elasticDistance = 60;
-                document.querySelector('.community-friend-contact-layout').style.transform = 'translateY(-60px)';
+                document.querySelector('.community-friend-contact-groups').style.transform = 'translateY(-60px)';
                 document.querySelector('#mainContent').dispatchEvent(new Event('scroll'));
             });
             await page.waitForTimeout(120);
@@ -182,7 +183,7 @@ test('friend rail letters do not move or change selection during simulated elast
             assert.equal(await page.evaluate(() => window.__railScrollBehaviors.filter(behavior => behavior === 'instant').length), 1, 'the active rail animation should be cancelled once');
             await page.evaluate(() => {
                 window.__elasticDistance = 0;
-                document.querySelector('.community-friend-contact-layout').style.transform = '';
+                document.querySelector('.community-friend-contact-groups').style.transform = '';
                 document.querySelector('#mainContent').dispatchEvent(new Event('scroll'));
             });
             await page.waitForTimeout(300);

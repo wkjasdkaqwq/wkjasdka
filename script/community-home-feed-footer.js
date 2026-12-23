@@ -4734,13 +4734,14 @@
             const desiredTop = Math.max(contactRect.top, topLimit);
             const bottomLimit = Math.min(bottomNavTop - 46, contactRect.bottom);
             const availableHeight = Math.max(0, bottomLimit - desiredTop);
-            const previousOffset = parseFloat(alphabetNav.style.getPropertyValue('--community-friend-alphabet-offset-y')) || 0;
+            const contactLayout = alphabetNav.parentElement;
+            const layoutRect = contactLayout?.getBoundingClientRect();
             alphabetNav.style.setProperty('--community-friend-alphabet-height', `${availableHeight}px`);
-            // Sticky elements are also constrained by the bottom of their containing
-            // block, and may move with elastic overscroll. Measure again after the
-            // height change and only correct the rail, not the scrolling list.
-            const naturalTop = alphabetNav.getBoundingClientRect().top - previousOffset;
-            alphabetNav.style.setProperty('--community-friend-alphabet-offset-y', `${desiredTop - naturalTop}px`);
+            if (layoutRect) alphabetNav.style.setProperty('--community-friend-alphabet-left', `${layoutRect.right - 30}px`);
+            alphabetNav.style.top = `${desiredTop}px`;
+            // Keep the rail fixed to the viewport rather than inside the scrolling
+            // content, so the list's native elastic bounce cannot pull it along.
+            alphabetNav.style.transform = 'none';
             alphabetNav.style.visibility = availableHeight < 14 ? 'hidden' : '';
         });
     }

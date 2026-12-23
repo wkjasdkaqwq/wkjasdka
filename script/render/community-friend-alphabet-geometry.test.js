@@ -25,7 +25,10 @@ function makeFixture({ top = -1000, bottom = 712, naturalTop = 76, shown = true 
         hidden: false,
         style,
         getClientRects: () => geometry.shown ? [{}] : [],
-        parentElement: { querySelector: selector => selector === '.community-friend-contact-groups' ? groups : null },
+        parentElement: {
+            querySelector: selector => selector === '.community-friend-contact-groups' ? groups : null,
+            getBoundingClientRect: () => ({ right: 320 })
+        },
         getBoundingClientRect: () => ({
             top: geometry.naturalTop + (parseFloat(style.getPropertyValue('--community-friend-alphabet-offset-y')) || 0)
         })
@@ -47,7 +50,8 @@ function makeFixture({ top = -1000, bottom = 712, naturalTop = 76, shown = true 
         style,
         update() { context.recalculate(); assert.ok(frame); const next = frame; frame = null; next(); },
         height: () => parseFloat(style.getPropertyValue('--community-friend-alphabet-height')),
-        offset: () => parseFloat(style.getPropertyValue('--community-friend-alphabet-offset-y'))
+        top: () => parseFloat(style.top),
+        left: () => parseFloat(style.getPropertyValue('--community-friend-alphabet-left'))
     };
 }
 
@@ -55,33 +59,32 @@ test('friend rail stays within the actual contact area and navigation bounds dur
     const f = makeFixture({ bottom: 712, naturalTop: 62 });
     f.update();
     assert.equal(f.height(), 636);
-    assert.equal(f.offset(), 14);
+    assert.equal(f.top(), 76);
+    assert.equal(f.left(), 290);
     assert.equal(f.style.visibility, '');
 
     // Model an upward rubber-band displacement of both contact content and the
-    // sticky rail. The content still moves; only the rail is bounded.
+    // viewport-fixed rail. The content moves; the rail stays aligned to viewport bounds.
     f.geometry.bottom = 632;
     f.geometry.naturalTop = 24;
     f.update();
     assert.equal(f.height(), 556);
-    assert.equal(f.offset(), 52);
-    assert.equal(f.geometry.naturalTop + f.offset(), 76);
-    assert.equal(76 + f.height(), 632);
+    assert.equal(f.top(), 76);
+    assert.equal(f.top() + f.height(), 632);
 
     // Returning from the bounce restores the height without cumulative offset.
     f.geometry.bottom = 712;
     f.geometry.naturalTop = 90;
     f.update();
     assert.equal(f.height(), 636);
-    assert.equal(f.offset(), -14);
-    assert.equal(f.geometry.naturalTop + f.offset(), 76);
+    assert.equal(f.top(), 76);
 });
 
 test('short contact lists use group geometry instead of a rail-inflated grid', () => {
     const f = makeFixture({ top: 362, bottom: 481, naturalTop: 362 });
     f.update();
     assert.equal(f.height(), 119);
-    assert.equal(f.offset(), 0);
+    assert.equal(f.top(), 362);
     assert.equal(f.style.visibility, '');
 });
 

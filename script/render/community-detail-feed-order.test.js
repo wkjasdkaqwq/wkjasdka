@@ -1703,6 +1703,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     const alphabetNav = contactLayout.querySelector('.community-friend-alphabet');
     assert.equal(alphabetNav.parentElement, contactLayout, 'the alphabet rail should remain in the same scrolling grid as the friend groups');
     const alphabetNavCss = homeHtml.match(/\.community-friend-alphabet\s*\{([^}]*)\}/)?.[1] || '';
+    assert.match(alphabetNavCss, /position:\s*fixed\b/, 'the alphabet rail should be fixed to the viewport and not move with elastic list bounce');
     assert.match(alphabetNavCss, /min-height:\s*0\b/, 'the alphabet rail should not expand to fit its full letter contents');
     assert.match(alphabetNavCss, /max-height:\s*var\(--community-friend-alphabet-height/, 'the alphabet rail should never exceed its dynamically calculated height cap');
     assert.match(alphabetNavCss, /overscroll-behavior:\s*none\b/, 'the alphabet rail should not elastically bounce independently');
