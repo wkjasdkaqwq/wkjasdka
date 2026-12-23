@@ -1713,6 +1713,8 @@ test('the Friend requests option shows only incoming pending friend-request noti
     assert.equal(harness.friendRequestsList.querySelector('.community-notification-reject').querySelector('img').getAttribute('src'), '/resource/icon/bootstrap-icons/x.svg');
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept').getAttribute('aria-label'));
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject').getAttribute('aria-label'));
+    assert.match(homeHtml, /#communityFriendRequestsList \.community-friend-request-actions button img \{[^}]*width: 22px; height: 22px;/);
+    assert.match(homeHtml, /#communityFriendRequestsList \.community-friend-request-actions button:active:not\(:disabled\) \{[^}]*transform: translate\(2px, 2px\);[^}]*background: transparent;/);
 });
 
 test('the Friend requests option stays clear when there are no pending requests', async () => {
