@@ -1009,7 +1009,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /id="communityNotificationsButton"/);
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
-    assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" role="list"[\s\S]*id="communityFriendEmpty"/);
+    assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" role="list"/);
+    assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
     assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should clear the fixed friend option buttons");
     assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
@@ -1077,7 +1078,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     const emptyStateKeys = [
         "communityFriendRequestsOption",
         "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting",
-        "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription", "communityFriendEmptyTitle", "communityFriendEmptyDescription",
+        "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription",
         "communityPlatformSupportDescription", "communityPlatformSupportLink",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",

@@ -789,7 +789,6 @@
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
-    const communityFriendEmpty = document.getElementById('communityFriendEmpty');
     const communityFriendRetry = document.getElementById('communityFriendRetry');
     const communityGroupTabPage = document.getElementById('communityGroupTabView');
     const communityNotificationButton = document.getElementById('communityNotificationsButton');
@@ -4547,7 +4546,6 @@
             card.append(avatar, content);
             communityFriendList.append(card);
         }
-        if (communityFriendEmpty) communityFriendEmpty.hidden = communityFriendItems.length > 0;
     }
     renderCommunityFriends();
 
@@ -4689,7 +4687,6 @@
             communityFriendStatus.hidden = false;
         }
         if (communityFriendRetry) communityFriendRetry.hidden = true;
-        if (communityFriendEmpty) communityFriendEmpty.hidden = true;
         communityFriendList?.setAttribute('aria-busy', 'true');
         communityNotificationStatus.textContent = translate('communityNotificationLoading');
         communityNotificationStatus.hidden = false;
@@ -4746,7 +4743,6 @@
                     communityFriendStatus.hidden = false;
                 }
                 if (communityFriendRetry) communityFriendRetry.hidden = false;
-                if (communityFriendEmpty) communityFriendEmpty.hidden = true;
                 communityNotificationStatus.textContent = translate('communityNotificationLoadError');
                 communityNotificationStatus.hidden = false;
                 if (communityNotificationRetry) communityNotificationRetry.hidden = false;

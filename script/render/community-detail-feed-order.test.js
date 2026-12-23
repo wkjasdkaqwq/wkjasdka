@@ -268,12 +268,11 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const friendStatus = document.add('communityFriendStatus', friendPanel, 'p');
     const friendRetry = document.add('communityFriendRetry', friendPanel, 'button');
     const friendList = document.add('communityFriendList', friendPanel, 'div');
-    const friendEmpty = document.add('communityFriendEmpty', friendPanel, 'div');
     friendPage.hidden = groupPage.hidden = true;
     friendPanel.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
-    friendStatus.hidden = friendRetry.hidden = friendEmpty.hidden = true;
+    friendStatus.hidden = friendRetry.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
@@ -687,7 +686,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        page, friendPage, friendPanel, groupPage, friendStatus, friendRetry, friendList, friendEmpty,
+        page, friendPage, friendPanel, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
@@ -1598,9 +1597,9 @@ test('Echo Platforms is always rendered as a support entry, not as a saved frien
     assert.equal(supportCard.querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.equal(supportCard.querySelector('.community-friend-handle').getAttribute('data-i18n'), 'communityPlatformSupportDescription');
     assert.equal(supportCard.getAttribute('data-i18n-aria-label'), 'communityPlatformSupportLink');
-    await waitFor(() => harness.friendEmpty.hidden === false, 'the empty state should appear when the loaded friend list has no real friends');
+    await waitFor(() => harness.friendStatus.hidden && harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'), 'the empty friend list did not finish loading');
     assert.equal(harness.friendList.children.length, 1, 'loading an empty response should keep the single platform entry');
-    assert.equal(harness.friendEmpty.hidden, false, 'the empty state should still refer to real friends only');
+    assert.equal(harness.document.getElementById('communityFriendEmpty'), null, 'an empty friend response should not create an empty-state card');
     assert.equal(harness.requests.some(request => request.method === 'POST' && request.body?.recipientHandle === 'echo-platforms'), false);
 });
 
@@ -1612,7 +1611,7 @@ test('the friend tab renders accepted friendships from either side of the relati
     assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.equal(harness.friendList.children[1].querySelector('.community-friend-name').textContent, 'David');
     assert.equal(harness.friendList.children[1].querySelector('.community-friend-handle').textContent, '@david-handle');
-    assert.equal(harness.friendEmpty.hidden, true);
+    assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
 
@@ -1624,8 +1623,9 @@ test('reopening the Friend tab refreshes accepted friendships after the cached l
             { status: 200, response: { success: true, notifications: [], friends: [acceptedFriend] } }
         ]
     });
-    await waitFor(() => harness.friendEmpty.hidden === false, 'the initial empty friend list did not load');
+    await waitFor(() => harness.friendStatus.hidden && harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 1, 'the initial empty friend list did not load');
     assert.equal(harness.friendList.children.length, 1);
+    assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
 
     harness.tabLinks.feed.click();
     assert.equal(harness.window.location.searchParams.get('tab'), 'feed');
