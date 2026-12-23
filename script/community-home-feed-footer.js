@@ -4623,10 +4623,15 @@
             communityFriendAlphabetHeightFrame = 0;
             const alphabetNav = communityFriendList?.querySelector('.community-friend-alphabet');
             const bottomNav = document.querySelector('.community-home-bottom-nav-inner');
+            const topNav = document.querySelector('.navbar');
             if (!alphabetNav || !bottomNav || alphabetNav.hidden) return;
             const alphabetTop = alphabetNav.getBoundingClientRect().top;
             const bottomNavTop = bottomNav.getBoundingClientRect().top;
-            const availableHeight = Math.max(0, bottomNavTop - alphabetTop - 56);
+            const topNavBottom = topNav?.getBoundingClientRect().bottom ?? 0;
+            const availableHeight = Math.max(0, Math.min(
+                bottomNavTop - alphabetTop - 56,
+                bottomNavTop - topNavBottom - 36 - 56
+            ));
             alphabetNav.style.setProperty('--community-friend-alphabet-height', `${availableHeight}px`);
         });
     }
