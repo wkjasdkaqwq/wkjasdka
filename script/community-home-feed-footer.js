@@ -2094,6 +2094,17 @@
         return typeof value === 'string' ? value.trim().replace(/^@+/, '').normalize('NFKC').toLocaleLowerCase() : '';
     }
 
+    const DEMO_FRIEND_OWNER_HANDLE = 'wkjasdkaqwq';
+
+    function isDemoFriendOwner(viewer) {
+        return Boolean(viewer && [viewer.handle, viewer.username]
+            .some(value => identityKey(value) === DEMO_FRIEND_OWNER_HANDLE));
+    }
+
+    function refreshDemoFriendsForViewerChange(previousViewer) {
+        if (isDemoFriendOwner(previousViewer) !== isDemoFriendOwner(currentViewer)) renderCommunityFriends();
+    }
+
     function sameIdentity(first, second) {
         if (!first || !second) return false;
         const firstUsername = identityKey(first.username);
@@ -2148,6 +2159,7 @@
 
     function adoptViewer(viewer) {
         if (!viewer || typeof viewer !== 'object') return;
+        const previousViewer = currentViewer;
         if (ownProfileSnapshot && !sameIdentity(viewer, ownProfileSnapshot)) ownProfileSnapshot = null;
         if (ownProfileSnapshot) {
             currentViewer = { ...viewer, nickname: ownProfileSnapshot.nickname, avatarUrl: ownProfileSnapshot.avatarUrl };
@@ -2155,6 +2167,7 @@
             currentViewer = clearedProfileAvatars.some(profile => sameIdentity(viewer, profile))
                 ? { ...viewer, avatarUrl: null } : viewer;
         }
+        refreshDemoFriendsForViewerChange(previousViewer);
     }
 
     function renderedRoots() {
@@ -2206,12 +2219,14 @@
             || !identityKey(profile.username) || !identityKey(profile.handle)
             || (profile.avatarPresent === true && !safeAvatarUrl(profile.avatarUrl))
             || (currentViewer && !sameIdentity(currentViewer, profile))) return;
+        const previousViewer = currentViewer;
         ownProfileSnapshot = { ...profile, avatarUrl: safeAvatarUrl(profile.avatarUrl) };
         for (let index = clearedProfileAvatars.length - 1; index >= 0; index -= 1) {
             if (sameIdentity(clearedProfileAvatars[index], profile)) clearedProfileAvatars.splice(index, 1);
         }
         currentViewer = { ...(currentViewer || {}), username: profile.username, handle: profile.handle,
             nickname: profile.nickname, avatarUrl: ownProfileSnapshot.avatarUrl };
+        refreshDemoFriendsForViewerChange(previousViewer);
 
         for (const post of [...posts, ...profilePosts, detailOnlyPost, ...locallyPublishedPosts.values()]) applyOwnProfileToAuthor(post);
         for (const state of interactionStates.values()) state.comments.forEach(applyOwnProfileToAuthor);
@@ -4547,6 +4562,40 @@
         return items;
     }
 
+    function createDemoCommunityFriends(realFriends) {
+        const characters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        const occupiedHandles = new Set([DEMO_FRIEND_OWNER_HANDLE,
+            ...realFriends.map(friend => identityKey(friend.handle || friend.username))].filter(Boolean));
+        const usedNicknames = new Set();
+        const friends = [];
+        let randomState = 0x574b4a53;
+        const random = () => {
+            randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+            return randomState / 0x100000000;
+        };
+        const randomIdentifier = () => {
+            const length = 3 + Math.floor(random() * 13);
+            let value = '';
+            for (let index = 0; index < length; index += 1) {
+                value += characters[Math.floor(random() * characters.length)];
+            }
+            return value;
+        };
+
+        while (friends.length < 50) {
+            const username = randomIdentifier();
+            const usernameKey = identityKey(username);
+            if (occupiedHandles.has(usernameKey)) continue;
+            const nickname = randomIdentifier();
+            const nicknameKey = identityKey(nickname);
+            if (usedNicknames.has(nicknameKey) || nicknameKey === usernameKey) continue;
+            occupiedHandles.add(usernameKey);
+            usedNicknames.add(nicknameKey);
+            friends.push({ username, handle: username, displayName: nickname, isDemo: true });
+        }
+        return friends;
+    }
+
     function renderCommunityFriends() {
         if (!communityFriendList) return;
         communityFriendList.replaceChildren();
@@ -4554,7 +4603,9 @@
         serviceItems.append(createCommunityPlatformSupportEntry());
         createCommunityFriendSection('communityFriendSectionPinned', 'communityFriendPinnedEmpty');
         const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
-        const friendsByHandle = [...communityFriendItems].sort((left, right) => {
+        const friendsToRender = [...communityFriendItems];
+        if (isDemoFriendOwner(currentViewer)) friendsToRender.push(...createDemoCommunityFriends(friendsToRender));
+        const friendsByHandle = friendsToRender.sort((left, right) => {
             const leftHandle = String(left.handle || left.username || '');
             const rightHandle = String(right.handle || right.username || '');
             return leftHandle.localeCompare(rightHandle, 'en', { sensitivity: 'base' })
@@ -4564,6 +4615,7 @@
             const displayName = friend.displayName || friend.handle || friend.username || translate('communityMember');
             const card = document.createElement('article');
             card.className = 'community-friend-item';
+            if (friend.isDemo) card.classList.add('community-friend-item-demo');
             card.setAttribute('role', 'listitem');
             const avatar = document.createElement('span');
             avatar.className = 'community-friend-avatar';
@@ -5274,8 +5326,10 @@
             hasLoaded = true;
             setPostsStatus(null);
             if (!currentViewer && typeof data.post.username === 'string') {
+                const previousViewer = currentViewer;
                 currentViewer = { username: data.post.username, handle: data.post.handle, avatarUrl: data.post.avatarUrl || null };
                 renderViewer();
+                refreshDemoFriendsForViewerChange(previousViewer);
             }
             textarea.value = '';
             updateComposer();

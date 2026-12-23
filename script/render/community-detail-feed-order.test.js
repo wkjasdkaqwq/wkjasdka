@@ -1645,6 +1645,63 @@ test('the friend list sorts by displayed @handle A to Z and keeps Echo Platforms
     );
 });
 
+test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric usernames and nicknames', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        viewerUsername: 'wkjasdkaqwq',
+        friends: []
+    });
+    harness.window.dispatchEvent({
+        type: 'community:profile-snapshot-change',
+        detail: { success: true, isOwnProfile: true, username: 'wkjasdkaqwq', handle: '@wkjasdkaqwq', nickname: 'cwkjasdka' }
+    });
+    await waitFor(
+        () => harness.viewerAvatar.href === '/community/profile/@wkjasdkaqwq'
+            && harness.friendList.children[2]?.children[1]?.children
+                .filter(card => card.classList.contains('community-friend-item-demo')).length === 50,
+        'the owner viewer did not receive exactly 50 local demo friends'
+    );
+
+    const demoFriends = harness.friendList.children[2].children[1].children
+        .filter(card => card.classList.contains('community-friend-item-demo'));
+    const usernames = demoFriends.map(card => card.querySelector('.community-friend-handle').textContent.slice(1));
+    const nicknames = demoFriends.map(card => card.querySelector('.community-friend-name').textContent);
+    for (const value of [...usernames, ...nicknames]) {
+        assert.match(value, /^[A-Za-z0-9]{3,15}$/, 'demo usernames and nicknames must be 3–15 ASCII letters or digits');
+    }
+    assert.equal(new Set(usernames).size, 50, 'demo usernames must be unique');
+    assert.equal(new Set(nicknames).size, 50, 'demo nicknames must be unique');
+    assert.deepEqual(
+        usernames,
+        [...usernames].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base' })
+            || left.localeCompare(right, 'en')),
+        'demo contacts should follow the existing @handle A–Z ordering'
+    );
+    assert.equal(
+        harness.requests.some(request => request.method === 'POST' && request.path === '/community-api/friend-requests'),
+        false,
+        'rendering demo contacts must not write friend relationships'
+    );
+});
+
+test('other viewers do not see local demo friends', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        viewerUsername: 'another-viewer',
+        friends: []
+    });
+    harness.window.dispatchEvent({
+        type: 'community:profile-snapshot-change',
+        detail: { success: true, isOwnProfile: true, username: 'another-viewer', handle: 'another-viewer', nickname: 'Another Viewer' }
+    });
+    await waitFor(
+        () => harness.viewerAvatar.href === '/community/profile/@another-viewer'
+            && harness.friendStatus.hidden,
+        'the non-owner viewer identity was not loaded'
+    );
+    const demoFriends = harness.friendList.children[2].children[1].children
+        .filter(card => card.classList.contains('community-friend-item-demo'));
+    assert.equal(demoFriends.length, 0);
+});
+
 test('reopening the Friend tab refreshes accepted friendships after the cached list changes', async () => {
     const acceptedFriend = { id: 'friend-new', username: 'david', handle: 'david-handle', displayName: 'David' };
     const harness = createHarness('https://example.test/community?tab=friend', {
