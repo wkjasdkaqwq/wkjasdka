@@ -1011,6 +1011,14 @@
         .community-friend-alphabet-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 1px; }
         .community-friend-list-panel { display: grid; gap: 11px; margin-top: 56px; }
         .community-friend-list-panel[hidden] { display: none !important; }
+        .community-friend-search-field { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 15px; border: 1px solid #d2dce2; border-radius: 16px; background: #fff; color: #75838d; }
+        .community-friend-search-field:focus-within { border-color: #df7b27; box-shadow: 0 0 0 2px rgba(230,126,34,.12); }
+        .community-friend-search-icon { flex: 0 0 18px; width: 18px; height: 18px; background: currentColor; -webkit-mask: url('/resource/icon/bootstrap-icons/search.svg') center / contain no-repeat; mask: url('/resource/icon/bootstrap-icons/search.svg') center / contain no-repeat; }
+        .community-friend-search-input { display: block; flex: 1 1 auto; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: transparent; color: #26343e; font: inherit; font-size: .9rem; }
+        .community-friend-search-input::placeholder { color: #8a98a2; opacity: 1; }
+        html.dark-mode .community-friend-search-field { border-color: #31404a; background: #101c26; color: #9aabb7; }
+        html.dark-mode .community-friend-search-input { color: #e4edf2; }
+        html.dark-mode .community-friend-search-input::placeholder { color: #91a4b1; }
         .community-friend-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
         .community-friend-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
         .community-friend-avatar, .community-friend-avatar * { -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
@@ -1429,6 +1437,12 @@
             <button class="community-notification-retry" id="communityFriendRequestsRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
             <div class="community-notification-list" id="communityFriendRequestsList" role="list" aria-live="polite" aria-busy="false"></div>
         </div>
+        <div class="community-friend-list-panel" id="communityFriendSearchPanel" hidden>
+            <label class="community-friend-search-field">
+                <span class="community-friend-search-icon" aria-hidden="true"></span>
+                <input class="community-friend-search-input" id="communityFriendSearchInput" type="search" autocomplete="off" data-i18n-placeholder="communityFriendSearchPlaceholder" data-i18n-aria-label="communityFriendSearchPlaceholder" aria-label="Search friends or usernames" placeholder="Search friends or usernames">
+            </label>
+        </div>
     </section>
     <section class="community-tab-page" id="communityGroupTabView" aria-labelledby="communityGroupTabHeading" hidden>
         <header class="community-tab-page-header">
@@ -1523,7 +1537,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261223-friend-request-test-fixtures-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20261223-friend-search-panel-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

@@ -787,6 +787,7 @@
     const communityFriendOptionLinks = Array.from(document.querySelectorAll('.community-friend-option-link[data-community-friend-option]'));
     const communityFriendListPanel = document.getElementById('communityFriendListPanel');
     const communityFriendRequestsPanel = document.getElementById('communityFriendRequestsPanel');
+    const communityFriendSearchPanel = document.getElementById('communityFriendSearchPanel');
     const communityFriendRequestsList = document.getElementById('communityFriendRequestsList');
     const communityFriendRequestsStatus = document.getElementById('communityFriendRequestsStatus');
     const communityFriendRequestsRetry = document.getElementById('communityFriendRequestsRetry');
@@ -4317,6 +4318,7 @@
         setCommunityFriendOptionCurrent(selectedFriendOption);
         if (communityFriendListPanel) communityFriendListPanel.hidden = selectedFriendOption !== 'friend';
         if (communityFriendRequestsPanel) communityFriendRequestsPanel.hidden = selectedFriendOption !== 'request';
+        if (communityFriendSearchPanel) communityFriendSearchPanel.hidden = selectedFriendOption !== 'search';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
         if (selectedFriendOption === 'friend') {

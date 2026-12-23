@@ -262,6 +262,10 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     }
     const friendPanel = document.add('communityFriendListPanel', friendPage, 'div', 'community-friend-list-panel');
     const friendRequestsPanel = document.add('communityFriendRequestsPanel', friendPage, 'div', 'community-friend-list-panel');
+    const friendSearchPanel = document.add('communityFriendSearchPanel', friendPage, 'div', 'community-friend-list-panel');
+    const friendSearchInput = document.add('communityFriendSearchInput', friendSearchPanel, 'input');
+    friendSearchInput.setAttribute('type', 'search');
+    friendSearchInput.setAttribute('data-i18n-placeholder', 'communityFriendSearchPlaceholder');
     const friendRequestsStatus = document.add('communityFriendRequestsStatus', friendRequestsPanel, 'p');
     const friendRequestsRetry = document.add('communityFriendRequestsRetry', friendRequestsPanel, 'button');
     const friendRequestsList = document.add('communityFriendRequestsList', friendRequestsPanel, 'div');
@@ -279,7 +283,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const friendRetry = document.add('communityFriendRetry', friendPanel, 'button');
     const friendList = document.add('communityFriendList', friendPanel, 'div');
     friendPage.hidden = groupPage.hidden = true;
-    friendPanel.hidden = friendRequestsPanel.hidden = true;
+    friendPanel.hidden = friendRequestsPanel.hidden = friendSearchPanel.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = true;
@@ -698,7 +702,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        page, friendPage, friendPanel, friendRequestsPanel, friendRequestsStatus, friendRequestsRetry,
+        page, friendPage, friendPanel, friendRequestsPanel, friendSearchPanel, friendSearchInput, friendRequestsStatus, friendRequestsRetry,
         friendRequestsList, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
@@ -1729,6 +1733,16 @@ test('the Friend requests option stays clear when there are no pending requests'
     await waitFor(() => harness.friendRequestsPanel.hidden === false, 'the Request option did not open');
     assert.equal(harness.friendRequestsList.children.length, 0, 'accepted-friend updates do not count as requests');
     assert.equal(harness.friendRequestsPanel.querySelector('.community-tab-empty-state'), null, 'no empty-state card should be added');
+});
+
+test('the Search option opens a search box inside the Friend tab', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend&option=search', { notifications: [] });
+    await waitFor(() => harness.friendSearchPanel.hidden === false, 'the Friend Search option panel did not open');
+    assert.equal(harness.friendPage.hidden, false);
+    assert.equal(harness.friendPanel.hidden, true);
+    assert.equal(harness.friendRequestsPanel.hidden, true);
+    assert.equal(harness.friendSearchInput.getAttribute('type'), 'search');
+    assert.equal(harness.friendSearchInput.getAttribute('data-i18n-placeholder'), 'communityFriendSearchPlaceholder');
 });
 
 test('the target account receives twenty virtual null-identity requests removable by either action', async () => {
