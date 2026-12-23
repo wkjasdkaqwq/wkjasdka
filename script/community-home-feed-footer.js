@@ -4626,7 +4626,7 @@
             if (!alphabetNav || !bottomNav || alphabetNav.hidden) return;
             const alphabetTop = alphabetNav.getBoundingClientRect().top;
             const bottomNavTop = bottomNav.getBoundingClientRect().top;
-            const availableHeight = Math.max(0, bottomNavTop - alphabetTop - 12);
+            const availableHeight = Math.max(0, bottomNavTop - alphabetTop - 56);
             alphabetNav.style.setProperty('--community-friend-alphabet-height', `${availableHeight}px`);
         });
     }
