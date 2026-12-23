@@ -4629,8 +4629,8 @@
             const bottomNavTop = bottomNav.getBoundingClientRect().top;
             const topNavBottom = topNav?.getBoundingClientRect().bottom ?? 0;
             const availableHeight = Math.max(0, Math.min(
-                bottomNavTop - alphabetTop - 56,
-                bottomNavTop - topNavBottom - 36 - 56
+                bottomNavTop - alphabetTop - 46,
+                bottomNavTop - topNavBottom - 16 - 46
             ));
             alphabetNav.style.setProperty('--community-friend-alphabet-height', `${availableHeight}px`);
         });
