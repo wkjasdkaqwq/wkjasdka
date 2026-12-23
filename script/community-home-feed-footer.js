@@ -4326,6 +4326,10 @@
         if (communityFriendListPanel) communityFriendListPanel.hidden = selectedFriendOption !== 'friend';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
+        if (selectedFriendOption === 'friend') {
+            updateCommunityFriendAlphabetHeight();
+            updateCommunityFriendActiveLetter();
+        }
         if (activeTab === 'notification') syncCommunityNotificationPermissionPrompt();
         if (activeTab === 'notification') void loadCommunityNotifications();
         else if (activeTab === 'friend') void loadCommunityNotifications(selectedFriendOption === 'friend');
@@ -4702,14 +4706,23 @@
             const bottomNav = document.querySelector('.community-home-bottom-nav-inner');
             const topNav = document.querySelector('.navbar');
             if (!alphabetNav || !bottomNav || alphabetNav.hidden) return;
-            const alphabetTop = alphabetNav.getBoundingClientRect().top;
+            const contactGroups = alphabetNav.parentElement?.querySelector('.community-friend-contact-groups');
+            if (!contactGroups || (alphabetNav.getClientRects && !alphabetNav.getClientRects().length)) return;
+            const contactRect = contactGroups.getBoundingClientRect();
             const bottomNavTop = bottomNav.getBoundingClientRect().top;
             const topNavBottom = topNav?.getBoundingClientRect().bottom ?? 0;
-            const availableHeight = Math.max(0, Math.min(
-                bottomNavTop - alphabetTop - 46,
-                bottomNavTop - topNavBottom - 16 - 46
-            ));
+            const topLimit = topNavBottom + 16;
+            const desiredTop = Math.max(contactRect.top, topLimit);
+            const bottomLimit = Math.min(bottomNavTop - 46, contactRect.bottom);
+            const availableHeight = Math.max(0, bottomLimit - desiredTop);
+            const previousOffset = parseFloat(alphabetNav.style.getPropertyValue('--community-friend-alphabet-offset-y')) || 0;
             alphabetNav.style.setProperty('--community-friend-alphabet-height', `${availableHeight}px`);
+            // Sticky elements are also constrained by the bottom of their containing
+            // block, and may move with elastic overscroll. Measure again after the
+            // height change and only correct the rail, not the scrolling list.
+            const naturalTop = alphabetNav.getBoundingClientRect().top - previousOffset;
+            alphabetNav.style.setProperty('--community-friend-alphabet-offset-y', `${desiredTop - naturalTop}px`);
+            alphabetNav.style.visibility = availableHeight < 14 ? 'hidden' : '';
         });
     }
     window.addEventListener('resize', updateCommunityFriendAlphabetHeight, { passive: true });
