@@ -275,6 +275,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     friendStatus.hidden = friendRetry.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav', 'community-home-bottom-nav');
     bottomNav.getBoundingClientRect = () => ({ top: options.bottomNavigationTop ?? 720 });
+    const topNav = document.add('navbar', document.body, 'nav', 'navbar');
+    topNav.getBoundingClientRect = () => ({ bottom: options.topNavigationBottom ?? 60 });
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
         const link = document.add(`testTab-${tab}`, bottomNav, 'a', 'community-home-bottom-nav-item');
@@ -1730,6 +1732,28 @@ test('friend alphabet bottom edge follows the measured navigation top and update
     harness.bottomNav.getBoundingClientRect = () => ({ top: 914 });
     harness.window.dispatchEvent({ type: 'resize', bubbles: false });
     assert.equal(bottomInset(), '86px', 'the safe boundary should be recalculated after a viewport resize');
+});
+
+test('friend alphabet top follows the communication section and clamps below the top navigation', () => {
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        topNavigationBottom: 60,
+        bottomNavigationTop: 816
+    });
+    const communicationSection = harness.friendList.children[2];
+    assert.ok(communicationSection, 'the communication section should be rendered');
+    const topInset = () => harness.document.documentElement.style['--community-friend-alphabet-top-inset'];
+
+    communicationSection.getBoundingClientRect = () => ({ top: 360 });
+    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
+    assert.equal(topInset(), '360px', 'the index should begin at the communication section top');
+
+    communicationSection.getBoundingClientRect = () => ({ top: 32 });
+    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
+    assert.equal(topInset(), '68px', 'the index should stop above the top navigation when the section scrolls upward');
+
+    communicationSection.getBoundingClientRect = () => ({ top: 900 });
+    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
+    assert.equal(topInset(), '816px', 'an off-screen communication section should not place the index into the bottom safe area');
 });
 
 test('other viewers do not see local demo friends', async () => {

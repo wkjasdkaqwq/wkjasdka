@@ -4598,20 +4598,34 @@
 
     const communityFriendAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const communityFriendAlphabetBottomNav = document.querySelector('.community-home-bottom-nav');
+    const communityFriendAlphabetTopNav = document.getElementById('navbar');
+    const communityFriendMainContent = document.getElementById('mainContent');
+    let communityFriendAlphabetCommunicationSection = null;
 
-    function syncCommunityFriendAlphabetBottomInset() {
+    function syncCommunityFriendAlphabetBounds() {
         if (!communityFriendAlphabetBottomNav || typeof communityFriendAlphabetBottomNav.getBoundingClientRect !== 'function') return;
         const viewportHeight = Number(window.innerHeight) || Number(document.documentElement?.clientHeight);
         const bottomNavigationTop = communityFriendAlphabetBottomNav.getBoundingClientRect().top;
         if (!Number.isFinite(viewportHeight) || viewportHeight <= 0 || !Number.isFinite(bottomNavigationTop)) return;
         const bottomInset = Math.max(0, viewportHeight - bottomNavigationTop);
+        const topNavigationBottom = typeof communityFriendAlphabetTopNav?.getBoundingClientRect === 'function'
+            ? communityFriendAlphabetTopNav.getBoundingClientRect().bottom
+            : 60;
+        const minimumTop = (Number.isFinite(topNavigationBottom) ? topNavigationBottom : 60) + 8;
+        const communicationTop = typeof communityFriendAlphabetCommunicationSection?.getBoundingClientRect === 'function'
+            ? communityFriendAlphabetCommunicationSection.getBoundingClientRect().top
+            : minimumTop;
+        const topInset = Math.min(Math.max(minimumTop, Number.isFinite(communicationTop) ? communicationTop : minimumTop), bottomNavigationTop);
+        document.documentElement.style.setProperty('--community-friend-alphabet-top-inset', `${Math.max(0, topInset)}px`);
         document.documentElement.style.setProperty('--community-friend-alphabet-bottom-inset', `${bottomInset}px`);
     }
 
-    syncCommunityFriendAlphabetBottomInset();
-    window.addEventListener('resize', syncCommunityFriendAlphabetBottomInset, { passive: true });
-    window.addEventListener('orientationchange', syncCommunityFriendAlphabetBottomInset, { passive: true });
-    window.visualViewport?.addEventListener?.('resize', syncCommunityFriendAlphabetBottomInset, { passive: true });
+    syncCommunityFriendAlphabetBounds();
+    communityFriendMainContent?.addEventListener('scroll', syncCommunityFriendAlphabetBounds, { passive: true });
+    window.addEventListener('scroll', syncCommunityFriendAlphabetBounds, { passive: true });
+    window.addEventListener('resize', syncCommunityFriendAlphabetBounds, { passive: true });
+    window.addEventListener('orientationchange', syncCommunityFriendAlphabetBounds, { passive: true });
+    window.visualViewport?.addEventListener?.('resize', syncCommunityFriendAlphabetBounds, { passive: true });
 
     function communityFriendDisplayName(friend) {
         return friend.displayName || friend.handle || friend.username || translate('communityMember');
@@ -4639,6 +4653,7 @@
         createCommunityFriendSection('communityFriendSectionPinned', 'communityFriendPinnedEmpty');
         const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
         const communicationSection = communicationItems.parentElement;
+        communityFriendAlphabetCommunicationSection = communicationSection;
         const contactLayout = document.createElement('div');
         contactLayout.className = 'community-friend-contact-layout';
         communicationItems.classList.add('community-friend-contact-groups');
@@ -4721,6 +4736,7 @@
 
         const hasContacts = orderedLetters.length > 0;
         contactLayout.hidden = !hasContacts;
+        syncCommunityFriendAlphabetBounds();
     }
     renderCommunityFriends();
 
