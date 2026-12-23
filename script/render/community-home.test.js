@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v4/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v4/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1021,7 +1021,9 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /communityFriendSearchUnderline\.hidden = false/);
     assert.match(feedScript, /communityFriendSearchUnderline\.hidden = true/);
     assert.match(feedScript, /communityFriendSearchInput\.addEventListener\('blur', hideFriendSearchUnderline\)/);
-    assert.match(feedScript, /document\.addEventListener\('pointerdown', event => \{\s*if \(!communityFriendSearchControl\.contains\(event\.target\)\) hideFriendSearchUnderline\(\);\s*\}, true\)/, "an outside pointer press should hide the line during capture, before blur can flash it");
+    assert.match(feedScript, /hideFriendSearchUnderline\(\);\s*if \(document\.activeElement === communityFriendSearchInput\) communityFriendSearchInput\.blur\(\)/, "an outside press must hide the line and synchronize input focus");
+    assert.match(feedScript, /document\.addEventListener\('pointerdown', handleFriendSearchPointerStart, true\)/);
+    assert.match(feedScript, /document\.addEventListener\('touchstart', handleFriendSearchPointerStart, \{ capture: true, passive: true \}\)/);
     assert.match(feedScript, /window\.addEventListener\('blur', hideFriendSearchUnderline\)/);
     assert.doesNotMatch(home, /community-friend-search-input:focus \{[^}]*box-shadow:\s*inset/, "focus should not use a transitioning inset shadow that can flash on blur");
     assert.doesNotMatch(home, /data-community-tab="friend-search"/, "friend search should remain inside the Friend tab, not become a bottom navigation tab");
@@ -1253,7 +1255,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-underline-v4/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);

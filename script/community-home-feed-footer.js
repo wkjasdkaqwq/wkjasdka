@@ -799,9 +799,17 @@
             communityFriendSearchUnderline.hidden = false;
         });
         communityFriendSearchInput.addEventListener('blur', hideFriendSearchUnderline);
-        document.addEventListener('pointerdown', event => {
-            if (!communityFriendSearchControl.contains(event.target)) hideFriendSearchUnderline();
-        }, true);
+        const handleFriendSearchPointerStart = event => {
+            if (communityFriendSearchControl.contains(event.target)) {
+                // A mobile keyboard or window can close without moving DOM focus.
+                if (document.activeElement === communityFriendSearchInput) communityFriendSearchUnderline.hidden = false;
+                return;
+            }
+            hideFriendSearchUnderline();
+            if (document.activeElement === communityFriendSearchInput) communityFriendSearchInput.blur();
+        };
+        document.addEventListener('pointerdown', handleFriendSearchPointerStart, true);
+        document.addEventListener('touchstart', handleFriendSearchPointerStart, { capture: true, passive: true });
         window.addEventListener('blur', hideFriendSearchUnderline);
         window.addEventListener('pagehide', hideFriendSearchUnderline);
         window.addEventListener('resize', () => {
