@@ -177,6 +177,7 @@
                     redirectToCommunityConnection();
                     return new Promise(() => {});
                 }
+                window.communityAuthenticatedUsername = typeof result.username === 'string' ? result.username : '';
                 scheduleExpiryCheck(expiresAt);
                 document.documentElement.classList.remove('community-auth-pending');
             }
@@ -980,7 +981,7 @@
         #communityFriendRequestsList .community-friend-request-handle { font-size: .78rem; overflow-wrap: anywhere; }
         #communityFriendRequestsList .community-friend-request-time { display: block; margin-top: 4px; color: #85929b; font-size: .76rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
         #communityFriendRequestsList .community-friend-request-actions { flex-wrap: nowrap; gap: 5px; margin: 0; }
-        #communityFriendRequestsList .community-friend-request-actions button { display: grid; place-items: center; box-sizing: border-box; width: 34px; min-width: 34px; min-height: 34px; height: 34px; padding: 0; border-color: transparent; border-radius: 50%; background: transparent; box-shadow: none; }
+        #communityFriendRequestsList .community-friend-request-actions button { display: grid; place-items: center; box-sizing: border-box; width: 25px; min-width: 25px; min-height: 25px; height: 25px; padding: 0; border-color: transparent; border-radius: 50%; background: transparent; box-shadow: none; }
         #communityFriendRequestsList .community-friend-request-actions button img { display: block; width: 22px; height: 22px; }
         #communityFriendRequestsList .community-notification-accept img { filter: invert(47%) sepia(75%) saturate(677%) hue-rotate(346deg) brightness(92%) contrast(90%); }
         #communityFriendRequestsList .community-notification-reject img { filter: invert(51%) sepia(11%) saturate(436%) hue-rotate(160deg) brightness(91%) contrast(88%); }
@@ -1522,7 +1523,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261223-friend-requests-identity-row-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20261223-friend-request-test-fixtures-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

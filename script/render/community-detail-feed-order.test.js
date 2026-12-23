@@ -352,6 +352,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     };
     window.location = makeLocation(initialUrl);
     window.top = window.self = window;
+    window.communityAuthenticatedUsername = options.authenticatedUsername || '';
     window.navigator = { userAgent: options.userAgent || '' };
     window.SiteI18n = options.noInitialI18n ? null : { locale: 'en' };
     window.scrollX = options.initialScroll?.windowX ?? 0;
@@ -1713,6 +1714,7 @@ test('the Friend requests option shows only incoming pending friend-request noti
     assert.equal(harness.friendRequestsList.querySelector('.community-notification-reject').querySelector('img').getAttribute('src'), '/resource/icon/bootstrap-icons/x.svg');
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept').getAttribute('aria-label'));
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject').getAttribute('aria-label'));
+    assert.match(homeHtml, /#communityFriendRequestsList \.community-friend-request-actions button \{[^}]*width: 25px; min-width: 25px; min-height: 25px; height: 25px;/);
     assert.match(homeHtml, /#communityFriendRequestsList \.community-friend-request-actions button img \{[^}]*width: 22px; height: 22px;/);
     assert.match(homeHtml, /#communityFriendRequestsList \.community-friend-request-actions button:active:not\(:disabled\) \{[^}]*transform: translate\(2px, 2px\);[^}]*background: transparent;/);
 });
@@ -1726,6 +1728,26 @@ test('the Friend requests option stays clear when there are no pending requests'
     await waitFor(() => harness.friendRequestsPanel.hidden === false, 'the Request option did not open');
     assert.equal(harness.friendRequestsList.children.length, 0, 'accepted-friend updates do not count as requests');
     assert.equal(harness.friendRequestsPanel.querySelector('.community-tab-empty-state'), null, 'no empty-state card should be added');
+});
+
+test('the target account receives ten virtual null-identity requests removable by either action', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend&option=request', {
+        authenticatedUsername: 'wkjasdkaqwq', notifications: []
+    });
+    await waitFor(() => harness.friendRequestsList.children.length === 10, 'the target account did not receive ten virtual requests');
+    const first = harness.friendRequestsList.children[0];
+    assert.equal(first.querySelector('.community-friend-request-handle').textContent, '@');
+    assert.equal(first.querySelector('.community-friend-request-name').textContent, 'Community member');
+    first.querySelector('.community-notification-accept').click();
+    assert.equal(harness.friendRequestsList.children.length, 9, 'accept should remove a virtual request without calling the API');
+    harness.friendRequestsList.children[0].querySelector('.community-notification-reject').click();
+    assert.equal(harness.friendRequestsList.children.length, 8, 'decline should remove a virtual request without calling the API');
+    assert.equal(harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'POST').length, 0);
+    const other = createHarness('https://example.test/community?tab=friend&option=request', {
+        authenticatedUsername: 'another-user', notifications: []
+    });
+    await waitFor(() => other.friendRequestsPanel.hidden === false, 'the other account request panel did not open');
+    assert.equal(other.friendRequestsList.children.length, 0, 'virtual requests must not leak to other accounts');
 });
 
 test('other viewers do not see local demo friends', async () => {
