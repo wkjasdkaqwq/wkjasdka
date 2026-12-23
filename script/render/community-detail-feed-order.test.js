@@ -1706,7 +1706,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.match(alphabetNavCss, /position:\s*fixed\b/, 'the alphabet rail should be fixed to the viewport and not move with elastic list bounce');
     assert.match(alphabetNavCss, /min-height:\s*0\b/, 'the alphabet rail should not expand to fit its full letter contents');
     assert.match(alphabetNavCss, /max-height:\s*var\(--community-friend-alphabet-height/, 'the alphabet rail should never exceed its dynamically calculated height cap');
-    assert.match(alphabetNavCss, /overscroll-behavior:\s*none\b/, 'the alphabet rail should not elastically bounce independently');
+    assert.match(alphabetNavCss, /overscroll-behavior:\s*contain\b/, 'manual rail scrolling should retain its own edge elasticity without chaining to the list');
     assert.match(alphabetNavCss, /overflow-anchor:\s*none\b/, 'resizing the rail should not cause scroll anchoring to shift its letters');
     assert.match(homeHtml, /#mainContent\s*\{[^}]*overscroll-behavior-y:\s*contain\b/, 'the mobile scroll container should retain its boundary bounce');
     assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
