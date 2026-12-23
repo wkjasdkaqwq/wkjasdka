@@ -4655,7 +4655,7 @@
             const heading = document.createElement('h3');
             heading.id = `${groupId}-heading`;
             heading.className = 'community-friend-letter-heading';
-            heading.textContent = letter.toLocaleLowerCase();
+            heading.textContent = letter.toLocaleUpperCase();
             letterGroup.setAttribute('aria-labelledby', heading.id);
             const letterItems = document.createElement('div');
             letterItems.className = 'community-friend-letter-items';
@@ -4693,9 +4693,9 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'community-friend-alphabet-link';
-            button.textContent = letter === '#' ? '#' : letter.toLocaleLowerCase();
+            button.textContent = letter === '#' ? '#' : letter.toLocaleUpperCase();
             button.disabled = !groupElements.has(letter);
-            button.setAttribute('aria-label', letter === '#' ? 'Other names' : letter.toLocaleLowerCase());
+            button.setAttribute('aria-label', letter === '#' ? 'Other names' : letter.toLocaleUpperCase());
             const target = groupElements.get(letter);
             if (target) {
                 button.setAttribute('aria-controls', target.id);

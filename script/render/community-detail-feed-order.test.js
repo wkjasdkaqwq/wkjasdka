@@ -1644,7 +1644,7 @@ test('the friend list groups and sorts contacts by displayed nickname A to Z and
     assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.deepEqual(
         communicationFriendGroups(harness).map(group => group.querySelector('.community-friend-letter-heading').textContent),
-        ['a', 'm', 'z']
+        ['A', 'M', 'Z']
     );
     assert.deepEqual(
         communicationFriendCards(harness).map(card => card.querySelector('.community-friend-name').textContent),
@@ -1700,9 +1700,9 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
         }
     }
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
-    assert.deepEqual(alphabetButtons.filter(button => /^[a-z]$/.test(button.textContent)).map(button => button.textContent), [...'abcdefghijklmnopqrstuvwxyz']);
+    assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {
-        assert.equal(button.disabled, !groupLabels.includes(button.textContent.toLocaleLowerCase()));
+        assert.equal(button.disabled, !groupLabels.includes(button.textContent.toLocaleUpperCase()));
     }
     const activeLetter = alphabetButtons.find(button => !button.disabled);
     const targetGroup = groups.find(group => group.id === activeLetter.getAttribute('aria-controls'));
