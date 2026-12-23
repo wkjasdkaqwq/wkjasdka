@@ -1011,12 +1011,12 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" aria-live="polite"/);
     assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
-    assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should clear the fixed friend option buttons");
+    assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 0;/, "the friend list panel should follow the in-flow friend option buttons");
     assert.match(home, /\.community-friend-section-heading \{[^}]*text-align: center;/, "friend category headings should be centered");
     assert.match(home, /\.community-friend-avatar, \.community-friend-avatar \* \{ -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; \}/, "friend avatars should not open text-selection callouts when pressed");
     assert.match(home, /\.community-friend-avatar-platform \{ border-color: #e0e7ec; border-radius: 50%; background: #fff; \}/, "the Echo Platforms support avatar container should be circular");
     assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
-    assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
+    assert.match(home, /\.community-friend-options \{ position: static;[^}]*margin: 0 auto;[^}]*transform: none; \}/, "friend option buttons should scroll with the page content");
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
     assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*display: flex; flex: 0 1 auto;[^}]*width: max-content; max-width: 44px; height: 44px; min-width: 44px; min-height: 44px; gap: 0; padding: 0; border-radius: 50%; overflow: hidden;[^}]*transition: max-width \.4s ease-in-out/);
     assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/);
