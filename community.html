@@ -969,8 +969,7 @@
         .community-notification-accept:active:not(:disabled), .community-notification-reject:active:not(:disabled) { transform: translateY(1px) scale(.985); border-color: #ff9c5a; background: #ffc38d; color: #e67e22; box-shadow: 0 2px 6px rgba(255,218,185,.5); }
         .community-notification-list { display: grid; gap: 11px; }
         .community-notification-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
-        #communityFriendRequestsList .community-notification-item { position: relative; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-        #communityFriendRequestsList .community-notification-item:not(:last-child)::after { content: ""; position: absolute; right: 0; bottom: -6px; left: 0; height: 1px; border-radius: 999px; background: #e0e7ec; }
+        #communityFriendRequestsList .community-notification-item { grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
         .community-notification-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; user-select: none; }
         .community-notification-content { min-width: 0; }
         .community-notification-message { margin: 1px 0 7px; color: #34444f; font-size: .94rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
@@ -1524,7 +1523,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261223-friend-request-test-fixtures-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20261223-friend-request-test-fixtures-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {
