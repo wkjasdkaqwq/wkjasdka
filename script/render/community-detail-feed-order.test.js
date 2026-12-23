@@ -1562,7 +1562,8 @@ test('an incoming friend notification can be accepted without changing its label
     assert.equal(harness.friendList.children[0].children[0].getAttribute('data-i18n'), 'communityFriendSectionService');
     assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.equal(harness.friendList.children[1].children[0].getAttribute('data-i18n'), 'communityFriendSectionPinned');
-    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should show only its title for now');
+    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should contain no friends for now');
+    assert.equal(harness.friendList.children[1].children[2].getAttribute('data-i18n'), 'communityFriendPinnedEmpty');
     assert.equal(harness.friendList.children[2].children[0].getAttribute('data-i18n'), 'communityFriendSectionContacts');
     assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'Alice');
     assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-handle').textContent, '@alice');
@@ -1604,7 +1605,8 @@ test('Echo Platforms is always rendered as a support entry, not as a saved frien
     assert.equal(supportCard.getAttribute('data-i18n-aria-label'), 'communityPlatformSupportLink');
     await waitFor(() => harness.friendStatus.hidden && harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'), 'the empty friend list did not finish loading');
     assert.equal(serviceItems.children.length, 1, 'the service section should keep its platform entry');
-    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should remain title-only');
+    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should not contain friend cards');
+    assert.equal(harness.friendList.children[1].children[2].getAttribute('data-i18n'), 'communityFriendPinnedEmpty');
     assert.equal(harness.friendList.children[2].children[1].children.length, 0, 'the communication section should be empty when there are no accepted friends');
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null, 'an empty friend response should not create an empty-state card');
     assert.equal(harness.requests.some(request => request.method === 'POST' && request.body?.recipientHandle === 'echo-platforms'), false);

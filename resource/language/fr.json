@@ -294,6 +294,7 @@
     "communityFriendSectionService": "Services",
     "communityFriendSectionPinned": "Épinglés",
     "communityFriendSectionContacts": "Contacts",
+    "communityFriendPinnedEmpty": "Aucun ami épinglé pour le moment.",
     "communityFriendEmptyTitle": "Votre liste d’amis est encore vide",
     "communityFriendEmptyDescription": "Les amis que vous ajoutez apparaîtront ici.",
     "communityPlatformSupportDescription": "Assistance de la plateforme · Nous contacter",

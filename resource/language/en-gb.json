@@ -294,6 +294,7 @@
     "communityFriendSectionService": "Service",
     "communityFriendSectionPinned": "Pinned",
     "communityFriendSectionContacts": "Contacts",
+    "communityFriendPinnedEmpty": "No pinned friends yet.",
     "communityFriendEmptyTitle": "Your friend list is empty for now",
     "communityFriendEmptyDescription": "Friends you connect with will appear here.",
     "communityPlatformSupportDescription": "Platform support · Contact us",

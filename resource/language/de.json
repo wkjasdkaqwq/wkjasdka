@@ -294,6 +294,7 @@
     "communityFriendSectionService": "Service",
     "communityFriendSectionPinned": "Angeheftet",
     "communityFriendSectionContacts": "Kontakte",
+    "communityFriendPinnedEmpty": "Noch keine angehefteten Freunde.",
     "communityFriendEmptyTitle": "Deine Freundesliste ist noch leer",
     "communityFriendEmptyDescription": "Freunde, mit denen du dich verbindest, erscheinen hier.",
     "communityPlatformSupportDescription": "Plattform-Support · Kontakt",

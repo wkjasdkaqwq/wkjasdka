@@ -294,6 +294,7 @@
     "communityFriendSectionService": "服務",
     "communityFriendSectionPinned": "已固定",
     "communityFriendSectionContacts": "通訊",
+    "communityFriendPinnedEmpty": "沒有被固定的好友",
     "communityFriendEmptyTitle": "好友列表暫時為空",
     "communityFriendEmptyDescription": "加入的好友會顯示在這裡。",
     "communityPlatformSupportDescription": "平台客服入口 · 聯絡我們",

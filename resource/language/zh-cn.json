@@ -294,6 +294,7 @@
     "communityFriendSectionService": "服务",
     "communityFriendSectionPinned": "已固定",
     "communityFriendSectionContacts": "通讯",
+    "communityFriendPinnedEmpty": "没有被固定的好友",
     "communityFriendEmptyTitle": "好友列表暂时为空",
     "communityFriendEmptyDescription": "添加好友后，他们会显示在这里。",
     "communityPlatformSupportDescription": "平台客服入口 · 联系我们",

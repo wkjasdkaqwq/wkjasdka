@@ -4521,7 +4521,7 @@
         return card;
     }
 
-    function createCommunityFriendSection(titleKey) {
+    function createCommunityFriendSection(titleKey, emptyMessageKey = '') {
         const section = document.createElement('section');
         section.className = 'community-friend-section';
         section.setAttribute('role', 'group');
@@ -4536,6 +4536,13 @@
         items.className = 'community-friend-section-items';
         items.setAttribute('role', 'list');
         section.append(heading, items);
+        if (emptyMessageKey) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'community-friend-section-empty';
+            emptyMessage.textContent = translate(emptyMessageKey);
+            emptyMessage.setAttribute('data-i18n', emptyMessageKey);
+            section.append(emptyMessage);
+        }
         communityFriendList.append(section);
         return items;
     }
@@ -4545,7 +4552,7 @@
         communityFriendList.replaceChildren();
         const serviceItems = createCommunityFriendSection('communityFriendSectionService');
         serviceItems.append(createCommunityPlatformSupportEntry());
-        createCommunityFriendSection('communityFriendSectionPinned');
+        createCommunityFriendSection('communityFriendSectionPinned', 'communityFriendPinnedEmpty');
         const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
         const friendsByHandle = [...communityFriendItems].sort((left, right) => {
             const leftHandle = String(left.handle || left.username || '');

@@ -1082,7 +1082,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         "communityFriendRequestsOption",
         "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting",
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription",
-        "communityFriendSectionService", "communityFriendSectionPinned", "communityFriendSectionContacts",
+        "communityFriendSectionService", "communityFriendSectionPinned", "communityFriendSectionContacts", "communityFriendPinnedEmpty",
         "communityPlatformSupportDescription", "communityPlatformSupportLink",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",

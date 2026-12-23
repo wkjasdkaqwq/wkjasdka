@@ -294,6 +294,7 @@
     "communityFriendSectionService": "Сервис",
     "communityFriendSectionPinned": "Закреплённые",
     "communityFriendSectionContacts": "Контакты",
+    "communityFriendPinnedEmpty": "Пока нет закреплённых друзей.",
     "communityFriendEmptyTitle": "Пока список друзей пуст",
     "communityFriendEmptyDescription": "Добавленные вами друзья появятся здесь.",
     "communityPlatformSupportDescription": "Поддержка платформы · Связаться с нами",
