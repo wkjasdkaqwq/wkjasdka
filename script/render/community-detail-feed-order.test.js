@@ -273,10 +273,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = true;
-    const bottomNav = document.add('testBottomNav', document.body, 'nav', 'community-home-bottom-nav');
-    bottomNav.getBoundingClientRect = () => ({ top: options.bottomNavigationTop ?? 720 });
-    const topNav = document.add('navbar', document.body, 'nav', 'navbar');
-    topNav.getBoundingClientRect = () => ({ bottom: options.topNavigationBottom ?? 60 });
+    const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
         const link = document.add(`testTab-${tab}`, bottomNav, 'a', 'community-home-bottom-nav-item');
@@ -335,7 +332,6 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
 
     const window = new EventTarget();
     const navigations = [];
-    window.innerHeight = options.viewportHeight ?? 800;
     const makeLocation = url => {
         const location = new URL(url);
         location.reload = () => navigations.push({ type: 'reload', url: location.href });
@@ -689,7 +685,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     }
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
-        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection, bottomNav,
+        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         page, friendPage, friendPanel, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
@@ -1703,6 +1699,9 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
             assert.equal(/^[A-Z]$/i.test(firstCharacter || '') ? firstCharacter.toLocaleUpperCase() : '#', groupLabel);
         }
     }
+    const contactLayout = harness.friendList.children[2].querySelector('.community-friend-contact-layout');
+    const alphabetNav = contactLayout.querySelector('.community-friend-alphabet');
+    assert.equal(alphabetNav.parentElement, contactLayout, 'the alphabet rail should remain in the same scrolling grid as the friend groups');
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
     assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {
@@ -1718,42 +1717,6 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
         false,
         'rendering demo contacts must not write friend relationships'
     );
-});
-
-test('friend alphabet bottom edge follows the measured navigation top and updates on viewport resize', () => {
-    const harness = createHarness('https://example.test/community?tab=friend', {
-        viewportHeight: 900,
-        bottomNavigationTop: 816
-    });
-    const bottomInset = () => harness.document.documentElement.style['--community-friend-alphabet-bottom-inset'];
-    assert.equal(bottomInset(), '84px', 'the index bottom should meet the actual navigation top');
-
-    harness.window.innerHeight = 1000;
-    harness.bottomNav.getBoundingClientRect = () => ({ top: 914 });
-    harness.window.dispatchEvent({ type: 'resize', bubbles: false });
-    assert.equal(bottomInset(), '86px', 'the safe boundary should be recalculated after a viewport resize');
-});
-
-test('friend alphabet top follows the communication section and clamps below the top navigation', () => {
-    const harness = createHarness('https://example.test/community?tab=friend', {
-        topNavigationBottom: 60,
-        bottomNavigationTop: 816
-    });
-    const communicationSection = harness.friendList.children[2];
-    assert.ok(communicationSection, 'the communication section should be rendered');
-    const topInset = () => harness.document.documentElement.style['--community-friend-alphabet-top-inset'];
-
-    communicationSection.getBoundingClientRect = () => ({ top: 360.4 });
-    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
-    assert.equal(topInset(), '361px', 'the index should align to the communication section on whole CSS pixels');
-
-    communicationSection.getBoundingClientRect = () => ({ top: 32 });
-    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
-    assert.equal(topInset(), '68px', 'the index should stop above the top navigation when the section scrolls upward');
-
-    communicationSection.getBoundingClientRect = () => ({ top: 900 });
-    harness.main.dispatchEvent({ type: 'scroll', bubbles: false });
-    assert.equal(topInset(), '816px', 'an off-screen communication section should not place the index into the bottom safe area');
 });
 
 test('other viewers do not see local demo friends', async () => {
