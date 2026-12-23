@@ -790,7 +790,6 @@
     const communityFriendRequestsList = document.getElementById('communityFriendRequestsList');
     const communityFriendRequestsStatus = document.getElementById('communityFriendRequestsStatus');
     const communityFriendRequestsRetry = document.getElementById('communityFriendRequestsRetry');
-    const communityFriendRequestsEmpty = document.getElementById('communityFriendRequestsEmpty');
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
@@ -1181,8 +1180,6 @@
         communityNotificationPushSetupWaiting: 'Still setting up notifications. Please wait…',
         communityNotificationEmptyTitle: 'You’re all caught up',
         communityNotificationEmptyDescription: 'New friend requests and friendship updates will appear here.',
-        communityFriendRequestsEmptyTitle: 'No friend requests yet',
-        communityFriendRequestsEmptyDescription: 'Friend requests you receive will appear here.',
         communityNotificationRetry: 'Retry',
         communityNotificationFriendRequest: '{name} sent you a friend request.',
         communityNotificationFriendAccepted: 'You and {name} are now friends.',
@@ -4890,9 +4887,6 @@
     function renderCommunityNotifications() {
         renderCommunityNotificationItems(communityNotificationList);
         renderCommunityNotificationItems(communityFriendRequestsList, true);
-        if (communityFriendRequestsEmpty) {
-            communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item?.type === 'incoming_request' && item.status === 'pending');
-        }
     }
 
     async function acceptCommunityNotification(notification) {
@@ -4952,7 +4946,6 @@
             notification.declining = false;
             renderCommunityNotifications();
             if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
-            if (communityFriendRequestsEmpty) communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item?.type === 'incoming_request' && item.status === 'pending');
         }
     }
 
@@ -5024,7 +5017,6 @@
                 communityNotificationStatus.hidden = true;
                 if (communityNotificationRetry) communityNotificationRetry.hidden = true;
                 if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
-                if (communityFriendRequestsEmpty) communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item.type === 'incoming_request' && item.status === 'pending');
             } catch (_) {
                 if (sequence !== communityNotificationLoadSequence) return;
                 if (communityFriendStatus) {

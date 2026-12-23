@@ -237,8 +237,6 @@
     "communityNotificationPushSetupWaiting": "Настройка занимает больше времени, чем ожидалось. Не закрывайте эту страницу.",
     "communityNotificationLoading": "Загрузка уведомлений…",
     "communityNotificationLoadError": "Не удалось загрузить уведомления. Попробуйте ещё раз.",
-    "communityFriendRequestsEmptyTitle": "Пока нет заявок в друзья",
-    "communityFriendRequestsEmptyDescription": "Здесь будут отображаться полученные заявки в друзья.",
     "communityNotificationEmptyTitle": "Новых уведомлений нет",
     "communityNotificationEmptyDescription": "Здесь появятся новые запросы в друзья и новости о дружбе.",
     "communityNotificationRetry": "Повторить",

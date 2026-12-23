@@ -265,9 +265,6 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const friendRequestsStatus = document.add('communityFriendRequestsStatus', friendRequestsPanel, 'p');
     const friendRequestsRetry = document.add('communityFriendRequestsRetry', friendRequestsPanel, 'button');
     const friendRequestsList = document.add('communityFriendRequestsList', friendRequestsPanel, 'div');
-    const friendRequestsEmpty = document.add('communityFriendRequestsEmpty', friendRequestsPanel, 'div');
-    const friendRequestsEmptyTitle = document.add('communityFriendRequestsEmptyTitle', friendRequestsEmpty, 'h2');
-    friendRequestsEmptyTitle.setAttribute('data-i18n', 'communityFriendRequestsEmptyTitle');
     const groupPage = document.add('communityGroupTabView', main, 'section', 'community-tab-page');
     const notificationPage = document.add('communityNotificationTabView', main, 'section', 'community-tab-page');
     const notificationStatus = document.add('communityNotificationStatus', notificationPage, 'p');
@@ -286,7 +283,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = true;
-    friendRequestsStatus.hidden = friendRequestsRetry.hidden = friendRequestsEmpty.hidden = true;
+    friendRequestsStatus.hidden = friendRequestsRetry.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
@@ -701,7 +698,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         page, friendPage, friendPanel, friendRequestsPanel, friendRequestsStatus, friendRequestsRetry,
-        friendRequestsList, friendRequestsEmpty, groupPage, friendStatus, friendRetry, friendList,
+        friendRequestsList, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
@@ -1707,18 +1704,17 @@ test('the Friend requests option shows only incoming pending friend-request noti
     assert.equal(harness.friendRequestsList.querySelectorAll('.community-notification-item').length, 1, 'accepted-friend notifications must not appear in the Request option');
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept'));
     assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject'));
-    assert.equal(harness.friendRequestsEmpty.hidden, true);
 });
 
-test('the Friend requests option shows its empty state when no pending requests exist', async () => {
+test('the Friend requests option stays clear when there are no pending requests', async () => {
     const harness = createHarness('https://example.test/community?tab=friend&option=request', {
         notifications: [
             { id: 'accepted-only', type: 'friend_accepted', status: 'accepted', username: 'bob', handle: 'bob', displayName: 'Bob' }
         ]
     });
-    await waitFor(() => harness.friendRequestsEmpty.hidden === false, 'the empty-request state was not shown');
+    await waitFor(() => harness.friendRequestsPanel.hidden === false, 'the Request option did not open');
     assert.equal(harness.friendRequestsList.children.length, 0, 'accepted-friend updates do not count as requests');
-    assert.equal(harness.friendRequestsEmpty.querySelector('h2').getAttribute('data-i18n'), 'communityFriendRequestsEmptyTitle');
+    assert.equal(harness.friendRequestsPanel.querySelector('.community-tab-empty-state'), null, 'no empty-state card should be added');
 });
 
 test('other viewers do not see local demo friends', async () => {

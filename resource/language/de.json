@@ -237,8 +237,6 @@
     "communityNotificationPushSetupWaiting": "Die Einrichtung dauert länger als erwartet. Bitte lass diese Seite geöffnet.",
     "communityNotificationLoading": "Benachrichtigungen werden geladen…",
     "communityNotificationLoadError": "Benachrichtigungen konnten nicht geladen werden. Bitte versuche es erneut.",
-    "communityFriendRequestsEmptyTitle": "Noch keine Freundschaftsanfragen",
-    "communityFriendRequestsEmptyDescription": "Hier erscheinen Freundschaftsanfragen, die du erhältst.",
     "communityNotificationEmptyTitle": "Du bist auf dem neuesten Stand",
     "communityNotificationEmptyDescription": "Neue Freundschaftsanfragen und Freundschafts-Updates erscheinen hier.",
     "communityNotificationRetry": "Erneut versuchen",

@@ -237,8 +237,6 @@
     "communityNotificationPushSetupWaiting": "Notification setup is taking longer than expected. Please keep this page open.",
     "communityNotificationLoading": "Loading notifications…",
     "communityNotificationLoadError": "Notifications could not be loaded. Please try again.",
-    "communityFriendRequestsEmptyTitle": "No friend requests yet",
-    "communityFriendRequestsEmptyDescription": "Friend requests you receive will appear here.",
     "communityNotificationEmptyTitle": "You’re all caught up",
     "communityNotificationEmptyDescription": "New friend requests and friendship updates will appear here.",
     "communityNotificationRetry": "Retry",
