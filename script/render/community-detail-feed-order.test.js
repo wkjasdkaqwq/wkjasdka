@@ -1702,6 +1702,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     const contactLayout = harness.friendList.children[2].querySelector('.community-friend-contact-layout');
     const alphabetNav = contactLayout.querySelector('.community-friend-alphabet');
     assert.equal(alphabetNav.parentElement, contactLayout, 'the alphabet rail should remain in the same scrolling grid as the friend groups');
+    assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
     const alphabetIndicatorCss = homeHtml.match(/\.community-friend-alphabet-indicator\s*\{([^}]*)\}/)?.[1] || '';
     const alphabetLinkCss = homeHtml.match(/\.community-friend-alphabet-link\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(alphabetIndicatorCss, /z-index:\s*0\b/, 'the moving highlight should stay behind alphabet labels');
