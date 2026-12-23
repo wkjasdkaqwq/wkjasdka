@@ -792,36 +792,21 @@
     const communityFriendSearchControl = document.getElementById('communityFriendSearchControl');
     const communityFriendSearchUnderline = document.getElementById('communityFriendSearchUnderline');
     if (communityFriendSearchInput && communityFriendSearchControl && communityFriendSearchUnderline) {
-        let underlineMeasureContext = null;
-        try {
-            underlineMeasureContext = document.createElement('canvas').getContext('2d');
-        } catch (_) {}
-        const updateFriendSearchUnderlineWidth = () => {
-            const visibleText = communityFriendSearchInput.value || communityFriendSearchInput.placeholder || '';
-            const inputStyle = typeof window.getComputedStyle === 'function'
-                ? window.getComputedStyle(communityFriendSearchInput)
-                : null;
-            let textWidth = visibleText.length * 8;
-            if (underlineMeasureContext && inputStyle) {
-                underlineMeasureContext.font = inputStyle.font || `${inputStyle.fontWeight} ${inputStyle.fontSize} ${inputStyle.fontFamily}`;
-                textWidth = underlineMeasureContext.measureText(visibleText).width;
-            }
-            const inset = inputStyle
-                ? ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-                    .reduce((total, property) => total + (Number.parseFloat(inputStyle[property]) || 0), 0)
-                : 30;
-            const availableWidth = Math.max(0, (communityFriendSearchInput.clientWidth || 0) - inset);
-            communityFriendSearchUnderline.style.width = `${Math.min(Math.ceil(textWidth), availableWidth)}px`;
+        const hideFriendSearchUnderline = () => {
+            communityFriendSearchUnderline.hidden = true;
         };
         communityFriendSearchInput.addEventListener('focus', () => {
-            updateFriendSearchUnderlineWidth();
             communityFriendSearchUnderline.hidden = false;
         });
-        communityFriendSearchInput.addEventListener('input', updateFriendSearchUnderlineWidth);
-        communityFriendSearchInput.addEventListener('blur', () => {
-            communityFriendSearchUnderline.hidden = true;
+        communityFriendSearchInput.addEventListener('blur', hideFriendSearchUnderline);
+        document.addEventListener('pointerdown', event => {
+            if (!communityFriendSearchControl.contains(event.target)) hideFriendSearchUnderline();
+        }, true);
+        window.addEventListener('blur', hideFriendSearchUnderline);
+        window.addEventListener('pagehide', hideFriendSearchUnderline);
+        window.addEventListener('resize', () => {
+            if (document.activeElement !== communityFriendSearchInput) hideFriendSearchUnderline();
         });
-        window.addEventListener('resize', updateFriendSearchUnderlineWidth);
     }
     const communityFriendRequestsList = document.getElementById('communityFriendRequestsList');
     const communityFriendRequestsStatus = document.getElementById('communityFriendRequestsStatus');
