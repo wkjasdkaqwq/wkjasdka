@@ -1012,8 +1012,9 @@
         .community-friend-list-panel { display: grid; gap: 11px; margin-top: 56px; }
         .community-friend-list-panel[hidden] { display: none !important; }
         .community-friend-search-heading { margin: 0 0 2px; color: #34444f; font-size: 1rem; font-weight: 650; line-height: 1.4; }
-        .community-friend-search-input { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; text-align: left; cursor: text; -webkit-appearance: none; appearance: none; }
+        .community-friend-search-input { display: block; box-sizing: border-box; width: calc(100% + 12px); min-width: 0; min-height: 40px; margin-inline: -6px; text-align: left; cursor: text; -webkit-appearance: none; appearance: none; }
         .community-friend-search-input::placeholder { color: inherit; opacity: 1; }
+        .community-home-button.community-home-button-secondary.community-home-compose-trigger.community-friend-search-input:focus { outline: none; box-shadow: inset 0 -2px #1685f8 !important; }
         html.dark-mode .community-friend-search-heading { color: #e4edf2; }
         .community-friend-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
         .community-friend-avatar { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #f0d5bd; border-radius: 50%; background: linear-gradient(145deg, #ffe3c8, #ffc38d); color: #94511f; font-size: .96rem; font-weight: 750; -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
