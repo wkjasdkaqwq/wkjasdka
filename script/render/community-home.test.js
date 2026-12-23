@@ -1019,6 +1019,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-friend-contact-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 24px;[^}]*\}/, "the contact list should reserve a narrow right-side alphabet rail");
     assert.match(home, /\.community-friend-contact-groups \{ display: grid; gap: 34px;/, "nickname letter groups should have visibly more separation than the 11px card gap");
     assert.match(home, /\.community-friend-alphabet \{ position: sticky; top: calc\(var\(--community-navbar-height\) \+ 8px\);/);
+    assert.match(home, /\.community-friend-alphabet \{[^}]*max-height: calc\(100dvh - var\(--community-navbar-height\) - 92px - env\(safe-area-inset-bottom, 0px\)\); overflow-y: auto;/, "the alphabet rail should be clipped above the fixed bottom navigation and safe area");
     assert.match(home, /\.community-friend-alphabet-link:disabled \{[^}]*cursor: default;/);
     assert.match(home, /\.community-friend-alphabet-link:focus-visible \{ outline: 2px solid #bd5c0d;/);
     assert.match(home, /html\.dark-mode \.community-friend-alphabet-link:hover:not\(:disabled\) \{ background: #3a2a1e; color: #ffd1ad; \}/);
