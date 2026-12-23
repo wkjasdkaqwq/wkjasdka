@@ -5057,7 +5057,7 @@
                         if (Array.isArray(stored)) dismissedIds = stored;
                     } catch (_) {}
                     const createdAt = new Date().toISOString();
-                    for (let index = 1; index <= 10; index++) {
+                    for (let index = 1; index <= 20; index++) {
                         const id = `virtual-test-friend-request-${String(index).padStart(2, '0')}`;
                         if (dismissedIds.includes(id)) continue;
                         communityNotificationItems.push({

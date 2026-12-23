@@ -1731,18 +1731,18 @@ test('the Friend requests option stays clear when there are no pending requests'
     assert.equal(harness.friendRequestsPanel.querySelector('.community-tab-empty-state'), null, 'no empty-state card should be added');
 });
 
-test('the target account receives ten virtual null-identity requests removable by either action', async () => {
+test('the target account receives twenty virtual null-identity requests removable by either action', async () => {
     const harness = createHarness('https://example.test/community?tab=friend&option=request', {
         authenticatedUsername: 'wkjasdkaqwq', notifications: []
     });
-    await waitFor(() => harness.friendRequestsList.children.length === 10, 'the target account did not receive ten virtual requests');
+    await waitFor(() => harness.friendRequestsList.children.length === 20, 'the target account did not receive twenty virtual requests');
     const first = harness.friendRequestsList.children[0];
     assert.equal(first.querySelector('.community-friend-request-handle').textContent, '@');
     assert.equal(first.querySelector('.community-friend-request-name').textContent, 'Community member');
     first.querySelector('.community-notification-accept').click();
-    assert.equal(harness.friendRequestsList.children.length, 9, 'accept should remove a virtual request without calling the API');
+    assert.equal(harness.friendRequestsList.children.length, 19, 'accept should remove a virtual request without calling the API');
     harness.friendRequestsList.children[0].querySelector('.community-notification-reject').click();
-    assert.equal(harness.friendRequestsList.children.length, 8, 'decline should remove a virtual request without calling the API');
+    assert.equal(harness.friendRequestsList.children.length, 18, 'decline should remove a virtual request without calling the API');
     assert.equal(harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'POST').length, 0);
     const other = createHarness('https://example.test/community?tab=friend&option=request', {
         authenticatedUsername: 'another-user', notifications: []
