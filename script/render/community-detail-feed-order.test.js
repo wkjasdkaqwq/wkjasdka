@@ -1709,6 +1709,8 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.match(alphabetLinkCss, /z-index:\s*2\b/, 'alphabet labels should remain painted above the moving highlight');
     const alphabetLabelCss = homeHtml.match(/\.community-friend-alphabet-label\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(alphabetLabelCss, /z-index:\s*1\b/, 'each letter should have its own foreground paint layer');
+    assert.match(feedScript, /if \(autoFollow && autoScrollDirection\) targetScrollTop \+= autoScrollDirection \* alphabetRowStep \* 3;/, 'automatic alphabet follow should scroll three extra rows in the direction the selected letter is clipped');
+    assert.match(feedScript, /setCommunityFriendActiveLetter\(button, \{ autoFollow: true \}\)/, 'scroll-tracking updates should use the three-row automatic follow offset');
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
     assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {

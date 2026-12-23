@@ -4620,7 +4620,7 @@
     let communityFriendActiveLetterFrame = 0;
     let communityFriendPendingActiveGroupId = '';
     let communityFriendPendingActiveDeadline = 0;
-    function setCommunityFriendActiveLetter(button) {
+    function setCommunityFriendActiveLetter(button, { autoFollow = false } = {}) {
         const alphabetNav = button?.closest('.community-friend-alphabet');
         if (!alphabetNav || button.classList.contains('is-current')) return;
         alphabetNav.querySelectorAll('.community-friend-alphabet-link').forEach(link => {
@@ -4633,10 +4633,18 @@
         const railRect = alphabetNav.getBoundingClientRect();
         const buttonRect = button.getBoundingClientRect();
         let targetScrollTop = alphabetNav.scrollTop;
-        if (buttonRect.top < railRect.top) targetScrollTop -= railRect.top - buttonRect.top;
-        else if (buttonRect.bottom > railRect.bottom) targetScrollTop += buttonRect.bottom - railRect.bottom;
+        let autoScrollDirection = 0;
+        if (buttonRect.top < railRect.top) {
+            targetScrollTop -= railRect.top - buttonRect.top;
+            autoScrollDirection = -1;
+        } else if (buttonRect.bottom > railRect.bottom) {
+            targetScrollTop += buttonRect.bottom - railRect.bottom;
+            autoScrollDirection = 1;
+        }
+        const alphabetRowStep = (button.offsetHeight || 20) + 2;
+        if (autoFollow && autoScrollDirection) targetScrollTop += autoScrollDirection * alphabetRowStep * 3;
         const enabledButtons = Array.from(alphabetNav.querySelectorAll('.community-friend-alphabet-link')).filter(link => !link.disabled);
-        if (enabledButtons[enabledButtons.length - 1] === button) targetScrollTop += (button.offsetHeight || 20) * 3 + 6;
+        if (enabledButtons[enabledButtons.length - 1] === button && !(autoFollow && autoScrollDirection)) targetScrollTop += (button.offsetHeight || 20) * 3 + 6;
         targetScrollTop = Math.max(0, Math.min(targetScrollTop, alphabetNav.scrollHeight - alphabetNav.clientHeight));
         if (targetScrollTop !== alphabetNav.scrollTop) {
             if (typeof alphabetNav.scrollTo === 'function') alphabetNav.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
@@ -4666,7 +4674,7 @@
                         currentGroup = pendingGroup;
                     } else {
                         const pendingButton = alphabetNav.querySelector(`[aria-controls="${pendingGroup.id}"]`);
-                        if (pendingButton) setCommunityFriendActiveLetter(pendingButton);
+                        if (pendingButton) setCommunityFriendActiveLetter(pendingButton, { autoFollow: true });
                         return;
                     }
                 }
@@ -4682,7 +4690,7 @@
                 }
             }
             const button = alphabetNav.querySelector(`[aria-controls="${currentGroup.id}"]`);
-            if (button) setCommunityFriendActiveLetter(button);
+            if (button) setCommunityFriendActiveLetter(button, { autoFollow: true });
         });
     }
 
