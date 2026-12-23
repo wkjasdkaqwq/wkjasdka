@@ -1558,10 +1558,14 @@ test('an incoming friend notification can be accepted without changing its label
     harness.pendingFriendRequestResponses[0]({ status: 200, response: { success: true, status: 'accepted', outcome: 'accepted' } });
     await waitFor(() => !harness.notificationList.querySelector('.community-notification-accept'), 'accepted notification did not update');
     assert.match(harness.notificationList.children[0].querySelector('.community-notification-message').textContent, /Alice/);
-    assert.equal(harness.friendList.children.length, 2, 'the support entry and newly accepted friend should both appear');
-    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
-    assert.equal(harness.friendList.children[1].querySelector('.community-friend-name').textContent, 'Alice');
-    assert.equal(harness.friendList.children[1].querySelector('.community-friend-handle').textContent, '@alice');
+    assert.equal(harness.friendList.children.length, 3, 'service, pinned, and communication sections should appear');
+    assert.equal(harness.friendList.children[0].children[0].getAttribute('data-i18n'), 'communityFriendSectionService');
+    assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
+    assert.equal(harness.friendList.children[1].children[0].getAttribute('data-i18n'), 'communityFriendSectionPinned');
+    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should show only its title for now');
+    assert.equal(harness.friendList.children[2].children[0].getAttribute('data-i18n'), 'communityFriendSectionContacts');
+    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'Alice');
+    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-handle').textContent, '@alice');
     const acceptRequest = harness.requests.find(request => request.method === 'POST' && request.path === '/community-api/friend-requests');
     assert.ok(acceptRequest, 'accept action should call the existing friend-request endpoint');
     assert.deepEqual(acceptRequest.body, { recipientHandle: 'alice' });
@@ -1588,8 +1592,9 @@ test('declining an incoming friend request removes it from notifications', async
 test('Echo Platforms is always rendered as a support entry, not as a saved friendship', async () => {
     const harness = createHarness('https://example.test/community?tab=friend', { friends: [] });
     assert.equal(harness.friendPanel.hidden, false, 'the Friend route should reveal its list panel');
-    assert.equal(harness.friendList.children.length, 1, 'the platform entry should be present before friend data loads');
-    const supportCard = harness.friendList.children[0];
+    assert.equal(harness.friendList.children.length, 3, 'all three friend sections should render before friend data loads');
+    const serviceItems = harness.friendList.children[0].children[1];
+    const supportCard = serviceItems.children[0];
     assert.equal(supportCard.tagName, 'A');
     assert.equal(supportCard.classList.contains('community-friend-item-platform'), true);
     assert.equal(supportCard.getAttribute('role'), 'listitem');
@@ -1598,7 +1603,9 @@ test('Echo Platforms is always rendered as a support entry, not as a saved frien
     assert.equal(supportCard.querySelector('.community-friend-handle').getAttribute('data-i18n'), 'communityPlatformSupportDescription');
     assert.equal(supportCard.getAttribute('data-i18n-aria-label'), 'communityPlatformSupportLink');
     await waitFor(() => harness.friendStatus.hidden && harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'), 'the empty friend list did not finish loading');
-    assert.equal(harness.friendList.children.length, 1, 'loading an empty response should keep the single platform entry');
+    assert.equal(serviceItems.children.length, 1, 'the service section should keep its platform entry');
+    assert.equal(harness.friendList.children[1].children[1].children.length, 0, 'the pinned section should remain title-only');
+    assert.equal(harness.friendList.children[2].children[1].children.length, 0, 'the communication section should be empty when there are no accepted friends');
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null, 'an empty friend response should not create an empty-state card');
     assert.equal(harness.requests.some(request => request.method === 'POST' && request.body?.recipientHandle === 'echo-platforms'), false);
 });
@@ -1607,10 +1614,10 @@ test('the friend tab renders accepted friendships from either side of the relati
     const harness = createHarness('https://example.test/community?tab=friend', {
         friends: [{ id: 'friend-1', username: 'david', handle: 'david-handle', displayName: 'David' }]
     });
-    await waitFor(() => harness.friendList.children.length === 2, 'accepted friendships did not load in the friend tab');
-    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
-    assert.equal(harness.friendList.children[1].querySelector('.community-friend-name').textContent, 'David');
-    assert.equal(harness.friendList.children[1].querySelector('.community-friend-handle').textContent, '@david-handle');
+    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 1, 'accepted friendships did not load in the communication section');
+    assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
+    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'David');
+    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-handle').textContent, '@david-handle');
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
@@ -1623,14 +1630,14 @@ test('the friend list sorts by displayed @handle A to Z and keeps Echo Platforms
             { id: 'friend-a', username: 'bravo-account', handle: 'Alpha', displayName: 'Mia' }
         ]
     });
-    await waitFor(() => harness.friendList.children.length === 4, 'accepted friendships did not load in the friend tab');
-    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
+    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 3, 'accepted friendships did not load in the communication section');
+    assert.equal(harness.friendList.children[0].children[1].children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
     assert.deepEqual(
-        harness.friendList.children.slice(1).map(card => card.querySelector('.community-friend-handle').textContent),
+        harness.friendList.children[2].children[1].children.map(card => card.querySelector('.community-friend-handle').textContent),
         ['@Alpha', '@bravo', '@zulu']
     );
     assert.deepEqual(
-        harness.friendList.children.slice(1).map(card => card.querySelector('.community-friend-name').textContent),
+        harness.friendList.children[2].children[1].children.map(card => card.querySelector('.community-friend-name').textContent),
         ['Mia', 'Zoe', 'Aiden'],
         'friend ordering should follow @handles rather than display names or usernames'
     );
@@ -1645,7 +1652,7 @@ test('reopening the Friend tab refreshes accepted friendships after the cached l
         ]
     });
     await waitFor(() => harness.friendStatus.hidden && harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 1, 'the initial empty friend list did not load');
-    assert.equal(harness.friendList.children.length, 1);
+    assert.equal(harness.friendList.children[2].children[1].children.length, 0);
     assert.equal(harness.document.getElementById('communityFriendEmpty'), null);
 
     harness.tabLinks.feed.click();
@@ -1655,8 +1662,8 @@ test('reopening the Friend tab refreshes accepted friendships after the cached l
         () => harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 2,
         'reopening the Friend tab did not refresh its cached relationship list'
     );
-    await waitFor(() => harness.friendList.children.length === 2, 'the newly accepted friend did not appear in the list');
-    assert.equal(harness.friendList.children[1].querySelector('.community-friend-name').textContent, 'David');
+    await waitFor(() => harness.friendList.children[2]?.children[1]?.children.length === 1, 'the newly accepted friend did not appear in the communication section');
+    assert.equal(harness.friendList.children[2].children[1].children[0].querySelector('.community-friend-name').textContent, 'David');
 });
 
 test('the notification page shows its empty state when there are no friend events', async () => {

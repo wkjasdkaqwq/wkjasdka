@@ -4521,10 +4521,32 @@
         return card;
     }
 
+    function createCommunityFriendSection(titleKey) {
+        const section = document.createElement('section');
+        section.className = 'community-friend-section';
+        section.setAttribute('role', 'group');
+        const heading = document.createElement('h2');
+        const headingId = `community-friend-section-${titleKey}`;
+        heading.id = headingId;
+        heading.className = 'community-friend-section-heading';
+        heading.textContent = translate(titleKey);
+        heading.setAttribute('data-i18n', titleKey);
+        section.setAttribute('aria-labelledby', headingId);
+        const items = document.createElement('div');
+        items.className = 'community-friend-section-items';
+        items.setAttribute('role', 'list');
+        section.append(heading, items);
+        communityFriendList.append(section);
+        return items;
+    }
+
     function renderCommunityFriends() {
         if (!communityFriendList) return;
         communityFriendList.replaceChildren();
-        communityFriendList.append(createCommunityPlatformSupportEntry());
+        const serviceItems = createCommunityFriendSection('communityFriendSectionService');
+        serviceItems.append(createCommunityPlatformSupportEntry());
+        createCommunityFriendSection('communityFriendSectionPinned');
+        const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
         const friendsByHandle = [...communityFriendItems].sort((left, right) => {
             const leftHandle = String(left.handle || left.username || '');
             const rightHandle = String(right.handle || right.username || '');
@@ -4550,7 +4572,7 @@
             handle.textContent = `@${friend.handle || friend.username || ''}`;
             content.append(name, handle);
             card.append(avatar, content);
-            communityFriendList.append(card);
+            communicationItems.append(card);
         }
     }
     renderCommunityFriends();

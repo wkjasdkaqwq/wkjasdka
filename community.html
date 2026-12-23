@@ -972,7 +972,10 @@
         .community-notification-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; color: #85929b; font-size: .76rem; line-height: 1.35; }
         .community-notification-meta time { font-variant-numeric: tabular-nums; }
         .community-notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 11px; }
-        .community-friend-list { display: grid; gap: 11px; }
+        .community-friend-list { display: grid; gap: 18px; }
+        .community-friend-section { display: grid; gap: 8px; }
+        .community-friend-section-heading { margin: 0; color: #85929b; font-size: .78rem; font-weight: 700; line-height: 1.35; }
+        .community-friend-section-items { display: grid; gap: 11px; }
         .community-friend-list-panel { display: grid; gap: 11px; margin-top: 56px; }
         .community-friend-list-panel[hidden] { display: none !important; }
         .community-friend-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; padding: 15px; border: 1px solid #e0e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.035); }
@@ -1372,7 +1375,7 @@
         <div class="community-friend-list-panel" id="communityFriendListPanel" hidden>
             <p class="community-notification-status" id="communityFriendStatus" role="status" aria-live="polite" hidden></p>
             <button class="community-notification-retry" id="communityFriendRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
-            <div class="community-friend-list" id="communityFriendList" role="list" aria-live="polite" aria-busy="false"></div>
+            <div class="community-friend-list" id="communityFriendList" aria-live="polite" aria-busy="false"></div>
         </div>
     </section>
     <section class="community-tab-page" id="communityGroupTabView" aria-labelledby="communityGroupTabHeading" hidden>
