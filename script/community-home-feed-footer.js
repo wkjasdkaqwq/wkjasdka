@@ -4792,7 +4792,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'community-friend-alphabet-link';
-            button.textContent = letter === '#' ? '#' : letter.toLocaleUpperCase();
+            const label = document.createElement('span');
+            label.className = 'community-friend-alphabet-label';
+            label.textContent = letter === '#' ? '#' : letter.toLocaleUpperCase();
+            button.append(label);
             button.disabled = !groupElements.has(letter);
             button.setAttribute('aria-label', letter === '#' ? 'Other names' : letter.toLocaleUpperCase());
             const target = groupElements.get(letter);

@@ -1705,11 +1705,14 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
     const alphabetIndicatorCss = homeHtml.match(/\.community-friend-alphabet-indicator\s*\{([^}]*)\}/)?.[1] || '';
     const alphabetLinkCss = homeHtml.match(/\.community-friend-alphabet-link\s*\{([^}]*)\}/)?.[1] || '';
-    assert.match(alphabetIndicatorCss, /z-index:\s*0\b/, 'the moving highlight should stay behind alphabet labels');
+    assert.match(alphabetIndicatorCss, /z-index:\s*-1\b/, 'the moving highlight should stay at the bottom of the isolated alphabet rail');
     assert.match(alphabetLinkCss, /z-index:\s*2\b/, 'alphabet labels should remain painted above the moving highlight');
+    const alphabetLabelCss = homeHtml.match(/\.community-friend-alphabet-label\s*\{([^}]*)\}/)?.[1] || '';
+    assert.match(alphabetLabelCss, /z-index:\s*1\b/, 'each letter should have its own foreground paint layer');
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
     assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {
+        assert.equal(button.querySelector('.community-friend-alphabet-label')?.textContent, button.textContent, 'each alphabet button should render its letter in a dedicated foreground label');
         assert.equal(button.disabled, !groupLabels.includes(button.textContent.toLocaleUpperCase()));
     }
     const activeLetter = alphabetButtons.find(button => !button.disabled);
