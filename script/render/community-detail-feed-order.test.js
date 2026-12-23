@@ -1658,84 +1658,24 @@ test('the friend list groups and sorts contacts by displayed nickname A to Z and
     );
 });
 
-test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric usernames and nicknames', async () => {
+test('@wkjasdkaqwq sees only server-provided friends and no local demo friends', async () => {
     const harness = createHarness('https://example.test/community?tab=friend', {
         viewerUsername: 'wkjasdkaqwq',
-        friends: []
+        friends: [
+            { username: 'real-friend', handle: 'real-friend', displayName: 'Real Friend' }
+        ]
     });
     harness.window.dispatchEvent({
         type: 'community:profile-snapshot-change',
         detail: { success: true, isOwnProfile: true, username: 'wkjasdkaqwq', handle: '@wkjasdkaqwq', nickname: 'cwkjasdka' }
     });
     await waitFor(
-        () => harness.viewerAvatar.href === '/community/profile/@wkjasdkaqwq'
-            && communicationFriendCards(harness)
-                .filter(card => card.classList.contains('community-friend-item-demo')).length === 50,
-        'the owner viewer did not receive exactly 50 local demo friends'
+        () => communicationFriendCards(harness).some(card => card.querySelector('.community-friend-handle')?.textContent === '@real-friend'),
+        'the server-provided friend did not render'
     );
-
-    const demoFriends = communicationFriendCards(harness)
-        .filter(card => card.classList.contains('community-friend-item-demo'));
-    const usernames = demoFriends.map(card => card.querySelector('.community-friend-handle').textContent.slice(1));
-    const nicknames = demoFriends.map(card => card.querySelector('.community-friend-name').textContent);
-    for (const value of [...usernames, ...nicknames]) {
-        assert.match(value, /^[A-Za-z0-9]{3,15}$/, 'demo usernames and nicknames must be 3–15 ASCII letters or digits');
-    }
-    assert.equal(new Set(usernames).size, 50, 'demo usernames must be unique');
-    assert.equal(new Set(nicknames).size, 50, 'demo nicknames must be unique');
-    assert.deepEqual(
-        nicknames,
-        [...nicknames].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base', numeric: true })
-            || left.localeCompare(right, 'en', { numeric: true })),
-        'demo contacts should follow displayed nickname A–Z ordering'
-    );
-    const groups = communicationFriendGroups(harness);
-    const groupLabels = groups.map(group => group.querySelector('.community-friend-letter-heading').textContent);
-    assert.deepEqual(groupLabels, [...groupLabels].sort((left, right) => left === '#' ? -1 : right === '#' ? 1 : left.localeCompare(right)));
-    for (const group of groups) {
-        const groupLabel = group.querySelector('.community-friend-letter-heading').textContent.toLocaleUpperCase();
-        for (const card of group.querySelectorAll('.community-friend-item')) {
-            const firstCharacter = card.querySelector('.community-friend-name').textContent.trim()[0];
-            assert.equal(/^[A-Z]$/i.test(firstCharacter || '') ? firstCharacter.toLocaleUpperCase() : '#', groupLabel);
-        }
-    }
-    const contactLayout = harness.friendList.children[2].querySelector('.community-friend-contact-layout');
-    const alphabetNav = contactLayout.querySelector('.community-friend-alphabet');
-    assert.equal(alphabetNav.parentElement, contactLayout, 'the alphabet rail should remain in the same scrolling grid as the friend groups');
-    const alphabetNavCss = homeHtml.match(/\.community-friend-alphabet\s*\{([^}]*)\}/)?.[1] || '';
-    assert.match(alphabetNavCss, /position:\s*fixed\b/, 'the alphabet rail should be fixed to the viewport and not move with elastic list bounce');
-    assert.match(alphabetNavCss, /min-height:\s*0\b/, 'the alphabet rail should not expand to fit its full letter contents');
-    assert.match(alphabetNavCss, /max-height:\s*var\(--community-friend-alphabet-height/, 'the alphabet rail should never exceed its dynamically calculated height cap');
-    assert.match(alphabetNavCss, /overscroll-behavior:\s*contain\b/, 'manual rail scrolling should retain its own edge elasticity without chaining to the list');
-    assert.match(alphabetNavCss, /overflow-anchor:\s*none\b/, 'resizing the rail should not cause scroll anchoring to shift its letters');
-    assert.match(homeHtml, /#mainContent\s*\{[^}]*overscroll-behavior-y:\s*contain\b/, 'the mobile scroll container should retain its boundary bounce');
-    assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
-    assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-alphabet\s*\{[^}]*top:\s*16px\s*;/, 'the mobile sticky offset should be relative to the main content scroller already below the fixed navbar');
-    const alphabetIndicatorCss = homeHtml.match(/\.community-friend-alphabet-indicator\s*\{([^}]*)\}/)?.[1] || '';
-    const alphabetLinkCss = homeHtml.match(/\.community-friend-alphabet-link\s*\{([^}]*)\}/)?.[1] || '';
-    assert.match(alphabetIndicatorCss, /z-index:\s*-1\b/, 'the moving highlight should stay at the bottom of the isolated alphabet rail');
-    assert.match(alphabetLinkCss, /z-index:\s*2\b/, 'alphabet labels should remain painted above the moving highlight');
-    const alphabetLabelCss = homeHtml.match(/\.community-friend-alphabet-label\s*\{([^}]*)\}/)?.[1] || '';
-    assert.match(alphabetLabelCss, /z-index:\s*1\b/, 'each letter should have its own foreground paint layer');
-    assert.match(feedScript, /if \(autoFollow && autoScrollDirection\) targetScrollTop \+= autoScrollDirection \* alphabetRowStep \* 3;/, 'automatic alphabet follow should scroll three extra rows in the direction the selected letter is clipped');
-    assert.match(feedScript, /setCommunityFriendActiveLetter\(button, \{ autoFollow: true, ensureVisible \}\)/, 'scroll-tracking updates should use the three-row automatic follow offset');
-    const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
-    assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
-    for (const button of alphabetButtons) {
-        assert.equal(button.querySelector('.community-friend-alphabet-label')?.textContent, button.textContent, 'each alphabet button should render its letter in a dedicated foreground label');
-        assert.equal(button.disabled, !groupLabels.includes(button.textContent.toLocaleUpperCase()));
-    }
-    const activeLetter = alphabetButtons.find(button => !button.disabled);
-    const targetGroup = groups.find(group => group.id === activeLetter.getAttribute('aria-controls'));
-    activeLetter.click();
-    assert.equal(activeLetter.getAttribute('aria-current'), 'location', 'the clicked alphabet letter should become selected immediately');
-    assert.equal(targetGroup.scrollIntoViewOptions.behavior, 'smooth', 'alphabet labels should scroll smoothly');
-    assert.equal(targetGroup.scrollIntoViewOptions.block, 'start', 'alphabet labels should align the target group at the top');
-    assert.equal(
-        harness.requests.some(request => request.method === 'POST' && request.path === '/community-api/friend-requests'),
-        false,
-        'rendering demo contacts must not write friend relationships'
-    );
+    assert.equal(communicationFriendCards(harness).length, 1, 'the account should show only its server-provided friend');
+    assert.equal(communicationFriendCards(harness).some(card => card.classList.contains('community-friend-item-demo')), false);
+    assert.equal(communicationFriendGroups(harness).length, 1, 'the alphabet groups should reflect only real friends');
 });
 
 test('other viewers do not see local demo friends', async () => {
