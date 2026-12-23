@@ -1616,6 +1616,28 @@ test('the friend tab renders accepted friendships from either side of the relati
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
 
+test('reopening the Friend tab refreshes accepted friendships after the cached list changes', async () => {
+    const acceptedFriend = { id: 'friend-new', username: 'david', handle: 'david-handle', displayName: 'David' };
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        notificationResponses: [
+            { status: 200, response: { success: true, notifications: [], friends: [] } },
+            { status: 200, response: { success: true, notifications: [], friends: [acceptedFriend] } }
+        ]
+    });
+    await waitFor(() => harness.friendEmpty.hidden === false, 'the initial empty friend list did not load');
+    assert.equal(harness.friendList.children.length, 1);
+
+    harness.tabLinks.feed.click();
+    assert.equal(harness.window.location.searchParams.get('tab'), 'feed');
+    harness.tabLinks.friend.click();
+    await waitFor(
+        () => harness.requests.filter(request => request.path === '/community-api/friend-requests' && request.method === 'GET').length === 2,
+        'reopening the Friend tab did not refresh its cached relationship list'
+    );
+    await waitFor(() => harness.friendList.children.length === 2, 'the newly accepted friend did not appear in the list');
+    assert.equal(harness.friendList.children[1].querySelector('.community-friend-name').textContent, 'David');
+});
+
 test('the notification page shows its empty state when there are no friend events', async () => {
     const harness = createHarness('https://example.test/community?tab=notification', { notifications: [] });
     await waitFor(() => !harness.notificationStatus.hidden, 'notification page should show its initial loading status');

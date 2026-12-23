@@ -4313,7 +4313,8 @@
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
         if (activeTab === 'notification') syncCommunityNotificationPermissionPrompt();
-        if (activeTab === 'notification' || activeTab === 'friend') void loadCommunityNotifications();
+        if (activeTab === 'notification') void loadCommunityNotifications();
+        else if (activeTab === 'friend') void loadCommunityNotifications(selectedFriendOption === 'friend');
         return activeTab;
     }
 
