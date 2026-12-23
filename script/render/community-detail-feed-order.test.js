@@ -1615,6 +1615,27 @@ test('the friend tab renders accepted friendships from either side of the relati
     assert.ok(harness.requests.some(request => request.method === 'GET' && request.path === '/community-api/friend-requests'));
 });
 
+test('the friend list sorts by displayed @handle A to Z and keeps Echo Platforms first', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend', {
+        friends: [
+            { id: 'friend-z', username: 'alpha-account', handle: 'zulu', displayName: 'Aiden' },
+            { id: 'friend-b', username: 'zulu-account', handle: 'bravo', displayName: 'Zoe' },
+            { id: 'friend-a', username: 'bravo-account', handle: 'Alpha', displayName: 'Mia' }
+        ]
+    });
+    await waitFor(() => harness.friendList.children.length === 4, 'accepted friendships did not load in the friend tab');
+    assert.equal(harness.friendList.children[0].querySelector('.community-friend-name').textContent, 'Echo Platforms');
+    assert.deepEqual(
+        harness.friendList.children.slice(1).map(card => card.querySelector('.community-friend-handle').textContent),
+        ['@Alpha', '@bravo', '@zulu']
+    );
+    assert.deepEqual(
+        harness.friendList.children.slice(1).map(card => card.querySelector('.community-friend-name').textContent),
+        ['Mia', 'Zoe', 'Aiden'],
+        'friend ordering should follow @handles rather than display names or usernames'
+    );
+});
+
 test('reopening the Friend tab refreshes accepted friendships after the cached list changes', async () => {
     const acceptedFriend = { id: 'friend-new', username: 'david', handle: 'david-handle', displayName: 'David' };
     const harness = createHarness('https://example.test/community?tab=friend', {

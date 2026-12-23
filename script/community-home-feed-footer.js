@@ -4525,7 +4525,13 @@
         if (!communityFriendList) return;
         communityFriendList.replaceChildren();
         communityFriendList.append(createCommunityPlatformSupportEntry());
-        for (const friend of communityFriendItems) {
+        const friendsByHandle = [...communityFriendItems].sort((left, right) => {
+            const leftHandle = String(left.handle || left.username || '');
+            const rightHandle = String(right.handle || right.username || '');
+            return leftHandle.localeCompare(rightHandle, 'en', { sensitivity: 'base' })
+                || leftHandle.localeCompare(rightHandle, 'en');
+        });
+        for (const friend of friendsByHandle) {
             const displayName = friend.displayName || friend.handle || friend.username || translate('communityMember');
             const card = document.createElement('article');
             card.className = 'community-friend-item';
