@@ -4630,8 +4630,21 @@
         if (typeof alphabetNav.getBoundingClientRect !== 'function' || typeof button.getBoundingClientRect !== 'function') return;
         const railRect = alphabetNav.getBoundingClientRect();
         const buttonRect = button.getBoundingClientRect();
-        if (buttonRect.top < railRect.top) alphabetNav.scrollTop -= railRect.top - buttonRect.top;
-        else if (buttonRect.bottom > railRect.bottom) alphabetNav.scrollTop += buttonRect.bottom - railRect.bottom;
+        let targetScrollTop = alphabetNav.scrollTop;
+        if (buttonRect.top < railRect.top) targetScrollTop -= railRect.top - buttonRect.top;
+        else if (buttonRect.bottom > railRect.bottom) targetScrollTop += buttonRect.bottom - railRect.bottom;
+        const enabledButtons = Array.from(alphabetNav.querySelectorAll('.community-friend-alphabet-link')).filter(link => !link.disabled);
+        if (enabledButtons[enabledButtons.length - 1] === button) targetScrollTop += (button.offsetHeight || 20) * 3 + 6;
+        targetScrollTop = Math.max(0, Math.min(targetScrollTop, alphabetNav.scrollHeight - alphabetNav.clientHeight));
+        if (targetScrollTop !== alphabetNav.scrollTop) {
+            if (typeof alphabetNav.scrollTo === 'function') alphabetNav.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+            else alphabetNav.scrollTop = targetScrollTop;
+        }
+        const indicator = alphabetNav.querySelector('.community-friend-alphabet-indicator');
+        if (indicator) {
+            const y = buttonRect.top - railRect.top + alphabetNav.scrollTop - alphabetNav.clientTop - 7;
+            indicator.style.setProperty('--community-friend-alphabet-indicator-y', `${y}px`);
+        }
     }
 
     function updateCommunityFriendActiveLetter() {
@@ -4694,6 +4707,10 @@
         const alphabetNav = document.createElement('nav');
         alphabetNav.className = 'community-friend-alphabet';
         alphabetNav.setAttribute('aria-label', 'A–Z nickname index');
+        const alphabetIndicator = document.createElement('span');
+        alphabetIndicator.className = 'community-friend-alphabet-indicator';
+        alphabetIndicator.setAttribute('aria-hidden', 'true');
+        alphabetNav.append(alphabetIndicator);
         contactLayout.append(communicationItems, alphabetNav);
         communicationSection.append(contactLayout);
 
