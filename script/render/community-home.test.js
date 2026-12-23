@@ -716,7 +716,7 @@ test("all eight Community language resources include the dynamic composer and fe
         "communityPostActionError", "communityPostCommentsHeading", "communityPostNoComments", "communityPostCommentPlaceholder", "communityPostCommentSubmit", "communityPostCommentPosting", "communityPostCommentLoadError", "communityPostCommentPublishError", "communityPostCommentRateLimit", "communityPostCommentTooLong", "communityPostCommentsRecentOnly", "communityPostRetryComments", "communityPostShareCopied", "communityPostShareError",
         "communityDislikeLongPressHint", "communityDislikeHintDontShowAgain", "communityDislikeHintClose",
         "communityDeletePostSuccess", "communityDeletePostError", "communityHidePost", "communityUnhidePost", "communityHideConfirmHeading", "communityHideConfirmDescription", "communityUnhideConfirmHeading", "communityUnhideConfirmDescription", "communityPostVisibilityError",
-        "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityFriendSearchPlaceholder", "communityNavGroups", "communityNavSearch", "communitySearchPageDescription"
+        "communityNavUpdates", "communityPostDetailBack", "communityPostDetailBackToFeed", "communityNavFriends", "communityFriendSearchHeading", "communityFriendSearchPlaceholder", "communityNavGroups", "communityNavSearch", "communitySearchPageDescription"
     ];
     const expectedPostLabels = {
         "de.json": "Veröffentlichen",
@@ -1013,7 +1013,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /data-community-tab="notification"/, "notifications should not add a bottom navigation item");
     assert.match(home, /<section class="community-tab-page" id="communityFriendTabView" hidden>[\s\S]*?<nav class="community-friend-options"/);
     assert.match(home, /id="communityFriendListPanel" hidden>[\s\S]*id="communityFriendStatus"[\s\S]*id="communityFriendRetry"[\s\S]*id="communityFriendList" aria-live="polite"/);
-    assert.match(home, /<div class="community-friend-list-panel" id="communityFriendSearchPanel" hidden>[\s\S]*?type="search"[^>]*data-i18n-placeholder="communityFriendSearchPlaceholder"/);
+    assert.match(home, /<div class="community-friend-list-panel" id="communityFriendSearchPanel" hidden>[\s\S]*?<h2 class="community-friend-search-heading" data-i18n="communityFriendSearchHeading">查找你认识的好友<\/h2>[\s\S]*?<input class="community-home-button community-home-button-secondary community-home-compose-trigger community-home-example-button community-friend-search-input" id="communityFriendSearchInput" type="search"[^>]*data-i18n-placeholder="communityFriendSearchPlaceholder"/);
+    assert.match(home, /\.community-friend-search-input \{[^}]*width: 100%;[^}]*text-align: left;/, "friend search should keep input semantics while reusing the composer trigger button styles");
     assert.doesNotMatch(home, /data-community-tab="friend-search"/, "friend search should remain inside the Friend tab, not become a bottom navigation tab");
     assert.match(feedScript, /if \(communityFriendSearchPanel\) communityFriendSearchPanel\.hidden = selectedFriendOption !== 'search';/);
     assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
@@ -1095,7 +1096,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.equal(localeFiles.length, 8);
     const emptyStateKeys = [
         "communityFriendRequestsOption",
-        "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting",
+        "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting", "communityFriendSearchHeading", "communityFriendSearchPlaceholder",
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription",
         "communityFriendSectionService", "communityFriendSectionPinned", "communityFriendSectionContacts", "communityFriendPinnedEmpty",
         "communityPlatformSupportDescription", "communityPlatformSupportLink",
@@ -1113,6 +1114,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     const enGb = JSON.parse(fs.readFileSync(path.join(root, "resource/language/en-gb.json"), "utf8")).community;
     assert.deepEqual([zhCn.communityFriendOptionLabelFriend, zhCn.communityFriendOptionLabelRequest, zhCn.communityFriendOptionLabelSearch, zhCn.communityFriendOptionLabelSetting], ["好友", "申请", "搜索", "设置"]);
     assert.deepEqual([enGb.communityFriendOptionLabelFriend, enGb.communityFriendOptionLabelRequest, enGb.communityFriendOptionLabelSearch, enGb.communityFriendOptionLabelSetting], ["Friend", "Request", "Search", "Setting"]);
+    assert.deepEqual([zhCn.communityFriendSearchHeading, zhCn.communityFriendSearchPlaceholder], ["查找你认识的好友", "输入用户名或昵称"]);
+    assert.deepEqual([enGb.communityFriendSearchHeading, enGb.communityFriendSearchPlaceholder], ["Find friends you know", "Enter a username or nickname"]);
 });
 
 
