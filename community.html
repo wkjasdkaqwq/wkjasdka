@@ -979,15 +979,15 @@
         .community-friend-section-heading { margin: 0; color: #85929b; font-size: .78rem; font-weight: 700; line-height: 1.35; text-align: center; }
         .community-friend-section-items { display: grid; gap: 11px; }
         .community-friend-section-empty { margin: 0; color: #85929b; font-size: .85rem; line-height: 1.4; text-align: center; }
-        .community-friend-contact-layout { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: start; gap: 10px; min-width: 0; }
+        .community-friend-contact-layout { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: start; gap: 10px; min-width: 0; }
         .community-friend-contact-layout[hidden] { display: none !important; }
         .community-friend-contact-groups { display: grid; gap: 34px; min-width: 0; }
         .community-friend-letter-group { display: grid; gap: 10px; min-width: 0; scroll-margin-top: calc(var(--community-navbar-height) + 18px); }
         .community-friend-letter-heading { margin: 0; color: #85929b; font-size: .78rem; font-weight: 750; line-height: 1.35; text-transform: uppercase; }
         .community-friend-letter-items { display: grid; gap: 11px; min-width: 0; }
-        .community-friend-alphabet { position: static; align-self: start; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; gap: 3px; width: 24px; padding-block: 4px; scrollbar-width: none; }
+        .community-friend-alphabet { position: static; align-self: start; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; gap: 2px; width: 30px; padding: 6px 2px; border: 1px solid #e7edf1; border-radius: 999px; background: #f5f7f9; box-shadow: 0 2px 8px rgba(30,48,60,.05); scrollbar-width: none; }
         .community-friend-alphabet::-webkit-scrollbar { display: none; }
-        .community-friend-alphabet-link { display: grid; flex: 0 0 20px; place-items: center; box-sizing: border-box; width: 24px; min-width: 24px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #65747f; font: inherit; font-size: .64rem; font-weight: 750; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .14s ease, background-color .14s ease, transform .14s ease; }
+        .community-friend-alphabet-link { display: grid; flex: 0 0 24px; place-items: center; box-sizing: border-box; width: 24px; min-width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #65747f; font: inherit; font-size: .68rem; font-weight: 750; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .14s ease, background-color .14s ease, transform .14s ease; }
         .community-friend-alphabet-link:hover:not(:disabled) { background: #fff0e5; color: #bd5c0d; }
         .community-friend-alphabet-link:active:not(:disabled) { transform: scale(.92); background: #ffd8b6; color: #a65313; }
         .community-friend-alphabet-link:disabled { color: #aeb8bf; opacity: .45; cursor: default; }
@@ -1114,6 +1114,7 @@
         html.dark-mode .community-friend-name { color: #e2eaf0; }
         html.dark-mode .community-friend-handle { color: #9dafbb; }
         html.dark-mode .community-friend-letter-heading { color: #9dafbb; }
+        html.dark-mode .community-friend-alphabet { border-color: #2a4051; background: #102435; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
         html.dark-mode .community-friend-alphabet-link { color: #bac8d1; }
         html.dark-mode .community-friend-alphabet-link:hover:not(:disabled) { background: #3a2a1e; color: #ffd1ad; }
         html.dark-mode .community-friend-alphabet-link:active:not(:disabled) { background: #4a3221; color: #ffd1ad; }
@@ -1140,8 +1141,9 @@
         html.community-post-detail-mode #mainContent { padding-top: calc(var(--community-navbar-height) + 12px); }
         @media (max-width: 600px) {
             .community-home-page { gap: 14px; padding-bottom: max(104px, calc(88px + env(safe-area-inset-bottom))); }
-            .community-friend-contact-layout { grid-template-columns: minmax(0, 1fr) 22px; gap: 6px; }
-            .community-friend-alphabet, .community-friend-alphabet-link { width: 22px; min-width: 22px; }
+            .community-friend-contact-layout { grid-template-columns: minmax(0, 1fr) 28px; gap: 6px; }
+            .community-friend-alphabet { width: 28px; }
+            .community-friend-alphabet-link { width: 22px; min-width: 22px; }
             html.community-post-detail-mode #mainContent { padding-top: 12px; }
             .community-home-compose-row { gap: 10px; }
             .community-home-compose-avatar { width: 44px; height: 44px; }
