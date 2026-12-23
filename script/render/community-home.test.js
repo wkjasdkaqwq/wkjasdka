@@ -1013,6 +1013,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
     assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should clear the fixed friend option buttons");
     assert.match(home, /\.community-friend-avatar, \.community-friend-avatar \* \{ -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; \}/, "friend avatars should not open text-selection callouts when pressed");
+    assert.match(home, /\.community-friend-avatar-platform \{ border-color: #e0e7ec; border-radius: 50%; background: #fff; \}/, "the Echo Platforms support avatar container should be circular");
     assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
     assert.match(home, /\.community-friend-options \{ position: fixed; z-index: 9001; top: calc\(var\(--community-navbar-height\) \+ 36px\); left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/);
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
