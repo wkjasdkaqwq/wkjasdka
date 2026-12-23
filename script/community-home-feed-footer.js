@@ -4624,9 +4624,19 @@
     let communityFriendActiveLetterFrame = 0;
     let communityFriendPendingActiveGroupId = '';
     let communityFriendPendingActiveDeadline = 0;
-    function setCommunityFriendActiveLetter(button, { autoFollow = false } = {}) {
+    let communityFriendAlphabetOverscrolling = false;
+    function isCommunityFriendScrollOverscrolling() {
+        return [mainContent, document.scrollingElement].some(scroller => {
+            if (!scroller || !Number.isFinite(scroller.scrollTop)
+                || !Number.isFinite(scroller.scrollHeight) || !Number.isFinite(scroller.clientHeight)) return false;
+            const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+            return scroller.scrollTop < -1 || scroller.scrollTop > maxScrollTop + 1;
+        });
+    }
+
+    function setCommunityFriendActiveLetter(button, { autoFollow = false, ensureVisible = false } = {}) {
         const alphabetNav = button?.closest('.community-friend-alphabet');
-        if (!alphabetNav || button.classList.contains('is-current')) return;
+        if (!alphabetNav || (button.classList.contains('is-current') && !ensureVisible)) return;
         alphabetNav.querySelectorAll('.community-friend-alphabet-link').forEach(link => {
             const isCurrent = link === button;
             link.classList.toggle('is-current', isCurrent);
@@ -4648,7 +4658,7 @@
         const alphabetRowStep = (button.offsetHeight || 20) + 2;
         if (autoFollow && autoScrollDirection) targetScrollTop += autoScrollDirection * alphabetRowStep * 3;
         const enabledButtons = Array.from(alphabetNav.querySelectorAll('.community-friend-alphabet-link')).filter(link => !link.disabled);
-        if (enabledButtons[enabledButtons.length - 1] === button && !(autoFollow && autoScrollDirection)) targetScrollTop += (button.offsetHeight || 20) * 3 + 6;
+        if (enabledButtons[enabledButtons.length - 1] === button && !ensureVisible && !(autoFollow && autoScrollDirection)) targetScrollTop += (button.offsetHeight || 20) * 3 + 6;
         targetScrollTop = Math.max(0, Math.min(targetScrollTop, alphabetNav.scrollHeight - alphabetNav.clientHeight));
         if (targetScrollTop !== alphabetNav.scrollTop) {
             if (typeof alphabetNav.scrollTo === 'function') alphabetNav.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
@@ -4669,6 +4679,15 @@
             const topNav = document.querySelector('.navbar');
             const groups = Array.from(communityFriendList?.querySelectorAll('.community-friend-letter-group') || []);
             if (!alphabetNav || groups.length === 0) return;
+            if (isCommunityFriendScrollOverscrolling()) {
+                if (!communityFriendAlphabetOverscrolling && typeof alphabetNav.scrollTo === 'function') {
+                    alphabetNav.scrollTo({ top: alphabetNav.scrollTop, behavior: 'instant' });
+                }
+                communityFriendAlphabetOverscrolling = true;
+                return;
+            }
+            const ensureVisible = communityFriendAlphabetOverscrolling;
+            communityFriendAlphabetOverscrolling = false;
             const activationLine = (topNav?.getBoundingClientRect().bottom ?? 0) + 20;
             let currentGroup = null;
             if (communityFriendPendingActiveGroupId) {
@@ -4678,7 +4697,7 @@
                         currentGroup = pendingGroup;
                     } else {
                         const pendingButton = alphabetNav.querySelector(`[aria-controls="${pendingGroup.id}"]`);
-                        if (pendingButton) setCommunityFriendActiveLetter(pendingButton, { autoFollow: true });
+                        if (pendingButton) setCommunityFriendActiveLetter(pendingButton, { autoFollow: true, ensureVisible });
                         return;
                     }
                 }
@@ -4694,7 +4713,7 @@
                 }
             }
             const button = alphabetNav.querySelector(`[aria-controls="${currentGroup.id}"]`);
-            if (button) setCommunityFriendActiveLetter(button, { autoFollow: true });
+            if (button) setCommunityFriendActiveLetter(button, { autoFollow: true, ensureVisible });
         });
     }
 
@@ -4729,8 +4748,10 @@
     window.addEventListener('resize', updateCommunityFriendActiveLetter, { passive: true });
     window.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
     window.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
+    window.addEventListener('scrollend', updateCommunityFriendActiveLetter, { passive: true });
     mainContent?.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
     mainContent?.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
+    mainContent?.addEventListener('scrollend', updateCommunityFriendActiveLetter, { passive: true });
 
     function renderCommunityFriends() {
         if (!communityFriendList) return;

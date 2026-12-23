@@ -1706,6 +1706,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.match(alphabetNavCss, /min-height:\s*0\b/, 'the alphabet rail should not expand to fit its full letter contents');
     assert.match(alphabetNavCss, /max-height:\s*var\(--community-friend-alphabet-height/, 'the alphabet rail should never exceed its dynamically calculated height cap');
     assert.match(alphabetNavCss, /overscroll-behavior:\s*contain\b/, 'the alphabet rail should retain its prior overscroll behavior');
+    assert.match(alphabetNavCss, /overflow-anchor:\s*none\b/, 'resizing the rail should not cause scroll anchoring to shift its letters');
     assert.match(homeHtml, /#mainContent\s*\{[^}]*overscroll-behavior-y:\s*contain\b/, 'the mobile scroll container should retain its boundary bounce');
     assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
     assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-alphabet\s*\{[^}]*top:\s*16px\s*;/, 'the mobile sticky offset should be relative to the main content scroller already below the fixed navbar');
@@ -1716,7 +1717,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     const alphabetLabelCss = homeHtml.match(/\.community-friend-alphabet-label\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(alphabetLabelCss, /z-index:\s*1\b/, 'each letter should have its own foreground paint layer');
     assert.match(feedScript, /if \(autoFollow && autoScrollDirection\) targetScrollTop \+= autoScrollDirection \* alphabetRowStep \* 3;/, 'automatic alphabet follow should scroll three extra rows in the direction the selected letter is clipped');
-    assert.match(feedScript, /setCommunityFriendActiveLetter\(button, \{ autoFollow: true \}\)/, 'scroll-tracking updates should use the three-row automatic follow offset');
+    assert.match(feedScript, /setCommunityFriendActiveLetter\(button, \{ autoFollow: true, ensureVisible \}\)/, 'scroll-tracking updates should use the three-row automatic follow offset');
     const alphabetButtons = harness.friendList.children[2].querySelectorAll('.community-friend-alphabet-link');
     assert.deepEqual(alphabetButtons.filter(button => /^[A-Z]$/.test(button.textContent)).map(button => button.textContent), [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']);
     for (const button of alphabetButtons) {
