@@ -4834,13 +4834,6 @@
 
             const content = document.createElement('div');
             content.className = 'community-notification-content';
-            const message = document.createElement('p');
-            message.className = 'community-notification-message';
-            message.textContent = translate(
-                notification.type === 'incoming_request' ? 'communityNotificationFriendRequest' : 'communityNotificationFriendAccepted',
-                { name: displayName }
-            );
-
             const meta = document.createElement('div');
             meta.className = 'community-notification-meta';
             const handle = document.createElement('span');
@@ -4851,34 +4844,68 @@
                 time.dateTime = new Date(timestamp).toISOString();
                 renderCommunityDateTime(time, time.dateTime);
             }
-            meta.append(handle, time);
-            content.append(message, meta);
+            const isRequestList = incomingRequestsOnly;
+            if (isRequestList) {
+                const identity = document.createElement('div');
+                identity.className = 'community-friend-request-identity';
+                const name = document.createElement('span');
+                name.className = 'community-friend-request-name';
+                name.textContent = displayName;
+                handle.className = 'community-friend-request-handle';
+                identity.append(name, handle);
+                time.className = 'community-friend-request-time';
+                content.append(identity, time);
+            } else {
+                const message = document.createElement('p');
+                message.className = 'community-notification-message';
+                message.textContent = translate(
+                    notification.type === 'incoming_request' ? 'communityNotificationFriendRequest' : 'communityNotificationFriendAccepted',
+                    { name: displayName }
+                );
+                meta.append(handle, time);
+                content.append(message, meta);
+            }
             card.append(avatar, content);
 
             if (notification.type === 'incoming_request' && notification.status === 'pending') {
                 const actions = document.createElement('div');
-                actions.className = 'community-notification-actions';
+                actions.className = isRequestList ? 'community-notification-actions community-friend-request-actions' : 'community-notification-actions';
                 const rejectButton = document.createElement('button');
                 rejectButton.type = 'button';
                 rejectButton.className = 'community-notification-reject';
                 rejectButton.disabled = Boolean(notification.accepting || notification.declining);
-                rejectButton.textContent = translate('communityNotificationDecline');
+                if (isRequestList) {
+                    rejectButton.setAttribute('aria-label', translate('communityNotificationDecline'));
+                    rejectButton.title = translate('communityNotificationDecline');
+                    const rejectIcon = document.createElement('img');
+                    rejectIcon.setAttribute('src', '/resource/icon/bootstrap-icons/x.svg');
+                    rejectIcon.alt = '';
+                    rejectButton.append(rejectIcon);
+                } else rejectButton.textContent = translate('communityNotificationDecline');
                 rejectButton.addEventListener('click', () => { void declineCommunityNotification(notification); });
                 const acceptButton = document.createElement('button');
                 acceptButton.type = 'button';
                 acceptButton.className = 'community-notification-accept';
                 acceptButton.disabled = Boolean(notification.accepting || notification.declining);
-                acceptButton.textContent = translate('communityFriendRequestAccept');
+                if (isRequestList) {
+                    acceptButton.setAttribute('aria-label', translate('communityFriendRequestAccept'));
+                    acceptButton.title = translate('communityFriendRequestAccept');
+                    const acceptIcon = document.createElement('img');
+                    acceptIcon.setAttribute('src', '/resource/icon/bootstrap-icons/check2.svg');
+                    acceptIcon.alt = '';
+                    acceptButton.append(acceptIcon);
+                } else acceptButton.textContent = translate('communityFriendRequestAccept');
                 acceptButton.addEventListener('click', () => { void acceptCommunityNotification(notification); });
-                actions.append(rejectButton, acceptButton);
+                if (isRequestList) actions.append(acceptButton, rejectButton);
+                else actions.append(rejectButton, acceptButton);
                 if (notification.actionError) {
                     const error = document.createElement('p');
                     error.className = 'community-notification-action-error';
                     error.setAttribute('role', 'alert');
                     error.textContent = translate(notification.actionError);
-                    actions.append(error);
+                    content.append(error);
                 }
-                content.append(actions);
+                card.append(actions);
             }
             list.append(card);
         }

@@ -1700,14 +1700,19 @@ test('the Friend requests option shows only incoming pending friend-request noti
     await waitFor(() => harness.friendRequestsList.children.length === 1, 'incoming request was not rendered in the Request option');
     assert.equal(harness.friendRequestsPanel.hidden, false);
     assert.equal(harness.friendPanel.hidden, true, 'the friend list should not appear in the Request option');
-    assert.equal(harness.friendRequestsList.children[0].querySelector('.community-notification-message').textContent, 'Alice sent you a friend request.');
+    assert.equal(harness.friendRequestsList.children[0].querySelector('.community-notification-message'), null, 'the request explanation should not appear in the Request option');
+    assert.equal(harness.friendRequestsList.children[0].querySelector('.community-friend-request-name').textContent, 'Alice');
+    assert.equal(harness.friendRequestsList.children[0].querySelector('.community-friend-request-handle').textContent, '@alice');
+    assert.ok(harness.friendRequestsList.children[0].querySelector('.community-friend-request-time'));
     assert.equal(harness.friendRequestsList.querySelectorAll('.community-notification-item').length, 1, 'accepted-friend notifications must not appear in the Request option');
     const requestItemCss = homeHtml.match(/#communityFriendRequestsList\s+\.community-notification-item\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(requestItemCss, /border:\s*0\b/);
     assert.match(requestItemCss, /background:\s*transparent\b/);
     assert.match(requestItemCss, /box-shadow:\s*none\b/);
-    assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept'));
-    assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject'));
+    assert.equal(harness.friendRequestsList.querySelector('.community-notification-accept').querySelector('img').getAttribute('src'), '/resource/icon/bootstrap-icons/check2.svg');
+    assert.equal(harness.friendRequestsList.querySelector('.community-notification-reject').querySelector('img').getAttribute('src'), '/resource/icon/bootstrap-icons/x.svg');
+    assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept').getAttribute('aria-label'));
+    assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject').getAttribute('aria-label'));
 });
 
 test('the Friend requests option stays clear when there are no pending requests', async () => {
