@@ -1706,6 +1706,7 @@ test('only @wkjasdkaqwq sees 50 local demo friends with random alphanumeric user
     assert.match(alphabetNavCss, /min-height:\s*0\b/, 'the alphabet rail should not expand to fit its full letter contents');
     assert.match(alphabetNavCss, /max-height:\s*var\(--community-friend-alphabet-height/, 'the alphabet rail should never exceed its dynamically calculated height cap');
     assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-letter-group\s*\{[^}]*scroll-margin-top:\s*0\s*;/, 'mobile friend groups should align to the top of the main content scroller below the fixed navbar');
+    assert.match(homeHtml, /@media\s*\(max-width:\s*600px\)[\s\S]*?\.community-friend-alphabet\s*\{[^}]*top:\s*16px\s*;/, 'the mobile sticky offset should be relative to the main content scroller already below the fixed navbar');
     const alphabetIndicatorCss = homeHtml.match(/\.community-friend-alphabet-indicator\s*\{([^}]*)\}/)?.[1] || '';
     const alphabetLinkCss = homeHtml.match(/\.community-friend-alphabet-link\s*\{([^}]*)\}/)?.[1] || '';
     assert.match(alphabetIndicatorCss, /z-index:\s*-1\b/, 'the moving highlight should stay at the bottom of the isolated alphabet rail');
