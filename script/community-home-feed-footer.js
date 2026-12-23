@@ -815,11 +815,11 @@
         };
         communityFriendSearchInput.addEventListener('focus', () => {
             updateFriendSearchUnderlineWidth();
-            communityFriendSearchControl.classList.add('is-focused');
+            communityFriendSearchUnderline.hidden = false;
         });
         communityFriendSearchInput.addEventListener('input', updateFriendSearchUnderlineWidth);
         communityFriendSearchInput.addEventListener('blur', () => {
-            communityFriendSearchControl.classList.remove('is-focused');
+            communityFriendSearchUnderline.hidden = true;
         });
         window.addEventListener('resize', updateFriendSearchUnderlineWidth);
     }
