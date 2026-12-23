@@ -237,6 +237,8 @@
     "communityNotificationPushSetupWaiting": "通知设置等待时间较长，请保持此页面打开。",
     "communityNotificationLoading": "正在加载通知…",
     "communityNotificationLoadError": "无法加载通知，请重试。",
+    "communityFriendRequestsEmptyTitle": "暂无好友申请",
+    "communityFriendRequestsEmptyDescription": "你收到的好友申请会显示在这里。",
     "communityNotificationEmptyTitle": "暂时没有新通知",
     "communityNotificationEmptyDescription": "收到的好友请求和好友关系更新会显示在这里。",
     "communityNotificationRetry": "重试",

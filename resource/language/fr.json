@@ -237,6 +237,8 @@
     "communityNotificationPushSetupWaiting": "La configuration prend plus de temps que prévu. Gardez cette page ouverte.",
     "communityNotificationLoading": "Chargement des notifications…",
     "communityNotificationLoadError": "Impossible de charger les notifications. Veuillez réessayer.",
+    "communityFriendRequestsEmptyTitle": "Aucune demande d’amitié pour le moment",
+    "communityFriendRequestsEmptyDescription": "Les demandes d’amitié que vous recevez apparaîtront ici.",
     "communityNotificationEmptyTitle": "Vous êtes à jour",
     "communityNotificationEmptyDescription": "Les nouvelles demandes d’amitié et les mises à jour apparaîtront ici.",
     "communityNotificationRetry": "Réessayer",

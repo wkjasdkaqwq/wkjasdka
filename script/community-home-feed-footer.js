@@ -786,6 +786,11 @@
     const communityFriendTabPage = document.getElementById('communityFriendTabView');
     const communityFriendOptionLinks = Array.from(document.querySelectorAll('.community-friend-option-link[data-community-friend-option]'));
     const communityFriendListPanel = document.getElementById('communityFriendListPanel');
+    const communityFriendRequestsPanel = document.getElementById('communityFriendRequestsPanel');
+    const communityFriendRequestsList = document.getElementById('communityFriendRequestsList');
+    const communityFriendRequestsStatus = document.getElementById('communityFriendRequestsStatus');
+    const communityFriendRequestsRetry = document.getElementById('communityFriendRequestsRetry');
+    const communityFriendRequestsEmpty = document.getElementById('communityFriendRequestsEmpty');
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
     const communityFriendList = document.getElementById('communityFriendList');
     const communityFriendStatus = document.getElementById('communityFriendStatus');
@@ -1176,6 +1181,8 @@
         communityNotificationPushSetupWaiting: 'Still setting up notifications. Please wait…',
         communityNotificationEmptyTitle: 'You’re all caught up',
         communityNotificationEmptyDescription: 'New friend requests and friendship updates will appear here.',
+        communityFriendRequestsEmptyTitle: 'No friend requests yet',
+        communityFriendRequestsEmptyDescription: 'Friend requests you receive will appear here.',
         communityNotificationRetry: 'Retry',
         communityNotificationFriendRequest: '{name} sent you a friend request.',
         communityNotificationFriendAccepted: 'You and {name} are now friends.',
@@ -4310,6 +4317,7 @@
         const selectedFriendOption = activeTab === 'friend' ? communityFriendOptionFromLocation() : '';
         setCommunityFriendOptionCurrent(selectedFriendOption);
         if (communityFriendListPanel) communityFriendListPanel.hidden = selectedFriendOption !== 'friend';
+        if (communityFriendRequestsPanel) communityFriendRequestsPanel.hidden = selectedFriendOption !== 'request';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
         setCommunityBottomTabCurrent(activeTab);
         if (selectedFriendOption === 'friend') {
@@ -4811,11 +4819,12 @@
     }
     renderCommunityFriends();
 
-    function renderCommunityNotifications() {
-        if (!communityNotificationList) return;
-        communityNotificationList.replaceChildren();
+    function renderCommunityNotificationItems(list, incomingRequestsOnly = false) {
+        if (!list) return;
+        list.replaceChildren();
         for (const notification of communityNotificationItems) {
             if (!notification || !['incoming_request', 'friend_accepted'].includes(notification.type)) continue;
+            if (incomingRequestsOnly && !(notification.type === 'incoming_request' && notification.status === 'pending')) continue;
             const displayName = notification.displayName || notification.handle || notification.username || translate('communityMember');
             const card = document.createElement('article');
             card.className = 'community-notification-item';
@@ -4874,7 +4883,15 @@
                 }
                 content.append(actions);
             }
-            communityNotificationList.append(card);
+            list.append(card);
+        }
+    }
+
+    function renderCommunityNotifications() {
+        renderCommunityNotificationItems(communityNotificationList);
+        renderCommunityNotificationItems(communityFriendRequestsList, true);
+        if (communityFriendRequestsEmpty) {
+            communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item?.type === 'incoming_request' && item.status === 'pending');
         }
     }
 
@@ -4935,6 +4952,7 @@
             notification.declining = false;
             renderCommunityNotifications();
             if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
+            if (communityFriendRequestsEmpty) communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item?.type === 'incoming_request' && item.status === 'pending');
         }
     }
 
@@ -4950,6 +4968,12 @@
         }
         if (communityFriendRetry) communityFriendRetry.hidden = true;
         communityFriendList?.setAttribute('aria-busy', 'true');
+        if (communityFriendRequestsStatus) {
+            communityFriendRequestsStatus.textContent = translate('communityFriendLoading');
+            communityFriendRequestsStatus.hidden = false;
+        }
+        if (communityFriendRequestsRetry) communityFriendRequestsRetry.hidden = true;
+        communityFriendRequestsList?.setAttribute('aria-busy', 'true');
         communityNotificationStatus.textContent = translate('communityNotificationLoading');
         communityNotificationStatus.hidden = false;
         if (communityNotificationRetry) communityNotificationRetry.hidden = true;
@@ -4995,9 +5019,12 @@
                 communityNotificationsLoaded = true;
                 if (communityFriendStatus) communityFriendStatus.hidden = true;
                 if (communityFriendRetry) communityFriendRetry.hidden = true;
+                if (communityFriendRequestsStatus) communityFriendRequestsStatus.hidden = true;
+                if (communityFriendRequestsRetry) communityFriendRequestsRetry.hidden = true;
                 communityNotificationStatus.hidden = true;
                 if (communityNotificationRetry) communityNotificationRetry.hidden = true;
                 if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
+                if (communityFriendRequestsEmpty) communityFriendRequestsEmpty.hidden = communityNotificationItems.some(item => item.type === 'incoming_request' && item.status === 'pending');
             } catch (_) {
                 if (sequence !== communityNotificationLoadSequence) return;
                 if (communityFriendStatus) {
@@ -5005,6 +5032,11 @@
                     communityFriendStatus.hidden = false;
                 }
                 if (communityFriendRetry) communityFriendRetry.hidden = false;
+                if (communityFriendRequestsStatus) {
+                    communityFriendRequestsStatus.textContent = translate('communityFriendLoadError');
+                    communityFriendRequestsStatus.hidden = false;
+                }
+                if (communityFriendRequestsRetry) communityFriendRequestsRetry.hidden = false;
                 communityNotificationStatus.textContent = translate('communityNotificationLoadError');
                 communityNotificationStatus.hidden = false;
                 if (communityNotificationRetry) communityNotificationRetry.hidden = false;
@@ -5012,6 +5044,7 @@
             } finally {
                 if (sequence === communityNotificationLoadSequence) {
                     communityFriendList?.setAttribute('aria-busy', 'false');
+                    communityFriendRequestsList?.setAttribute('aria-busy', 'false');
                     communityNotificationList.setAttribute('aria-busy', 'false');
                     communityNotificationLoadPromise = null;
                 }
@@ -5610,6 +5643,7 @@
         communityNotificationPermissionAllow?.addEventListener('click', () => { void requestCommunityNotificationPermission(); });
         communityNotificationPermissionClose?.addEventListener('click', closeCommunityNotificationPermissionPrompt);
         communityFriendRetry?.addEventListener('click', () => { void loadCommunityNotifications(true); });
+        communityFriendRequestsRetry?.addEventListener('click', () => { void loadCommunityNotifications(true); });
         communityNotificationRetry?.addEventListener('click', () => { void loadCommunityNotifications(true); });
         window.addEventListener('community:profile-snapshot-change', onOwnProfileSnapshotChange);
         window.addEventListener('community:display-format-change', refreshRenderedDates);

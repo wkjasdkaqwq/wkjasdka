@@ -254,7 +254,20 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const main = document.add('mainContent', document.body, 'main');
     const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
     const friendPage = document.add('communityFriendTabView', main, 'section', 'community-tab-page');
+    for (const option of ['friend', 'request', 'search', 'setting']) {
+        const link = document.createElement('a');
+        link.className = 'community-friend-option-link';
+        link.dataset.communityFriendOption = option;
+        friendPage.append(link);
+    }
     const friendPanel = document.add('communityFriendListPanel', friendPage, 'div', 'community-friend-list-panel');
+    const friendRequestsPanel = document.add('communityFriendRequestsPanel', friendPage, 'div', 'community-friend-list-panel');
+    const friendRequestsStatus = document.add('communityFriendRequestsStatus', friendRequestsPanel, 'p');
+    const friendRequestsRetry = document.add('communityFriendRequestsRetry', friendRequestsPanel, 'button');
+    const friendRequestsList = document.add('communityFriendRequestsList', friendRequestsPanel, 'div');
+    const friendRequestsEmpty = document.add('communityFriendRequestsEmpty', friendRequestsPanel, 'div');
+    const friendRequestsEmptyTitle = document.add('communityFriendRequestsEmptyTitle', friendRequestsEmpty, 'h2');
+    friendRequestsEmptyTitle.setAttribute('data-i18n', 'communityFriendRequestsEmptyTitle');
     const groupPage = document.add('communityGroupTabView', main, 'section', 'community-tab-page');
     const notificationPage = document.add('communityNotificationTabView', main, 'section', 'community-tab-page');
     const notificationStatus = document.add('communityNotificationStatus', notificationPage, 'p');
@@ -269,10 +282,11 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const friendRetry = document.add('communityFriendRetry', friendPanel, 'button');
     const friendList = document.add('communityFriendList', friendPanel, 'div');
     friendPage.hidden = groupPage.hidden = true;
-    friendPanel.hidden = true;
+    friendPanel.hidden = friendRequestsPanel.hidden = true;
     notificationPage.hidden = notificationStatus.hidden = notificationRetry.hidden = notificationEmpty.hidden = true;
     notificationPermissionPrompt.hidden = true;
     friendStatus.hidden = friendRetry.hidden = true;
+    friendRequestsStatus.hidden = friendRequestsRetry.hidden = friendRequestsEmpty.hidden = true;
     const bottomNav = document.add('testBottomNav', document.body, 'nav');
     const tabLinks = {};
     for (const tab of ['feed', 'friend', 'group']) {
@@ -686,7 +700,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
         window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
-        page, friendPage, friendPanel, groupPage, friendStatus, friendRetry, friendList,
+        page, friendPage, friendPanel, friendRequestsPanel, friendRequestsStatus, friendRequestsRetry,
+        friendRequestsList, friendRequestsEmpty, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
         notificationList, notificationEmpty, notificationPermissionPrompt, notificationPermissionStatus, notificationPermissionAllow,
         notificationPermissionClose, notificationPermissionRequests, tabLinks, sessionStorage, localStorage, dislikeHintCard,
@@ -1676,6 +1691,34 @@ test('@wkjasdkaqwq sees only server-provided friends and no local demo friends',
     assert.equal(communicationFriendCards(harness).length, 1, 'the account should show only its server-provided friend');
     assert.equal(communicationFriendCards(harness).some(card => card.classList.contains('community-friend-item-demo')), false);
     assert.equal(communicationFriendGroups(harness).length, 1, 'the alphabet groups should reflect only real friends');
+});
+
+test('the Friend requests option shows only incoming pending friend-request notifications', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend&option=request', {
+        notifications: [
+            { id: 'incoming-1', type: 'incoming_request', status: 'pending', username: 'alice', handle: 'alice', displayName: 'Alice', createdAt: '2026-12-20T10:00:00Z' },
+            { id: 'accepted-1', type: 'friend_accepted', status: 'accepted', username: 'bob', handle: 'bob', displayName: 'Bob', createdAt: '2026-12-19T10:00:00Z' }
+        ]
+    });
+    await waitFor(() => harness.friendRequestsList.children.length === 1, 'incoming request was not rendered in the Request option');
+    assert.equal(harness.friendRequestsPanel.hidden, false);
+    assert.equal(harness.friendPanel.hidden, true, 'the friend list should not appear in the Request option');
+    assert.equal(harness.friendRequestsList.children[0].querySelector('.community-notification-message').textContent, 'Alice sent you a friend request.');
+    assert.equal(harness.friendRequestsList.querySelectorAll('.community-notification-item').length, 1, 'accepted-friend notifications must not appear in the Request option');
+    assert.ok(harness.friendRequestsList.querySelector('.community-notification-accept'));
+    assert.ok(harness.friendRequestsList.querySelector('.community-notification-reject'));
+    assert.equal(harness.friendRequestsEmpty.hidden, true);
+});
+
+test('the Friend requests option shows its empty state when no pending requests exist', async () => {
+    const harness = createHarness('https://example.test/community?tab=friend&option=request', {
+        notifications: [
+            { id: 'accepted-only', type: 'friend_accepted', status: 'accepted', username: 'bob', handle: 'bob', displayName: 'Bob' }
+        ]
+    });
+    await waitFor(() => harness.friendRequestsEmpty.hidden === false, 'the empty-request state was not shown');
+    assert.equal(harness.friendRequestsList.children.length, 0, 'accepted-friend updates do not count as requests');
+    assert.equal(harness.friendRequestsEmpty.querySelector('h2').getAttribute('data-i18n'), 'communityFriendRequestsEmptyTitle');
 });
 
 test('other viewers do not see local demo friends', async () => {
