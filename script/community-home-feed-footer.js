@@ -4617,6 +4617,43 @@
     }
 
     let communityFriendAlphabetHeightFrame = 0;
+    let communityFriendActiveLetterFrame = 0;
+    function setCommunityFriendActiveLetter(button) {
+        const alphabetNav = button?.closest('.community-friend-alphabet');
+        if (!alphabetNav || button.classList.contains('is-current')) return;
+        alphabetNav.querySelectorAll('.community-friend-alphabet-link').forEach(link => {
+            const isCurrent = link === button;
+            link.classList.toggle('is-current', isCurrent);
+            if (isCurrent) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
+        if (typeof alphabetNav.getBoundingClientRect !== 'function' || typeof button.getBoundingClientRect !== 'function') return;
+        const railRect = alphabetNav.getBoundingClientRect();
+        const buttonRect = button.getBoundingClientRect();
+        if (buttonRect.top < railRect.top) alphabetNav.scrollTop -= railRect.top - buttonRect.top;
+        else if (buttonRect.bottom > railRect.bottom) alphabetNav.scrollTop += buttonRect.bottom - railRect.bottom;
+    }
+
+    function updateCommunityFriendActiveLetter() {
+        if (communityFriendActiveLetterFrame) return;
+        communityFriendActiveLetterFrame = window.requestAnimationFrame(() => {
+            communityFriendActiveLetterFrame = 0;
+            const alphabetNav = communityFriendList?.querySelector('.community-friend-alphabet');
+            const topNav = document.querySelector('.navbar');
+            const groups = Array.from(communityFriendList?.querySelectorAll('.community-friend-letter-group') || []);
+            if (!alphabetNav || groups.length === 0) return;
+            const activationLine = (topNav?.getBoundingClientRect().bottom ?? 0) + 16;
+            let currentGroup = groups[0];
+            for (const group of groups) {
+                if (typeof group.getBoundingClientRect !== 'function') break;
+                if (group.getBoundingClientRect().top > activationLine) break;
+                currentGroup = group;
+            }
+            const button = alphabetNav.querySelector(`[aria-controls="${currentGroup.id}"]`);
+            if (button) setCommunityFriendActiveLetter(button);
+        });
+    }
+
     function updateCommunityFriendAlphabetHeight() {
         if (communityFriendAlphabetHeightFrame) return;
         communityFriendAlphabetHeightFrame = window.requestAnimationFrame(() => {
@@ -4636,7 +4673,11 @@
         });
     }
     window.addEventListener('resize', updateCommunityFriendAlphabetHeight, { passive: true });
+    window.addEventListener('resize', updateCommunityFriendActiveLetter, { passive: true });
+    window.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
+    window.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
     mainContent?.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
+    mainContent?.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
 
     function renderCommunityFriends() {
         if (!communityFriendList) return;
@@ -4721,7 +4762,10 @@
             const target = groupElements.get(letter);
             if (target) {
                 button.setAttribute('aria-controls', target.id);
-                button.addEventListener('click', () => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                button.addEventListener('click', () => {
+                    setCommunityFriendActiveLetter(button);
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
             }
             alphabetNav.append(button);
         }
@@ -4729,6 +4773,7 @@
         const hasContacts = orderedLetters.length > 0;
         contactLayout.hidden = !hasContacts;
         updateCommunityFriendAlphabetHeight();
+        updateCommunityFriendActiveLetter();
     }
     renderCommunityFriends();
 
