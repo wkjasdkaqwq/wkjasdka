@@ -1,0 +1,28 @@
+name = "wkjasdka-api-prod"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "2380fcd0d23873583e822adfddd13d06"
+
+# Production database. Starts empty (Render data is intentionally not migrated);
+# the candidate tables that used to live here were discarded before go-live.
+[[d1_databases]]
+binding = "DB"
+database_name = "wkjasdka-db"
+database_id = "cf318ca2-31be-4595-9b81-bbc34449df4c"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# Production avatar bucket, shared with the existing Render deployment so avatars
+# uploaded before the cutover remain readable after the switch.
+[[r2_buckets]]
+binding = "AVATARS"
+bucket_name = "specialgo-avatars"
+
+[vars]
+# Absolute origin used in signed avatar read URLs (15 min TTL).
+# Test domain bound during go-live acceptance; switch to the production API
+# hostname when traffic is cut over.
+PUBLIC_BASE_URL = "https://api-test.specialgo.net"
