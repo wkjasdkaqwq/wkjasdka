@@ -8,6 +8,10 @@ import { createSessionGuards, clearCommunitySessionCookie } from '../ported/secu
 import { registerCommunityPostRoutes } from '../ported/community-posts.mjs';
 import { registerCommunityPostInteractionRoutes } from '../ported/community-post-interactions.mjs';
 import { registerCommunityPushSubscriptionRoutes } from '../ported/community-push-subscriptions.mjs';
+import { registerAccountSessionRoutes } from '../ported/account-session-routes.mjs';
+import { registerCommunitySessionRoute } from '../ported/community-session-route.mjs';
+import { registerCommunitySsoHttpRoutes } from '../ported/community-sso-http.mjs';
+import { registerAccountHandoffRoutes } from '../ported/account-handoff.mjs';
 
 const app = express();
 app.disable('x-powered-by');
@@ -27,6 +31,10 @@ registerCommunityPostRoutes(app, deps);
 registerCommunityPostInteractionRoutes(app, deps);
 // Only a synthetic format-valid key and assertion; there is NO push sender.
 registerCommunityPushSubscriptionRoutes(app, { ...deps, vapidPublicKey: 'V'.repeat(87), pushConfigured: true });
+registerAccountSessionRoutes(app, { db, requireSession: guards.requireSession });
+registerCommunitySessionRoute(app, { requireCommunitySession: guards.requireCommunitySession });
+registerCommunitySsoHttpRoutes(app, { db, ensureDatabaseInitialized });
+registerAccountHandoffRoutes(app, { db, ensureDatabaseInitialized });
 
 // This probe exercises the real account guard and two independent Set-Cookie
 // headers. It does not create a session or accept an identity from a request.

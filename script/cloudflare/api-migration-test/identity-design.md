@@ -10,6 +10,8 @@
 - `community-profile-sync.js` 新建 handle 首选当前用户的原 username，冲突则依 UID 尝试 `member-{uid}`、`member-{uid}-2` 等；既有 handle 独立保留。源 `community-posts.js` 的 author 和 `community-friend-requests.js` 做 NFKC 校验，而 profile 详情路径只 trim 后校验；其查询皆 PostgreSQL `LOWER(community_username)`。现有 `ported/community-posts.mjs` 仍故意限制 ASCII、调用 SQLite lower，并不是本原型的消费者。
 - 邮箱 `normalizeRegistrationEmail`（283 起）只 trim、JS `toLowerCase()`、UTF-16 长度不超过 254、简单正则 `^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$`；它并没有定义可靠的 RFC 地址解析或规范化。`account_profiles` 主邮箱和 `account_email_addresses` secondary 各有独立的 PostgreSQL lower 唯一索引，注册/添加验证会查询两表与 login_users；这些跨表检查不能被各表独立索引替代。`account_email_preferences`、`account_email_unverified_addresses` 各按用户和 lower(email) 去重；后者不同用户可重复，不能占用全局 verified key。注册挑战/票据和限流记录按规范化邮箱使用等值或 HMAC。邮箱更换、验证码、发送和恢复均须同步修改。
 - 改名（5250 起）是新建登录用户、手工转移**部分**相关行、删除旧用户；源码没有转移 `community_posts` 等所有子表，旧行删除可能级联删除这些行。不要当作完整迁移算法复制，也不要擅自声称保留或删除这些数据就是目标行为。部分外键 `ON UPDATE CASCADE`，另一些为 `NO ACTION`；社区好友按 UTF-8 字节给账号对排序。恢复码和多个验证码 HMAC 包含 username 或邮箱，直接更名也影响校验/失效。
+- 前端 `script/community-home-feed-footer.js:2128-2139,3617-3630` 以 NFKC + `toLocaleLowerCase()` 比较和过滤个人页作者。候选 full fold 会把 `Straße`/`STRASSE`、`Σ`/`ς` 分别合并，而这些前端比较未必相等；服务端返回的结果可能被旧前端静默过滤。必须审计和同步前端身份比较、缓存及好友状态，或明确实施经验证的兼容策略；授权始终使用服务端稳定身份，不能信任前端字符串。该文件还有基于名字的硬编码徽章，空库用户可能抢注；应改成由服务端基于稳定账号 ID 授权，或先冻结保留名规则。
+- 注册和账户邮箱前端使用 `type=email`/`checkValidity()` 并在发送前转小写（`specialgo-register.html:1310-1314,1453-1475`；`specialgo-accountcentre.html:2222-2224,3329-3346`）。后端拿不到用户输入的 local-part 原大小写，浏览器邮箱输入能力也可能限制 EAI；若要原样保留或支持国际化邮箱，需要同步更改并做浏览器/真实投递验证，不能假称已保留原始输入。
 
 ## 账号名与 handle：候选 v1
 
@@ -40,7 +42,7 @@
 
 许可见 `identity-UNICODE-LICENSE.txt`。`identity-generate-unicode.py` 校验源哈希并生成数据，输出 SHA-256 `8341dfca39ca62acf582c8a5377983bfbb1e57e2649c30e62c2752b4dffb9f4c`。**JS `normalize()` 依赖宿主 ICU，不由此文件钉死**；15.1 对已分配字符有 [UAX #15 稳定性](https://www.unicode.org/reports/tr15/#Versioning)保证，但旧版本宿主或错误实现并不能靠年龄表修复。Node 本次通过官方完整 NFKC 向量不代表 Worker 已验证。生产应选择并锁定已审计的 15.1 正规化实现/数据，或对真实 Worker 运行完整一致性测试和持续漂移监控并在不一致时禁写；不可依赖少量 sentinel 或兼容日期假设锁定 ICU。
 
-未来版本需要数据库单例 contract/version，所有读写部署启动检查并 fail closed，禁止多个不兼容算法同时写同库；唯一索引不应把版本当作复合前缀，否则两个版本的碰撞可同时写入。升级需停写或严格双写/双读的受审协议，提前全量重算、枚举冲突并人工解决、重新建唯一索引、验证所有消费者及原子切换，再禁用旧部署；不要对已有 key 原地静默重算。可信写入通道必须受权限隔离；直接 SQL 能提供伪造且不同的 key，唯一索引无法检测显示值/key 不一致。后续要定期用**相同版本算法**全表复核并隔离异常，禁止不受控 SQL 写；不能声称 D1 有自定义 UDF/触发器能自动验证 JS 算法。
+未来版本需要数据库单例 contract/version，所有读写部署启动检查并 fail closed，禁止多个不兼容算法同时写同库；唯一索引不应把版本当作复合前缀，否则两个版本的碰撞可同时写入。仅在启动时检查不足以挡住升级前已运行的旧实例，写入应在原子语句内核验契约版本，并协调停止旧写入。升级需停写或严格双写/双读的受审协议，提前全量重算、枚举冲突并人工解决、重新建唯一索引、验证所有消费者及原子切换，再禁用旧部署；不要对已有 key 原地静默重算。可信写入通道必须受权限隔离；直接 SQL 能提供伪造且不同的 key，唯一索引无法检测显示值/key 不一致。后续要定期用**相同版本算法**全表复核并隔离异常，禁止不受控 SQL 写；不能声称 D1 有自定义 UDF/触发器能自动验证 JS 算法。
 
 ## 邮箱方案（未实现，需产品和安全确认）
 

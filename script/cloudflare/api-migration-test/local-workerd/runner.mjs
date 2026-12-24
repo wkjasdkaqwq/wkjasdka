@@ -85,19 +85,22 @@ async function seed() {
     await writeFile(file, lines.join('\n') + '\n', { mode: 0o600 });
     await executeFile(file);
 }
-async function request(path, { method = 'GET', user, account, bearer, requestOrigin = origin, body } = {}) {
+async function request(path, { method = 'GET', user, account, bearer, cookie, requestOrigin = origin, body } = {}) {
     const headers = {};
     if (user) headers.Cookie = `wkjasdka_community_session=${tokens[user]}`;
     if (account) headers.Cookie = `specialgo_session=${tokens[account + 'Account']}`;
     if (bearer) headers.Authorization = `Bearer ${tokens[bearer + 'Account']}`;
+    if (cookie !== undefined) headers.Cookie = cookie;
     if (requestOrigin !== null) headers.Origin = requestOrigin;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetch('http://127.0.0.1:18787' + path, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000)
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+        redirect: 'manual', signal: AbortSignal.timeout(10000)
     });
     assert.equal(res.headers.get('x-local-workerd-experiment'), 'loopback-only', 'response not from local experiment');
     const text = await res.text();
-    return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
+    const isJson = (res.headers.get('content-type') || '').includes('application/json');
+    return { status: res.status, headers: res.headers, body: text ? (isJson ? JSON.parse(text) : text) : null };
 }
 function status(result, code) {
     assert.equal(result.status, code, `unexpected HTTP status; body=${JSON.stringify(result.body)}`);
@@ -234,6 +237,68 @@ async function main() {
         assert.deepEqual(rows, [{ username: 'bob', p256dh: key1, auth: auth1 }]);
         assert.equal((await query("SELECT count(*) AS n FROM community_sessions WHERE username='bob'"))[0].n, 0);
         console.log('PASS: local D1 push save/replay/rebind/delete/replay and registration/source-session revocation');
+
+        assert.equal(status(await request('/api/community/session', { user: 'alice' }), 200).communityRegistered, true);
+        assert.equal(status(await request('/api/community/session', { user: 'pending' }), 200).communityRegistered, false);
+        const state = 'S'.repeat(43), verifier = 'V'.repeat(43);
+        const challenge = createHash('sha256').update(verifier).digest('base64url');
+        const ssoCookies = `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${verifier}`;
+        for (const client of [
+            { id: 'wkjasdka-community', callback: 'https://liuyanlin.wkjasdka.net/community/sso/callback', internal: '/api/sso/community/callback', result: 'https://liuyanlin.wkjasdka.net/community.html' },
+            { id: 'wkjasdka-community-connect', callback: 'https://connect.specialgo.net/community/sso/callback', internal: '/api/sso/community/connect-callback', result: 'https://connect.specialgo.net/next=https%3A%2F%2Fliuyanlin.wkjasdka.net%2Fcommunity.html' }
+        ]) {
+            const q = new URLSearchParams({ client_id: client.id, redirect_uri: client.callback, state, code_challenge: challenge, code_challenge_method: 'S256' });
+            r = await request(`/api/sso/community/authorize?${q}`, { account: 'pending', requestOrigin: null });
+            status(r, 302); assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+            const destination = new URL(r.headers.get('location'));
+            assert.equal(destination.origin + destination.pathname, client.callback);
+            assert.equal(destination.searchParams.get('state'), state);
+            const code = destination.searchParams.get('code'); assert.match(code, /^[a-f0-9]{64}$/);
+            const callback = `${client.internal}?${new URLSearchParams({ code, state })}`;
+            r = await request(callback, { cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${'W'.repeat(43)}`, requestOrigin: null });
+            status(r, 401); assert.equal(r.headers.getSetCookie().length, 2);
+            r = await request(callback, { cookie: ssoCookies, requestOrigin: null });
+            status(r, 303); assert.equal(r.headers.get('location'), client.result);
+            const ssoSetCookies = r.headers.getSetCookie(); assert.equal(ssoSetCookies.length, 3);
+            const made = ssoSetCookies.find(v => v.startsWith('wkjasdka_community_session='));
+            assert.ok(made); assert.doesNotMatch(made, /Domain=/i);
+            assert.equal(ssoSetCookies.filter(v => /Path=\/community\/sso\/callback/i.test(v)).length, 2);
+            const madeCookie = made.split(';')[0];
+            const session = status(await request('/api/community/session', { cookie: madeCookie }), 200);
+            assert.equal(session.username, 'pending'); assert.equal(session.communityRegistered, false);
+            r = await request(callback, { cookie: ssoCookies, requestOrigin: null });
+            status(r, 503); assert.equal(r.headers.getSetCookie().length, 0);
+        }
+        console.log('PASS: both SSO clients, PKCE mismatch, callback cookies, community session and replay denial');
+
+        status(await request('/api/session/handoff', { method: 'POST', account: 'alice', requestOrigin: 'https://evil.example' }), 403);
+        r = await request('/api/session/handoff', { method: 'POST', account: 'alice', requestOrigin: 'https://account.specialgo.net' });
+        const handoff = status(r, 201).handoffCode; assert.match(handoff, /^[a-f0-9]{64}$/);
+        r = await request('/api/session/exchange', { method: 'POST', body: { handoffCode: handoff }, requestOrigin: null });
+        const derivedToken = status(r, 201).sessionToken; assert.match(derivedToken, /^[a-f0-9]{64}$/);
+        assert.ok(r.headers.getSetCookie().some(v => v.startsWith(`specialgo_session=${derivedToken};`)));
+        status(await request('/api/session/exchange', { method: 'POST', body: { handoffCode: handoff }, requestOrigin: null }), 503);
+        assert.equal(status(await request('/api/session', { cookie: `specialgo_session=${derivedToken}` }), 200).username, 'alice');
+        console.log('PASS: handoff issuance, one-time exchange, session cookie and replay denial');
+
+        status(await request('/api/session'), 401);
+        r = await request('/api/session', { account: 'alice' });
+        assert.equal(status(r, 200).username, 'alice');
+        status(await request('/api/logout', { method: 'POST', account: 'alice', requestOrigin: 'https://evil.example' }), 403);
+        assert.equal((await query(`SELECT count(*) AS n FROM login_sessions WHERE token_hash='${hash(tokens.aliceAccount)}'`))[0].n, 1);
+        await query(`INSERT INTO login_session_handoffs (handoff_token_hash,session_token_hash,expires_at) VALUES ('fictional-handoff','${hash(tokens.aliceAccount)}','${future}') RETURNING handoff_token_hash`);
+        r = await request('/api/logout', { method: 'POST', account: 'alice', requestOrigin: 'https://account.specialgo.net' });
+        assert.deepEqual(status(r, 200), { success: true });
+        const cleared = r.headers.getSetCookie().find(v => v.startsWith('specialgo_session=;'));
+        assert.ok(cleared); assert.match(cleared, /Domain=\.specialgo\.net/i);
+        for (const flag of [/Path=\//i, /HttpOnly/i, /Secure/i, /SameSite=Lax/i]) assert.match(cleared, flag);
+        status(await request('/api/session', { account: 'alice' }), 401);
+        status(await request(posts, { user: 'alice' }), 401);
+        assert.equal((await query(`SELECT count(*) AS n FROM login_session_handoffs WHERE session_token_hash='${hash(tokens.aliceAccount)}'`))[0].n, 0);
+        assert.equal((await query(`SELECT count(*) AS n FROM community_sessions WHERE username='alice'`))[0].n, 0);
+        assert.equal(status(await request('/api/session', { cookie: `specialgo_session=${derivedToken}` }), 200).username, 'alice');
+        assert.equal(status(await request('/api/session', { account: 'pending' }), 200).username, 'pending');
+        console.log('PASS: account session, origin check, logout, cookie clear and child-session/ticket cascade');
         console.log('ALL LOCAL WORKERD/D1 CHECKS PASSED');
     } finally {
         await stop(dev);
