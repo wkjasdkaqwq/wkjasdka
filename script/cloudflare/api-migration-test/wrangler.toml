@@ -1,0 +1,11 @@
+# This is a smoke-test Worker, not the production API.
+name = "wkjasdka-api-migration-test"
+main = "worker.mjs"
+compatibility_date = "2026-12-23"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wkjasdka-api-migration-test"
+database_id = "f4588947-10f0-4848-a1ac-149ef784cff2"

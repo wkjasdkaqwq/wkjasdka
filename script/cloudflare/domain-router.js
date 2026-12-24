@@ -50,8 +50,21 @@ async function createS256Challenge(verifier) {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+function fetchApi(request, env) {
+  if (env?.API_WORKER_ENABLED === "true") {
+    if (typeof env.API_WORKER?.fetch !== "function") {
+      return new Response("API Worker unavailable", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    return env.API_WORKER.fetch(request);
+  }
+  return fetch(request);
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const incoming = new URL(request.url);
 
     if (incoming.hostname === APEX_HOST) {
@@ -161,17 +174,17 @@ export default {
         upstream.search = incoming.search;
         const headers = new Headers(request.headers);
         headers.set("Cache-Control", "no-store");
-        return fetch(new Request(upstream.toString(), {
+        return fetchApi(new Request(upstream.toString(), {
           method: "GET",
           headers,
           redirect: "manual",
-        }));
+        }), env);
       }
 
       if (incoming.pathname.startsWith("/community-api/")) {
         const upstream = new URL(`https://${API_HOST}/api/community${incoming.pathname.slice("/community-api".length)}`);
         upstream.search = incoming.search;
-        return fetch(new Request(upstream.toString(), request));
+        return fetchApi(new Request(upstream.toString(), request), env);
       }
 
       if (new Set([
@@ -181,7 +194,7 @@ export default {
       ]).has(incoming.pathname)) {
         const upstream = new URL(`https://${API_HOST}${incoming.pathname}`);
         upstream.search = incoming.search;
-        return fetch(new Request(upstream.toString(), request));
+        return fetchApi(new Request(upstream.toString(), request), env);
       }
 
       if (
@@ -280,17 +293,17 @@ export default {
         upstream.search = incoming.search;
         const headers = new Headers(request.headers);
         headers.set("Cache-Control", "no-store");
-        return fetch(new Request(upstream.toString(), {
+        return fetchApi(new Request(upstream.toString(), {
           method: "GET",
           headers,
           redirect: "manual",
-        }));
+        }), env);
       }
 
       if (incoming.pathname.startsWith("/community-api/")) {
         const upstream = new URL(`https://${API_HOST}/api/community${incoming.pathname.slice("/community-api".length)}`);
         upstream.search = incoming.search;
-        return fetch(new Request(upstream.toString(), request));
+        return fetchApi(new Request(upstream.toString(), request), env);
       }
 
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -439,18 +452,18 @@ export default {
         const upstream = new URL(incoming.href);
         upstream.hostname = API_HOST;
         upstream.port = "";
-        return fetch(new Request(upstream.toString(), {
+        return fetchApi(new Request(upstream.toString(), {
           method: "GET",
           headers: new Headers(request.headers),
           redirect: "manual",
-        }));
+        }), env);
       }
 
       if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/")) {
         const upstream = new URL(incoming.href);
         upstream.hostname = API_HOST;
         upstream.port = "";
-        return fetch(new Request(upstream.toString(), request));
+        return fetchApi(new Request(upstream.toString(), request), env);
       }
 
       if (request.method !== "GET" && request.method !== "HEAD") {

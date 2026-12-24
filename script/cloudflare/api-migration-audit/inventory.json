@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "sources": [
+    "script/render/server.js",
+    "script/render/language-sync.js",
+    "script/render/community-posts.js",
+    "script/render/community-post-interactions.js",
+    "script/render/community-friend-requests.js",
+    "script/render/community-push-subscriptions.js"
+  ],
+  "summary": {
+    "registrations": 101,
+    "uniqueRoutes": 101,
+    "unresolved": 0
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "source": "script/render/server.js",
+      "line": 1631
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "source": "script/render/server.js",
+      "line": 1638
+    },
+    {
+      "method": "GET",
+      "path": "/db-check",
+      "source": "script/render/server.js",
+      "line": 1649
+    },
+    {
+      "method": "GET",
+      "path": "/api/session",
+      "source": "script/render/server.js",
+      "line": 1665
+    },
+    {
+      "method": "GET",
+      "path": "/api/sso/community/authorize",
+      "source": "script/render/server.js",
+      "line": 1673
+    },
+    {
+      "method": "GET",
+      "path": "/api/sso/community/callback",
+      "source": "script/render/server.js",
+      "line": 1819
+    },
+    {
+      "method": "GET",
+      "path": "/api/sso/community/connect-callback",
+      "source": "script/render/server.js",
+      "line": 1823
+    },
+    {
+      "method": "POST",
+      "path": "/api/session/handoff",
+      "source": "script/render/server.js",
+      "line": 1828
+    },
+    {
+      "method": "POST",
+      "path": "/api/session/exchange",
+      "source": "script/render/server.js",
+      "line": 1849
+    },
+    {
+      "method": "POST",
+      "path": "/api/logout",
+      "source": "script/render/server.js",
+      "line": 1906
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/phone-number",
+      "source": "script/render/server.js",
+      "line": 1930
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/phone-number/send-code",
+      "source": "script/render/server.js",
+      "line": 1960
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/phone-number/verify-code",
+      "source": "script/render/server.js",
+      "line": 2084
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/phone-number/pending",
+      "source": "script/render/server.js",
+      "line": 2130
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/phone-number",
+      "source": "script/render/server.js",
+      "line": 2156
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/emails",
+      "source": "script/render/server.js",
+      "line": 2181
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/emails/preferences",
+      "source": "script/render/server.js",
+      "line": 2282
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/emails/preferences/send-code",
+      "source": "script/render/server.js",
+      "line": 2411
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/emails/preferences/verify-code",
+      "source": "script/render/server.js",
+      "line": 2568
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/emails",
+      "source": "script/render/server.js",
+      "line": 2690
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/emails",
+      "source": "script/render/server.js",
+      "line": 2863
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/emails/send-code",
+      "source": "script/render/server.js",
+      "line": 2933
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/emails/verify-code",
+      "source": "script/render/server.js",
+      "line": 3070
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/sessions",
+      "source": "script/render/server.js",
+      "line": 3176
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/password/status",
+      "source": "script/render/server.js",
+      "line": 3203
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/password/change",
+      "source": "script/render/server.js",
+      "line": 3217
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/verify-password",
+      "source": "script/render/server.js",
+      "line": 3267
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/consume-password-verification",
+      "source": "script/render/server.js",
+      "line": 3324
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/passkeys/count",
+      "source": "script/render/server.js",
+      "line": 3334
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/authenticator",
+      "source": "script/render/server.js",
+      "line": 3350
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/authenticator/status",
+      "source": "script/render/server.js",
+      "line": 3365
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/two-step/summary",
+      "source": "script/render/server.js",
+      "line": 3472
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/two-step/status",
+      "source": "script/render/server.js",
+      "line": 3483
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/two-step/send-code",
+      "source": "script/render/server.js",
+      "line": 3502
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/two-step/confirm",
+      "source": "script/render/server.js",
+      "line": 3539
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/recovery-codes/verification-methods",
+      "source": "script/render/server.js",
+      "line": 3562
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/recovery-codes/send-code",
+      "source": "script/render/server.js",
+      "line": 3575
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/recovery-codes/status",
+      "source": "script/render/server.js",
+      "line": 3710
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/recovery-codes",
+      "source": "script/render/server.js",
+      "line": 3721
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/recovery-codes/generate",
+      "source": "script/render/server.js",
+      "line": 3796
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/recovery-codes/disable",
+      "source": "script/render/server.js",
+      "line": 3859
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/authenticator/setup",
+      "source": "script/render/server.js",
+      "line": 3902
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/authenticator/cancel-setup",
+      "source": "script/render/server.js",
+      "line": 3973
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/authenticator/enable",
+      "source": "script/render/server.js",
+      "line": 4026
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/authenticator/disable",
+      "source": "script/render/server.js",
+      "line": 4102
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/passkeys",
+      "source": "script/render/server.js",
+      "line": 4162
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/account/passkeys/:credentialId",
+      "source": "script/render/server.js",
+      "line": 4188
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/passkeys/:credentialId",
+      "source": "script/render/server.js",
+      "line": 4222
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/passkeys/registration-options",
+      "source": "script/render/server.js",
+      "line": 4257
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/passkeys/register",
+      "source": "script/render/server.js",
+      "line": 4321
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/passkeys/authentication-options",
+      "source": "script/render/server.js",
+      "line": 4414
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/passkeys/authenticate",
+      "source": "script/render/server.js",
+      "line": 4459
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/account/sessions/:sessionId",
+      "source": "script/render/server.js",
+      "line": 4558
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/sessions/:sessionId",
+      "source": "script/render/server.js",
+      "line": 4588
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/appearance-preference",
+      "source": "script/render/server.js",
+      "line": 4616
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/appearance-preference",
+      "source": "script/render/server.js",
+      "line": 4636
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/display-format-preference",
+      "source": "script/render/server.js",
+      "line": 4672
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/display-format-preference",
+      "source": "script/render/server.js",
+      "line": 4689
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/language-preferences",
+      "source": "script/render/server.js",
+      "line": 4723
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/language-preferences/initialize",
+      "source": "script/render/server.js",
+      "line": 4742
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/language-preferences/languages",
+      "source": "script/render/server.js",
+      "line": 4780
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/account/language-preferences/languages",
+      "source": "script/render/server.js",
+      "line": 4846
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/language-preferences/order",
+      "source": "script/render/server.js",
+      "line": 4899
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/language-preferences/primary",
+      "source": "script/render/server.js",
+      "line": 4959
+    },
+    {
+      "method": "GET",
+      "path": "/api/account/profile",
+      "source": "script/render/server.js",
+      "line": 5012
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/community-profile/sync",
+      "source": "script/render/server.js",
+      "line": 5072
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/avatar",
+      "source": "script/render/server.js",
+      "line": 5140
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/profile",
+      "source": "script/render/server.js",
+      "line": 5251
+    },
+    {
+      "method": "POST",
+      "path": "/api/login",
+      "source": "script/render/server.js",
+      "line": 5386
+    },
+    {
+      "method": "POST",
+      "path": "/api/login/send-mfa-code",
+      "source": "script/render/server.js",
+      "line": 5532
+    },
+    {
+      "method": "POST",
+      "path": "/api/login/passkey-options",
+      "source": "script/render/server.js",
+      "line": 5568
+    },
+    {
+      "method": "POST",
+      "path": "/api/login/verify-authenticator",
+      "source": "script/render/server.js",
+      "line": 5584
+    },
+    {
+      "method": "POST",
+      "path": "/api/register/send-code",
+      "source": "script/render/server.js",
+      "line": 5643
+    },
+    {
+      "method": "POST",
+      "path": "/api/register/verify-code",
+      "source": "script/render/server.js",
+      "line": 5773
+    },
+    {
+      "method": "POST",
+      "path": "/api/register/complete",
+      "source": "script/render/server.js",
+      "line": 5846
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/session",
+      "source": "script/render/server.js",
+      "line": 5996
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/register",
+      "source": "script/render/server.js",
+      "line": 6005
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/community-page",
+      "source": "script/render/server.js",
+      "line": 6058
+    },
+    {
+      "method": "GET",
+      "path": "/api/community-page",
+      "source": "script/render/server.js",
+      "line": 6070
+    },
+    {
+      "method": "GET",
+      "path": "/api/sso/wkjasdka-language/authorize",
+      "source": "script/render/language-sync.js",
+      "line": 109
+    },
+    {
+      "method": "POST",
+      "path": "/api/wkjasdka-language-sync/exchange",
+      "source": "script/render/language-sync.js",
+      "line": 165
+    },
+    {
+      "method": "GET",
+      "path": "/api/wkjasdka-language-sync/preferences",
+      "source": "script/render/language-sync.js",
+      "line": 248
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/wkjasdka-language-sync",
+      "source": "script/render/language-sync.js",
+      "line": 332
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/posts/profile-preferences",
+      "source": "script/render/community-posts.js",
+      "line": 114
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/posts/profile/:username",
+      "source": "script/render/community-posts.js",
+      "line": 151
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/posts",
+      "source": "script/render/community-posts.js",
+      "line": 190
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/community/posts/:postId",
+      "source": "script/render/community-posts.js",
+      "line": 266
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/community/posts/:postId",
+      "source": "script/render/community-posts.js",
+      "line": 289
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/posts",
+      "source": "script/render/community-posts.js",
+      "line": 316
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/posts/:postId",
+      "source": "script/render/community-post-interactions.js",
+      "line": 146
+    },
+    {
+      "method": "PUT",
+      "path": "/api/community/posts/:postId/reaction",
+      "source": "script/render/community-post-interactions.js",
+      "line": 161
+    },
+    {
+      "method": "PUT",
+      "path": "/api/community/posts/:postId/bookmark",
+      "source": "script/render/community-post-interactions.js",
+      "line": 194
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/posts/:postId/views",
+      "source": "script/render/community-post-interactions.js",
+      "line": 221
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/posts/:postId/comments",
+      "source": "script/render/community-post-interactions.js",
+      "line": 245
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/posts/:postId/comments",
+      "source": "script/render/community-post-interactions.js",
+      "line": 272
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/friend-requests",
+      "source": "script/render/community-friend-requests.js",
+      "line": 116
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/friend-requests",
+      "source": "script/render/community-friend-requests.js",
+      "line": 179
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/push-subscriptions/diagnostics",
+      "source": "script/render/community-push-subscriptions.js",
+      "line": 94
+    },
+    {
+      "method": "GET",
+      "path": "/api/community/push-subscriptions/public-key",
+      "source": "script/render/community-push-subscriptions.js",
+      "line": 152
+    },
+    {
+      "method": "POST",
+      "path": "/api/community/push-subscriptions",
+      "source": "script/render/community-push-subscriptions.js",
+      "line": 163
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/community/push-subscriptions",
+      "source": "script/render/community-push-subscriptions.js",
+      "line": 190
+    }
+  ],
+  "unresolved": []
+}
