@@ -56,7 +56,7 @@ function sqliteTypeFamily(type) {
 const pgAction = s => (s || "NO ACTION").toUpperCase().replace(/\s+/g, " ");
 
 function parseRender(dir) {
-    const files = ["server.js", ...readdirSync(join(dir, "migrations")).filter(f => f.endsWith(".sql")).sort().map(f => join("migrations", f))];
+    const files = ["server.js", "language-sync.js", ...readdirSync(join(dir, "migrations")).filter(f => f.endsWith(".sql")).sort().map(f => join("migrations", f))];
     // Render keeps SQL in JS template literals: undo \` and \${ escapes.
     const sql = stripComments(files.map(f => readFileSync(join(dir, f), "utf8")).join("\n")).replace(/`\s*\)\s*;/g, ";");
     const tables = new Map();
@@ -231,18 +231,18 @@ const EXPECTED = [
     [/^account_recovery_codes: missing UNIQUE\(code_hash,username\)$/, "D1 has UNIQUE(account_id, code_hash); column order only"],
     [/^account_profiles: missing unique index \(loweremail\)$/, "single owner per address is enforced by verified_emails.email_key PK + FK"],
     [/^account_email_preferences: missing unique index \(username,loweremail\)$/, "D1 PK (account_id, email_key) is the same key"],
-    [/^community_push_subscriptions: missing index \(username\)$/, "account_idx (account_id, updated_at) is a superset"]
+    [/^community_push_subscriptions: missing index \(username\)$/, "account_idx (account_id, updated_at) is a superset"],
+    [/^account_email_addresses: not migrated \(table absent\)$/, "merged into verified_emails + account_email_preferences (identity key = email_key)"],
+    [/^account_email_preference_pending_otps: extra column delivery_email_key \(D1 only\)$/, "case-insensitive delivery lookup, mirrors delivery_email"]
 ];
-const PENDING = [
-    [/^account_email_[a-z_]+: not migrated \(table absent\)$/, "account e-mail management API not migrated yet (item 9)"]
-];
+const PENDING = [];
 const buckets = { expected: [], pending: [], review: [] };
 for (const line of diffs) {
     const hit = EXPECTED.find(([re]) => re.test(line));
     const pending = !hit && PENDING.find(([re]) => re.test(line));
     (hit ? buckets.expected : pending ? buckets.pending : buckets.review).push(hit ? `${line}  [${hit[1]}]` : pending ? `${line}  [${pending[1]}]` : line);
 }
-console.log(`compared ${compared} tables; ${diffs.length} differences: ${buckets.expected.length} expected, ${buckets.pending.length} pending (item 9), ${buckets.review.length} to review`);
+console.log(`compared ${compared} tables; ${diffs.length} differences: ${buckets.expected.length} expected, ${buckets.pending.length} pending, ${buckets.review.length} to review`);
 if (process.argv.includes("--all")) for (const line of diffs) console.log("  " + line);
 else for (const line of buckets.review) console.log("  REVIEW " + line);
 for (const line of buckets.pending) console.log("  PENDING " + line);

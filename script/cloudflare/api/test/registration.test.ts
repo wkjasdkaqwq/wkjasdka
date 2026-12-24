@@ -57,7 +57,7 @@ function rowsOf<T>(rows: Record<string, unknown>[]): T[] { return rows as T[]; }
 
 function setup(options: SetupOptions = {}): SetupResult {
     const d1 = createFakeD1();
-    if (options.migrate !== false) { d1.applyMigration("../migrations/0001_account_core.sql"); d1.applyMigration("../migrations/0002_login_security.sql"); d1.applyMigration("../migrations/0003_community_sso.sql"); d1.applyMigration("../migrations/0004_community_core.sql"); d1.applyMigration("../migrations/0005_community_push.sql"); }
+    if (options.migrate !== false) { d1.applyMigration("../migrations/0001_account_core.sql"); d1.applyMigration("../migrations/0002_login_security.sql"); d1.applyMigration("../migrations/0003_community_sso.sql"); d1.applyMigration("../migrations/0004_community_core.sql"); d1.applyMigration("../migrations/0005_community_push.sql"); d1.applyMigration("../migrations/0006_account_emails_language_sync.sql"); }
     const clock = { t: START };
     const sent: EmailMessage[] = [];
     const sendEmail: SendEmail = options.sendEmail || (async (message: EmailMessage) => { sent.push(message); return { ok: true, id: "email-1" }; });

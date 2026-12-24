@@ -18,6 +18,10 @@ import { registerCommunityPostRoutes } from "./routes/community-posts.ts";
 import { registerCommunityFriendRoutes } from "./routes/community-friends.ts";
 import { registerAccountAvatarRoutes } from "./routes/account-avatar.ts";
 import { registerCommunityPushRoutes } from "./routes/community-push.ts";
+import { registerAccountEmailRoutes } from "./routes/account-emails.ts";
+import { registerAccountPreferenceRoutes } from "./routes/account-preferences.ts";
+import { registerLanguageSyncRoutes } from "./routes/language-sync.ts";
+import { registerSystemRoutes } from "./routes/system.ts";
 import { createCommunityPushDelivery, type CommunityPushDelivery } from "./lib/community-push.ts";
 import webPush from "web-push";
 import { avatarSignerFromEnv, createGetAvatarReadUrl, type GetAvatarReadUrl } from "./lib/avatar-url.ts";
@@ -129,6 +133,11 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
         extraHosts: pushTestHosts
     });
     registerCommunityFriendRoutes(app, deps, { sendPushNotification: sendPushNotification ?? delivery.sendToUser, waitUntil });
+    // item 9: Render routes missing from items 1-8.
+    registerSystemRoutes(app, deps);
+    registerAccountEmailRoutes(app, deps);
+    registerAccountPreferenceRoutes(app, deps);
+    registerLanguageSyncRoutes(app, deps, { getAvatarReadUrl: avatarReadUrl });
 
     app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));
     // Express JSON body parser errors (malformed JSON, too large).

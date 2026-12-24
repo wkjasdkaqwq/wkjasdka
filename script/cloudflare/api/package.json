@@ -11,7 +11,11 @@
     "test": "tsx --test test/*.test.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "embed:community": "node scripts/embed-community-page.mjs",
+    "check:community": "node scripts/embed-community-page.mjs --check",
+    "api:inventory": "node scripts/api-inventory.mjs",
+    "check:inventory": "node scripts/api-inventory.mjs --write"
   },
   "dependencies": {
     "@jsquash/jpeg": "^1.6.0",

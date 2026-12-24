@@ -148,7 +148,7 @@ const OTHER_ID = "44444444-4444-4444-8444-444444444444";
 
 function migratedDb() {
     const d1 = createFakeD1();
-    for (const file of ["0001_account_core", "0002_login_security", "0003_community_sso", "0004_community_core", "0005_community_push"]) {
+    for (const file of ["0001_account_core", "0002_login_security", "0003_community_sso", "0004_community_core", "0005_community_push", "0006_account_emails_language_sync"]) {
         d1.applyMigration(`../migrations/${file}.sql`);
     }
     return d1;
@@ -190,7 +190,7 @@ function hasUniqueIndexOn(raw: ReturnType<typeof createFakeD1>["_raw"], table: s
 test("every foreign key targets a uniquely indexed column (D1 requires it)", () => {
     const raw = migratedDb()._raw;
     const fks = foreignKeys(raw);
-    assert.equal(fks.length, 52);
+    assert.equal(fks.length, 61);
     for (const fk of fks) {
         const parentPk = (raw.prepare(`PRAGMA table_info("${fk.refTable}")`).all() as { name: string; pk: number }[]).filter(c => c.pk > 0).sort((a, b) => a.pk - b.pk).map(c => c.name);
         const unique = parentPk.length === 1 && parentPk[0] === fk.to || hasUniqueIndexOn(raw, fk.refTable, [fk.to]);

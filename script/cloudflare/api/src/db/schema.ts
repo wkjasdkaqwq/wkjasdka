@@ -24,6 +24,7 @@ import {
     primaryKey,
     sqliteTable,
     text,
+    unique,
     uniqueIndex,
     type AnySQLiteColumn
 } from "drizzle-orm/sqlite-core";
@@ -508,6 +509,79 @@ export const communityPushSubscriptions = sqliteTable("community_push_subscripti
     index("community_push_subscriptions_account_idx").on(t.accountId, t.updatedAt)
 ]);
 
+// account_email_unverified_addresses (migration 0006) --------------------------
+export const accountEmailUnverifiedAddresses = sqliteTable("account_email_unverified_addresses", {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull().references(accountIdRef, cascade),
+    email: text("email").notNull(),
+    emailKey: text("email_key").notNull(),
+    createdAt: timestamp("created_at").notNull().default(nowDefault())
+}, t => [
+    unique("account_email_unverified_account_email").on(t.accountId, t.emailKey),
+    index("account_email_unverified_account_created_idx").on(t.accountId, t.createdAt),
+    index("account_email_unverified_key_idx").on(t.emailKey)
+]);
+
+// account_email_pending_otps (migration 0006) ---------------------------------
+export const accountEmailPendingOtps = sqliteTable("account_email_pending_otps", {
+    accountId: text("account_id").primaryKey().references(accountIdRef, cascade),
+    email: text("email").notNull(),
+    emailKey: text("email_key").notNull(),
+    sessionTokenHash: text("session_token_hash").notNull().references(sessionHashRef, cascade),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    expiresAt: timestamp("expires_at").notNull()
+}, t => [index("account_email_pending_session_idx").on(t.sessionTokenHash)]);
+
+// account_email_preference_pending_otps (migration 0006) ----------------------
+export const accountEmailPreferencePendingOtps = sqliteTable("account_email_preference_pending_otps", {
+    accountId: text("account_id").primaryKey().references(accountIdRef, cascade),
+    email: text("email").notNull(),
+    emailKey: text("email_key").notNull(),
+    deliveryEmail: text("delivery_email").notNull(),
+    deliveryEmailKey: text("delivery_email_key").notNull(),
+    action: text("action", { enum: ["enable", "disable", "cancel_disable"] }).notNull(),
+    sessionTokenHash: text("session_token_hash").notNull().references(sessionHashRef, cascade),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    expiresAt: timestamp("expires_at").notNull()
+}, t => [index("account_email_pref_pending_session_idx").on(t.sessionTokenHash)]);
+
+// account_email_send_events (migration 0006) ----------------------------------
+export const accountEmailSendEvents = sqliteTable("account_email_send_events", {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    accountId: text("account_id").notNull().references(accountIdRef, cascade),
+    emailHash: text("email_hash").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    createdAt: timestamp("created_at").notNull().default(nowDefault())
+}, t => [
+    index("account_email_send_account_created_idx").on(t.accountId, t.createdAt),
+    index("account_email_send_email_created_idx").on(t.emailHash, t.createdAt),
+    index("account_email_send_ip_created_idx").on(t.ipHash, t.createdAt)
+]);
+
+// account_language_sync_codes / _sessions (migration 0006) --------------------
+export const accountLanguageSyncCodes = sqliteTable("account_language_sync_codes", {
+    codeHash: text("code_hash").primaryKey(),
+    stateHash: text("state_hash").notNull(),
+    codeChallenge: text("code_challenge").notNull(),
+    sourceSessionHash: text("source_session_hash").notNull().references(sessionHashRef, cascade),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    expiresAt: timestamp("expires_at").notNull(),
+    consumedAt: timestamp("consumed_at")
+}, t => [index("account_language_sync_codes_expires_at_idx").on(t.expiresAt)]);
+
+export const accountLanguageSyncSessions = sqliteTable("account_language_sync_sessions", {
+    tokenHash: text("token_hash").primaryKey(),
+    accountId: text("account_id").notNull().references(accountIdRef, cascade),
+    sourceSessionHash: text("source_session_hash").notNull().references(sessionHashRef, cascade),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    expiresAt: timestamp("expires_at").notNull(),
+    revokedAt: timestamp("revoked_at")
+}, t => [index("account_language_sync_sessions_source_idx").on(t.sourceSessionHash)]);
+
 // schema_meta / _txn_guard ----------------------------------------------------
 export const schemaMeta = sqliteTable("schema_meta", {
     id: integer("id").primaryKey(),
@@ -533,5 +607,7 @@ export const schema = {
     accountLanguagePreferences, accountAppearancePreferences, accountDisplayFormatPreferences,
     communityPosts, communityPostComments, communityPostReactions, communityPostBookmarks,
     communityPostViews, communityFriendRequests, communityPushSubscriptions,
+    accountEmailUnverifiedAddresses, accountEmailPendingOtps, accountEmailPreferencePendingOtps,
+    accountEmailSendEvents, accountLanguageSyncCodes, accountLanguageSyncSessions,
     schemaMeta, txnGuard
 };

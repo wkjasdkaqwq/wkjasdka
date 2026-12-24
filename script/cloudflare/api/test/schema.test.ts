@@ -16,7 +16,7 @@ function migratedDb() {
     const fake = createFakeD1();
     fake.applyMigration("../migrations/0001_account_core.sql");
     fake.applyMigration("../migrations/0002_login_security.sql");
-    fake.applyMigration("../migrations/0003_community_sso.sql"); fake.applyMigration("../migrations/0004_community_core.sql"); fake.applyMigration("../migrations/0005_community_push.sql");
+    fake.applyMigration("../migrations/0003_community_sso.sql"); fake.applyMigration("../migrations/0004_community_core.sql"); fake.applyMigration("../migrations/0005_community_push.sql"); fake.applyMigration("../migrations/0006_account_emails_language_sync.sql");
     return fake;
 }
 
