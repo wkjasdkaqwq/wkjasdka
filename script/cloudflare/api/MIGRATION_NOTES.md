@@ -281,3 +281,12 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 复验：specialgo.net/、account.specialgo.net/、liuyanlin 页面 200；specialgo.net/api/health {"ok":true}；api.specialgo.net/health database connected；/api/session 与 liuyanlin community-api/session 返回 Worker 401 JSON。
 - 回退：① Render dashboard resume 服务（free 套餐即时恢复）；② domain-router 设 API_WORKER_ENABLED=false 后重新部署 router。
 - 遗留：api-test.specialgo.net 的 DNS/路由仍保留，可作回退备用，确认稳定后可删。前端 Web Push 订阅需使用 COMMUNITY_VAPID_PUBLIC_KEY（经 /api/community/push/... 下发给前端）。
+
+## 切流量后功能体检（2026-12-25 07:54）
+- Render 路由清单 92 条未鉴权探测：经 router（specialgo.net）与直连（api.specialgo.net）状态码完全一致（401 / 400 / 403 CSRF / 404 均相同），无 5xx。
+- CORS：仅放行 wkjasdka.net / specialgo.net 来源，未知 Origin 不下发 allow-origin；API 响应 Cache-Control: no-store。
+- SSO 发起链路：connect.specialgo.net/community/sso/start → 302 authorize（PKCE+S256，state/verifier Cookie Secure HttpOnly SameSite=Lax）→ 未登录 302 specialgo.html?next=… 并清除会话 Cookie。
+- 登录限流：每账号 5 次 / 每 IP 20 次（15 分钟），第 20+ 次 429 + Retry-After；经 router 与直连共用同一客户端 IP 桶（cloudflare:node 把 CF-Connecting-IP 设为 socket.remoteAddress，已用临时 Worker 验证后删除）。
+- 推送：前端只用 GET public-key 与 POST subscriptions（均存在）；POST diagnostics 为过期探针，前后端都已在 2026-12-22 截止，404 无影响。
+- Cloudflare 统计（近 1 小时）：605 请求，0 错误。测试写入的 login_failure_events 已清空。
+- 提示：旧 Render 用户数据未迁移，avatars/0、1、5 仍存于 R2 但无对应账号，社区头像访问会 403。
