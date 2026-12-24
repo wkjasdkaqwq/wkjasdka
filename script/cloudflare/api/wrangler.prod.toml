@@ -23,6 +23,5 @@ bucket_name = "specialgo-avatars"
 
 [vars]
 # Absolute origin used in signed avatar read URLs (15 min TTL).
-# Test domain bound during go-live acceptance; switch to the production API
-# hostname when traffic is cut over.
-PUBLIC_BASE_URL = "https://api-test.specialgo.net"
+# Production API hostname (cut over from Render on 2026-12-25).
+PUBLIC_BASE_URL = "https://api.specialgo.net"

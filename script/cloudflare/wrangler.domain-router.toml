@@ -1,0 +1,18 @@
+name = "wkjasdka-domain-router"
+main = "domain-router.js"
+compatibility_date = "2026-12-02"
+account_id = "2380fcd0d23873583e822adfddd13d06"
+
+# Routes API traffic (specialgo.net/api/*, liuyanlin/connect community API and
+# SSO callbacks) to the Cloudflare Worker API instead of Render.
+# Before 2026-12-25 API_WORKER_ENABLED was unset, so fetchApi() proxied to
+# https://wkjasdka.onrender.com. Set API_WORKER_ENABLED=false to roll back.
+[[services]]
+binding = "API_WORKER"
+service = "wkjasdka-api-prod"
+
+[vars]
+API_WORKER_ENABLED = "true"
+
+[observability]
+enabled = true

@@ -11,7 +11,7 @@
 //     --account <account_id> --script wkjasdka-api-prod --dir /tmp/dist-prod \
 //     --message "..." --bindings '<bindings JSON array>' \
 //     [--compatibility-date 2026-12-01] [--compatibility-flags nodejs_compat] \
-//     [--observability] [--d1 DB:<uuid>] [--r2 AVATARS:<bucket>] [--var KEY=value]
+//     [--observability] [--main worker.js] [--service API_WORKER:<script>] [--d1 DB:<uuid>] [--r2 AVATARS:<bucket>] [--var KEY=value]
 //
 // Secrets already attached to the script are preserved (keep_bindings: secret_text).
 
@@ -44,13 +44,18 @@ for (const spec of all("r2")) {
     const [name, bucket] = spec.split(":");
     bindings.push({ type: "r2_bucket", name, bucket_name: bucket });
 }
+for (const spec of all("service")) {
+    const [name, service] = spec.split(":");
+    bindings.push({ type: "service", name, service, environment: opt("service-env", "production") });
+}
 for (const spec of all("var")) {
     const [name, ...rest] = spec.split("=");
     bindings.push({ type: "plain_text", name, text: rest.join("=") });
 }
 
+const mainModule = opt("main", "index.js");
 const metadata = {
-    main_module: "index.js",
+    main_module: mainModule,
     compatibility_date: opt("compatibility-date", "2026-12-01"),
     compatibility_flags: opt("compatibility-flags", "nodejs_compat").split(","),
     keep_bindings: ["secret_text"],
@@ -59,9 +64,9 @@ const metadata = {
     annotations: opt("message") ? { "workers/message": opt("message") } : undefined,
 };
 
-const modules = readdirSync(dir).filter((f) => f === "index.js" || f.endsWith(".wasm"));
-if (!modules.includes("index.js")) {
-    console.error(`no index.js in ${dir}`);
+const modules = readdirSync(dir).filter((f) => f === mainModule || f.endsWith(".wasm"));
+if (!modules.includes(mainModule)) {
+    console.error(`no ${mainModule} in ${dir}`);
     process.exit(2);
 }
 
