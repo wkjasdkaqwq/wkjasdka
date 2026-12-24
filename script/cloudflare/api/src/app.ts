@@ -16,7 +16,10 @@ import { registerCommunitySsoRoutes } from "./routes/community-sso.ts";
 import { registerAccountProfileRoutes } from "./routes/account-profile.ts";
 import { registerCommunityPostRoutes } from "./routes/community-posts.ts";
 import { registerCommunityFriendRoutes } from "./routes/community-friends.ts";
-import type { GetAvatarReadUrl } from "./lib/avatar-url.ts";
+import { registerAccountAvatarRoutes } from "./routes/account-avatar.ts";
+import { avatarSignerFromEnv, createGetAvatarReadUrl, type GetAvatarReadUrl } from "./lib/avatar-url.ts";
+import type { AvatarCodecs } from "./lib/avatar-image.ts";
+import type { AvatarStorage } from "./lib/avatar-storage.ts";
 import type { SendFriendPush } from "./lib/community-friend-push.ts";
 import type { AppDeps, AppEnv, Logger, SendEmail } from "./types.ts";
 
@@ -36,8 +39,14 @@ export interface CreateAppOptions {
     sendEmail?: SendEmail;
     logger?: Logger;
     fetchImpl?: typeof fetch;
-    /** item 6: R2 signed avatar reads; null URL until then. */
+    /** item 6: overrides the default signed avatar URLs (tests). */
     getAvatarReadUrl?: GetAvatarReadUrl;
+    /** item 6: private R2 binding wrapper; uploads answer 503 without it. */
+    avatars?: AvatarStorage;
+    /** item 6: Squoosh codecs for avatar re-encoding; uploads answer 503 without them. */
+    avatarCodecs?: AvatarCodecs;
+    /** item 6: PUBLIC_BASE_URL for signed avatar URLs (falls back to the request origin). */
+    avatarBaseUrl?: string;
     /** item 7: Web Push delivery for friend events; no-op until then. */
     sendPushNotification?: SendFriendPush;
 }
@@ -46,7 +55,7 @@ export interface AppWithDeps extends Express {
     deps: AppDeps;
 }
 
-export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl, sendPushNotification }: CreateAppOptions): AppWithDeps {
+export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl, sendPushNotification, avatars, avatarCodecs, avatarBaseUrl }: CreateAppOptions): AppWithDeps {
     const db = createDb(d1);
     const ensureSchema = createSchemaGate(db);
     const hmac = createHmac(env);
@@ -62,6 +71,9 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
         allowedHeaders: ["Content-Type", "Authorization"],
         credentials: true
     }));
+
+    const avatarSigner = avatarSignerFromEnv(env);
+    const avatarReadUrl = getAvatarReadUrl ?? createGetAvatarReadUrl({ signer: avatarSigner, baseUrl: avatarBaseUrl, now: clock });
 
     const deps: AppDeps = {
         db,
@@ -90,8 +102,9 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
     registerAccountSessionRoutes(app, { ...deps, sessionCookieName: SESSION_COOKIE_NAME });
     registerAccountMfaRoutes(app, deps);
     registerCommunitySsoRoutes(app, deps);
-    registerAccountProfileRoutes(app, deps);
-    registerCommunityPostRoutes(app, deps, { getAvatarReadUrl });
+    registerAccountProfileRoutes(app, deps, { signer: avatarSigner, baseUrl: avatarBaseUrl, storage: avatars });
+    registerAccountAvatarRoutes(app, deps, { signer: avatarSigner, baseUrl: avatarBaseUrl, storage: avatars, codecs: avatarCodecs });
+    registerCommunityPostRoutes(app, deps, { getAvatarReadUrl: avatarReadUrl });
     registerCommunityFriendRoutes(app, deps, { sendPushNotification });
 
     app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));

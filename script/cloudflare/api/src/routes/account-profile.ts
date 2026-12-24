@@ -4,9 +4,10 @@
 //   PUT  /api/account/profile               (5251-5384)  item 4
 //   POST /api/account/community-profile/sync (5072-5138)
 //
-// Known gap until item 6 (avatars + R2): avatarUrl is always null, because
-// getAvatarReadUrl (R2 signed reads) is not implemented yet. avatar_key is still
-// stored and imported into Community.
+// Item 6: avatarUrl is a signed read URL (avatar-storage.ts); a signing failure
+// makes GET /api/account/profile answer 503 like Render. When a manual sync
+// imports the "avatar" field, the Community avatar key that gets replaced is
+// deleted afterwards if neither profile references it any more.
 //
 // D1 port notes:
 //   * Render ran the retrieval in a READ COMMITTED transaction that locked the
@@ -17,11 +18,12 @@
 //     transaction. D1 keys everything by account_id, so a rename is two writes —
 //     login_users (username, username_key) and account_profiles, whose username
 //     follows through ON UPDATE CASCADE.
-//   * The R2 "delete replaced Community avatar" step is deferred to item 6.
+//   * The replaced Community avatar is cleaned up after the batch commits
+//     (Render deleteAvatarObjectIfUnreferenced, server.js 5125).
 import type { Express, Request, Response } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { guard, runBatch, type BatchItem } from "../db/db.ts";
-import { accountProfiles, communityAccountLinks, loginUsers } from "../db/schema.ts";
+import { accountProfiles, communityAccountLinks, communityProfiles, loginUsers } from "../db/schema.ts";
 import { normalizeRegistrationBirthDate, normalizeRegistrationName, usernameIdentityKey } from "../lib/account-security.ts";
 import { validSourceSessionSql } from "../lib/community-sso.ts";
 import {
@@ -30,7 +32,16 @@ import {
     planCommunityProfileImport
 } from "../lib/community-profile-sync.ts";
 import { iso } from "../lib/security.ts";
+import { signAvatarUrl } from "../lib/avatar-url.ts";
+import type { AvatarStorage, AvatarUrlSigner } from "../lib/avatar-storage.ts";
+import { deleteAvatarObjectIfUnreferenced, requestBaseUrl } from "./account-avatar.ts";
 import type { AppDeps } from "../types.ts";
+
+export interface AccountProfileRouteOptions {
+    signer: AvatarUrlSigner;
+    baseUrl?: string;
+    storage?: AvatarStorage;
+}
 
 function errorMessage(error: unknown): string | undefined {
     let current: unknown = error;
@@ -80,7 +91,7 @@ function invalidUsernameConstraint(error: unknown): boolean {
     return false;
 }
 
-export function registerAccountProfileRoutes(app: Express, deps: AppDeps): void {
+export function registerAccountProfileRoutes(app: Express, deps: AppDeps, options: AccountProfileRouteOptions): void {
     const { db, ensureSchema, logger, now, sessionAuth } = deps;
 
     app.get("/api/account/profile", sessionAuth.requireSession, async (req: Request, res: Response) => {
@@ -127,8 +138,9 @@ export function registerAccountProfileRoutes(app: Express, deps: AppDeps): void 
                 communitySelectedProfileFields: Array.isArray(row.selectedProfileFields) ? row.selectedProfileFields : [],
                 communityLastManualProfileFields: Array.isArray(row.lastManualProfileFields) ? row.lastManualProfileFields : [],
                 communityProfileSyncedAt: syncedAt ? new Date(syncedAt).toISOString() : null,
-                // Item 6: R2 signed avatar read URLs.
-                avatarUrl: null
+                avatarUrl: row.avatarKey
+                    ? await signAvatarUrl(options.signer, requestBaseUrl(req, options.baseUrl), row.avatarKey, row.uid, now())
+                    : null
             });
         } catch (error) {
             logger.error?.("Account profile read failed:", errorMessage(error));
@@ -157,6 +169,15 @@ export function registerAccountProfileRoutes(app: Express, deps: AppDeps): void 
             if (!linked) {
                 return res.status(409).json({ success: false, communityLinked: false, message: "Connect your SpecialGo account to Community first." });
             }
+            // Render read the Community avatar key being replaced before the import.
+            const previousCommunityAvatar = selectedProfileFields.includes("avatar")
+                ? await db
+                    .select({ uid: communityProfiles.uid, avatarKey: communityProfiles.avatarKey })
+                    .from(communityProfiles)
+                    .where(eq(communityProfiles.accountId, session.account_id))
+                    .limit(1)
+                    .get()
+                : undefined;
 
             for (let attempt = 0; attempt < 20; attempt++) {
                 const at = now();
@@ -176,6 +197,13 @@ export function registerAccountProfileRoutes(app: Express, deps: AppDeps): void 
                 ];
                 try {
                     await runBatch(db, items);
+                    if (previousCommunityAvatar?.avatarKey) {
+                        try {
+                            await deleteAvatarObjectIfUnreferenced(options.storage, db, previousCommunityAvatar.avatarKey, previousCommunityAvatar.uid);
+                        } catch (cleanupError) {
+                            logger.warn?.("Replaced Community avatar cleanup failed:", (cleanupError as Error).name);
+                        }
+                    }
                     return res.status(200).json({ success: true, syncedFields: selectedProfileFields });
                 } catch (error) {
                     if (isCommunityHandleConflict(error)) { skip.add(plan.candidate); continue; }

@@ -6,10 +6,14 @@ import { createServer, type ServerResponse } from "node:http";
 import { httpServerHandler } from "cloudflare:node";
 import { createApp, type AppWithDeps } from "./app.ts";
 import type { AppEnv } from "./types.ts";
+import { createWorkerAvatarCodecs } from "./lib/avatar-codecs-wasm.ts";
+import { createR2AvatarStorage } from "./lib/avatar-storage.ts";
 
 const PORT = 8080;
 let app: AppWithDeps | null = null;
 let boundDb: D1Database | null = null;
+let boundAvatars: R2Bucket | null = null;
+let avatarCodecs: ReturnType<typeof createWorkerAvatarCodecs> | null = null;
 let currentEnv: AppEnv | null = null;
 
 const server = createServer((req, res: ServerResponse) => {
@@ -19,9 +23,17 @@ const server = createServer((req, res: ServerResponse) => {
         res.end(JSON.stringify({ success: false, message: "Database binding DB is missing." }));
         return;
     }
-    if (!app || boundDb !== env.DB) {
+    if (!app || boundDb !== env.DB || boundAvatars !== (env.AVATARS ?? null)) {
         boundDb = env.DB;
-        app = createApp({ db: env.DB, env });
+        boundAvatars = env.AVATARS ?? null;
+        avatarCodecs = avatarCodecs ?? createWorkerAvatarCodecs();
+        app = createApp({
+            db: env.DB,
+            env,
+            avatars: env.AVATARS ? createR2AvatarStorage(env.AVATARS) : undefined,
+            avatarCodecs,
+            avatarBaseUrl: env.PUBLIC_BASE_URL
+        });
     }
     app(req, res);
 });

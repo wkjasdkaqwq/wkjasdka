@@ -7,6 +7,10 @@ import type { EnsureSchema } from "./db/schema-gate.ts";
 /** Worker bindings / secrets. Everything except DB is optional in tests. */
 export interface AppEnv {
     DB?: D1Database;
+    /** Private R2 bucket for account avatars (migration item 6). */
+    AVATARS?: R2Bucket;
+    /** Absolute origin used in signed avatar read URLs. */
+    PUBLIC_BASE_URL?: string;
     EMAIL_OTP_HMAC_SECRET?: string;
     RESEND_API_KEY?: string;
     RESEND_FULL_API_KEY?: string;
@@ -16,6 +20,8 @@ export interface AppEnv {
     TEXTBELT_API_KEY?: string;
     /** Overrides the Textbelt base URL (local/workerd tests only). */
     TEXTBELT_BASE_URL?: string;
+    /** Local/workerd debugging: log the cause of avatar image rejections. */
+    AVATAR_DEBUG?: string;
 }
 
 export type HmacFn = (value: string) => string;
