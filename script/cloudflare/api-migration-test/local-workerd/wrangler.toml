@@ -1,0 +1,12 @@
+# Local experiment ONLY. Do not deploy, publish, tunnel, or use --remote.
+name = "community-experiment-local-only-do-not-deploy"
+main = "worker.mjs"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fictional-local-only-community-test"
+database_id = "00000000-0000-4000-8000-000000000001"

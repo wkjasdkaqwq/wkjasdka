@@ -16,7 +16,7 @@ Migrations should normally be applied with Wrangler. The first two were applied 
 
 ## Unmounted route experiments
 
-The `ported/` directory contains experimental Community post and interaction handlers with local SQLite/Express tests. They are **not imported or mounted** by the deployed `worker.mjs`. Their tests use synthetic users and a test session guard; neither the real Worker authentication implementation nor D1 integration is complete. The interaction adapter reuses the existing handlers but only permits a fixed allowlist of translated SQL; unknown statements fail closed. Local SQLite concurrency tests are not a substitute for a real D1/Workers test.
+The `ported/` directory contains experimental Community post and interaction handlers with local SQLite/Express tests. They are **not imported or mounted** by the deployed `worker.mjs`. The unit tests use synthetic users and a test session guard; neither the complete Worker authentication implementation nor remote D1 integration is complete. The interaction adapter reuses the existing handlers but only permits a fixed allowlist of translated SQL; unknown statements fail closed. Local SQLite concurrency tests are not a substitute for a remote D1/Workers test.
 
 The experimental post handler intentionally leaves profile lookup and author-filtered feeds unavailable by default pending a complete Unicode identity design. Do not enable its `identityComparisonVerified` flag as a workaround: the old database collation and the new identity contract must be verified, and full Unicode support added first. Both modules still require production-equivalent authorization, avatar signing, runtime integration and compatibility testing before they can be mounted. Retrying after a successfully committed write whose response failed may create duplicate posts or comments; idempotency has not been implemented.
 
@@ -39,6 +39,8 @@ node --test script/render/domain-router.test.js script/render/domain-router-work
 ```
 
 These tests do not establish feature parity or production readiness. They require a Node.js release that supports `node:sqlite` and the existing Express dependencies installed under `script/render`.
+
+The separate [`local-workerd/`](local-workerd/README.md) experiment runs selected unmodified route modules and real session guards in an Express app on local workerd with Wrangler's local D1 and fictional users. Its registration endpoint is only a 501 guard probe; it does not implement registration. No remote bindings, real accounts or production traffic are used. It exercises only the documented paths and is not a substitute for a deployed Worker, remote D1 or browser end-to-end tests.
 
 The optional Unicode 15.1 normalization corpus requires the separately downloaded, hash-verified upstream files; without `IDENTITY_UCD_DIR` its corpus test is skipped. See `identity-design.md` for the test command and source hashes.
 
