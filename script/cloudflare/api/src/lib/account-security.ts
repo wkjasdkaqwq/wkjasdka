@@ -81,6 +81,10 @@ export function normalizeRegistrationEmail(value: unknown): string {
     if (typeof value !== "string") return "";
     const email = value.trim().toLowerCase();
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "";
+    // Stricter than Render: e-mail keys must be printable ASCII, because the D1
+    // schema stores the lower-cased key verbatim (ASCII-only CHECK constraints)
+    // and non-ASCII (e.g. fullwidth or IDN) addresses would be confusable keys.
+    if (!/^[\x21-\x7e]+$/.test(email)) return "";
     return email;
 }
 

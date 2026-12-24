@@ -54,7 +54,7 @@ function errorMessage(error: unknown): string | undefined {
 }
 
 /** Render normalizeAccountUsername (server.js 297): NFKC, 1-128 code points, letter/digit first. */
-function normalizeAccountUsername(value: unknown): string {
+export function normalizeAccountUsername(value: unknown): string {
     if (typeof value !== "string") return "";
     const username = value.trim().normalize("NFKC");
     const length = Array.from(username).length;
