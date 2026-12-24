@@ -176,13 +176,15 @@ async function lookupRecipient(db: Db, handle: string, requesterAccountId: strin
 }
 
 export interface CommunityFriendRouteOptions {
-    /** item 7: Web Push delivery; no-op until then. Receives the account id. */
+    /** item 7: Web Push delivery (defaults to the real VAPID delivery). Receives the account id. */
     sendPushNotification?: SendFriendPush;
+    /** item 7: keeps fire-and-forget delivery alive after the response in Workers. */
+    waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export function registerCommunityFriendRoutes(app: Express, deps: AppDeps, options: CommunityFriendRouteOptions = {}): void {
     const { db, ensureSchema, logger, now } = deps;
-    const { sendPushNotification } = options;
+    const { sendPushNotification, waitUntil } = options;
     const { requireRegisteredCommunitySession } = createCommunitySessionGuard({ db, ensureSchema, logger, now });
 
     app.get(COMMUNITY_FRIEND_REQUESTS_PATH, requireRegisteredCommunitySession, async (req: Request, res: Response) => {
@@ -324,7 +326,8 @@ export function registerCommunityFriendRoutes(app: Express, deps: AppDeps, optio
                         buildFriendPushPayload("accepted", existing.id,
                             cleanPushActorName(friendIdentity({ username: recipient.username, communityUsername: requester.communityUsername, nickname: requester.nickname }).displayName, "Someone"),
                             recipient.preferredLocale),
-                        "friend-accepted"
+                        "friend-accepted",
+                        waitUntil
                     );
                     return res.status(200).json({
                         success: true, status: "accepted", outcome: "accepted",
@@ -368,7 +371,8 @@ export function registerCommunityFriendRoutes(app: Express, deps: AppDeps, optio
                     buildFriendPushPayload("request", created.id,
                         cleanPushActorName(friendIdentity(requester).displayName, "Someone"),
                         recipient.preferredLocale),
-                    "friend-request"
+                    "friend-request",
+                    waitUntil
                 );
                 return res.status(existing ? 200 : 201).json({
                     success: true, status: "pending", outcome: "sent", request: mapRequest(created, recipient.communityUsername)

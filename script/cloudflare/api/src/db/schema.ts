@@ -495,6 +495,19 @@ export const communityFriendRequests = sqliteTable("community_friend_requests", 
     index("community_friend_requests_requester_idx").on(t.requesterAccountId, t.status)
 ]);
 
+// Web Push subscriptions (0005, migration item 7). Endpoint is the key, like
+// Render's ON CONFLICT (endpoint) upsert; the owner is an account id.
+export const communityPushSubscriptions = sqliteTable("community_push_subscriptions", {
+    endpoint: text("endpoint").primaryKey(),
+    accountId: text("account_id").notNull().references(accountIdRef, cascade),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    updatedAt: timestamp("updated_at").notNull().default(nowDefault())
+}, t => [
+    index("community_push_subscriptions_account_idx").on(t.accountId, t.updatedAt)
+]);
+
 // schema_meta / _txn_guard ----------------------------------------------------
 export const schemaMeta = sqliteTable("schema_meta", {
     id: integer("id").primaryKey(),
@@ -519,6 +532,6 @@ export const schema = {
     communitySsoCodes, communitySessions, communityAccountLinks, communityProfiles,
     accountLanguagePreferences, accountAppearancePreferences, accountDisplayFormatPreferences,
     communityPosts, communityPostComments, communityPostReactions, communityPostBookmarks,
-    communityPostViews, communityFriendRequests,
+    communityPostViews, communityFriendRequests, communityPushSubscriptions,
     schemaMeta, txnGuard
 };

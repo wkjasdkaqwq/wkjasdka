@@ -17,6 +17,9 @@ import { registerAccountProfileRoutes } from "./routes/account-profile.ts";
 import { registerCommunityPostRoutes } from "./routes/community-posts.ts";
 import { registerCommunityFriendRoutes } from "./routes/community-friends.ts";
 import { registerAccountAvatarRoutes } from "./routes/account-avatar.ts";
+import { registerCommunityPushRoutes } from "./routes/community-push.ts";
+import { createCommunityPushDelivery, type CommunityPushDelivery } from "./lib/community-push.ts";
+import webPush from "web-push";
 import { avatarSignerFromEnv, createGetAvatarReadUrl, type GetAvatarReadUrl } from "./lib/avatar-url.ts";
 import type { AvatarCodecs } from "./lib/avatar-image.ts";
 import type { AvatarStorage } from "./lib/avatar-storage.ts";
@@ -47,15 +50,19 @@ export interface CreateAppOptions {
     avatarCodecs?: AvatarCodecs;
     /** item 6: PUBLIC_BASE_URL for signed avatar URLs (falls back to the request origin). */
     avatarBaseUrl?: string;
-    /** item 7: Web Push delivery for friend events; no-op until then. */
+    /** item 7: overrides Web Push delivery for friend events (tests). */
     sendPushNotification?: SendFriendPush;
+    /** item 7: overrides the whole Web Push delivery (tests). */
+    pushDelivery?: CommunityPushDelivery;
+    /** item 7: ExecutionContext.waitUntil for fire-and-forget delivery (Worker entry). */
+    waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export interface AppWithDeps extends Express {
     deps: AppDeps;
 }
 
-export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl, sendPushNotification, avatars, avatarCodecs, avatarBaseUrl }: CreateAppOptions): AppWithDeps {
+export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl, sendPushNotification, pushDelivery, waitUntil, avatars, avatarCodecs, avatarBaseUrl }: CreateAppOptions): AppWithDeps {
     const db = createDb(d1);
     const ensureSchema = createSchemaGate(db);
     const hmac = createHmac(env);
@@ -105,7 +112,23 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
     registerAccountProfileRoutes(app, deps, { signer: avatarSigner, baseUrl: avatarBaseUrl, storage: avatars });
     registerAccountAvatarRoutes(app, deps, { signer: avatarSigner, baseUrl: avatarBaseUrl, storage: avatars, codecs: avatarCodecs });
     registerCommunityPostRoutes(app, deps, { getAvatarReadUrl: avatarReadUrl });
-    registerCommunityFriendRoutes(app, deps, { sendPushNotification });
+    // item 7: real Web Push delivery (Render: COMMUNITY_VAPID_* + web-push).
+    const pushTestHosts = (env.COMMUNITY_PUSH_TEST_HOSTS || "").split(",").map(host => host.trim()).filter(Boolean);
+    const delivery = pushDelivery ?? createCommunityPushDelivery({
+        db,
+        webPush,
+        publicKey: env.COMMUNITY_VAPID_PUBLIC_KEY,
+        privateKey: env.COMMUNITY_VAPID_PRIVATE_KEY,
+        subject: env.COMMUNITY_VAPID_SUBJECT,
+        logger,
+        extraHosts: pushTestHosts
+    });
+    registerCommunityPushRoutes(app, deps, {
+        delivery,
+        vapidPublicKey: env.COMMUNITY_VAPID_PUBLIC_KEY,
+        extraHosts: pushTestHosts
+    });
+    registerCommunityFriendRoutes(app, deps, { sendPushNotification: sendPushNotification ?? delivery.sendToUser, waitUntil });
 
     app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));
     // Express JSON body parser errors (malformed JSON, too large).

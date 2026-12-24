@@ -22,6 +22,12 @@ export interface AppEnv {
     TEXTBELT_BASE_URL?: string;
     /** Local/workerd debugging: log the cause of avatar image rejections. */
     AVATAR_DEBUG?: string;
+    /** item 7: Web Push VAPID credentials (Render: COMMUNITY_VAPID_*). */
+    COMMUNITY_VAPID_PUBLIC_KEY?: string;
+    COMMUNITY_VAPID_PRIVATE_KEY?: string;
+    COMMUNITY_VAPID_SUBJECT?: string;
+    /** item 7: e2e only — extra "host[:port]" push endpoints (never in production). */
+    COMMUNITY_PUSH_TEST_HOSTS?: string;
 }
 
 export type HmacFn = (value: string) => string;

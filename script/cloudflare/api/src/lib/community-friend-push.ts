@@ -95,16 +95,27 @@ export function triggerFriendPush(
     logger: { error?: (...args: unknown[]) => void },
     accountId: string,
     payload: FriendPushPayload,
-    eventType: "friend-request" | "friend-accepted"
+    eventType: "friend-request" | "friend-accepted",
+    /** Workers cancel pending I/O after the response unless it is passed to ctx.waitUntil. */
+    waitUntil?: (promise: Promise<unknown>) => void
 ): void {
     if (typeof sendPushNotification !== "function") return;
     const failed = (error: unknown) => {
         const statusCode = Number((error as { statusCode?: unknown } | null)?.statusCode);
         logger.error?.(`Community ${eventType} push delivery failed.`, Number.isInteger(statusCode) ? statusCode : "unknown");
     };
+    let pending: Promise<unknown>;
     try {
-        Promise.resolve(sendPushNotification(accountId, payload)).catch(failed);
+        pending = Promise.resolve(sendPushNotification(accountId, payload)).catch(failed);
     } catch (error) {
         failed(error);
+        return;
+    }
+    if (typeof waitUntil === "function") {
+        try {
+            waitUntil(pending);
+        } catch {
+            /* request context already finished: delivery keeps running best-effort */
+        }
     }
 }

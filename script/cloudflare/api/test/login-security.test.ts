@@ -141,7 +141,7 @@ function rowOf<T>(row: unknown): T { return row as T; }
 function setup(): SetupResult {
     const d1 = createFakeD1();
     d1.applyMigration("../migrations/0001_account_core.sql");
-    d1.applyMigration("../migrations/0002_login_security.sql"); d1.applyMigration("../migrations/0003_community_sso.sql"); d1.applyMigration("../migrations/0004_community_core.sql");
+    d1.applyMigration("../migrations/0002_login_security.sql"); d1.applyMigration("../migrations/0003_community_sso.sql"); d1.applyMigration("../migrations/0004_community_core.sql"); d1.applyMigration("../migrations/0005_community_push.sql");
     const clock = { t: START };
     const sent: EmailMessage[] = [];
     const sms: SmsRequest[] = [];
