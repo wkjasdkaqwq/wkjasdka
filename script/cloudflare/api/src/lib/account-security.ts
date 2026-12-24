@@ -1,0 +1,147 @@
+// Account security primitives ported 1:1 from script/render/server.js
+// (lines 127-335) so hashes, HMAC domains and validation rules stay identical.
+import crypto from "node:crypto";
+import type { BinaryLike } from "node:crypto";
+import { promisify } from "node:util";
+import type { Request, Response } from "express";
+import { identityName } from "../identity/identity-keys.ts";
+import type { AppEnv, HmacFn } from "../types.ts";
+
+const scryptAsync = promisify<BinaryLike, BinaryLike, number, Buffer>(crypto.scrypt);
+
+export const PASSWORD_KEY_LENGTH = 64;
+export const SESSION_TTL_MS = 64 * 24 * 60 * 60 * 1000;
+export const SESSION_COOKIE_NAME = "specialgo_session";
+export const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
+
+// phone-number.js VERIFICATION_CODE_ALPHABET / LETTERS / DIGITS
+const VERIFICATION_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const VERIFICATION_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const VERIFICATION_CODE_DIGITS = "23456789";
+
+export function getRegistrationHmacSecret(env: AppEnv): string {
+    const secret = env?.EMAIL_OTP_HMAC_SECRET;
+    if (!secret || Buffer.byteLength(secret, "utf8") < 32) {
+        throw new Error("EMAIL_OTP_HMAC_SECRET must contain at least 32 bytes.");
+    }
+    return secret;
+}
+
+export function createHmac(env: AppEnv): HmacFn {
+    const secret = getRegistrationHmacSecret(env);
+    return value => crypto.createHmac("sha256", secret).update(value, "utf8").digest("hex");
+}
+
+export function safeHexEqual(left: unknown, right: unknown): boolean {
+    if (typeof left !== "string" || typeof right !== "string"
+        || !/^[a-f0-9]{64}$/i.test(left) || !/^[a-f0-9]{64}$/i.test(right)) {
+        return false;
+    }
+    return crypto.timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
+}
+
+export function hashSessionToken(token: string): string {
+    return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+export function randomToken(bytes = 32): string {
+    return crypto.randomBytes(bytes).toString("hex");
+}
+
+export function generateAlphaNumericCode(): string {
+    const characters = [
+        VERIFICATION_CODE_LETTERS[crypto.randomInt(VERIFICATION_CODE_LETTERS.length)],
+        VERIFICATION_CODE_DIGITS[crypto.randomInt(VERIFICATION_CODE_DIGITS.length)]
+    ];
+    while (characters.length < 5) {
+        characters.push(VERIFICATION_CODE_ALPHABET[crypto.randomInt(VERIFICATION_CODE_ALPHABET.length)]);
+    }
+    for (let index = characters.length - 1; index > 0; index -= 1) {
+        const swapIndex = crypto.randomInt(index + 1);
+        [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
+    }
+    return characters.join("");
+}
+
+export async function createPasswordHash(password: string): Promise<{ salt: string; hash: string }> {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = await scryptAsync(password, salt, PASSWORD_KEY_LENGTH);
+    return { salt, hash: hash.toString("hex") };
+}
+
+export async function verifyPasswordHash(password: string, salt: unknown, expectedHex: unknown): Promise<boolean> {
+    if (typeof expectedHex !== "string" || !/^[a-f0-9]{128}$/i.test(expectedHex)) return false;
+    const hash = await scryptAsync(password, String(salt), PASSWORD_KEY_LENGTH);
+    return crypto.timingSafeEqual(hash, Buffer.from(expectedHex, "hex"));
+}
+
+// --- validation (Render server.js 283-335) ---
+
+export function normalizeRegistrationEmail(value: unknown): string {
+    if (typeof value !== "string") return "";
+    const email = value.trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "";
+    return email;
+}
+
+export function normalizeRegistrationName(value: unknown): string {
+    if (typeof value !== "string") return "";
+    const name = value.trim().replace(/\s+/gu, " ");
+    if (!name || name.length > 80 || /[\x00-\x1f\x7f]/u.test(name)) return "";
+    return name;
+}
+
+export function normalizeRegistrationBirthDate(value: unknown, timezoneOffsetMinutes: unknown): string {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+    const timezoneOffset = Number(timezoneOffsetMinutes);
+    if (!Number.isInteger(timezoneOffset) || timezoneOffset < -840 || timezoneOffset > 840) return "";
+    const [year, month, day] = value.split("-").map(Number);
+    if (year < 1 || month < 1 || month > 12 || day < 1) return "";
+    const leapYear = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+    const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (day > daysInMonth[month - 1]) return "";
+    const today = new Date(Date.now() - timezoneOffset * 60_000).toISOString().slice(0, 10);
+    return value <= today ? value : "";
+}
+
+// Render lowercases the NFKC name base with JS toLowerCase(); the Worker keeps
+// that for the generated display username and adds the reviewed identity key.
+export function generateRegistrationUsername(firstName: string, lastName: string): string {
+    const nameBase = `${firstName}${lastName}`
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, "")
+        .slice(0, 48) || "user";
+    const digitCount = crypto.randomInt(2, 7);
+    const digits = String(crypto.randomInt(10 ** (digitCount - 1), 10 ** digitCount));
+    return `${nameBase}${digits}`;
+}
+
+export function usernameIdentityKey(username: unknown): string | null {
+    const identity = identityName(username);
+    if (!identity) return null;
+    // Generated usernames are NFKC + ASCII lower; the identity key applies full
+    // case folding, so e.g. "straße" keys the same as "strasse".
+    return identity.key;
+}
+
+export function getClientIp(req: Request): string {
+    return typeof req.ip === "string" && req.ip ? req.ip : "unknown";
+}
+
+export function getSessionUserAgent(req: Request): string | null {
+    return (req.get("User-Agent") || "").slice(0, 512) || null;
+}
+
+export function setSessionCookie(res: Response, token: string): void {
+    res.cookie(SESSION_COOKIE_NAME, token, {
+        domain: ".specialgo.net",
+        path: "/",
+        maxAge: SESSION_TTL_MS,
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+    });
+}
+
+export const ACCOUNT_GENDERS = ["male", "female", "prefer-not-to-say"];

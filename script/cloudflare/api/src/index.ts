@@ -1,0 +1,39 @@
+// Cloudflare Worker entry. The Express app runs on a node:http server via the
+// nodejs_compat flag; httpServerHandler routes Worker requests to the server
+// listening on port 8080. Bindings (env) are only available per request, so
+// the app is built lazily from the first request's env in this isolate.
+import { createServer, type ServerResponse } from "node:http";
+import { httpServerHandler } from "cloudflare:node";
+import { createApp, type AppWithDeps } from "./app.ts";
+import type { AppEnv } from "./types.ts";
+
+const PORT = 8080;
+let app: AppWithDeps | null = null;
+let boundDb: D1Database | null = null;
+let currentEnv: AppEnv | null = null;
+
+const server = createServer((req, res: ServerResponse) => {
+    const env = currentEnv;
+    if (!env?.DB) {
+        res.writeHead(503, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ success: false, message: "Database binding DB is missing." }));
+        return;
+    }
+    if (!app || boundDb !== env.DB) {
+        boundDb = env.DB;
+        app = createApp({ db: env.DB, env });
+    }
+    app(req, res);
+});
+server.listen(PORT);
+
+const nodeHandler = httpServerHandler({ port: PORT });
+
+export default {
+    fetch(request: Request, env: AppEnv, ctx: ExecutionContext) {
+        currentEnv = env;
+        // The binding types httpServerHandler as a general ExportedHandler;
+        // with a port it always provides fetch.
+        return nodeHandler.fetch!(request as Parameters<NonNullable<ExportedHandler["fetch"]>>[0], env, ctx);
+    }
+};

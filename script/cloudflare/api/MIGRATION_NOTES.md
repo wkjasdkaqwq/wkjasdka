@@ -1,0 +1,166 @@
+# Render → Cloudflare Workers 迁移工作笔记（进行中）
+
+最后更新：2026-12-24 15:46 (+08:00)
+
+## 资源与环境
+
+- 仓库：`/home/ubuntu/repo`（GitHub `wkjasdkaqwq/wkjasdka`），工作分支 `migration/cloudflare-d1`（用户之前实验所在）。
+- 正式移植目录：`script/cloudflare/api/`（新建）。
+- Render web service：`srv-dc5q76uc6qcc73a0st30`（名称 wkjasdka，free，oregon，node，rootDir `script/render/`，https://wkjasdka.onrender.com），workspaceId `tea-dc2cf0ek1f9s73a9j8u0`。
+- Render Postgres：`dpg-dc5qq87f3r2c73ftbik0-a`（wkjasdka-db，free，PG18，**expiresAt 2026-12-29**，过期后不可访问，官方文档：https://render.com/docs/free "Render Postgres databases expire 30 days after creation. An expired Free database is inaccessible unless you upgrade it"）。已备份 schema（/home/ubuntu/backup/pg_schema.json、pg_columns.json）和业务数据（批次1、2、3 的只读导出，存放在对话/`/home/ubuntu/.mcp/tool-results/`）。
+- 用户设计文档说明：旧用户数据允许丢弃不导入（见 api-migration-test/identity-design.md）。
+- Cloudflare 账户：`2380fcd0d23873583e822adfddd13d06`（wjskisverynb@gmail.com）。D1：`wkjasdka-api-migration-test` = f4588947-10f0-4848-a1ac-149ef784cff2（已有 0001/0002），`wkjasdka-db` = cf318ca2-31be-4595-9b81-bbc34449df4c（空）。R2 bucket：`specialgo-avatars`。Worker：`wkjasdka-api-migration-test`（健康检查）、`wkjasdka`、`wkjasdka-domain-router`。
+- Zone：echoplatforms.net、specialgo.net、wkjasdka.net。
+- CLOUDFLARE_API_TOKEN 环境变量无效（Invalid API Token），需用 MCP cloudflare。
+- 用户要求：先别急，按清单逐项迁移（2026-12-24 15:17 消息）。用户不许未经说明就做破坏性操作；之前一切只读。
+- 2026-12-24 15:41：用户已升级 Workers Paid；15:42 用户确认选项 A。CLOUDFLARE_API_TOKEN 仍无效；MCP 会话 15:38 起需重新登录。
+
+## 运行时约束（已核实官方文档）
+
+- Workers CPU：Free 10ms/请求，Paid 默认 30s（可到 5 分钟）。https://developers.cloudflare.com/workers/platform/limits/
+- node:crypto scrypt（N=16384）约几十 ms CPU → 免费计划不够，需要 Workers Paid（$5/月）。需用户确认。
+- node:http 的 IncomingMessage 只有 `req.cloudflare.cf`，没有暴露原始 Request。multipart 需经流解析（multer/busboy 未验证）。https://developers.cloudflare.com/workers/runtime-apis/nodejs/http/
+- node:https.request 是 fetch 包装，可用；web-push 库依赖 node crypto（ECDH）→ 需在 workerd 实测，否则用 Web Crypto 实现 RFC 8291/8292。
+- sharp 原生模块不可用 → 头像处理需替代（WASM 或 Images）。
+- Subrequests：Free 50 external；Paid 10,000（2026-02 起）。https://developers.cloudflare.com/workers/platform/limits/
+
+## 已确认的代码事实
+
+- `script/render/server.js` 6105 行 Express 5；713 处 query、51 处 pool.connect、35 处 FOR UPDATE、37 处 ON CONFLICT、38 处 RETURNING、SERIAL 5、gen_random_uuid 10、NOW() 222、INTERVAL 39、COALESCE 14、::text[]/ARRAY 6、::jsonb 2。
+- 密码：scrypt(password, 16-byte hex salt, keylen 64)（默认 N=16384,r=8,p=1）。
+- HMAC 密钥 EMAIL_OTP_HMAC_SECRET（≥32 字节）；HKDF 派生 TOTP/恢复码 AES-256-GCM 密钥。
+- 模块依赖注入：`{ pool, ensureDatabaseInitialized, requireSession/requireRegisteredCommunitySession, getAvatarReadUrl, sendPushNotification }`，都使用 `pool.query()`。
+- 社区模块 server.js 行号：language-sync 1597；community-posts 1598；post-interactions 1604；friend-requests 1620 附近；push-subscriptions 1626 附近。
+- 路由范围见 server.js grep（health/session/sso/handoff/exchange/logout/account/* 大量端点/login/register/community）。
+- 0001_initial.sql 有意把身份列限制 ASCII（SQLite lower 仅 ASCII）。新迁移需引入 *_key（NFKC+full fold，identity-keys.mjs）。
+- Guard 模式（D1 batch 回滚）：最后一条语句强制约束失败，例如 `INSERT ... SELECT NULL ... WHERE changes() IS NOT 1 OR NOT EXISTS(...)`（NOT NULL 冲突）。我将用 `_txn_guard(id, ok CHECK(ok=1))` 表：`INSERT INTO _txn_guard(id, ok) VALUES (1, CASE WHEN cond THEN 1 ELSE 0 END) ON CONFLICT(id) DO UPDATE SET ok=excluded.ok`。
+- 时间格式：UTC TEXT `YYYY-MM-DDTHH:MM:SS.SSSZ`。
+
+## 基础设施进度
+
+- [x] `src/db/columns.mjs`：行值转换（timestamp→Date、boolean、jsonb/text[]、bytea）。
+- [x] `src/db/pg-sql.mjs`：pg→SQLite 翻译器（$n→?、NOW()±INTERVAL→时间参数、cast、to_char、GREATEST/LEAST、不兼容检测抛错）。
+- [x] `src/db/d1-pool.mjs`：createPool（query/connect/batch/prepare/guard）。
+- [x] `src/db/columns-schema.mjs`：按表列类型映射（46 表 275 列，由 pg_columns.json 生成）。
+- [x] `test/db-core.test.mjs` + `test/fake-d1.mjs`：14 个测试全部通过（node:sqlite 模拟 D1，支持 batch 回滚）。
+
+基础层已修复的问题：`const JSON = new Set()` 遮蔽全局 JSON 导致 jsonb 解析静默失败（已改名 JSON_COLUMNS）；NOW() 改写吞空格/误改字符串字面量（已改为跳过字面量区间）；cast 正则吞空格；写语句判定改为首关键字。
+
+### SQL 覆盖率扫描（scripts/sql-coverage.mjs，2026-12-24）
+
+server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客户端处理）；256 条可直接翻译；约 106 条 DDL（CREATE/ALTER，进入迁移文件）；其余需手工改写：FOR UPDATE 34、INTERVAL 其他位置 10、ARRAY 5、to_char 非日期格式 4、advisory lock 3、CHAR_LENGTH 2、::jsonb 2、generate_series 1、BTRIM 1、DO 块 1、其他 ALTER 2。改写规则：条件写 + guard()，多写批次逐条写 postcondition。
+
+- [x] wrangler.toml、package.json、src/index.js（httpServerHandler + express）、migrations/0001_account_core.sql（生产结构）
+- [x] 参考副本移到 api/reference/0001_initial.candidate-not-applied.sql；wrangler.toml 显式 migrations_dir
+- [x] M1 本地：src/routes/registration.mjs + lib/account-security.mjs + lib/mail.mjs（RESEND_BASE_URL 可指向 mock）+ db/schema.mjs
+- [x] 测试：npm test 23 通过（db-core 14 + registration 9）；scripts/workerd-e2e.mjs 在 wrangler dev 本地 D1 全流程通过
+- [x] M1 部署：隔离 D1 wkjasdka-api-staging + 迁移（已应用 0001）
+- [x] 2026-12-24 16:34：wrangler 部署 wkjasdka-api（https://wkjasdka-api.wjskisverynb.workers.dev），绑定 staging D1。用户提供有效 API Token（cfut_ 前缀为 Cloudflare 新版令牌格式，必须保留前缀），仅存于 ~/.secrets/cf_api_token，不入库。旧 cfk_ 令牌与 CLOUDFLARE_API_TOKEN 均无效。
+- [x] Secrets：EMAIL_OTP_HMAC_SECRET（随机 64 hex）、RESEND_API_KEY（sending 权限）、RESEND_FROM_EMAIL=welcome@echoplatforms.net（Resend 域名 echoplatforms.net verified）
+- [x] 远程 e2e（mock Resend 经沙箱转发 + 临时 RESEND_BASE_URL secret）：发码→错码→验证→201→票据重用拒绝→重复邮箱 409 全部通过；之后已删除 RESEND_BASE_URL
+- [x] 真实 Resend 投递：send-code 返回 200，Resend 记录已发出；staging 测试数据已清理
+- [ ] 以后迁移：0002（MFA/passkeys/密码）、0003（SSO/社区）、0004（好友/通知/推送）、0005（资料/头像）
+- [ ] 逐项：M1 注册、M2 登录与安全、M3 SSO/账户、M4 社区、M5 好友、M6 资料头像、M7 通知、M8 数据库与身份规则、M9 上线保障
+
+## 用户清单（9 项）
+
+### M1 方案（待用户确认后实施）
+
+注册端点：`POST /api/register/send-code`（5643）、`/verify-code`（5773）、`/complete`（5846）、`POST /api/community/register`（6005）。无 CAPTCHA；验证码为 5 位字母数字 OTP，HMAC-SHA256（EMAIL_OTP_HMAC_SECRET，域 `registration-email-code:${email}:${code}`），10 分钟有效、5 次尝试；票据 30 分钟，HMAC 域 `registration-ticket:${token}`。邮件走 Resend（HTTPS，Workers 里用 fetch 即可），env：RESEND_API_KEY、RESEND_FROM_EMAIL。限流：邮箱 5/小时、60 秒冷却，IP 20/小时（ip 为 HMAC `registration-ip:${req.ip}`）。重复账号检查：account_profiles.email / account_email_addresses.email / login_users.username。complete：scrypt 密码（salt 16 字节 hex，keylen 64）、用户名 = NFKC(lower(姓名 L/N)) + 2–6 位随机数字，重试 20 次；uid = 最小空闲值；创建 session + handoff（SESSION_HANDOFF_TTL_MS），返回 201 {handoffCode, expiresAt} 并设 cookie。
+
+拟定 D1 生产结构（新迁移，不复用候选 0001）：login_users 增加 account_id（UUID，不可变，唯一）、username_key（NFKC+full fold，唯一，identity-keys.mjs）、security_revision、session_epoch；session/handoff/挑战按 account_id 关联；新增 verified_emails(email_key PK, account_id, delivery_email, is_primary) 作为已验证邮箱唯一注册表；registration_email_challenges 增加 generation（单调递增，发码即 +1），票据绑定 email_key + generation；complete 用单 batch：条件插入用户/资料/邮箱/会话/handoff → 条件消费票据 → guard(1, 存在 session)，唯一冲突重试或 409；send-code 用 guard 后置条件强制小时配额；Resend 失败只撤销匹配 generation 的挑战。
+
+已确认：① Workers Paid（用户已升级）；② 选项 A：account_id + verified_emails。/api/community/register 依赖会话/SSO，留到第 3 项。
+
+1. 注册与账号体系：完整注册、验证码签发和邮件发送、邮箱所有权验证、账号创建及重复账号处理
+2. 登录与安全：完整登录、MFA 流程、密码和 MFA 状态变更、会话签发/续期/撤销、登录限流、账号身份和验证码安全问题
+3. SSO 与账户：授权、回调和 handoff、票据重放、身份稳定性、错误处理
+4. 社区核心：帖子列表、发帖、评论、点赞，接入正式 Worker，权限、并发、重复提交、前端联调
+5. 好友：好友关系、申请及通知流程
+6. 资料与头像：查询更新、头像上传、R2 存储、访问权限与签名链接
+7. 通知：通知数据和接口、Web Push 订阅与发送、权限和跨账户安全
+8. 数据库兼容性与身份规则：D1 结构生产可用、Unicode 用户名规则、邮箱唯一性、外键、旧接口查询/排序语义
+9. 上线保障：API 清单验收、Secrets、真实 Worker + 隔离 D1 测试、浏览器 E2E、监控、错误处理、回退演练
+
+## 第 2 项（登录与安全）进度 — 2026-12-24 16:48
+- 部署通道已打通：有效 API Token（cfut_ 前缀，Cloudflare 新版格式必须保留），存于 ~/.secrets/cf_api_token；`export CLOUDFLARE_API_TOKEN=$(cat ~/.secrets/cf_api_token)` 后 wrangler deploy / d1 execute / secret put 均可用。
+- Worker URL：https://wkjasdka-api.wjskisverynb.workers.dev （secrets：EMAIL_OTP_HMAC_SECRET、RESEND_API_KEY、RESEND_FROM_EMAIL=welcome@echoplatforms.net；Resend full-access key 仅在本机 .dev.vars）
+- 远程 e2e 方法：本机 mock-resend 需 MOCK_RESEND_HOST=0.0.0.0（脚本已支持），公网转发 https://8799-iqcakp0mx28sxita4cm0c-033c64bd.sg1.manus.computer，临时 secret RESEND_BASE_URL 指向它，测完删除。textbelt 同理可用 TEXTBELT_BASE_URL。
+- 第 1 项已验收通过。
+- 第 2 项已写：migrations/0002_login_security.sql（schema_version=2）、src/lib/security.mjs、two-step.mjs、session-auth.mjs、src/routes/login.mjs、account-session.mjs、account-mfa.mjs。待：app.mjs 接入、依赖 @simplewebauthn/server 13.3.3 + qrcode、SCHEMA_VERSION=2、测试、部署、远程 e2e。
+- 渲染原逻辑要点：登录按 LOWER(username) 或 LOWER(profile.email)；无登录限流（Worker 新增：账户 5/15min、IP 20/15min）；in-memory 状态改为 D1 表（tickets/verify attempts/security_verified_at）；password change salt 32 字节、logoutOtherDevices 时 session_epoch+1。
+
+## 第 2 项进度 — 17:00
+- 修复的缺陷（均已加测试）：pg-sql 混用 `?` 与 `$n` 占位符会静默错位（翻译器现在拒绝裸 `?`，two-step.mjs 改用 usableEmailSql/otherFactorExists(…, startIndex)）；guard() 现在可组合且不被后续 guard 覆盖；verify-code 中 guard 紧跟 INSERT；密码验证票据重放 200→403；handoff exchange 改为 DELETE+guard（真正单次）；登录 MFA 查询 `u.username`/`c.account_id` 列名；最后因子保护只在两步验证开启时生效（对齐 Render isLastAvailableTwoStepFactor）。
+- 测试：test/login-security.test.mjs（11 项），`npm test` 34/34 通过。DBG=1 环境变量可打印路由日志。
+- e2e：scripts/workerd-e2e-login.mjs <workerUrl> [mockUrl]，mock-resend 新增 POST /text 与 receivedAt 字段。
+- 本地 .dev.vars 新增 EMAIL_OTP_HMAC_SECRET（仅本地）。wrangler dev 需 --var RESEND_BASE_URL/TEXTBELT_BASE_URL/TEXTBELT_API_KEY。
+
+## 第 2 项完成 — 17:07
+- 本地 workerd e2e：登录安全 14 步 + 注册 e2e 全部通过。
+- 远程：0002 迁移已应用到 wkjasdka-api-staging；部署 Version dc2d2d48；临时 secrets（RESEND_BASE_URL/TEXTBELT_BASE_URL/TEXTBELT_API_KEY，指向本地 mock）在远程 e2e 后已删除，剩余 EMAIL_OTP_HMAC_SECRET、RESEND_API_KEY、RESEND_FROM_EMAIL。
+- 远程 e2e：登录安全与注册均通过（含真实时钟下 60 秒冷却、429 限流）。
+- staging 数据已清空（全部账号表为 0），schema_meta/_txn_guard 保留。
+- 待用户提供 TEXTBELT_API_KEY（正式环境），否则手机接口返回 503。
+- 清理 staging 用脚本：/tmp/cleanup.sql 方式（按表删除，verified_emails → login_users 最后）。
+
+## SQL 方案调整（用户选择 B：去掉翻译器）— 17:21
+- 删除 src/db/pg-sql.mjs（pg→SQLite 翻译器）及 scripts/sql-coverage.mjs；新增 src/db/sql.mjs：
+  - SQL 一律使用 D1 原生编号占位符 ?1..?n；第 k 个绑定值对应 ?k，与文本顺序无关，?1 可重复使用。
+  - analyzeSql() 拒绝：残留的 pg `$1`/`$name`、命名参数 `:name`/`@name`、匿名 `?`（仅 guard() 允许）、编号缺口、?0、超过 100 个参数、非语句开头。
+  - bindValues() 要求绑定值个数严格等于最大编号，并在发送前完成类型转换（bool→0/1、Date→ISO、Buffer→Uint8Array、对象→JSON、undefined→null）。
+- guard() 后缀条件使用匿名 `?`：SQLite 规则为"已分配最大编号 + 1"，批次中主语句 ?1..?k 在前，因此对应 params 追加顺序。已在 fake D1 与真实 D1 e2e 验证。
+- 批量替换 509 处 `$n` → `?n`；动态生成处（two-step.mjs usableEmailSql/otherFactorExists、account-mfa.mjs anyFactorExists）同步改为 `?n`。
+- 新发现并修复的 bug：usableEmailSql 中 `[a, b].shift()` 每次新建数组，两个占位符始终生成同一编号（此前因两参数值相同而未暴露）。
+- 新测试：test/db-core.test.mjs 重写占位符/校验/guard 用例；test/sql-contract.test.mjs 静态扫描 src 中全部 SQL 字面量（130+ 条）并校验。
+- 验收：npm test 34/34；本地 workerd e2e（注册 + 登录安全 14 步）通过；远程 Worker Version a5986c55 上注册 + 登录安全 e2e 通过；临时 secrets 已删除，staging 已清空。
+- e2e 手机号改为每次唯一（+1415555 + 时间后 4 位），可重复运行。
+
+## TypeScript + Drizzle 重构（用户选择 B）— 17:32
+- 已装：drizzle-orm 0.45.4、typescript 7、tsx、@cloudflare/workers-types、@types/express@5、@types/cors、@types/node。tsconfig strict + Bundler + allowImportingTsExtensions；npm test = `tsx --test test/*.test.ts`；wrangler main = src/index.ts；npm run typecheck。
+- 全部 src/test 已重命名为 .ts 并加 `// @ts-nocheck` 作为临时中间态。
+- 已完成（无 @ts-nocheck）：src/db/schema.ts（Drizzle 26+2 表；timestamp customType→Date、boolean、json、blob；外键完整）、src/db/db.ts（createDb/guard(db,...sql)/runBatch/changesOf/changedOne）、src/db/schema-gate.ts（原 db/schema.mjs 改名）、src/types.ts（AppEnv/AppDeps/LoginSession/SessionAuth）、src/lib/session-auth.ts、src/lib/two-step.ts（返回 drizzle SQL 片段）、test/fake-d1.ts（含 raw()，asD1() 转 D1Database）、test/schema.test.ts（表结构一致性测试，3 项通过）。
+- 待删：src/db/d1-pool.ts、columns.ts、columns-schema.ts、sql.ts、test/db-core.test.ts（重写为 drizzle 版）。
+- 迁移规范：TS_MIGRATION_GUIDE.md（子任务必读）。
+- 下一步：并行子任务迁移 lib（security/account-security/mail/identity）、routes/registration、login、account-session、account-mfa；然后我做 app.ts、index.ts、db-core 测试、全量 tsc + 测试 + 本地/远程 e2e。
+
+### TypeScript + Drizzle 重构验收结果 — 17:58
+- 全部 src/**/*.ts 与 test/*.ts 无 @ts-nocheck，`npx tsc -p tsconfig.json` 零错误（strict）。
+- 删除 src/db/d1-pool.ts、sql.ts、columns.ts、columns-schema.ts；新增 test/db-core.test.ts（guard 原子性/回滚/多 guard/一次性认领 9 项）。
+- otherFactorExists：credentialId 为 null 时不再渲染 `<> NULL`（SQLite 中永假）的后缀。
+- account-mfa 恢复 `import QRCode from "qrcode"` + 新增 @types/qrcode（懒加载版本会被 wrangler 排除出 bundle）。
+- test/fake-d1.ts 现在和真实 D1 一样拒绝 Date 对象绑定，报错附带 SQL；据此发现并修复 registration verify-code 的 INSERT…SELECT 中把 Date 原始绑定进 SQL 的 bug（真实 D1 会报 "Type 'object' not supported"）。
+- 测试：npm test 32/32。
+- 本地 workerd e2e：注册 7 步 + 登录 14 步全过（登录脚本改由 `npx tsx` 运行，导入 src/lib/security.ts）。
+- 远程：wrangler deploy Version e2b83325-c5b2-49c4-ad73-03e3960abf78；临时 secrets（RESEND_BASE_URL/TEXTBELT_BASE_URL/TEXTBELT_API_KEY）已删除，仅剩 RESEND_FROM_EMAIL + RESEND_API_KEY/EMAIL_OTP_HMAC_SECRET；远程 e2e 注册 + 登录全过；staging 各表已清空。
+- 已知保留项：登录失败 5 次/账号的桶以提交的用户名/邮箱为键（账号解析前），别名可分开计数；IP 20/15 分钟限制仍生效——与原 Render 行为一致，未改动。
+
+## 用户指示 — 18:00
+- 继续迁移；用户数据无需迁移（测试阶段，正式库数据直接丢弃），正式 wkjasdka-db 空库即可上线。
+
+## 第 3 项（SSO 与账户）进度 — 18:05
+- 新增 migrations/0003_community_sso.sql（schema_version=3）：community_sso_codes、community_sessions（account_id + source_session_hash，双向 CASCADE）、community_account_links（selected/last_manual fields JSON 文本）、community_profiles（UNIQUE community_username + uid）、account_language_preferences / account_appearance_preferences / account_display_format_preferences（account_id 主键）。
+- 原 Render 要点（script/render/server.js 1673-1826、5996-6056、5072-5138；community-sso.js；community-profile-sync.js）：authorize 校验 client_id/redirect_uri/state(43)/code_challenge(43)/S256，无会话 302 到 specialgo.html?next=wkjasdka-community(-connect)；码 60s 一次性，state HMAC 存储；callback 校验 state cookie + verifier S256 + client + redirect，社区会话过期=源会话过期，303 到 community.html（connect 为 connect.specialgo.net/next=...）；requireCommunitySession 检查 Origin（POST /api/community/register 允许 connect.specialgo.net）；register confirm!==true 400、字段非法 400，首次链接导入 name+avatar+所选字段并写 initial_profile_synced_at，重复返回 importedFields []；handle 分配：username 或 member-{uid}(-n)，advisory lock → 改为 UNIQUE 冲突重试；sync 需已链接(409 communityLinked:false)，只更新所选字段并写 manual_profile_synced_at。
+- 实现：src/lib/community-sso.ts（常量、PKCE、cookie、createCommunitySessionGuard、validSourceSessionSql：源会话须未过期/未撤销/账号 active/epoch+revision 一致——比 Render 更严格）、src/lib/community-profile-sync.ts（planCommunityProfileImport + isCommunityHandleConflict）、src/routes/community-sso.ts、src/routes/account-profile.ts（avatarUrl 暂为 null，待第 6 项 R2）。
+- 待：test/community-sso.test.ts 通过；workerd 本地+远程 e2e；部署；汇报。
+
+### 第 3 项结果 — 18:20（已完成，待用户确认）
+- 单元测试：test/community-sso.test.ts 5 项（authorize 校验 / PKCE 交换·一次性·60s 过期·verifier·client 绑定 / connect 回调 + 源会话登出联动 / 注册确认·导入·幂等·句柄冲突 / sync 前置条件与字段选择）；npm test 37/37，tsc 零错误。
+- workerd e2e：scripts/workerd-e2e-sso.mjs（8 步），本地 + 远程均通过；远程回归注册 e2e、登录 e2e（14 步）均通过。
+- 部署：staging D1 已应用 0003（schema_version=3）；Worker Version 5e3fb1e8-f594-4ba5-8d6c-64a9780560e9；临时 secrets 已删除；staging 已清空（35 表 DELETE，新表在 login_sessions 之前）。
+- 修复的 bug：
+  1. validSourceSessionSql 曾以 Date 绑定原始 SQL（D1 报 Type 'object' not supported）→ 改为毫秒时间戳、内部 ISO 字符串；SSO 码过期清理同理。
+  2. 重复注册时「写首次同步时间」的 UPDATE 带 IS NULL 条件改动 0 行，guard 期望 1 → 改为无条件 COALESCE 更新（保留首次时间，重复调用返回 importedFields []）。
+  3. 测试 helper createAccount 按「任意会话」反查账号 → 第二个账号查错；改为按 email_key 查。
+  4. 测试中模拟 domain-router：/community/sso/callback（community → /api/sso/community/callback；connect → /api/sso/community/connect-callback）。
+- 首次远程 e2e 在 deploy 后数秒内遇到 schema gate 503（旧 isolate 缓存 v2 校验结果），health 200 后重跑全过。
+- 已知缺口/后续项：avatarUrl 仍为 null（第 6 项 R2 签名 URL）；/api/community-page HTML 与 domain-router 指向未迁移（第 4/9 项）；社区会话校验比 Render 更严格（额外检查源会话未撤销 + epoch/revision）。
+
+## 第 4 项（社区核心）进度 — 18:50
+- 原 Render 要点：community-posts.js（profile-preferences 114、profile/:username 151、feed 190（limit 默认20/1..50、author 按 LOWER(community_username)、cursor base64url{createdAt,id}、(created_at,id) 倒序、隐藏帖仅作者可见）、DELETE 266、PATCH isHidden 289、POST 316（5000 字、5/10min → 429 Retry-After 600））；community-post-interactions.js（GET 详情 146、PUT reaction 161（null/like/dislike，不能踩自己）、PUT bookmark 194、POST views 221（不算自己）、GET comments 245（最后100条反转为正序，hasMore=count>100）、POST comments 272（2000 字、20/1h → 429 Retry-After 3600））。friendRequestStatus 由 community_friend_requests（LEAST/GREATEST username COLLATE C）推导。
+- 原 Render PUT /api/account/profile（5251-5384）：username/nickname(≤161)/firstName/lastName/gender/birthDate；重名 409 "That username is already in use."；校验失败 400 "Enter valid account profile details."。
+- 已写：migrations/0004_community_core.sql（schema_version=4；ALTER community_profiles ADD community_username_key + UNIQUE，用于大小写/Unicode 折叠查找，替代 PG LOWER；community_posts/comments/reactions/bookmarks/views 按 account_id，counts 用 COUNT(*)；community_friend_requests(account_a<account_b)）、schema.ts 6 表 + key 列、SCHEMA_VERSION=4、profile-sync 写 key、src/lib/community-core.ts、community-display-format.ts、avatar-url.ts（占位 null，第 6 项）、src/routes/community-posts.ts（12 个端点；限流用 INSERT..SELECT WHERE count<limit）、account-profile.ts 新增 PUT、app.ts 注册（可注入 getAvatarReadUrl）、test/community-helpers.ts。
+- 待：test/community-posts.test.ts；npm test；workerd e2e（sso 脚本内扩展社区帖子）；远程。
+- 测试：test/community-posts.test.ts 5 组（feed/分页/游标/作者/隐藏/限流；reaction/bookmark/views/comments/限流/级联删除；profile/preferences/profileVersion/avatarUrl 注入；PUT /api/account/profile 改名/409/400；friendRequestStatus 由 community_friend_requests 推导）；npm test 42/42，tsc 零错误。helpers 增加 headers 字段。
+- workerd e2e：scripts/workerd-e2e-community.mjs（两账号注册+社区注册→校验/Origin→发帖/feed/游标→互动→隐藏/删除→发帖限流→profile→改名→删除），本地 + 远程均通过；sso/注册/登录 e2e 回归通过。
+- 远程：0004 已应用 staging；deploy Version 1b68ae50-0488-4e6d-9615-94da9cd0ff69；临时 secrets 已删（剩 EMAIL_OTP_HMAC_SECRET/RESEND_API_KEY/RESEND_FROM_EMAIL）；staging 已清空（cleanup.sql 已加 6 张社区表）。

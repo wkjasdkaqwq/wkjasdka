@@ -1,0 +1,105 @@
+// Express application factory shared by the Worker entry (src/index.ts) and
+// the local tests. Everything environment-specific is injected so tests can
+// run against node:sqlite with a fake D1 binding.
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
+import cors from "cors";
+import { createDb } from "./db/db.ts";
+import { createSchemaGate } from "./db/schema-gate.ts";
+import { createHmac, SESSION_COOKIE_NAME } from "./lib/account-security.ts";
+import { createResendSender } from "./lib/mail.ts";
+import { registerRegistrationRoutes } from "./routes/registration.ts";
+import { createSessionAuth } from "./lib/session-auth.ts";
+import { registerLoginRoutes } from "./routes/login.ts";
+import { registerAccountSessionRoutes } from "./routes/account-session.ts";
+import { registerAccountMfaRoutes } from "./routes/account-mfa.ts";
+import { registerCommunitySsoRoutes } from "./routes/community-sso.ts";
+import { registerAccountProfileRoutes } from "./routes/account-profile.ts";
+import { registerCommunityPostRoutes } from "./routes/community-posts.ts";
+import type { GetAvatarReadUrl } from "./lib/avatar-url.ts";
+import type { AppDeps, AppEnv, Logger, SendEmail } from "./types.ts";
+
+export const ALLOWED_ORIGINS = [
+    "https://wkjasdkaqwq.github.io",
+    "https://wkjasdka.net",
+    "https://liuyanlin.wkjasdka.net",
+    "https://about.wkjasdka.net",
+    "https://specialgo.net",
+    "https://account.specialgo.net"
+];
+
+export interface CreateAppOptions {
+    db: D1Database;
+    env?: AppEnv;
+    now?: () => number;
+    sendEmail?: SendEmail;
+    logger?: Logger;
+    fetchImpl?: typeof fetch;
+    /** item 6: R2 signed avatar reads; null URL until then. */
+    getAvatarReadUrl?: GetAvatarReadUrl;
+}
+
+export interface AppWithDeps extends Express {
+    deps: AppDeps;
+}
+
+export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl }: CreateAppOptions): AppWithDeps {
+    const db = createDb(d1);
+    const ensureSchema = createSchemaGate(db);
+    const hmac = createHmac(env);
+    const sender = sendEmail || createResendSender(env);
+    const clock = now || (() => Date.now());
+    const app = express();
+    app.disable("x-powered-by");
+    app.set("trust proxy", 1);
+    app.use(express.json({ limit: "64kb" }));
+    app.use(cors({
+        origin: ALLOWED_ORIGINS,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allowedHeaders: ["Content-Type", "Authorization"],
+        credentials: true
+    }));
+
+    const deps: AppDeps = {
+        db,
+        ensureSchema,
+        hmac,
+        sendEmail: sender,
+        env,
+        now: clock,
+        logger,
+        fetchImpl: fetchImpl || globalThis.fetch,
+        sessionAuth: createSessionAuth({ db, ensureSchema, logger, now: clock, sessionCookieName: SESSION_COOKIE_NAME })
+    };
+
+    app.get("/api/health", async (_req: Request, res: Response) => {
+        res.set("Cache-Control", "no-store");
+        try {
+            await ensureSchema();
+            return res.status(200).json({ ok: true });
+        } catch (error) {
+            return res.status(503).json({ ok: false, error: (error as Error).message });
+        }
+    });
+
+    registerRegistrationRoutes(app, deps);
+    registerLoginRoutes(app, deps);
+    registerAccountSessionRoutes(app, { ...deps, sessionCookieName: SESSION_COOKIE_NAME });
+    registerAccountMfaRoutes(app, deps);
+    registerCommunitySsoRoutes(app, deps);
+    registerAccountProfileRoutes(app, deps);
+    registerCommunityPostRoutes(app, deps, { getAvatarReadUrl });
+
+    app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));
+    // Express JSON body parser errors (malformed JSON, too large).
+    app.use((error: (Error & { type?: string; status?: number }) | null, _req: Request, res: Response, _next: NextFunction) => {
+        if (error && (error.type === "entity.parse.failed" || error.status === 400)) {
+            return res.status(400).json({ success: false, message: "The request body is invalid." });
+        }
+        if (error && error.status === 413) {
+            return res.status(413).json({ success: false, message: "The request body is too large." });
+        }
+        logger.error?.("Unhandled request error:", error?.message);
+        return res.status(500).json({ success: false, message: "Internal server error." });
+    });
+    return Object.assign(app, { deps });
+}

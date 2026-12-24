@@ -1,0 +1,20 @@
+name = "wkjasdka-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "2380fcd0d23873583e822adfddd13d06"
+
+# Isolated D1 used for real Worker integration tests (never production data).
+# RESEND_API_KEY, RESEND_FROM_EMAIL and EMAIL_OTP_HMAC_SECRET are Worker
+# secrets (wrangler secret put); do not add them here.
+[[d1_databases]]
+binding = "DB"
+database_name = "wkjasdka-api-staging"
+database_id = "7e668e2f-93a8-4123-b8d6-2bf27bb4bf4f"
+# Without this, Wrangler also picks up migrations from parent directories
+# (script/cloudflare/api-migration-test/migrations), which are a different,
+# incompatible candidate schema.
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
