@@ -22,6 +22,10 @@ The experimental post handler intentionally leaves profile lookup and author-fil
 
 The same directory includes experimental password/token primitives, account and Community session guards, and SSO/handoff exchange storage. They are not a complete authentication implementation and are not mounted. In particular, session authorization must be rechecked atomically by sensitive writes, and one-time-token batch behavior, error mapping, secrets, Node compatibility and CPU budgets still need real Workers/D1 and browser testing. A D1 batch does not roll back merely because a statement modifies zero rows. Read the individual module comments before use.
 
+A temporary Worker tested **equivalent copied SSO/handoff batch SQL**, not the module itself, against this isolated D1: each group of 12 concurrent invocations produced one successful exchange; selected invalid input, expired source, zero-row update and injected SQL-failure cases did not create a session or consume an invalid ticket. A separate check confirmed that a zero-row update alone does not roll back earlier writes. This is not a multi-region or multi-request end-to-end test, and network errors can still leave commit status unknown. The temporary probe and its synthetic data were removed.
+
+An unmounted subscription experiment preserves the existing HTTPS push-host allowlist, account-scoped deletion and expired diagnostics behavior. It does not send notifications. Its authorization and privacy properties require separate review, particularly same-endpoint rebinding across accounts and the timing between session revocation, notification creation and external delivery. Use only synthetic push subscriptions in tests.
+
 The locally modified domain router includes a switch that defaults to the existing Render upstream and requires an explicit service binding to be enabled. **Do not enable it or deploy the incomplete API to the production route.** A temporary, synthetic service-binding probe verified selected request, CORS, redirect and multiple-cookie behavior on Cloudflare, but did not exercise the actual router, browser login, or this application's business handlers.
 
 ## Tests
