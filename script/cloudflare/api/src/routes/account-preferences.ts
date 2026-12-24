@@ -196,30 +196,34 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
     }
 
     type LanguageStep =
-        | { done: Response }
-        | { next: LocaleRow; done: Response };
+        | { reply: (row: LocaleRow) => Response }
+        | { next: LocaleRow; reply: (row: LocaleRow) => Response };
 
     /**
      * Render: SELECT ... FOR UPDATE, mutate, UPDATE ... RETURNING inside one
      * transaction. Here: read, compute, then UPDATE ... WHERE <row still the
-     * same>; on a lost race, re-read and retry.
+     * same>; on a lost race, re-read and retry. The response is built only
+     * after the write lands (Render's res.json() runs before the write on
+     * purpose-built callbacks never: sending inside the retry loop would
+     * answer before knowing whether the CAS matched).
      */
-    async function mutateLanguages(accountId: string, step: (row: LocaleRow) => LanguageStep): Promise<Response> {
+    async function mutateLanguages(res: Response, accountId: string, step: (row: LocaleRow) => LanguageStep): Promise<Response> {
         for (let attempt = 0; attempt < LANGUAGE_UPDATE_ATTEMPTS; attempt++) {
             const row = await readLanguageRow(accountId);
             if (!row) throw new MissingLanguageRow();
             const outcome = step(row);
-            if (!("next" in outcome)) return outcome.done;
+            if (!("next" in outcome)) return outcome.reply(row);
+            const next = outcome.next;
             const result = await db.update(accountLanguagePreferences).set({
-                primaryLocale: outcome.next.primaryLocale as AccountLocale,
-                additionalLocales: outcome.next.additionalLocales,
+                primaryLocale: next.primaryLocale as AccountLocale,
+                additionalLocales: next.additionalLocales,
                 updatedAt: new Date(now())
             }).where(and(
                 eq(accountLanguagePreferences.accountId, accountId),
                 eq(accountLanguagePreferences.primaryLocale, row.primaryLocale as AccountLocale),
                 sql`additional_locales = ${JSON.stringify(row.additionalLocales)}`
             )).run();
-            if (changedOne(result)) return outcome.done;
+            if (changedOne(result)) return outcome.reply(next);
         }
         throw new Error("Account language preferences changed concurrently.");
     }
@@ -266,7 +270,7 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
             await ensureSchema();
             if (!await sessionCurrent(req)) return sessionChanged(res);
             await ensureLanguageRow(accountId, requestedPrimaryLocale);
-            return await mutateLanguages(accountId, row => {
+            return await mutateLanguages(res, accountId, row => {
                 const currentLocales = localeList(row);
                 const alreadyAdded = currentLocales.includes(locale);
                 const nextLocales = currentLocales.filter(item => item !== locale);
@@ -274,8 +278,10 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
                 const next: LocaleRow = { primaryLocale: nextLocales[0], additionalLocales: nextLocales.slice(1) };
                 const unchanged = row.primaryLocale === next.primaryLocale
                     && JSON.stringify(row.additionalLocales) === JSON.stringify(next.additionalLocales);
-                const body = { ...languagePreferencesResponse(unchanged ? row : next), added: !alreadyAdded, movedToEnd: alreadyAdded && !unchanged };
-                return { next, done: res.json(body) };
+                return {
+                    next,
+                    reply: saved => res.json({ ...languagePreferencesResponse(saved), added: !alreadyAdded, movedToEnd: alreadyAdded && !unchanged })
+                };
             });
         } catch (error) {
             if (error instanceof MissingLanguageRow) return res.status(404).json({ success: false, message: "No saved language preferences were found." });
@@ -293,17 +299,17 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
         try {
             await ensureSchema();
             if (!await sessionCurrent(req)) return sessionChanged(res);
-            return await mutateLanguages(accountId, row => {
+            return await mutateLanguages(res, accountId, row => {
                 const currentLocales = localeList(row);
                 if (!currentLocales.includes(locale)) {
-                    return { done: res.json({ ...languagePreferencesResponse(row), removed: false }) };
+                    return { reply: saved => res.json({ ...languagePreferencesResponse(saved), removed: false }) };
                 }
                 if (currentLocales.length === 1) {
-                    return { done: res.status(409).json({ success: false, message: "Keep at least one language preference." }) };
+                    return { reply: () => res.status(409).json({ success: false, message: "Keep at least one language preference." }) };
                 }
                 const nextLocales = currentLocales.filter(item => item !== locale);
                 const next: LocaleRow = { primaryLocale: nextLocales[0], additionalLocales: nextLocales.slice(1) };
-                return { next, done: res.json({ ...languagePreferencesResponse(next), removed: true }) };
+                return { next, reply: saved => res.json({ ...languagePreferencesResponse(saved), removed: true }) };
             });
         } catch (error) {
             if (error instanceof MissingLanguageRow) return res.status(404).json({ success: false, message: "No saved language preferences were found." });
@@ -326,15 +332,15 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
         try {
             await ensureSchema();
             if (!await sessionCurrent(req)) return sessionChanged(res);
-            return await mutateLanguages(accountId, row => {
+            return await mutateLanguages(res, accountId, row => {
                 const currentLocales = localeList(row);
                 if (requested.length !== currentLocales.length || currentLocales.some(locale => !requested.includes(locale))) {
-                    return { done: res.status(409).json({ success: false, message: "Your saved language list changed. Reload and try again." }) };
+                    return { reply: () => res.status(409).json({ success: false, message: "Your saved language list changed. Reload and try again." }) };
                 }
                 const next: LocaleRow = { primaryLocale: requested[0], additionalLocales: requested.slice(1) };
                 const unchanged = row.primaryLocale === next.primaryLocale
                     && JSON.stringify(row.additionalLocales) === JSON.stringify(next.additionalLocales);
-                return { next, done: res.json(languagePreferencesResponse(unchanged ? row : next)) };
+                return { next, reply: saved => res.json(languagePreferencesResponse(saved)) };
             });
         } catch (error) {
             if (error instanceof MissingLanguageRow) return res.status(404).json({ success: false, message: "No saved language preferences were found." });
@@ -353,13 +359,13 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AppDeps): vo
             await ensureSchema();
             if (!await sessionCurrent(req)) return sessionChanged(res);
             await ensureLanguageRow(accountId, primaryLocale);
-            return await mutateLanguages(accountId, row => {
-                if (row.primaryLocale === primaryLocale) return { done: res.json(languagePreferencesResponse(row)) };
+            return await mutateLanguages(res, accountId, row => {
+                if (row.primaryLocale === primaryLocale) return { reply: saved => res.json(languagePreferencesResponse(saved)) };
                 const additionalLocales = [...row.additionalLocales];
                 if (!additionalLocales.includes(row.primaryLocale)) additionalLocales.unshift(row.primaryLocale);
                 const filtered = additionalLocales.filter(locale => locale !== primaryLocale);
                 const next: LocaleRow = { primaryLocale, additionalLocales: filtered };
-                return { next, done: res.json(languagePreferencesResponse(next)) };
+                return { next, reply: saved => res.json(languagePreferencesResponse(saved)) };
             });
         } catch (error) {
             if (error instanceof MissingLanguageRow) return res.status(404).json({ success: false, message: "No saved language preferences were found." });

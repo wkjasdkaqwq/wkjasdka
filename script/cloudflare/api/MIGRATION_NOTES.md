@@ -243,3 +243,11 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 已实现（未提交）：src/routes/account-emails.ts（8 接口）、account-preferences.ts（外观2/显示格式2/语言6）、language-sync.ts（4）、system.ts（/、/health、/db-check、community-page 两条，HTML 嵌入 src/assets/community-html.ts，scripts/embed-community-page.mjs，npm run embed:community/check:community），app.ts 已注册。tsc 通过。
 - 经验：drizzle `.insert().select(sql...)` 不做列编码 → 日期必须传 ISO 字符串；sql`` 内 `${table.column}` 渲染为不带表名的列 → JOIN 子查询须写静态表名（已改）。
 - 测试：test/account-emails.test.ts（5 个），1/2/5 通过；3（注册期邮件失败）需把 fail=true 移到 createAccount 之后；4 enableSecondary verify 400 待查（哈希重算一致，pending 存在）。待写 account-preferences / language-sync / system 测试、api-inventory 脚本、远程迁移 0006、部署、e2e。
+
+## 第 9 项验收进度 — 22:25
+- 代码：account-emails/preferences/language-sync/system 完成；测试 account-emails(5)/account-preferences(3)/language-sync(3)/system(4) 全过；npm test 94/94；tsc 0。
+- 工具：scripts/api-inventory.mjs（83 条 Render 路由全部有 Worker 对应，1 条 worker-only=头像读取），npm run check:inventory → docs/API_INVENTORY.md；schema-diff 纳入 render/language-sync.js，44 表 18 差异全部已解释，0 review；scripts/workerd-e2e-item9.mjs。
+- 缺陷修复：① 偏好验证码哈希缺 action（Render 2596）；② language-sync 会话 source_session_hash 误写 code hash（FK 失败）；③【严重】mutateLanguages 在 D1 写入前 res.json() → workerd 响应结束后取消写入，导致语言偏好不落库；改为更新成功后再回复（reply 闭包）。仅远程 D1 可复现，本地 fake D1/workerd 本地 D1 均通过。
+- 部署：wrangler deploy 持续 10429 限流 → 改用 REST PUT /workers/scripts（wrangler --dry-run --outdir=/tmp/dist 构建，metadata keep_bindings secret_text）；上传后约 20–40s 生效。当前线上 bundle 为已修复版本（无调试字段）。
+- staging：0006 已应用；远程 item9 e2e 全过；回归远程 e2e workerd-e2e/login/sso 通过；community/friends/avatar 进行中。临时 secrets：RESEND_BASE_URL、TEXTBELT_BASE_URL、TEXTBELT_API_KEY（测完删除）。用户提交 9e3b6f1 已推送；修复提交待做。
+- 22:30 验收收尾：远程回归 e2e 全过（e2e/login/sso/community/friends/avatar + item9 8 步）；staging 用户数据已清空（级联 248 行，9 张账号相关表均 0 行）；临时 secrets（RESEND_BASE_URL/TEXTBELT_BASE_URL/TEXTBELT_API_KEY）已删除，仅剩 EMAIL_OTP_HMAC_SECRET/RESEND_API_KEY/RESEND_FROM_EMAIL；/api/_dbg9 返回 404；tsc 0；npm test 94/94；inventory 83/0/1；schema-diff 18 expected/0 review。push e2e 远程本轮未重跑（第 9 项未改动推送发送路径，本地 push 单测通过；第 7 项已远程验证过）。

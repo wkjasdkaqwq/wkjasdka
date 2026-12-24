@@ -47,6 +47,7 @@ export async function openEnv(argv) {
         const cookies = all.filter(Boolean);
         const session = cookieValue(cookies, "specialgo_session");
         const community = cookieValue(cookies, "wkjasdka_community_session");
+        const languageSync = cookieValue(cookies, "wkjasdka_language_sync");
         return {
             status: r.status,
             location: r.headers.get("location"),
@@ -54,7 +55,8 @@ export async function openEnv(argv) {
             cacheControl: r.headers.get("cache-control"),
             json,
             cookie: session ? `specialgo_session=${session}` : null,
-            communityCookie: community ? `wkjasdka_community_session=${community}` : null
+            communityCookie: community ? `wkjasdka_community_session=${community}` : null,
+            languageSyncCookie: languageSync ? `wkjasdka_language_sync=${languageSync}` : null
         };
     }
 
