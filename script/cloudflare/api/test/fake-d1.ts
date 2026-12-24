@@ -33,11 +33,15 @@ function isRead(sql: string): boolean {
 export function createFakeD1({ memory = true, file = null }: { memory?: boolean; file?: string | null } = {}) {
     const db = new DatabaseSync(file || ":memory:");
     db.exec("PRAGMA foreign_keys = ON");
+    // Test hook: runs (synchronously) right before a statement executes, e.g.
+    // to interleave a competing write between a read and its conditional write.
+    const hooks: { beforeExecute?: ((sql: string, params: unknown[]) => void) | null } = { beforeExecute: null };
 
     function statement(sql: string) {
         const execute = (mode: "all" | "raw"): FakeD1Result & { rawRows?: unknown[][] } => {
             let bound: SQLInputValue[];
             try { bound = params.map(toSqliteValue); } catch (error) { throw new Error(`${(error as Error).message} [sql: ${sql}]`); }
+            hooks.beforeExecute?.(sql, bound);
             const stmt = db.prepare(sql);
             try {
                 if (mode === "raw") {
@@ -110,6 +114,7 @@ export function createFakeD1({ memory = true, file = null }: { memory?: boolean;
             return { count: changes, duration: 0 };
         },
         _raw: db,
+        hooks,
         applyMigration(relPath: string) {
             db.exec(readFileSync(new URL(relPath, import.meta.url), "utf8"));
         }

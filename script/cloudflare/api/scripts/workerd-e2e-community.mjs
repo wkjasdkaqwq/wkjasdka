@@ -138,15 +138,24 @@ try {
     assert.equal(p2.status, 201);
     const post2 = p2.json.post;
 
-    const feed = await call("GET", "/api/community/posts", { cookie: B, origin: null, ip: bob.ip });
+    // The staging/local D1 may hold posts from other runs; only assert on ours.
+    const own = posts => posts.filter(p => p.username === alice.username || p.username === bob.username);
+    const feed = await call("GET", "/api/community/posts?limit=50", { cookie: B, origin: null, ip: bob.ip });
     assert.equal(feed.status, 200, JSON.stringify(feed.json));
-    assert.deepEqual(feed.json.posts.map(p => p.content), ["bob here", "hello from workerd\nline two"]);
+    assert.deepEqual(own(feed.json.posts).map(p => p.content), ["bob here", "hello from workerd\nline two"]);
     assert.deepEqual(feed.json.viewer, { username: bob.username, handle: bob.username, avatarUrl: null });
-    const page1 = await call("GET", "/api/community/posts?limit=1", { cookie: B, origin: null, ip: bob.ip });
-    assert.equal(page1.json.posts.length, 1);
-    const page2 = await call("GET", `/api/community/posts?limit=1&cursor=${encodeURIComponent(page1.json.nextCursor)}`, { cookie: B, origin: null, ip: bob.ip });
-    assert.deepEqual(page2.json.posts.map(p => p.id), [post1.id]);
-    assert.equal(page2.json.nextCursor, null);
+    let cursor = null;
+    const seen = [];
+    for (let page = 0; page < 60; page++) {
+        const r = await call("GET", `/api/community/posts?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { cookie: B, origin: null, ip: bob.ip });
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+        assert.equal(r.json.posts.length, 1);
+        seen.push(...r.json.posts.map(p => p.id));
+        cursor = r.json.nextCursor;
+        if (!cursor) break;
+    }
+    assert.deepEqual(seen, feed.json.posts.map(p => p.id), "cursor paging walks the same feed one post at a time");
+    assert.ok(seen.indexOf(post2.id) < seen.indexOf(post1.id), "newest first");
     const byAlice = await call("GET", `/api/community/posts?author=${alice.username}`, { cookie: B, origin: null, ip: bob.ip });
     assert.deepEqual(byAlice.json.posts.map(p => p.id), [post1.id]);
     step("post create + feed order + cursor paging + author filter");

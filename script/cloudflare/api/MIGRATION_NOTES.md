@@ -164,3 +164,13 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 测试：test/community-posts.test.ts 5 组（feed/分页/游标/作者/隐藏/限流；reaction/bookmark/views/comments/限流/级联删除；profile/preferences/profileVersion/avatarUrl 注入；PUT /api/account/profile 改名/409/400；friendRequestStatus 由 community_friend_requests 推导）；npm test 42/42，tsc 零错误。helpers 增加 headers 字段。
 - workerd e2e：scripts/workerd-e2e-community.mjs（两账号注册+社区注册→校验/Origin→发帖/feed/游标→互动→隐藏/删除→发帖限流→profile→改名→删除），本地 + 远程均通过；sso/注册/登录 e2e 回归通过。
 - 远程：0004 已应用 staging；deploy Version 1b68ae50-0488-4e6d-9615-94da9cd0ff69；临时 secrets 已删（剩 EMAIL_OTP_HMAC_SECRET/RESEND_API_KEY/RESEND_FROM_EMAIL）；staging 已清空（cleanup.sql 已加 6 张社区表）。
+
+## 第 4 项提交 — 19:03
+- 提交 85a1261 推送到 migration/cloudflare-d1，并按用户要求快进合并到 main（a8f3b97..85a1261）。后续改动直接提交到 main。dist/ 已加入 .gitignore。
+
+## 第 5 项（好友功能）— 19:16
+- 原 Render：community-friend-requests.js；GET /api/community/friend-requests → {notifications:[{id,type,status,username,handle,displayName,createdAt}],friends:[{id,username,handle,displayName}]}（通知=收到 pending + 自己参与的 accepted，按 notification_at/updated_at 倒序，限 50；好友=accepted，按 updated_at 倒序）；POST {recipientHandle, action?}：remove（accepted 任意一方 / outgoing pending 仅发起人）→ {status:"removed",outcome:"removed"}；decline（仅 incoming pending）→ {status:"declined",outcome:"declined",request}；否则发送/接受：accepted→already_friends，own pending→already_pending，reverse pending→accepted（推送原发起人），无/declined→pending（declined 行复用，created_at 重置；201 新建/200 复用）；错误 400 自身/格式、404 无此人、409 无资料/无可移除或拒绝的请求；限流 20/小时（requester，pending+accepted，按 created_at）→ 429 Retry-After 3600。推送文案 8 种语言，按 body 中句柄对应资料的 preferred_locale；iOS 标题 requestTitle/acceptedTitle；tag community-friend-<id>，url /community?tab=notification。
+- 实现：src/routes/community-friends.ts（account_id 键；读-改最多 3 次重试；限流合并进 INSERT..SELECT / UPDATE；UNIQUE 冲突→重读→接受对方 pending，等价于 Render 的 pair 锁）；src/lib/community-friend-push.ts（文案/cleanPushActorName/localizedFriendPushMessage/triggerFriendPush）；createApp 注入 sendPushNotification(accountId, payload)（第 7 项接真实 Web Push）；无需新迁移（0004 已建表）。
+- 测试：test/community-friends.test.ts 4 组（全流程/语言与推送失败/限流/并发插入竞争，fake D1 增加 hooks.beforeExecute）；npm test 46/46，tsc 零错误。
+- e2e：scripts/e2e-community-common.mjs（公共客户端）、workerd-e2e-friends.mjs；社区 e2e 改为只断言本脚本账号数据并逐页游标遍历；本地 + 远程均通过（好友/社区/SSO）。
+- 远程：deploy Version 2666c723-7564-4afb-bd73-116359906644；临时 secrets 已删；staging 已清空。

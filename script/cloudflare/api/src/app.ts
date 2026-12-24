@@ -15,7 +15,9 @@ import { registerAccountMfaRoutes } from "./routes/account-mfa.ts";
 import { registerCommunitySsoRoutes } from "./routes/community-sso.ts";
 import { registerAccountProfileRoutes } from "./routes/account-profile.ts";
 import { registerCommunityPostRoutes } from "./routes/community-posts.ts";
+import { registerCommunityFriendRoutes } from "./routes/community-friends.ts";
 import type { GetAvatarReadUrl } from "./lib/avatar-url.ts";
+import type { SendFriendPush } from "./lib/community-friend-push.ts";
 import type { AppDeps, AppEnv, Logger, SendEmail } from "./types.ts";
 
 export const ALLOWED_ORIGINS = [
@@ -36,13 +38,15 @@ export interface CreateAppOptions {
     fetchImpl?: typeof fetch;
     /** item 6: R2 signed avatar reads; null URL until then. */
     getAvatarReadUrl?: GetAvatarReadUrl;
+    /** item 7: Web Push delivery for friend events; no-op until then. */
+    sendPushNotification?: SendFriendPush;
 }
 
 export interface AppWithDeps extends Express {
     deps: AppDeps;
 }
 
-export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl }: CreateAppOptions): AppWithDeps {
+export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, fetchImpl, getAvatarReadUrl, sendPushNotification }: CreateAppOptions): AppWithDeps {
     const db = createDb(d1);
     const ensureSchema = createSchemaGate(db);
     const hmac = createHmac(env);
@@ -88,6 +92,7 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
     registerCommunitySsoRoutes(app, deps);
     registerAccountProfileRoutes(app, deps);
     registerCommunityPostRoutes(app, deps, { getAvatarReadUrl });
+    registerCommunityFriendRoutes(app, deps, { sendPushNotification });
 
     app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));
     // Express JSON body parser errors (malformed JSON, too large).
