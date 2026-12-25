@@ -8554,7 +8554,11 @@
         if (!closeAccountButton.contains(event.target)) hideCloseAccountTooltip();
       }, true);
       closeAccountButton.addEventListener('contextmenu', event => event.preventDefault());
-      closeAccountDialogDismiss.addEventListener('click', () => closeAccountDialog.close());
+      closeAccountDialogDismiss.addEventListener('click', () => closeSignedInDeviceDialog(closeAccountDialog));
+      closeAccountDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeSignedInDeviceDialog(closeAccountDialog);
+      });
 
       signoutButton.addEventListener('click', async () => {
         signoutButton.disabled = true;

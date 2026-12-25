@@ -46,7 +46,9 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(holdHandler, /closeAccountHoldTriggered = true;[\s\S]*?if \(closeAccountHoldTriggered\) \{\s*closeAccountHoldTriggered = false;\s*return;/, 'a successful hold should not display the tooltip on pointer release');
   assert.doesNotMatch(holdHandler, /fetch\(|API_BASE|\/api\//, 'opening the information dialog must not submit an account action');
   assert.match(html, /closeAccountInformationOnly/);
-  assert.match(html, /closeAccountDialogDismiss[\s\S]*?closeAccountDialog\.close\(\)/);
+  assert.match(html, /\.signed-in-device-signout-dialog\[open\]\.is-closing[^}]*\{[^}]*animation:\s*signed-in-device-dialog-out/);
+  assert.match(html, /closeAccountDialogDismiss\.addEventListener\('click', \(\) => closeSignedInDeviceDialog\(closeAccountDialog\)\)/, 'the close button should play the exit animation');
+  assert.match(html, /closeAccountDialog\.addEventListener\('cancel', event => \{\s*event\.preventDefault\(\);\s*closeSignedInDeviceDialog\(closeAccountDialog\);\s*\}\)/, 'Escape should play the exit animation');
 
   const languageDirectory = path.resolve(__dirname, '../../resource/language/user-pages');
   for (const locale of ['de.json', 'en-gb.json', 'fr.json', 'ru.json', 'zh-cn.json', 'zh-hk.json', 'zh-mo.json', 'zh-tw.json']) {
