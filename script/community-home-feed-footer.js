@@ -985,8 +985,6 @@
     let friendRequestToastEntryAnimation = null;
     let friendRequestToastSwipeGesture = null;
     let communityNotificationItems = [];
-    const communityVirtualFriendRequestStorageKey = 'community-test-virtual-friend-requests-dismissed-v1';
-    const communityVirtualFriendRequestTarget = 'wkjasdkaqwq';
     let communityFriendItems = [];
     let communityNotificationLoadPromise = null;
     let communityNotificationLoadSequence = 0;
@@ -4917,26 +4915,9 @@
         return true;
     }
 
-    function dismissCommunityVirtualFriendRequest(notification) {
-        removeCommunityFriendRequestWithAnimation(notification, () => {
-            communityNotificationItems = communityNotificationItems.filter(item => item !== notification);
-            try {
-                const dismissed = JSON.parse(window.sessionStorage?.getItem(communityVirtualFriendRequestStorageKey) || '[]');
-                const next = Array.isArray(dismissed) ? dismissed : [];
-                if (!next.includes(notification.id)) next.push(notification.id);
-                window.sessionStorage?.setItem(communityVirtualFriendRequestStorageKey, JSON.stringify(next));
-            } catch (_) {}
-        });
-        if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
-    }
-
     async function acceptCommunityNotification(notification) {
         if (!notification || notification.type !== 'incoming_request' || notification.status !== 'pending'
             || notification.accepting) return;
-        if (notification.virtualTestRequest) {
-            dismissCommunityVirtualFriendRequest(notification);
-            return;
-        }
         if (!notification.handle) return;
         notification.accepting = true;
         notification.actionError = null;
@@ -4973,10 +4954,6 @@
     async function declineCommunityNotification(notification) {
         if (!notification || notification.type !== 'incoming_request' || notification.status !== 'pending'
             || notification.accepting || notification.declining) return;
-        if (notification.virtualTestRequest) {
-            dismissCommunityVirtualFriendRequest(notification);
-            return;
-        }
         if (!notification.handle) return;
         notification.declining = true;
         notification.actionError = null;
@@ -5054,23 +5031,6 @@
                         displayName: String(item.displayName || item.handle || item.username || ''),
                         createdAt: String(item.createdAt || '')
                     }));
-                const authenticatedUsername = String(window.communityAuthenticatedUsername || '').toLocaleLowerCase();
-                if (authenticatedUsername === communityVirtualFriendRequestTarget) {
-                    let dismissedIds = [];
-                    try {
-                        const stored = JSON.parse(window.sessionStorage?.getItem(communityVirtualFriendRequestStorageKey) || '[]');
-                        if (Array.isArray(stored)) dismissedIds = stored;
-                    } catch (_) {}
-                    const createdAt = new Date().toISOString();
-                    for (let index = 1; index <= 20; index++) {
-                        const id = `virtual-test-friend-request-${String(index).padStart(2, '0')}`;
-                        if (dismissedIds.includes(id)) continue;
-                        communityNotificationItems.push({
-                            id, type: 'incoming_request', status: 'pending', username: null,
-                            handle: null, displayName: null, createdAt, virtualTestRequest: true
-                        });
-                    }
-                }
                 const friends = Array.isArray(result.friends)
                     ? result.friends
                     : result.notifications.filter(item => item?.status === 'accepted');
