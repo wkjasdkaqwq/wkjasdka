@@ -840,7 +840,6 @@
     let communityPushSubscriptionGeneration = 0;
     let communityPushFeedbackGeneration = 0;
     let communityPushSubscribeInFlight = false;
-    let communityPushInspectionStarted = false;
     let communityPushActiveAttempt = null;
     let communityPushFeedbackKey = null;
     let communityPushDiagnosticCode = '';
@@ -4054,69 +4053,6 @@
         return code;
     }
 
-    const communityPushAbortCategories = new Set([
-        'AbortNoActiveWorker', 'AbortNoServiceWorker', 'AbortPushServiceUnavailable', 'AbortRegistrationLimit',
-        'AbortPushServiceError', 'AbortNetworkFailure', 'AbortStorageError', 'AbortStorageCorrupt',
-        'AbortPublicKeyUnavailable', 'AbortRendererShutdown', 'AbortNoServerKey', 'AbortUnsupportedSender',
-        'AbortWorkerContextUnavailable', 'AbortOther'
-    ]);
-    const communityPushInspectionCategories = new Map([
-        ['android_worker_inspect', new Set([
-            'WorkerActiveSameScope', 'WorkerActiveOtherScope', 'WorkerInactiveSameScope',
-            'WorkerInactiveOtherScope', 'WorkerMissing', 'WorkerUnexpectedScript', 'WorkerInspectFailed'
-        ])],
-        ['android_key_inspect', new Set([
-            'KeyValid', 'KeyBadFormat', 'KeyImportFailed', 'KeyImportUnsupported', 'KeyUnavailable'
-        ])]
-    ]);
-
-    function reportCommunityPushAttempt(stage, outcome, detail = '') {
-        const deadline = Date.parse('2026-12-22T13:00:00Z');
-        let userAgent;
-        try { userAgent = window.navigator?.userAgent || ''; } catch (_) { return; }
-        const isChrome = typeof userAgent === 'string' && /(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent);
-        const isSupportedPlatform = typeof userAgent === 'string'
-            && (/Windows NT/i.test(userAgent) || /Android/i.test(userAgent));
-        if (!isSupportedPlatform || !isChrome
-            || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
-            || Date.now() >= deadline) return;
-        const inspectionCategories = communityPushInspectionCategories.get(stage);
-        if (inspectionCategories) {
-            if (outcome !== 'succeeded' || !inspectionCategories.has(detail)) return;
-        } else {
-            if ((stage !== 'setup' && !communityPushStages.has(stage))
-                || !['started', 'waiting', 'failed', 'succeeded'].includes(outcome)) return;
-            const isAbortCategory = stage === 'push_manager_subscribe' && outcome === 'failed'
-                && communityPushAbortCategories.has(detail);
-            if (detail && detail !== 'Waiting' && !communityPushErrorNames.has(detail) && !isAbortCategory
-                && !(detail.length === 8 && /^HTTP_[1-5][0-9]{2}$/.test(detail))) return;
-        }
-        // Never wait for telemetry, or include raw errors, endpoints, URLs or identifiers.
-        const body = JSON.stringify({ stage, outcome, detail });
-        Promise.resolve().then(() => {
-            if (Date.now() >= deadline) return;
-            return fetch('/community-api/push-subscriptions/diagnostics', {
-                method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body
-            });
-        }).catch(() => {});
-    }
-
-    function inspectAndroidPushSetup() {
-        if (communityPushInspectionStarted || Date.now() >= Date.parse('2026-12-22T13:00:00Z')) return;
-        let userAgent;
-        try { userAgent = window.navigator?.userAgent || ''; } catch (_) { return; }
-        if (typeof userAgent !== 'string' || !/Android/i.test(userAgent)
-            || !/(?:^|[\s(])(?:Chrome|Chromium)\//i.test(userAgent)
-            || /(?:Edg|OPR|Opera|Vivaldi|YaBrowser|QQBrowser|UCBrowser|SamsungBrowser|Whale|Brave|Firefox)/i.test(userAgent)
-            || typeof window.CommunityWebPush?.inspectSetup !== 'function') return;
-        communityPushInspectionStarted = true;
-        try {
-            Promise.resolve(window.CommunityWebPush.inspectSetup({
-                onResult: event => reportCommunityPushAttempt(event?.stage, event?.outcome, event?.detail)
-            })).catch(() => {});
-        } catch (_) { /* Diagnostics must not affect notifications. */ }
-    }
-
     function renderCommunityNotificationPermissionFeedback() {
         if (!communityNotificationPermissionStatus) return;
         communityNotificationPermissionStatus.textContent = communityPushFeedbackKey
@@ -4189,14 +4125,12 @@
                     .then(() => isCurrent() ? pushClient.syncExistingSubscription({
                         onStage: event => {
                             if (!isCurrent()) return;
-                            if (event?.state === 'waiting') reportCommunityPushAttempt(event.stage, 'waiting', 'Waiting');
                             communityPushStageChanged(event);
                         }
                     }) : false)
                     .then(saved => {
                         if (!isCurrent()) return;
                         communityPushSubscriptionSyncState = saved ? 'saved' : 'missing';
-                        if (!saved) inspectAndroidPushSetup();
                         // A missing subscription is not an error, even after a slow check.
                         setCommunityNotificationPermissionFeedback(null);
                         syncCommunityNotificationPermissionPrompt();
@@ -4205,8 +4139,6 @@
                         if (!isCurrent()) return;
                         communityPushSubscriptionSyncState = 'missing';
                         const diagnostic = safeCommunityPushDiagnostic(error?.diagnosticCode) || 'subscription_check:Error';
-                        const [stage, detail = ''] = diagnostic.split(':');
-                        reportCommunityPushAttempt(stage, 'failed', detail);
                         setCommunityNotificationPermissionFeedback('communityNotificationLoadError', diagnostic);
                         syncCommunityNotificationPermissionPrompt();
                     });
@@ -4246,13 +4178,11 @@
         const feedbackGeneration = ++communityPushFeedbackGeneration;
         communityPushSubscriptionSyncState = 'missing';
         setCommunityNotificationPermissionFeedback(null);
-        reportCommunityPushAttempt('setup', 'started');
         const notificationApi = window.Notification;
         const pushClient = window.CommunityWebPush;
         if (!notificationApi || typeof notificationApi.requestPermission !== 'function'
             || typeof pushClient?.subscribe !== 'function') {
             setCommunityNotificationPermissionFeedback('communityNotificationPermissionUnsupported');
-            reportCommunityPushAttempt('setup', 'failed', 'NotSupportedError');
             return;
         }
         communityPushSubscribeInFlight = true;
@@ -4260,22 +4190,11 @@
         setCommunityNotificationPermissionFeedback('communityNotificationPushSetupInProgress');
         const attempt = {};
         communityPushActiveAttempt = attempt;
-        let lastStage = 'setup';
         try {
             // Call directly in the click flow so the browser can request permission.
             await pushClient.subscribe({
                 onStage: event => {
                     if (communityPushActiveAttempt !== attempt) return;
-                    if (typeof event?.stage === 'string' && communityPushStages.has(event.stage)
-                        && (event.state === 'started' || event.state === 'waiting')) {
-                        lastStage = event.stage;
-                        if (event.state === 'waiting') {
-                            reportCommunityPushAttempt(event.stage, 'waiting', 'Waiting');
-                        }
-                        if (event.stage === 'push_manager_subscribe' && event.state === 'started') {
-                            reportCommunityPushAttempt(event.stage, 'started');
-                        }
-                    }
                     if (communityPushSubscribeInFlight && feedbackGeneration === communityPushFeedbackGeneration) {
                         communityPushStageChanged(event);
                     }
@@ -4283,7 +4202,6 @@
             });
             communityPushSubscriptionSyncState = 'saved';
             setCommunityNotificationPermissionFeedback(null);
-            reportCommunityPushAttempt('setup', 'succeeded');
         } catch (error) {
             const feedbackKey = [
                 'communityNotificationPermissionUnsupported',
@@ -4294,12 +4212,6 @@
                 : 'communityNotificationLoadError';
             communityPushSubscriptionSyncState = 'missing';
             const safeDiagnostic = safeCommunityPushDiagnostic(error?.diagnosticCode);
-            const [failureStage, failureDetail = ''] = safeDiagnostic ? safeDiagnostic.split(':') : [lastStage, 'Error'];
-            reportCommunityPushAttempt(failureStage, 'failed', failureDetail);
-            if (failureStage === 'push_manager_subscribe' && failureDetail === 'AbortError'
-                && communityPushAbortCategories.has(error?.pushAbortCategory)) {
-                reportCommunityPushAttempt(failureStage, 'failed', error.pushAbortCategory);
-            }
             if (feedbackGeneration === communityPushFeedbackGeneration) {
                 setCommunityNotificationPermissionFeedback(feedbackKey,
                     safeDiagnostic || 'subscription_setup:Error');
