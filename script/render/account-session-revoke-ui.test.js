@@ -26,7 +26,12 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   const holdHandler = html.slice(start, end);
 
   assert.match(html, /id="signoutButton"[^>]*>[\s\S]*?id="closeAccountButton"/);
-  assert.match(html, /id="closeAccountButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="closeAccountDialog"/);
+  assert.match(html, /id="closeAccountButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="closeAccountDialog"[^>]*aria-describedby="closeAccountHint"/);
+  assert.match(html, /class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint"/);
+  assert.doesNotMatch(html, /class="close-account-hint"|<p[^>]*id="closeAccountHint"/, 'the hold hint must not render as a separate visible line');
+  assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
+  assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
+  assert.match(html, /\.close-account-label\s*\{[^}]*z-index:\s*1/);
   assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?closeAccountDialog\.showModal\(\)/);
   assert.match(holdHandler, /event\.detail === 0\) openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
   assert.doesNotMatch(holdHandler, /fetch\(|API_BASE|\/api\//, 'opening the information dialog must not submit an account action');

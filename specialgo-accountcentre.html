@@ -463,15 +463,17 @@
     .save-button:active, .signout-button:active { transform: translateY(1px); }
     .save-button:disabled, .signout-button:disabled, .close-account-button:disabled { background: #9ca3af; cursor: default; box-shadow: none; }
     .account-actions { display: flex; align-items: flex-end; flex-direction: column; justify-content: flex-end; gap: 10px; margin-top: 4px; }
-    .close-account-button { position: relative; overflow: hidden; border: 1px solid rgba(180, 35, 24, .34); background: transparent; color: #b42318; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-    .close-account-button::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; transform: scaleX(0); transform-origin: left; background: currentColor; content: ''; pointer-events: none; }
+    .close-account-button { position: relative; isolation: isolate; overflow: hidden; border: 1px solid rgba(180, 35, 24, .34); background: transparent; color: #b42318; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .close-account-button::after { position: absolute; inset: 1px; z-index: 0; transform: scaleX(0); transform-origin: left; border-radius: inherit; background: rgba(180, 35, 24, .16); content: ''; pointer-events: none; }
     .close-account-button.is-holding::after { transform: scaleX(1); transition: transform .8s linear; }
     .close-account-button:not(.is-holding)::after { transition: none; }
+    .close-account-label { position: relative; z-index: 1; }
+    .close-account-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
     .close-account-button:hover { background: #fff1f0; box-shadow: none; }
     .close-account-button:active { transform: translateY(1px); }
     .close-account-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-    .close-account-hint { margin: -5px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.4; text-align: right; }
     html.dark-mode .close-account-button { border-color: rgba(255, 143, 143, .46); color: #ff9f9a; }
+    html.dark-mode .close-account-button::after { background: rgba(255, 143, 143, .18); }
     html.dark-mode .close-account-button:hover { background: rgba(255, 143, 143, .08); box-shadow: none; }
     .empty-state {
       margin: 0;
@@ -1218,7 +1220,6 @@
       .profile-card { padding: 16px; }
       .account-actions { align-items: stretch; flex-direction: column; }
       .signout-button, .close-account-button { width: 100%; }
-      .close-account-hint { text-align: left; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -1607,8 +1608,7 @@
       </section>
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
-        <button class="signout-button close-account-button" id="closeAccountButton" type="button" aria-haspopup="dialog" aria-controls="closeAccountDialog" aria-describedby="closeAccountHint"><span data-i18n="closeAccountAction">Close account</span></button>
-        <p class="close-account-hint" id="closeAccountHint" data-i18n="closeAccountHoldHint">Press and hold to open this information window.</p>
+        <button class="signout-button close-account-button" id="closeAccountButton" type="button" aria-haspopup="dialog" aria-controls="closeAccountDialog" aria-describedby="closeAccountHint"><span class="close-account-label" data-i18n="closeAccountAction">Close account</span><span class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint">Press and hold to open this information window.</span></button>
       </div>
     </section>
 
