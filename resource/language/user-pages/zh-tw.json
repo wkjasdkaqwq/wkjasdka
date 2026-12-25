@@ -357,7 +357,7 @@
       "Shift": "Shift",
       "Shown": "顯示",
       "Sign out": "註銷",
-      "Sign out of other devices": "登出其他裝置",
+      "Sign out of other devices": "登出已登入的裝置",
       "Sign out of “{value1}”? This device will need to sign in again.": "要登出「{value1}」嗎？您必須在此裝置上重新登入。",
       "Sign out this device?": "要登出此裝置嗎？",
       "Sign-in information changed": "安全資訊已變更",

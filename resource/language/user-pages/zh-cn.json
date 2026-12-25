@@ -357,7 +357,7 @@
       "Shift": "Shift",
       "Shown": "显示",
       "Sign out": "注销",
-      "Sign out of other devices": "退出其他设备的登录",
+      "Sign out of other devices": "注销已登录设备",
       "Sign out of “{value1}”? This device will need to sign in again.": "退出“{value1}”的登录？此设备需要重新登录。",
       "Sign out this device?": "退出此设备的登录？",
       "Sign-in information changed": "安全信息已更改",
