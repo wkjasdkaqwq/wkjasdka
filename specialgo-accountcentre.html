@@ -4667,7 +4667,8 @@
       function formatPasswordChangedAt(value) {
         if (!value) return 'No changes';
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? 'Unavailable' : `Last changed: ${date.toISOString().slice(0, 10).replaceAll('-', '.')}`;
+        const label = String(window.SiteI18n?.locale || '').toLowerCase().startsWith('zh') ? '上次更改：' : 'Last changed: ';
+        return Number.isNaN(date.getTime()) ? 'Unavailable' : `${label}${date.toISOString().slice(0, 10).replaceAll('-', '.')}`;
       }
 
       async function loadPasswordStatus() {
