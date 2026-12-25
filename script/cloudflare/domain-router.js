@@ -39,6 +39,39 @@ function redirectToHttps(url) {
   return Response.redirect(secure.toString(), 301);
 }
 
+const LANGUAGE_SYNC_RETURN_PATHS = new Set(["/", "/community", "/community.html"]);
+const LANGUAGE_SYNC_RETURN_TABS = new Set(["feed", "friend", "group", "notification", "search"]);
+
+// Mirrors normalizeLanguageSyncReturn in the API Worker: only same-site page
+// paths are allowed as the post-sync destination.
+function languageSyncReturnPath(value) {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.length > 64
+    || /[\u0000-\u0020\\]/.test(value)) return "/";
+  let url;
+  try {
+    url = new URL(value, COMMUNITY_ORIGIN);
+  } catch (_) {
+    return "/";
+  }
+  if (url.origin !== COMMUNITY_ORIGIN || url.hash || !LANGUAGE_SYNC_RETURN_PATHS.has(url.pathname)) return "/";
+  for (const key of url.searchParams.keys()) {
+    if (key !== "tab") return "/";
+  }
+  const tab = url.searchParams.get("tab");
+  if (tab !== null && !LANGUAGE_SYNC_RETURN_TABS.has(tab)) return "/";
+  return `${url.pathname}${url.search}`;
+}
+
+function hasLanguageAccessCookie(request) {
+  const header = request.headers.get("cookie") || "";
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0 || part.slice(0, index).trim() !== "wkjasdka_language_sync") continue;
+    return /^[a-f0-9]{64}$/i.test(part.slice(index + 1).trim());
+  }
+  return false;
+}
+
 function randomBase64Url() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -144,6 +177,18 @@ export default {
             headers: { Allow: "GET" },
           });
         }
+        const returnPath = languageSyncReturnPath(incoming.searchParams.get("return"));
+        if (returnPath !== "/" && hasLanguageAccessCookie(request)) {
+          // Already synced on this browser: no round trip needed.
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: `${COMMUNITY_ORIGIN}${returnPath}`,
+              "Cache-Control": "no-store",
+              "Referrer-Policy": "no-referrer",
+            },
+          });
+        }
         const state = randomBase64Url();
         const verifier = randomBase64Url();
         const challenge = await createS256Challenge(verifier);
@@ -153,6 +198,7 @@ export default {
         destination.searchParams.set("state", state);
         destination.searchParams.set("code_challenge", challenge);
         destination.searchParams.set("code_challenge_method", "S256");
+        if (returnPath !== "/") destination.searchParams.set("return", returnPath);
         const headers = new Headers({
           Location: destination.toString(),
           "Cache-Control": "no-store",

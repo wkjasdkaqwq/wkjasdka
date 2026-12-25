@@ -19,7 +19,7 @@ export const CONNECT_CALLBACK = `${CONNECT_ORIGIN}/community/sso/callback`;
 export const PASSWORD = "correct horse battery";
 
 export interface Ctx { d1: FakeD1; app: AppWithDeps; sent: EmailMessage[]; clock: { t: number }; base: string }
-export interface Res { status: number; location: string | null; cookies: string[]; json: Record<string, unknown> | null; headers: Headers }
+export interface Res { status: number; location: string | null; cookies: string[]; json: Record<string, unknown> | null; headers: Headers; text: string }
 export interface Account { username: string; accountId: string; cookie: string; uid: number }
 
 export const quietLogger = (): Logger => ({
@@ -63,11 +63,21 @@ export async function call(ctx: Ctx, method: string, path: string, { cookie = ""
     if (origin) headers.Origin = origin;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await fetch(`${ctx.base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
+    const text = await res.text();
     let json: Record<string, unknown> | null = null;
-    try { json = await res.json() as Record<string, unknown>; } catch { /* redirects have no body */ }
+    try { json = JSON.parse(text) as Record<string, unknown>; } catch { /* redirects and HTML pages have no JSON */ }
     const cookies = res.headers.getSetCookie();
-    return { status: res.status, location: res.headers.get("location"), cookies, json, headers: res.headers };
+    return { status: res.status, location: res.headers.get("location"), cookies, json, headers: res.headers, text };
 }
+
+/** Community SSO callback now answers with a self-navigating HTML page. */
+export function landingUrl(res: Res): string | null {
+    const match = res.text.match(/data-landing-url="([^"]*)"/);
+    if (!match) return null;
+    return match[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+export const EXPIRED_LANDING_TEXT = "This Community sign-in link has expired.";
 
 export function cookieValue(res: Res, name: string): string | null {
     for (const c of res.cookies) {
@@ -120,7 +130,8 @@ export async function ssoLogin(ctx: Ctx, account: Account): Promise<string> {
         cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${pk.verifier}`,
         origin: null
     });
-    assert.equal(res.status, 303, JSON.stringify(res.json));
+    assert.equal(res.status, 200, res.text);
+    assert.equal(landingUrl(res), `${COMMUNITY_ORIGIN}/community.html`);
     const token = cookieValue(res, "wkjasdka_community_session");
     assert.ok(token);
     return `wkjasdka_community_session=${token}`;

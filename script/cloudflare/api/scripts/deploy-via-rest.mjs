@@ -57,7 +57,7 @@ const mainModule = opt("main", "index.js");
 const metadata = {
     main_module: mainModule,
     compatibility_date: opt("compatibility-date", "2026-12-01"),
-    compatibility_flags: opt("compatibility-flags", "nodejs_compat").split(","),
+    compatibility_flags: opt("compatibility-flags", "nodejs_compat").split(",").filter(Boolean),
     keep_bindings: ["secret_text"],
     bindings,
     observability: flag("observability") ? { enabled: true } : undefined,

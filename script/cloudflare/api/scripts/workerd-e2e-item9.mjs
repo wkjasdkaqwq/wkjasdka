@@ -116,7 +116,7 @@ try {
     const sync = { cookie: exchanged.languageSyncCookie, origin: null, ip: alice.ip };
     const prefs = await env.call("GET", "/api/wkjasdka-language-sync/preferences", sync);
     assert.deepEqual(prefs.json,
-        { success: true, connected: true, primaryLocale: "en", appearancePreference: "dark" });
+        { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "dark" });
     assert.equal((await env.call("DELETE", "/api/wkjasdka-language-sync", { ...sync, origin: COMMUNITY_ORIGIN })).json.connected, false);
     assert.equal((await env.call("GET", "/api/wkjasdka-language-sync/preferences", sync)).json.connected, false);
     step("language sync authorize + single-use exchange");

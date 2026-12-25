@@ -50,13 +50,15 @@ function cookieValue(cookies, name) {
 
 async function call(method, path, opts = {}) {
     const r = await raw(method, path, opts);
+    const text = await r.text();
     let json = null;
-    try { json = await r.json(); } catch { /* redirects have no body */ }
+    try { json = JSON.parse(text); } catch { /* redirects and HTML pages have no JSON */ }
     const cookies = cookiesOf(r);
     const session = cookieValue(cookies, "specialgo_session");
     const community = cookieValue(cookies, "wkjasdka_community_session");
     return {
         status: r.status,
+        text,
         location: r.headers.get("location"),
         retryAfter: r.headers.get("retry-after"),
         json,
@@ -100,7 +102,8 @@ async function communityLogin(email, firstName, lastName, ip) {
     const exchanged = await call("GET", `/api/sso/community/callback?code=${url.searchParams.get("code")}&state=${state}`, {
         cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${verifier}`, origin: null, ip
     });
-    assert.equal(exchanged.status, 303, JSON.stringify(exchanged.json));
+    assert.equal(exchanged.status, 200, exchanged.text);
+    assert.match(exchanged.text, /liuyanlin\.wkjasdka\.net\/community\.html/);
     const unregistered = await call("GET", "/api/community/posts", { cookie: exchanged.communityCookie, origin: null, ip });
     assert.equal(unregistered.status, 403);
     assert.equal(unregistered.json.registrationRequired, true);

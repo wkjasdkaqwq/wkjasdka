@@ -63,7 +63,9 @@ function createClient({
     get hash() { return currentUrl.hash; },
     assigned,
     reloadCount: 0,
+    replaced: [],
     assign(target) { assigned.push(target); },
+    replace(target) { this.replaced.push(target); },
     reload() { this.reloadCount += 1; }
   };
   const window = {
@@ -229,7 +231,7 @@ test("the home page loads language-sync in the head to clear callback URL data e
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    assert.match(head, /language-sync\.js\?v=20261225-signed-in-only" data-auto-connect="false"/);
+    assert.match(head, /language-sync\.js\?v=20261225-language-return" data-auto-connect="false"/);
     assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
 });
 
@@ -327,4 +329,48 @@ test("Wkjasdka pages use account theme events and no legacy theme localStorage c
     }
     assert.doesNotMatch(source, /wkjasdka-dark-mode|THEME_STORAGE_KEY/);
     assert.doesNotMatch(source, /localStorage\.setItem\(THEME_STORAGE_KEY/);
+});
+
+test("post-login sync: exchange with a return target continues to /community.html", async () => {
+    const code = "a".repeat(64);
+    const state = "s".repeat(43);
+    const client = createClient({
+        url: `https://liuyanlin.wkjasdka.net/#wkjasdka_language_code=${code}&state=${state}&wkjasdka_language_return=%2Fcommunity.html`,
+        manualOnly: true
+    });
+    await client.ready;
+    assert.equal(client.calls.filter(call => call.url.endsWith("/exchange")).length, 1);
+    assert.deepEqual(client.window.location.replaced, ["/community.html"]);
+    assert.equal(client.window.location.hash, "");
+});
+
+test("post-login sync: signed-out skipped marker continues to the return target without any request", async () => {
+    const client = createClient({
+        url: "https://liuyanlin.wkjasdka.net/#wkjasdka_language_sync=skipped&wkjasdka_language_return=%2Fcommunity.html",
+        autoConnect: false,
+        manualOnly: true
+    });
+    const result = await client.ready;
+    assert.equal(result.connected, false);
+    assert.deepEqual(client.window.location.replaced, ["/community.html"]);
+    assert.equal(client.calls.length, 0);
+    assert.equal(client.window.location.hash, "");
+});
+
+test("post-login sync: foreign, control-character or same-page return targets are ignored", async () => {
+    for (const bad of ["%2F%2Fevil.example%2Fcommunity.html", "https%3A%2F%2Fevil.example%2F", "%2Fcommunity%2500.html"]) {
+        const client = createClient({
+            url: `https://liuyanlin.wkjasdka.net/#wkjasdka_language_sync=skipped&wkjasdka_language_return=${bad}`,
+            autoConnect: false,
+            manualOnly: true
+        });
+        await client.ready;
+        assert.deepEqual(client.window.location.replaced, [], bad);
+    }
+    const samePage = createClient({
+        url: "https://liuyanlin.wkjasdka.net/#wkjasdka_language_code=" + "a".repeat(64) + "&state=" + "s".repeat(43) + "&wkjasdka_language_return=%2F",
+        manualOnly: true
+    });
+    await samePage.ready;
+    assert.deepEqual(samePage.window.location.replaced, []);
 });

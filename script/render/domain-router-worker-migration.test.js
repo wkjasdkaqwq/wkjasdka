@@ -316,6 +316,28 @@ test("public SSO start redirects and both scoped cookies remain on the original 
     assert.equal(networkCalls, 0);
 });
 
+test("language sync start forwards a validated post-login return target", async () => {
+    const worker = (await import("../../script/cloudflare/domain-router.js")).default;
+    const env = { API_WORKER_ENABLED: "false" };
+
+    const withReturn = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?return=%2Fcommunity.html"), env);
+    assert.equal(withReturn.status, 302);
+    assert.equal(new URL(withReturn.headers.get("location")).searchParams.get("return"), "/community.html");
+
+    for (const bad of ["%2F%2Fevil.example%2F", "https%3A%2F%2Fevil.example%2F", "%2Faccountcentre"]) {
+        const response = await worker.fetch(new Request(`https://liuyanlin.wkjasdka.net/language/sync/start?return=${bad}`), env);
+        assert.equal(new URL(response.headers.get("location")).searchParams.has("return"), false, bad);
+    }
+
+    const access = "a".repeat(64);
+    const already = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?return=%2Fcommunity.html", {
+        headers: { Cookie: `wkjasdka_language_sync=${access}` }
+    }), env);
+    assert.equal(already.status, 302);
+    assert.equal(already.headers.get("location"), "https://liuyanlin.wkjasdka.net/community.html");
+    assert.equal(already.headers.getSetCookie().length, 0);
+});
+
 test("SSO method guards remain local and precede the missing-binding check", async t => {
     const worker = await loadWorker();
     let networkCalls = 0;

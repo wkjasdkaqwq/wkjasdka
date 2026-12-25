@@ -5,6 +5,9 @@
   const API_ROOT = `${MAIN_SITE_ORIGIN}/api/wkjasdka-language-sync`;
   const API_CREDENTIALS = 'include';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
+  const RETURN_TARGET_PARAM = 'wkjasdka_language_return';
+  const RETURN_TARGET_PATHS = new Set(['/', '/community', '/community.html']);
+  const RETURN_TARGET_TABS = new Set(['feed', 'friend', 'group', 'notification', 'search']);
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
   const scriptElement = document.currentScript;
@@ -27,6 +30,61 @@
     currentUrl.searchParams.delete(SIGNED_OUT_RETURN_PARAM);
     const cleanUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
     window.history.replaceState(window.history.state, '', cleanUrl);
+    return true;
+  }
+
+  function normalizeSitePath(pathname) {
+    return pathname === '' || pathname === '/index.html' ? '/' : pathname;
+  }
+
+  // Mirrors normalizeLanguageSyncReturn on the server: same-site page paths only.
+  function safeReturnTarget(value) {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.length > 64
+      || /[\u0000-\u0020\\]/.test(value)) return null;
+    let url;
+    try {
+      url = new URL(value, MAIN_SITE_ORIGIN);
+    } catch (_) {
+      return null;
+    }
+    if (url.origin !== MAIN_SITE_ORIGIN || url.hash || !RETURN_TARGET_PATHS.has(url.pathname)) return null;
+    for (const key of url.searchParams.keys()) {
+      if (key !== 'tab') return null;
+    }
+    const tab = url.searchParams.get('tab');
+    if (tab !== null && !RETURN_TARGET_TABS.has(tab)) return null;
+    return `${url.pathname}${url.search}`;
+  }
+
+  function currentSitePath() {
+    return `${normalizeSitePath(window.location.pathname)}${window.location.search}`;
+  }
+
+  // Reads (and removes) ?return target from the authorization fragment or the
+  // signed-out redirect. Authorization code/state stay in the hash for exchange.
+  function takeReturnTarget() {
+    const currentHash = window.location.hash;
+    if (!currentHash) return null;
+    const params = new URLSearchParams(currentHash.slice(1));
+    const target = safeReturnTarget(params.get(RETURN_TARGET_PARAM));
+    if (!target) return null;
+    if (!params.has('wkjasdka_language_code') && !params.has(SIGNED_OUT_RETURN_PARAM)) return null;
+    params.delete(RETURN_TARGET_PARAM);
+    params.delete(SIGNED_OUT_RETURN_PARAM);
+    const remainingHash = params.toString();
+    const cleanUrl = `${window.location.pathname}${window.location.search}${remainingHash ? `#${remainingHash}` : ''}`;
+    window.history.replaceState(window.history.state, '', cleanUrl);
+    return target;
+  }
+
+  function hasAuthorizationCode() {
+    const currentHash = window.location.hash;
+    return Boolean(currentHash) && new URLSearchParams(currentHash.slice(1)).has('wkjasdka_language_code');
+  }
+
+  function continueToReturnTarget(target) {
+    if (!target || currentSitePath() === target) return false;
+    window.location.replace(target);
     return true;
   }
 
@@ -138,8 +196,21 @@
   });
 
   const ready = (async () => {
+    const returnTarget = takeReturnTarget();
+    if (returnTarget && !hasAuthorizationCode()) {
+      // Signed out on the way back: continue where the visitor was headed.
+      window.location.replace(returnTarget);
+      connected = false;
+      signedIn = false;
+      primaryLocale = null;
+      appearancePreference = null;
+      return { connected, signedIn, primaryLocale, appearancePreference };
+    }
     const signedOutReturn = clearSignedOutReturnMarker();
     const callbackReceived = await exchangeAuthorization();
+    if (callbackReceived && continueToReturnTarget(returnTarget)) {
+      return { connected, signedIn, primaryLocale, appearancePreference };
+    }
     if (manualOnly && !callbackReceived) {
       connected = false;
       signedIn = false;

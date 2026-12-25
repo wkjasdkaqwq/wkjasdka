@@ -47,6 +47,33 @@ export const LANGUAGE_SYNC_MAIN_ORIGINS: ReadonlySet<string> = new Set([
     "https://liuyanlin.wkjasdka.net"
 ]);
 
+export const LANGUAGE_SYNC_RETURN_PARAM = "wkjasdka_language_return";
+const LANGUAGE_SYNC_RETURN_PATHS: ReadonlySet<string> = new Set(["/", "/community", "/community.html"]);
+const LANGUAGE_SYNC_RETURN_TABS: ReadonlySet<string> = new Set(["feed", "friend", "group", "notification", "search"]);
+
+/**
+ * Where liuyanlin should continue after the language-sync round trip (e.g. the
+ * post-login chain /language/sync/start?return=/community.html). Only
+ * same-site page paths are accepted; anything else falls back to "/".
+ */
+export function normalizeLanguageSyncReturn(value: unknown): string {
+    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.length > 64
+        || /[\u0000-\u0020\\]/.test(value)) return "/";
+    let url: URL;
+    try {
+        url = new URL(value, LANGUAGE_SYNC_CALLBACK_URL);
+    } catch {
+        return "/";
+    }
+    if (url.origin !== "https://liuyanlin.wkjasdka.net" || url.hash || !LANGUAGE_SYNC_RETURN_PATHS.has(url.pathname)) return "/";
+    for (const key of url.searchParams.keys()) {
+        if (key !== "tab") return "/";
+    }
+    const tab = url.searchParams.get("tab");
+    if (tab !== null && !LANGUAGE_SYNC_RETURN_TABS.has(tab)) return "/";
+    return `${url.pathname}${url.search}`;
+}
+
 const STATE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const VERIFIER_PATTERN = /^[A-Za-z0-9_-]{43,128}$/;
 
@@ -129,8 +156,12 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
             || codeChallengeMethod !== "S256") {
             return res.status(400).json({ success: false, message: "Invalid language authorization request." });
         }
+        const returnPath = normalizeLanguageSyncReturn(queryValue(req, "return"));
+        const signedOutCallback = returnPath === "/"
+            ? LANGUAGE_SYNC_SIGNED_OUT_CALLBACK_URL
+            : `${LANGUAGE_SYNC_CALLBACK_URL}#${new URLSearchParams({ wkjasdka_language_sync: "skipped", [LANGUAGE_SYNC_RETURN_PARAM]: returnPath }).toString()}`;
         const sourceToken = getRequestCookie(req, SESSION_COOKIE_NAME);
-        if (!isToken(sourceToken)) return res.redirect(302, LANGUAGE_SYNC_SIGNED_OUT_CALLBACK_URL);
+        if (!isToken(sourceToken)) return res.redirect(302, signedOutCallback);
         try {
             await ensureSchema();
             const at = now();
@@ -140,7 +171,7 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                 .from(loginSessions).innerJoin(loginUsers, sourceJoin)
                 .where(and(eq(loginSessions.tokenHash, sourceHash), liveSource(nowIso)))
                 .limit(1).get();
-            if (!source) return res.redirect(302, LANGUAGE_SYNC_SIGNED_OUT_CALLBACK_URL);
+            if (!source) return res.redirect(302, signedOutCallback);
             await db.delete(accountLanguageSyncCodes)
                 .where(or(lte(accountLanguageSyncCodes.expiresAt, dateOf(nowIso)), sql`consumed_at IS NOT NULL`))
                 .run();
@@ -155,6 +186,7 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                 expiresAt: dateOf(expiresIso)
             }).run();
             const params = new URLSearchParams({ wkjasdka_language_code: code, state });
+            if (returnPath !== "/") params.set(LANGUAGE_SYNC_RETURN_PARAM, returnPath);
             return res.redirect(302, `${LANGUAGE_SYNC_CALLBACK_URL}#${params.toString()}`);
         } catch (error) {
             logger.error?.("Wkjasdka language authorization failed:", errorName(error));

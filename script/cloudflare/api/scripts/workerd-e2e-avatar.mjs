@@ -29,9 +29,10 @@ async function upload(cookie, fields) {
     const headers = { Origin: ORIGIN, "X-Forwarded-For": IP };
     if (cookie) headers.Cookie = cookie;
     const r = await fetch(`${base}/api/account/avatar`, { method: "POST", headers, body: multipart(fields) });
+    const text = await r.text();
     let json = null;
-    try { json = await r.json(); } catch { /* none */ }
-    return { status: r.status, json };
+    try { json = JSON.parse(text); } catch { /* none */ }
+    return { status: r.status, json, text };
 }
 
 const image = (fixture, mime, name = "me.bin", field = "avatar") => [field, avatarFixture(fixture), name, mime];
@@ -107,7 +108,7 @@ try {
 
     // --- successful uploads (WASM codecs) + signed read ---
     const first = await upload(user.account, [image("jpeg320", "image/jpeg", "me.jpg")]);
-    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal(first.status, 200, first.text);
     const firstUrl = first.json.avatarUrl;
     assert.match(firstUrl, /^https?:\/\/[^/]+\/api\/community\/avatars\/\d+\/[0-9a-f-]{36}\.webp\?exp=\d+&sig=[A-Za-z0-9_-]+$/);
     const read = await waitFor(firstUrl, 200);
@@ -160,7 +161,8 @@ try {
     const exchanged = await env.call("GET", `/api/sso/community/callback?code=${new URL(auth.location).searchParams.get("code")}&state=${state}`, {
         cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${verifier}`, origin: null, ip: "198.51.100.91"
     });
-    assert.equal(exchanged.status, 303, JSON.stringify(exchanged.json));
+    assert.equal(exchanged.status, 200, exchanged.text);
+    assert.match(exchanged.text, /liuyanlin\.wkjasdka\.net\/community\.html/);
     const community = exchanged.communityCookie;
     const registered = await env.call("POST", "/api/community/register", { cookie: community, origin: COMMUNITY_ORIGIN, body: { confirm: true }, ip: "198.51.100.91" });
     assert.equal(registered.status, 200, JSON.stringify(registered.json));

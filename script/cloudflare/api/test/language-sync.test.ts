@@ -9,6 +9,8 @@ import {
     createAccount,
     withServer
 } from "./community-helpers.ts";
+import { PRESERVED_USER_AGENT_HEADER, getSessionUserAgent } from "../src/lib/account-security.ts";
+import { normalizeLanguageSyncReturn } from "../src/routes/language-sync.ts";
 
 const CALLBACK = "https://liuyanlin.wkjasdka.net/";
 const SKIPPED = `${CALLBACK}?wkjasdka_language_sync=skipped`;
@@ -64,6 +66,51 @@ test("language sync: authorize validates the request and issues a PKCE code", as
         assert.equal(row.code_challenge, pk.challenge);
         assert.notEqual(row.source_session_hash, alice.cookie);
     });
+});
+
+test("language sync: authorize carries a validated post-sync return target", async () => {
+    await withServer(async ctx => {
+        const alice = await createAccount(ctx, "alice@example.com");
+        const pk = pkce();
+        const state = randomBytes(32).toString("base64url");
+        const withReturn = (value: string, cookie = "") =>
+            call(ctx, "GET", `${authorizePath(state, pk.challenge)}&return=${encodeURIComponent(value)}`, { cookie, origin: null });
+
+        const signedOut = await withReturn("/community.html");
+        assert.equal(signedOut.status, 302);
+        assert.equal(signedOut.location, `${CALLBACK}#wkjasdka_language_sync=skipped&wkjasdka_language_return=%2Fcommunity.html`);
+
+        const auth = await withReturn("/community.html?tab=feed", alice.cookie);
+        assert.equal(auth.status, 302);
+        const params = new URLSearchParams(new URL(auth.location!).hash.slice(1));
+        assert.match(params.get("wkjasdka_language_code")!, /^[a-f0-9]{64}$/);
+        assert.equal(params.get("wkjasdka_language_return"), "/community.html?tab=feed");
+
+        const root = await withReturn("/", alice.cookie);
+        assert.equal(new URLSearchParams(new URL(root.location!).hash.slice(1)).has("wkjasdka_language_return"), false);
+
+        for (const bad of ["https://evil.example/", "//evil.example/community.html", "/accountcentre", "/community.html#x", "/community.html?tab=x", "/community.html?a=1", "/community.html\u0000"]) {
+            const res = await withReturn(bad, alice.cookie);
+            assert.equal(res.status, 302, bad);
+            assert.equal(new URLSearchParams(new URL(res.location!).hash.slice(1)).has("wkjasdka_language_return"), false, bad);
+        }
+        assert.equal(normalizeLanguageSyncReturn(["/community.html"]), "/");
+        assert.equal(normalizeLanguageSyncReturn(undefined), "/");
+    });
+});
+
+test("sessions: getSessionUserAgent prefers the full User-Agent preserved by the Worker entry", () => {
+    const full = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.8154.57 Mobile/15E148 Safari/604.1";
+    const headers: Record<string, string> = {
+        "User-Agent": full.slice(0, full.indexOf(", like")),
+        [PRESERVED_USER_AGENT_HEADER]: encodeURIComponent(full)
+    };
+    const req = { get: (name: string) => headers[Object.keys(headers).find(k => k.toLowerCase() === name.toLowerCase()) ?? ""] ?? "" };
+    assert.equal(getSessionUserAgent(req as never), full);
+    headers[PRESERVED_USER_AGENT_HEADER] = "%E0%A4%A";
+    assert.equal(getSessionUserAgent(req as never), full.slice(0, full.indexOf(", like")));
+    assert.equal(getSessionUserAgent({ get: () => "" } as never), null);
+    assert.equal(getSessionUserAgent({ get: () => "x".repeat(600) } as never)!.length, 512);
 });
 
 test("language sync: exchange is origin-checked, PKCE-bound, single-use and session-bound", async () => {

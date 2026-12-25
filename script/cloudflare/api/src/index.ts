@@ -9,6 +9,7 @@ import { createApp, type AppWithDeps } from "./app.ts";
 import type { AppEnv } from "./types.ts";
 import { createWorkerAvatarCodecs } from "./lib/avatar-codecs-wasm.ts";
 import { createR2AvatarStorage } from "./lib/avatar-storage.ts";
+import { PRESERVED_USER_AGENT_HEADER } from "./lib/account-security.ts";
 
 const PORT = 8080;
 let app: AppWithDeps | null = null;
@@ -54,12 +55,26 @@ server.listen(PORT);
 
 const nodeHandler = httpServerHandler({ port: PORT });
 
+// cloudflare:node's httpServerHandler parses header values as comma-separated
+// lists and keeps only the first element, so a browser User-Agent such as
+// "... (KHTML, like Gecko) CriOS/159 ..." reaches Express truncated at the
+// comma (observed in production: device list showed "Unknown"). Copy the real
+// header into an internal header (percent-encoded, so it contains no commas)
+// that clients cannot spoof because it is always overwritten here.
+function preserveUserAgent(request: Request): Request {
+    const headers = new Headers(request.headers);
+    headers.delete(PRESERVED_USER_AGENT_HEADER);
+    const userAgent = request.headers.get("user-agent");
+    if (userAgent) headers.set(PRESERVED_USER_AGENT_HEADER, encodeURIComponent(userAgent));
+    return new Request(request, { headers });
+}
+
 export default {
     fetch(request: Request, env: AppEnv, ctx: ExecutionContext) {
         currentEnv = env;
         latestContext = ctx;
         // The binding types httpServerHandler as a general ExportedHandler;
         // with a port it always provides fetch.
-        return requestContext.run(ctx, () => nodeHandler.fetch!(request as Parameters<NonNullable<ExportedHandler["fetch"]>>[0], env, ctx));
+        return requestContext.run(ctx, () => nodeHandler.fetch!(preserveUserAgent(request) as Parameters<NonNullable<ExportedHandler["fetch"]>>[0], env, ctx));
     }
 };

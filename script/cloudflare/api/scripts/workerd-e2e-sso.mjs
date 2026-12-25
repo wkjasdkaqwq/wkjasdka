@@ -50,13 +50,15 @@ function cookieValue(cookies, name) {
 
 async function call(method, path, opts = {}) {
     const r = await raw(method, path, opts);
+    const text = await r.text();
     let json = null;
-    try { json = await r.json(); } catch { /* redirects have no body */ }
+    try { json = JSON.parse(text); } catch { /* redirects and HTML pages have no JSON */ }
     const cookies = cookiesOf(r);
     const session = cookieValue(cookies, "specialgo_session");
     const community = cookieValue(cookies, "wkjasdka_community_session");
     return {
         status: r.status,
+        text,
         location: r.headers.get("location"),
         json,
         cookie: session ? `specialgo_session=${session}` : null,
@@ -132,18 +134,23 @@ try {
     const ssoCookie = `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`;
 
     const noState = await call("GET", `${path}?code=${code}&state=${state}`, { cookie: `wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null });
-    assert.equal(noState.status, 400);
+    assert.equal(noState.status, 200);
+    assert.match(noState.text, /has expired/);
     const wrongVerifier = await call("GET", `${path}?code=${code}&state=${state}`, { cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${pkce().verifier}`, origin: null });
-    assert.equal(wrongVerifier.status, 401);
+    assert.match(wrongVerifier.text, /has expired/);
     const wrongClient = await call("GET", `/api/sso/community/connect-callback?code=${code}&state=${state}`, { cookie: ssoCookie, origin: null });
-    assert.equal(wrongClient.status, 401);
+    assert.match(wrongClient.text, /has expired/);
     const exchanged = await call("GET", `${path}?code=${code}&state=${state}`, { cookie: ssoCookie, origin: null });
-    assert.equal(exchanged.status, 303, JSON.stringify(exchanged.json));
-    assert.equal(exchanged.location, `${COMMUNITY_ORIGIN}/community.html`);
+    assert.equal(exchanged.status, 200, exchanged.text);
+    assert.match(exchanged.text, /liuyanlin\.wkjasdka\.net\/community\.html/);
+    assert.equal(exchanged.location, null);
     const community = exchanged.communityCookie;
     assert.ok(community);
     const replay = await call("GET", `${path}?code=${code}&state=${state}`, { cookie: ssoCookie, origin: null });
-    assert.equal(replay.status, 401);
+    assert.match(replay.text, /has expired/);
+    const replayWithSession = await call("GET", `${path}?code=${code}&state=${state}`, { cookie: `${ssoCookie}; ${community}`, origin: null });
+    assert.doesNotMatch(replayWithSession.text, /has expired/);
+    assert.match(replayWithSession.text, /liuyanlin\.wkjasdka\.net\/community\.html/);
     step("callback validates state cookie + S256 verifier + client; code is one-time");
 
     // --- connect client ---
@@ -152,8 +159,10 @@ try {
     const connectDone = await call("GET", `/api/sso/community/connect-callback?code=${cq.code}&state=${cq.state}`, {
         cookie: `wkjasdka_community_sso_state=${cq.state}; wkjasdka_community_sso_verifier=${connect.verifier}`, origin: null
     });
-    assert.equal(connectDone.status, 303, JSON.stringify(connectDone.json));
-    assert.equal(connectDone.location, `https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`);
+    assert.equal(connectDone.status, 200, connectDone.text);
+    assert.match(connectDone.text, /connect\.specialgo\.net/);
+    assert.equal(connectDone.location, null);
+    assert.ok(connectDone.text.includes(`https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`.replace(/&/g, "&amp;")));
     step("connect client returns to connect.specialgo.net/next=…");
 
     // --- community session + register ---
@@ -200,7 +209,8 @@ try {
     const pendingExchange = await call("GET", `${pq.path}?code=${pq.code}&state=${pq.state}`, {
         cookie: `wkjasdka_community_sso_state=${pq.state}; wkjasdka_community_sso_verifier=${pending.verifier}`, origin: null
     });
-    assert.equal(pendingExchange.status, 401);
+    assert.match(pendingExchange.text, /has expired/);
+    assert.equal(pendingExchange.communityCookie, null);
     step("source logout ends Community sessions and pending codes");
     console.log(`E2E SSO PASSED for ${email}`);
 } finally {

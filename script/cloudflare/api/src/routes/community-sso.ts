@@ -21,10 +21,13 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { changesOf, guard, runBatch, type BatchItem } from "../db/db.ts";
 import { communityAccountLinks, communitySessions, communitySsoCodes, loginSessions, loginUsers } from "../db/schema.ts";
 import { SESSION_COOKIE_NAME, hashSessionToken } from "../lib/account-security.ts";
+import { LANGUAGE_SYNC_ACCESS_COOKIE } from "./language-sync.ts";
 import {
     AUTHORIZATION_CODE_PATTERN,
+    COMMUNITY_SESSION_COOKIE,
     COMMUNITY_CONNECT_SSO_CALLBACK_URL,
     COMMUNITY_CONNECT_SSO_CLIENT_ID,
+    COMMUNITY_ORIGIN,
     COMMUNITY_SSO_CALLBACK_URL,
     COMMUNITY_SSO_CLIENT_ID,
     COMMUNITY_SSO_CODE_TTL_MS,
@@ -64,6 +67,56 @@ function errorMessage(error: unknown): string | undefined {
 
 function queryString(value: unknown): string {
     return typeof value === "string" ? value : "";
+}
+
+const LANGUAGE_SYNC_START_URL = `${COMMUNITY_ORIGIN}/language/sync/start`;
+const MAIN_COMMUNITY_HOSTS = new Set(["liuyanlin.wkjasdka.net", "wkjasdka.net"]);
+
+function escapeHtml(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Post-SSO landing target. A browser that already holds the liuyanlin language
+// access cookie goes straight to Community. Otherwise (first Community sign-in,
+// account language never synced here, or Safari/Chrome iOS blocking the
+// third-party "signed in" hint) the browser is sent through the liuyanlin
+// language-sync SSO, which is a chain of first-party hops and therefore works
+// without third-party cookies; it ends on ?return=/community.html.
+function ssoLandingUrl(req: Request, returnUrl: string): string {
+    if (returnUrl !== COMMUNITY_URL) return returnUrl;
+    const host = (req.get("host") || "").toLowerCase().replace(/:\d+$/, "");
+    if (!MAIN_COMMUNITY_HOSTS.has(host)) return returnUrl;
+    const accessToken = getRequestCookie(req, LANGUAGE_SYNC_ACCESS_COOKIE);
+    if (AUTHORIZATION_CODE_PATTERN.test(accessToken)) return returnUrl;
+    return `${LANGUAGE_SYNC_START_URL}?return=${encodeURIComponent("/community.html")}`;
+}
+
+// Browsers must end up on `target` even when they mishandle a 303 from an
+// in-app webview (production: an iPhone in-app browser stayed on the callback
+// URL after a successful 303 and the user's reload then hit the replay guard).
+// The page navigates itself (JS first, meta refresh and a link as fallbacks).
+function sendLandingPage(res: Response, target: string, expired: boolean): Response {
+    const attr = escapeHtml(target);
+    const jsTarget = JSON.stringify(target).replace(/</g, "\\u003c");
+    const message = expired
+        ? "This Community sign-in link has expired. Starting a new sign-in&hellip;"
+        : "Signing you in to Community&hellip;";
+    res.status(200);
+    res.set("Cache-Control", "no-store");
+    res.set("Pragma", "no-cache");
+    res.set("Referrer-Policy", "no-referrer");
+    res.set("X-Robots-Tag", "noindex, nofollow");
+    res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'");
+    res.type("html").send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community</title>
+<meta http-equiv="refresh" content="0;url=${attr}">
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;color:#222;background:#fff}main{text-align:center;padding:24px}a{color:#1a5fb4}</style>
+</head><body><main><p>${message}</p><p><a href="${attr}" data-landing-url="${attr}">Continue</a></p></main>
+<script>location.replace(${jsTarget});</script></body></html>`);
+    return res;
 }
 
 function loginRedirect(res: Response, clientId: string): void {
@@ -145,13 +198,38 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
         }
     });
 
+    // A replayed or stale callback link is not an error for the visitor: if
+    // this browser already holds a live Community session, continue there;
+    // otherwise Community starts a fresh (usually silent) sign-in.
+    async function hasLiveCommunitySession(req: Request, at: number): Promise<boolean> {
+        const token = getRequestCookie(req, COMMUNITY_SESSION_COOKIE);
+        if (!AUTHORIZATION_CODE_PATTERN.test(token)) return false;
+        const row = await db.select({ tokenHash: communitySessions.tokenHash })
+            .from(communitySessions).innerJoin(loginUsers, eq(loginUsers.accountId, communitySessions.accountId))
+            .where(and(
+                eq(communitySessions.tokenHash, hashSessionToken(token)),
+                gt(communitySessions.expiresAt, new Date(at)),
+                validSourceSessionSql(communitySessions.sourceSessionHash, at)
+            ))
+            .limit(1)
+            .get();
+        return Boolean(row);
+    }
+
     async function completeCommunitySsoCallback(req: Request, res: Response, clientId: CommunityClientId, callbackUrl: string, returnUrl: string) {
         res.set("Cache-Control", "no-store");
         res.set("Pragma", "no-cache");
         res.set("Referrer-Policy", "no-referrer");
-        const reject = (status = 401) => {
+        const reject = async (status = 401) => {
             clearCommunityCookies(res);
-            return res.status(status).json({ success: false, message: "The Community sign-in link is invalid or has expired. Please try again." });
+            let live = false;
+            try {
+                await ensureSchema();
+                live = await hasLiveCommunitySession(req, now());
+            } catch (error) {
+                logger.warn?.("Community SSO replay check failed:", errorMessage(error));
+            }
+            return sendLandingPage(res, ssoLandingUrl(req, returnUrl), !live);
         };
         const code = queryString(req.query.code);
         const state = queryString(req.query.state);
@@ -218,7 +296,7 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
 
             setCommunitySessionCookie(res, communityToken, communityExpiresAt, at);
             clearCommunityCookies(res);
-            return res.redirect(303, returnUrl);
+            return sendLandingPage(res, ssoLandingUrl(req, returnUrl), false);
         } catch (error) {
             logger.error?.("Community SSO code exchange failed:", errorMessage(error));
             return res.status(503).json({ success: false, message: "Community sign-in is temporarily unavailable." });

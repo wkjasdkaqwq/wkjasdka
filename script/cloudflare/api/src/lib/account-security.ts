@@ -138,8 +138,22 @@ export function getClientIp(req: Request): string {
     return typeof req.ip === "string" && req.ip ? req.ip : "unknown";
 }
 
+// Set by src/index.ts from the original Worker request: cloudflare:node's
+// httpServerHandler truncates header values at the first ", ".
+export const PRESERVED_USER_AGENT_HEADER = "x-specialgo-user-agent";
+
 export function getSessionUserAgent(req: Request): string | null {
-    return (req.get("User-Agent") || "").slice(0, 512) || null;
+    let value = "";
+    const preserved = req.get(PRESERVED_USER_AGENT_HEADER);
+    if (preserved) {
+        try {
+            value = decodeURIComponent(preserved);
+        } catch {
+            value = "";
+        }
+    }
+    if (!value) value = req.get("User-Agent") || "";
+    return value.slice(0, 512) || null;
 }
 
 export function setSessionCookie(res: Response, token: string): void {

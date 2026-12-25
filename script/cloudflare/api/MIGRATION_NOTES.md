@@ -301,3 +301,9 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 根因：liuyanlin 首页 wkjasdka.html 的 language-sync.js 未写 data-auto-connect="false"，每次加载都走一次 SSO 跳转再回来 = 二次加载（已关闭）。
 - 新逻辑：登录时额外下发 specialgo_signed_in=1（Domain=.specialgo.net; HttpOnly; Secure; SameSite=None；仅提示值，不含密钥，伪造只影响本人多一次跳转），登出清除；preferences 返回 signedIn；前端仅 signedIn===true 时才自动连接。第三方 Cookie 被浏览器屏蔽时退化为不自动连接。
 - 测试：Worker 单测 94/94；language-sync-client 17/17；本地 workerd 注册登录 e2e 通过，登录/登出确认下发与清除两个 Cookie。正式 Worker 已部署（etag 5dd4eb63…）。
+
+## 上线后缺陷修复 1-3（2026-12-25 09:10）
+- 问题 1（Community 登录链接无效）：线上日志显示 00:32:20 回调已 303 成功并建好社区会话，但 iOS 内嵌浏览器（CriOS）未跟随跳转；用户手动刷新旧回调链接 → 票据重放 401 / state Cookie 已清 400 → 显示 "invalid or expired"。修复：回调改为 200 自跳转落地页（JS location.replace + meta refresh + 手动链接）；重放/过期时若已有有效社区会话直接落地，否则显示“链接已过期”页面并给出重新登录入口；未同步语言时落地页接力 liuyanlin/language/sync/start?return=/community.html。
+- 问题 2（账户中心已登录设备浏览器未识别）：cloudflare:node 的 httpServerHandler 在第一个逗号处截断 User-Agent（最小 Worker 复现），D1 中存成 "...(KHTML"，缺少 CriOS 标记。修复：Worker 入口把原始 UA 复制到 x-specialgo-user-agent，account-security 优先读取。旧会话记录不回填（当前会话本身回退到实时 UA，新会话存完整 UA）。
+- 问题 3（登录后语言不同步到 liuyanlin）：后端不存在自动选语言逻辑（仅 Render 原样移植的 SSO 连接），问题 1 中前端会话中断导致同步未发生；另外语言同步 SSO 增加了 return 参数（仅允许站内相对路径），登录后回到原页面并带语言；liuyanlin /language/sync/start 已有登录 Cookie 时短路。
+- 部署：wkjasdka-api-prod（etag 2653cbb1…）、wkjasdka-domain-router（etag ac2826c1…）；线上回调返回 200 HTML 落地页；liuyanlin /language/sync/start?return 正常 302，外部 return 被丢弃。

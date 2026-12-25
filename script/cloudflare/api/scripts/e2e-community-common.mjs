@@ -41,8 +41,9 @@ export async function openEnv(argv) {
         if (cookie) h.Cookie = cookie;
         if (origin) h.Origin = origin;
         const r = await fetch(base + upstream(path), { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
+        const text = await r.text();
         let json = null;
-        try { json = await r.json(); } catch { /* redirects have no body */ }
+        try { json = JSON.parse(text); } catch { /* redirects and HTML pages have no JSON */ }
         const all = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get("set-cookie") || ""];
         const cookies = all.filter(Boolean);
         const session = cookieValue(cookies, "specialgo_session");
@@ -50,6 +51,7 @@ export async function openEnv(argv) {
         const languageSync = cookieValue(cookies, "wkjasdka_language_sync");
         return {
             status: r.status,
+            text,
             location: r.headers.get("location"),
             retryAfter: r.headers.get("retry-after"),
             cacheControl: r.headers.get("cache-control"),
@@ -96,7 +98,8 @@ export async function openEnv(argv) {
         const exchanged = await call("GET", `/api/sso/community/callback?code=${url.searchParams.get("code")}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${verifier}`, origin: null, ip
         });
-        assert.equal(exchanged.status, 303, JSON.stringify(exchanged.json));
+        assert.equal(exchanged.status, 200, exchanged.text);
+    assert.match(exchanged.text, /liuyanlin\.wkjasdka\.net\/community\.html/);
         const community = exchanged.communityCookie;
         assert.ok(community);
         const registered = await call("POST", "/api/community/register", { cookie: community, origin: COMMUNITY_ORIGIN, body: { confirm: true, selectedProfileFields }, ip });

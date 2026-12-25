@@ -11,6 +11,12 @@ import { createApp, type AppWithDeps } from "../src/app.ts";
 import { createFakeD1, asD1, type FakeD1 } from "./fake-d1.ts";
 import type { EmailMessage, Logger, SendEmail } from "../src/types.ts";
 
+function landing(res: { text: string }): string | null {
+    const match = res.text.match(/data-landing-url="([^"]*)"/);
+    return match ? match[1].replace(/&amp;/g, "&") : null;
+}
+const EXPIRED = "This Community sign-in link has expired.";
+
 const SECRET = "community-sso-test-secret-0123456789abcdef";
 const START = Date.parse("2026-12-24T07:00:10.000Z");
 const ACCOUNT_ORIGIN = "https://specialgo.net";
@@ -20,7 +26,7 @@ const CONNECT_CALLBACK = "https://connect.specialgo.net/community/sso/callback";
 const PASSWORD = "correct horse battery";
 
 interface Ctx { d1: FakeD1; app: AppWithDeps; sent: EmailMessage[]; clock: { t: number }; base: string }
-interface Res { status: number; location: string | null; cookies: string[]; json: Record<string, unknown> | null }
+interface Res { status: number; location: string | null; cookies: string[]; json: Record<string, unknown> | null; text: string }
 
 function setup(): Omit<Ctx, "base"> {
     const d1 = createFakeD1();
@@ -56,10 +62,11 @@ async function call(ctx: Ctx, method: string, path: string, { cookie = "", origi
     if (origin) headers.Origin = origin;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await fetch(`${ctx.base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
+    const text = await res.text();
     let json: Record<string, unknown> | null = null;
-    try { json = await res.json() as Record<string, unknown>; } catch { /* redirects have no body */ }
+    try { json = JSON.parse(text) as Record<string, unknown>; } catch { /* redirects and HTML pages have no JSON */ }
     const cookies = res.headers.getSetCookie();
-    return { status: res.status, location: res.headers.get("location"), cookies, json };
+    return { status: res.status, location: res.headers.get("location"), cookies, json, text };
 }
 
 function cookieValue(res: Res, name: string): string | null {
@@ -118,8 +125,8 @@ async function ssoLogin(ctx: Ctx, account: Account): Promise<string> {
         cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`,
         origin: null
     });
-    assert.equal(res.status, 303, JSON.stringify(res.json));
-    assert.equal(new URL(res.location!).pathname, "/community.html");
+    assert.equal(res.status, 200, res.text);
+    assert.equal(landing(res), `${COMMUNITY_ORIGIN}/community.html`);
     const token = cookieValue(res, "wkjasdka_community_session");
     assert.ok(token);
     return `wkjasdka_community_session=${token}`;
@@ -147,25 +154,41 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         assert.equal(auth.status, 302);
         const { code, state, path } = callbackQuery(auth.location);
 
+        // Rejected links are no longer dead ends: the visitor gets a page that
+        // restarts Community sign-in instead of the old JSON error.
         const noStateCookie = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, { cookie: `wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null });
-        assert.equal(noStateCookie.status, 400);
+        assert.equal(noStateCookie.status, 200);
+        assert.equal(landing(noStateCookie), `${COMMUNITY_ORIGIN}/community.html`);
+        assert.match(noStateCookie.text, new RegExp(EXPIRED));
+        assert.equal(noStateCookie.json, null);
 
         const wrongVerifier = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${pkce().verifier}`, origin: null
         });
-        assert.equal(wrongVerifier.status, 401);
+        assert.match(wrongVerifier.text, new RegExp(EXPIRED));
 
         const ok = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null
         });
-        assert.equal(ok.status, 303);
-        assert.equal(ok.location, `${COMMUNITY_ORIGIN}/community.html`);
-        assert.ok(cookieValue(ok, "wkjasdka_community_session"));
+        assert.equal(ok.status, 200);
+        assert.equal(landing(ok), `${COMMUNITY_ORIGIN}/community.html`);
+        assert.ok(ok.text.includes(`location.replace("https://liuyanlin.wkjasdka.net/community.html")`));
+        const token = cookieValue(ok, "wkjasdka_community_session");
+        assert.ok(token);
+
+        // Replay: an old callback URL opened again in a browser that already
+        // holds the Community session just continues (production report).
+        const replayWithSession = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
+            cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}; wkjasdka_community_session=${token}`, origin: null
+        });
+        assert.equal(replayWithSession.status, 200);
+        assert.equal(landing(replayWithSession), `${COMMUNITY_ORIGIN}/community.html`);
+        assert.doesNotMatch(replayWithSession.text, new RegExp(EXPIRED));
 
         const replay = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null
         });
-        assert.equal(replay.status, 401);
+        assert.match(replay.text, new RegExp(EXPIRED));
 
         // Wrong client: a community code cannot be exchanged on connect-callback.
         const auth2 = await authorize(ctx, account.cookie);
@@ -173,7 +196,8 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         const wrongClient = await call(ctx, "GET", `/api/sso/community/connect-callback?code=${q2.code}&state=${q2.state}`, {
             cookie: `wkjasdka_community_sso_state=${q2.state}; wkjasdka_community_sso_verifier=${auth2.verifier}`, origin: null
         });
-        assert.equal(wrongClient.status, 401);
+        assert.equal(landing(wrongClient), `https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`);
+        assert.match(wrongClient.text, new RegExp(EXPIRED));
 
         // Expired code (60 s).
         const auth3 = await authorize(ctx, account.cookie);
@@ -182,7 +206,7 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         const expired = await call(ctx, "GET", `${q3.path}?code=${q3.code}&state=${q3.state}`, {
             cookie: `wkjasdka_community_sso_state=${q3.state}; wkjasdka_community_sso_verifier=${auth3.verifier}`, origin: null
         });
-        assert.equal(expired.status, 401);
+        assert.match(expired.text, new RegExp(EXPIRED));
     });
 });
 
@@ -194,8 +218,8 @@ test("SSO: connect client returns to connect.specialgo.net; source logout ends C
         const ok = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null
         });
-        assert.equal(ok.status, 303);
-        assert.equal(ok.location, `https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`);
+        assert.equal(ok.status, 200);
+        assert.equal(landing(ok), `https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`);
 
         const community = await ssoLogin(ctx, account);
         const session = await call(ctx, "GET", "/api/community/session", { cookie: community, origin: null });
@@ -217,7 +241,7 @@ test("SSO: connect client returns to connect.specialgo.net; source logout ends C
         const exchange = await call(ctx, "GET", `${pendingQ.path}?code=${pendingQ.code}&state=${pendingQ.state}`, {
             cookie: `wkjasdka_community_sso_state=${pendingQ.state}; wkjasdka_community_sso_verifier=${pending.verifier}`, origin: null
         });
-        assert.equal(exchange.status, 401);
+        assert.match(exchange.text, new RegExp(EXPIRED));
     });
 });
 
