@@ -10,6 +10,10 @@
     (() => {
       const themeKey = 'wkjasdka-dark-mode';
       const root = document.documentElement;
+      document.addEventListener('pointerdown', () => root.classList.add('pointer-focus-active'), true);
+      document.addEventListener('keydown', event => {
+        if (!['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) root.classList.remove('pointer-focus-active');
+      }, true);
       const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
       const readPreference = () => {
         try {
@@ -70,6 +74,10 @@
     html:not(.account-centre-ready) { background: var(--page); }
     html:not(.account-centre-ready) body { visibility: hidden; }
     button, a { font: inherit; touch-action: manipulation; }
+    html.pointer-focus-active :focus-visible:not(.is-email-modal-return-focus):not(.is-dialog-return-focus) { outline: none !important; box-shadow: none !important; }
+    html.pointer-focus-active .appearance-choice:focus-within { outline: none !important; }
+    html.pointer-focus-active .email-modal-close.is-email-modal-initial-focus:focus { outline: none !important; }
+    html.pointer-focus-active .email-input-capsule:has(input:focus-visible) { outline: none !important; }
     a { color: inherit; }
     .settings-shell {
       display: grid;
@@ -708,7 +716,6 @@
     .country-confirm { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 110px; min-width: 110px; min-height: 48px; padding: .65rem 1rem; border: 2px solid #FFB380; border-radius: 24px; background: #FFDAB9; color: #E67E22; box-shadow: 0 4px 12px rgba(255,218,185,.38); font-size: .9rem; font-weight: 600; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background-color .3s ease, border-color .3s ease, color .3s ease; }
     .country-close:focus-visible, .country-confirm:focus-visible { outline: 3px solid #64b5f6; outline-offset: 3px; }
     .country-confirm:disabled { cursor: wait; opacity: .6; }
-    .country-close:focus { outline: 3px solid #64b5f6; outline-offset: 3px; }
     @media (hover: hover) and (pointer: fine) {
       .country-close:hover { transform: scale(1.12); background: #FFE4C4; color: #E67E22; box-shadow: 0 8px 20px rgba(255,218,185,.8); }
       .country-close:active { transform: scale(1.08); background: #FFC38D; color: #E67E22; box-shadow: 0 6px 16px rgba(255,218,185,.6); }

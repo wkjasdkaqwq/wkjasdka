@@ -50,3 +50,15 @@ test('close-account action is hold-gated and opens an information-only dialog', 
     }
   }
 });
+
+test('pointer-opened dialogs suppress transient focus outlines without removing designated return-focus rings', () => {
+  const firstScript = html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1] || '';
+  assert.match(firstScript, /addEventListener\('pointerdown',[\s\S]*?classList\.add\('pointer-focus-active'\)[\s\S]*?, true\)/);
+  assert.match(firstScript, /addEventListener\('keydown',[\s\S]*?classList\.remove\('pointer-focus-active'\)[\s\S]*?, true\)/);
+  assert.match(html, /html\.pointer-focus-active :focus-visible:not\(\.is-email-modal-return-focus\):not\(\.is-dialog-return-focus\) \{ outline: none !important; box-shadow: none !important; \}/);
+  assert.match(html, /html\.pointer-focus-active \.email-modal-close\.is-email-modal-initial-focus:focus \{ outline: none !important; \}/);
+  assert.match(html, /html\.pointer-focus-active \.email-input-capsule:has\(input:focus-visible\) \{ outline: none !important; \}/);
+  assert.doesNotMatch(html, /\.country-close:focus\s*\{/);
+  assert.match(html, /\.email-add-button\.is-email-modal-return-focus:focus/);
+  assert.match(html, /\.signed-in-device-more\.is-dialog-return-focus/);
+});
