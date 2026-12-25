@@ -30,3 +30,9 @@ test('security-option dates no longer hard-code a date order or locale time form
   }
   assert.doesNotMatch(page, /new Intl\.DateTimeFormat\('en-GB',[\s\S]{0,250}function formatSessionTimestamp/);
 });
+
+test('sign-in dates skip invalid candidates and fall back to session creation time using the account format', () => {
+  assert.match(page, /function formatSessionTimestamp\(\.\.\.values\)[\s\S]*?for \(const value of values\)[\s\S]*?if \(!Number\.isFinite\(date\.getTime\(\)\)\) continue;[\s\S]*?formatAccountDisplayDate\(date\)/);
+  assert.match(page, /formatSessionTimestamp\(session\.firstLoginAt, session\.createdAt\)/);
+  assert.match(page, /formatSessionTimestamp\(session\.lastLoginAt, session\.createdAt\)/);
+});

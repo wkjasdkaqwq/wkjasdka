@@ -7381,10 +7381,15 @@
         return 'Other device';
       }
 
-      function formatSessionTimestamp(value) {
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
-        return formatAccountDisplayDate(date) || 'Sign-in date unavailable';
+      function formatSessionTimestamp(...values) {
+        for (const value of values) {
+          if (value == null || value === '') continue;
+          const date = value instanceof Date ? value : new Date(value);
+          if (!Number.isFinite(date.getTime())) continue;
+          const formatted = formatAccountDisplayDate(date);
+          if (formatted) return formatted;
+        }
+        return 'Sign-in date unavailable';
       }
 
       function formatSessionDate(value) {
@@ -7499,8 +7504,8 @@
 
       function openSignedInDeviceInfo(session, returnFocusTarget) {
         pendingSignedInDeviceInfo = { session, returnFocusTarget };
-        signedInDeviceFirstLogin.textContent = formatSessionTimestamp(session.firstLoginAt || session.createdAt);
-        signedInDeviceLastLogin.textContent = formatSessionTimestamp(session.lastLoginAt || session.createdAt);
+        signedInDeviceFirstLogin.textContent = formatSessionTimestamp(session.firstLoginAt, session.createdAt);
+        signedInDeviceLastLogin.textContent = formatSessionTimestamp(session.lastLoginAt, session.createdAt);
         lockAccountCentrePageScroll();
         signedInDeviceInfoDialog.showModal();
         try { closeSignedInDeviceInfo.focus({ preventScroll: true }); }
