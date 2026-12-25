@@ -166,6 +166,7 @@
       "Enable two-step verification": "啟用兩步驟驗證",
       "Enabled {value1}": "已啟用 {value1}",
       "Enabled: {value1}": "啟用：{value1}",
+      "Enabled date: {value1}": "啟用日期：{value1}",
       "English": "英文",
       "Enter": "進入",
       "Enter a name for this device.": "輸入該裝置的名稱。",

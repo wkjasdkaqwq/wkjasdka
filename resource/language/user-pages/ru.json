@@ -166,6 +166,7 @@
       "Enable two-step verification": "Включить двухэтапную проверку",
       "Enabled {value1}": "Включено: {value1}",
       "Enabled: {value1}": "Включено: {value1}",
+      "Enabled date: {value1}": "Дата включения: {value1}",
       "English": "Английский",
       "Enter": "Ввод",
       "Enter a name for this device.": "Введите название этого устройства.",

@@ -166,6 +166,7 @@
       "Enable two-step verification": "Activer la validation en deux étapes",
       "Enabled {value1}": "Activé {value1}",
       "Enabled: {value1}": "Activé : {value1}",
+      "Enabled date: {value1}": "Date d’activation : {value1}",
       "English": "Anglais",
       "Enter": "Saisir",
       "Enter a name for this device.": "Saisissez un nom pour cet appareil.",

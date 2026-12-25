@@ -5106,7 +5106,8 @@
         authenticatorRetry.hidden = true;
         if (enabled && typeof enabledAt === 'string' && enabledAt) {
           const date = new Date(enabledAt);
-          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${formatAccountDisplayDate(date)}`;
+          const enabledDate = Number.isNaN(date.getTime()) ? '' : formatAccountDisplayDate(date);
+          authenticatorEnabledAt.textContent = enabledDate ? `Enabled date: ${enabledDate}` : '';
         } else {
           authenticatorEnabledAt.textContent = '';
         }
