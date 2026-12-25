@@ -4762,6 +4762,7 @@
 
     function renderCommunityNotificationItems(list, incomingRequestsOnly = false) {
         if (!list) return;
+        const isRequestList = incomingRequestsOnly;
         list.replaceChildren();
         for (const notification of communityNotificationItems) {
             if (!notification || !['incoming_request', 'friend_accepted'].includes(notification.type)) continue;
@@ -4789,7 +4790,6 @@
                 time.dateTime = new Date(timestamp).toISOString();
                 renderCommunityDateTime(time, time.dateTime);
             }
-            const isRequestList = incomingRequestsOnly;
             if (isRequestList) {
                 const identity = document.createElement('div');
                 identity.className = 'community-friend-request-identity';
