@@ -2122,7 +2122,7 @@
       </form>
     </section>
   </div>
-  <script src="/script/i18n.js?v=20261213-frequency-localization-v5-manual-sync-v1"></script>
+  <script src="/script/i18n.js?v=20261225-recovery-code-total-summary-v1"></script>
   <script src="/script/loading-animation.js?v=20261210-language-picker"></script>
   <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
   <script src="/script/account-language-preferences.js?v=20261220-display-format-v1&amp;sync=manual-save-guard-v1"></script>
@@ -5767,8 +5767,9 @@
 
       function formatRecoveryCodeOptionStatus(result) {
         if (!result.enabled) return 'Deactivated';
+        if (result.usedCount === 0) return `All ${result.totalCount} recovery codes are available`;
         const usedLabel = result.usedCount === 1 ? 'recovery code used' : 'recovery codes used';
-        return `${result.usedCount} ${usedLabel}, ${result.availableCount} available`;
+        return `${result.usedCount} ${usedLabel}, ${result.totalCount} total`;
       }
 
       async function loadRecoveryCodeOptionStatus() {

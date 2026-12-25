@@ -245,26 +245,30 @@ test("automatic user-page translations resolve placeholders and dynamic text bef
 
 test("recovery-code usage summaries translate dynamic counts in every supported language", async () => {
     const locales = [
-        { locale: "en", singular: "1 recovery code used, 9 available", plural: "0 recovery codes used, 10 available" },
-        { locale: "zh-CN", singular: "1 个恢复代码已被使用，9 个可用", plural: "0 个恢复代码已被使用，10 个可用" },
-        { locale: "zh-TW", singular: "1 個復原代碼已使用，9 個可用", plural: "0 個復原代碼已使用，10 個可用" },
-        { locale: "zh-HK", singular: "1 個復原碼已使用，9 個可用", plural: "0 個復原碼已使用，10 個可用" },
-        { locale: "zh-MO", singular: "1 個復原碼已使用，9 個可用", plural: "0 個復原碼已使用，10 個可用" },
-        { locale: "fr", singular: "1 code de récupération utilisé, 9 disponibles", plural: "0 codes de récupération utilisés, 10 disponibles" },
-        { locale: "de", singular: "1 Wiederherstellungscode verwendet, 9 verfügbar", plural: "0 Wiederherstellungscodes verwendet, 10 verfügbar" },
-        { locale: "ru", singular: "Использовано кодов восстановления: 1; доступно: 9", plural: "Использовано кодов восстановления: 0; доступно: 10" }
+        { locale: "en", oneUsed: "1 recovery code used, 10 total", multipleUsed: "2 recovery codes used, 10 total", allAvailable: "All 10 recovery codes are available" },
+        { locale: "zh-CN", oneUsed: "1 个恢复代码已被使用，共 10 个", multipleUsed: "2 个恢复代码已被使用，共 10 个", allAvailable: "10 个恢复代码全部可用" },
+        { locale: "zh-TW", oneUsed: "1 個復原代碼已使用，共 10 個", multipleUsed: "2 個復原代碼已使用，共 10 個", allAvailable: "10 個復原代碼全部可用" },
+        { locale: "zh-HK", oneUsed: "1 個復原碼已使用，共 10 個", multipleUsed: "2 個復原碼已使用，共 10 個", allAvailable: "10 個復原碼全部可用" },
+        { locale: "zh-MO", oneUsed: "1 個復原碼已使用，共 10 個", multipleUsed: "2 個復原碼已使用，共 10 個", allAvailable: "10 個復原碼全部可用" },
+        { locale: "fr", oneUsed: "1 code de récupération utilisé, 10 au total", multipleUsed: "2 codes de récupération utilisés, 10 au total", allAvailable: "Les 10 codes de récupération sont tous disponibles" },
+        { locale: "de", oneUsed: "1 Wiederherstellungscode verwendet, insgesamt 10", multipleUsed: "2 Wiederherstellungscodes verwendet, insgesamt 10", allAvailable: "Alle 10 Wiederherstellungscodes sind verfügbar" },
+        { locale: "ru", oneUsed: "Использован код восстановления: 1; всего: 10", multipleUsed: "Использовано кодов восстановления: 2; всего: 10", allAvailable: "Все коды восстановления (10) доступны" }
     ];
 
-    for (const { locale, singular, plural } of locales) {
+    for (const { locale, oneUsed, multipleUsed, allAvailable } of locales) {
         const { i18n, textNode, window } = await createI18n({
-            automaticTextSource: "1 recovery code used, 9 available"
+            automaticTextSource: "1 recovery code used, 10 total"
         });
         await i18n.init({ namespace: "settings", defaultLocale: "en", initialLocale: locale, autoText: true });
-        assert.equal(textNode.nodeValue, singular, `${locale} singular summary`);
+        assert.equal(textNode.nodeValue, oneUsed, `${locale} one-used summary`);
 
-        textNode.nodeValue = "0 recovery codes used, 10 available";
+        textNode.nodeValue = "2 recovery codes used, 10 total";
         window.latestObserver.callback([{ type: "characterData", target: textNode }]);
-        assert.equal(textNode.nodeValue, plural, `${locale} zero-used summary`);
+        assert.equal(textNode.nodeValue, multipleUsed, `${locale} multiple-used summary`);
+
+        textNode.nodeValue = "All 10 recovery codes are available";
+        window.latestObserver.callback([{ type: "characterData", target: textNode }]);
+        assert.equal(textNode.nodeValue, allAvailable, `${locale} all-available summary`);
     }
 });
 
@@ -298,7 +302,7 @@ test("signed-in dates and two-step enabled states translate in every supported l
 test("account centre cache-busts updated automatic locale dictionaries", () => {
     const repoRoot = path.resolve(__dirname, "../..");
     const html = fs.readFileSync(path.join(repoRoot, "specialgo-accountcentre.html"), "utf8");
-    assert.match(html, /script\/i18n\.js\?v=20261213-frequency-localization-v5/);
+    assert.match(html, /script\/i18n\.js\?v=20261225-recovery-code-total-summary-v1/);
 });
 
 test("Display Format is localized and Chinese hides the duplicate full-month option", () => {
