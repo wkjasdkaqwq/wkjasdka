@@ -289,10 +289,18 @@ async function enableAuthenticator(ctx: Ctx, acc: Account): Promise<{ secret: st
     const again = await api<AuthenticatorSetupJson>(ctx.base, "POST", "/api/account/authenticator/setup", { body: {}, cookie: acc.cookie });
     assert.equal(again.json.secret, setupRes.json.secret);
     const secret = setupRes.json.secret;
-    const bad = await api(ctx.base, "POST", "/api/account/authenticator/enable", { body: { code: "000000" }, cookie: acc.cookie });
-    assert.ok([400, 401].includes(bad.status), String(bad.status));
     ctx.clock.t += 30_000;
     const code = generateTotpCode(secret, ctx.clock.t);
+    const acceptedCodes = new Set([
+        generateTotpCode(secret, ctx.clock.t - 30_000), code,
+        generateTotpCode(secret, ctx.clock.t + 30_000)
+    ]);
+    let wrongCode = String((Number(code) + 1) % 1_000_000).padStart(6, "0");
+    while (acceptedCodes.has(wrongCode)) wrongCode = String((Number(wrongCode) + 1) % 1_000_000).padStart(6, "0");
+    for (let i = 0; i < 4; i++) {
+        const bad = await api(ctx.base, "POST", "/api/account/authenticator/enable", { body: { code: wrongCode }, cookie: acc.cookie });
+        assert.equal(bad.status, 400, JSON.stringify(bad.json));
+    }
     const enabled = await api(ctx.base, "POST", "/api/account/authenticator/enable", { body: { code }, cookie: acc.cookie });
     assert.equal(enabled.status, 200, JSON.stringify(enabled.json));
     return { secret, enabledAt: ctx.clock.t };
@@ -395,6 +403,45 @@ async function sendTwoStepCode(ctx: Ctx, acc: Account, action = "enable"): Promi
     assert.equal(r.status, 200, JSON.stringify(r.json));
     return lastCode(ctx, /verification code is ([A-Z0-9]{5})/);
 }
+
+test("two-step OTP attempt reservation is atomic and a valid fifth code can enable the option", async () => {
+    await withServer(async ctx => {
+        const acc = await createAccount(ctx);
+        await verifySecurity(ctx, acc.cookie);
+        const code = await sendTwoStepCode(ctx, acc);
+        const wrongCode = code[0] === "A" ? `B${code.slice(1)}` : `A${code.slice(1)}`;
+        const concurrent = await Promise.all(Array.from({ length: 16 }, () =>
+            api(ctx.base, "POST", "/api/account/two-step/confirm", {
+                body: { action: "enable", method: "email", code: wrongCode }, cookie: acc.cookie
+            })
+        ));
+        assert.ok(concurrent.every(response => response.status === 401 || response.status === 429),
+            JSON.stringify(concurrent.map(response => ({ status: response.status, json: response.json }))));
+        const attempts = rowOf<{ attempts: number }>(ctx.d1._raw.prepare(
+            "SELECT attempts FROM account_recovery_action_otps WHERE account_id = ?"
+        ).get(acc.accountId)).attempts;
+        assert.equal(attempts, 5);
+        const blocked = await api(ctx.base, "POST", "/api/account/two-step/confirm", {
+            body: { action: "enable", method: "email", code }, cookie: acc.cookie
+        });
+        assert.equal(blocked.status, 401);
+
+        ctx.clock.t += 61_000;
+        const fifthAttemptCode = await sendTwoStepCode(ctx, acc);
+        for (let i = 0; i < 4; i++) {
+            const wrong = fifthAttemptCode[0] === "A" ? `B${fifthAttemptCode.slice(1)}` : `A${fifthAttemptCode.slice(1)}`;
+            const response = await api(ctx.base, "POST", "/api/account/two-step/confirm", {
+                body: { action: "enable", method: "email", code: wrong }, cookie: acc.cookie
+            });
+            assert.equal(response.status, 401);
+        }
+        const fifth = await api<EnabledJson>(ctx.base, "POST", "/api/account/two-step/confirm", {
+            body: { action: "enable", method: "email", code: fifthAttemptCode }, cookie: acc.cookie
+        });
+        assert.equal(fifth.status, 200, JSON.stringify(fifth.json));
+        assert.equal(fifth.json.enabled, true);
+    });
+});
 
 test("two-step: email enable, login by emailed code, one-time use, disable guard", async () => {
     await withServer(async ctx => {
@@ -575,6 +622,32 @@ test("password verification ticket, attempts limit and password change with devi
         ctx.clock.t += 61_000;
         const late = await api(ctx.base, "POST", "/api/account/consume-password-verification", { body: { ticket: v2.json.verificationTicket }, cookie: acc.cookie });
         assert.equal(late.status, 403);
+    });
+});
+
+test("password re-verification atomically limits concurrent checks and permits a valid fifth attempt", async () => {
+    await withServer(async ctx => {
+        const acc = await createAccount(ctx);
+        const concurrent = await Promise.all(Array.from({ length: 16 }, (_, index) =>
+            api(ctx.base, "POST", "/api/account/verify-password", { body: { password: `wrong-${index}` }, cookie: acc.cookie })
+        ));
+        assert.equal(concurrent.filter(response => response.status === 403).length, 5);
+        assert.equal(concurrent.filter(response => response.status === 429).length, 11);
+        const attemptRow = ctx.d1._raw.prepare("SELECT failures FROM account_password_verify_attempts WHERE account_id = ?")
+            .get(acc.accountId) as { failures: number };
+        assert.equal(attemptRow.failures, 5);
+
+        ctx.clock.t += 15 * 60 * 1000 + 1000;
+        for (let i = 0; i < 4; i++) {
+            const wrong = await api(ctx.base, "POST", "/api/account/verify-password", {
+                body: { password: `wrong-again-${i}` }, cookie: acc.cookie
+            });
+            assert.equal(wrong.status, 403);
+        }
+        const correctFifth = await api<VerificationJson>(ctx.base, "POST", "/api/account/verify-password", {
+            body: { password: PASSWORD }, cookie: acc.cookie
+        });
+        assert.equal(correctFifth.status, 200, JSON.stringify(correctFifth.json));
     });
 });
 

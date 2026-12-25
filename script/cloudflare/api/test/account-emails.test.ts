@@ -159,6 +159,40 @@ test("account emails: send-code rate limits, attempt limit, delivery failure and
     });
 });
 
+test("account email verification reserves at most five concurrent OTP attempts and accepts a valid fifth attempt", async () => {
+    await withServer(async ctx => {
+        const alice = await verifiedAccount(ctx);
+        addUnverified(ctx, alice, "otp-race@example.com");
+        ctx.clock.t += 61_000;
+        assert.equal((await send(ctx, alice, "/api/account/emails/send-code", { email: "otp-race@example.com" })).status, 200);
+        const actualCode = lastCode(ctx);
+        const badCode = wrongCode(actualCode);
+
+        const concurrent = await Promise.all(Array.from({ length: 16 }, () =>
+            send(ctx, alice, "/api/account/emails/verify-code", { email: "otp-race@example.com", code: badCode })
+        ));
+        assert.ok(concurrent.every(response => response.status === 400));
+        assert.equal(count(ctx, "SELECT attempts AS c FROM account_email_pending_otps"), 5);
+        const blocked = await send(ctx, alice, "/api/account/emails/verify-code", { email: "otp-race@example.com", code: actualCode });
+        assert.equal(blocked.status, 400);
+        assert.equal(count(ctx, "SELECT attempts AS c FROM account_email_pending_otps"), 5);
+
+        ctx.clock.t += 61_000;
+        assert.equal((await send(ctx, alice, "/api/account/emails/send-code", { email: "otp-race@example.com" })).status, 200);
+        const fifthAttemptCode = lastCode(ctx);
+        for (let i = 0; i < 4; i++) {
+            const wrong = await send(ctx, alice, "/api/account/emails/verify-code", {
+                email: "otp-race@example.com", code: wrongCode(fifthAttemptCode)
+            });
+            assert.equal(wrong.status, 400);
+        }
+        const validFifth = await send(ctx, alice, "/api/account/emails/verify-code", {
+            email: "otp-race@example.com", code: fifthAttemptCode
+        });
+        assert.equal(validFifth.status, 201, JSON.stringify(validFifth.json));
+    });
+});
+
 test("account emails: delivery failures expire the pending code and answer 503", async () => {
     let fail = false;
     const delivered: unknown[] = [];

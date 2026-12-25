@@ -20,7 +20,7 @@
 // inside drizzle sql`` templates a column renders unqualified, which would be
 // ambiguous in the LEFT JOIN subqueries below. Values are always bound.
 import type { Express, Request, Response } from "express";
-import { and, asc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, lte, sql, type SQL } from "drizzle-orm";
 import {
     generateAlphaNumericCode,
     getClientIp,
@@ -30,7 +30,7 @@ import {
 import { createResendSender } from "../lib/mail.ts";
 import { iso, normalizeAlphaNumericCode } from "../lib/security.ts";
 import { usableEmailSql } from "../lib/two-step.ts";
-import { guard, runBatch, type BatchItem } from "../db/db.ts";
+import { changesOf, guard, runBatch, type BatchItem } from "../db/db.ts";
 import {
     accountEmailPendingOtps,
     accountEmailPreferencePendingOtps,
@@ -590,12 +590,21 @@ export function registerAccountEmailRoutes(app: Express, deps: AppDeps): void {
                     sql`attempts < ${ACCOUNT_EMAIL_CODE_ATTEMPT_LIMIT}`
                 )).limit(1).get();
             if (!pending) return invalidCode();
+            const reservation = await db.update(accountEmailPreferencePendingOtps)
+                .set({ attempts: sql`attempts + 1` })
+                .where(and(
+                    eq(accountEmailPreferencePendingOtps.accountId, accountId),
+                    eq(accountEmailPreferencePendingOtps.email, email),
+                    eq(accountEmailPreferencePendingOtps.deliveryEmail, deliveryEmail),
+                    eq(accountEmailPreferencePendingOtps.sessionTokenHash, session.token_hash),
+                    eq(accountEmailPreferencePendingOtps.codeHash, pending.codeHash),
+                    gt(accountEmailPreferencePendingOtps.expiresAt, dateOf(nowIso)),
+                    lt(accountEmailPreferencePendingOtps.attempts, ACCOUNT_EMAIL_CODE_ATTEMPT_LIMIT)
+                )).run();
+            if (changesOf(reservation) !== 1) return invalidCode();
             // Render server.js 2596 binds the pending action into the digest.
             const expectedHash = hmac(`account-email-preference:${username}:${email}:${deliveryEmail}:${pending.action}:${code}`);
             if (!safeHexEqual(pending.codeHash, expectedHash)) {
-                await db.update(accountEmailPreferencePendingOtps).set({ attempts: sql`attempts + 1` })
-                    .where(and(eq(accountEmailPreferencePendingOtps.accountId, accountId), eq(accountEmailPreferencePendingOtps.codeHash, pending.codeHash)))
-                    .run();
                 return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
             }
             const action = pending.action;
@@ -607,7 +616,12 @@ export function registerAccountEmailRoutes(app: Express, deps: AppDeps): void {
             const enableMatured = state === "pending_enable" && enableAt !== null && enableAt.getTime() <= at;
             const disableStillPending = state === "pending_disable" && disableAt !== null && disableAt.getTime() > at;
             const deletePending = db.delete(accountEmailPreferencePendingOtps)
-                .where(and(eq(accountEmailPreferencePendingOtps.accountId, accountId), eq(accountEmailPreferencePendingOtps.codeHash, pending.codeHash)));
+                .where(and(
+                    eq(accountEmailPreferencePendingOtps.accountId, accountId),
+                    eq(accountEmailPreferencePendingOtps.codeHash, pending.codeHash),
+                    eq(accountEmailPreferencePendingOtps.sessionTokenHash, session.token_hash),
+                    lte(accountEmailPreferencePendingOtps.attempts, ACCOUNT_EMAIL_CODE_ATTEMPT_LIMIT)
+                ));
             const pendingExists = sql`EXISTS (SELECT 1 FROM account_email_preference_pending_otps WHERE account_id = ${accountId} AND code_hash = ${pending.codeHash})`;
             const preferenceRow = (stateSql: SQL) => sql`EXISTS (SELECT 1 FROM account_email_preferences WHERE account_id = ${accountId} AND email_key = ${email} AND (${stateSql}))`;
             if ((action === "enable" && (state === "enabled" || state === "pending_enable" || disableStillPending))
@@ -992,12 +1006,20 @@ export function registerAccountEmailRoutes(app: Express, deps: AppDeps): void {
                     eq(accountEmailPendingOtps.sessionTokenHash, session.token_hash),
                     gt(accountEmailPendingOtps.expiresAt, dateOf(nowIso)),
                     sql`attempts < ${ACCOUNT_EMAIL_CODE_ATTEMPT_LIMIT}`
-                )).limit(1).get();
+            )).limit(1).get();
             if (!pending) return invalidCode();
+            const reservation = await db.update(accountEmailPendingOtps)
+                .set({ attempts: sql`attempts + 1` })
+                .where(and(
+                    eq(accountEmailPendingOtps.accountId, accountId),
+                    eq(accountEmailPendingOtps.email, email),
+                    eq(accountEmailPendingOtps.sessionTokenHash, session.token_hash),
+                    eq(accountEmailPendingOtps.codeHash, pending.codeHash),
+                    gt(accountEmailPendingOtps.expiresAt, dateOf(nowIso)),
+                    lt(accountEmailPendingOtps.attempts, ACCOUNT_EMAIL_CODE_ATTEMPT_LIMIT)
+                )).run();
+            if (changesOf(reservation) !== 1) return invalidCode();
             if (!safeHexEqual(pending.codeHash, expectedHash)) {
-                await db.update(accountEmailPendingOtps).set({ attempts: sql`attempts + 1` })
-                    .where(and(eq(accountEmailPendingOtps.accountId, accountId), eq(accountEmailPendingOtps.codeHash, pending.codeHash)))
-                    .run();
                 return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
             }
             const deletePending: BatchItem = db.delete(accountEmailPendingOtps)

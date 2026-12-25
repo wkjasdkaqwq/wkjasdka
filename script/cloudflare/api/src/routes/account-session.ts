@@ -13,7 +13,7 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import type { Express } from "express";
-import { and, desc, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import {
     PASSWORD_KEY_LENGTH,
     SESSION_HANDOFF_TTL_MS,
@@ -317,16 +317,31 @@ export function registerAccountSessionRoutes(app: Express, deps: AppDeps & { ses
         try {
             await ensureSchema();
             const at = now();
-            const attempt = await db.select({
-                failures: accountPasswordVerifyAttempts.failures,
-                window_started_at: accountPasswordVerifyAttempts.windowStartedAt
-            }).from(accountPasswordVerifyAttempts).where(eq(accountPasswordVerifyAttempts.accountId, accountId)).get();
-            if (attempt) {
-                const startedAt = new Date(attempt.window_started_at).getTime();
-                if (at - startedAt < PASSWORD_VERIFY_WINDOW_MS && Number(attempt.failures) >= PASSWORD_VERIFY_MAX_FAILURES) {
-                    res.set("Retry-After", String(Math.max(1, Math.ceil((startedAt + PASSWORD_VERIFY_WINDOW_MS - at) / 1000))));
-                    return res.status(429).json({ success: false, message: "Too many attempts. Try again later." });
-                }
+            const nowIso = iso(at);
+            const windowStartIso = iso(at - PASSWORD_VERIFY_WINDOW_MS);
+            const reservation = await db.insert(accountPasswordVerifyAttempts).values({
+                accountId,
+                failures: 1,
+                windowStartedAt: new Date(nowIso)
+            }).onConflictDoUpdate({
+                target: accountPasswordVerifyAttempts.accountId,
+                set: {
+                    failures: sql`CASE WHEN ${accountPasswordVerifyAttempts.windowStartedAt} <= ${windowStartIso}
+                        THEN 1 ELSE ${accountPasswordVerifyAttempts.failures} + 1 END`,
+                    windowStartedAt: sql`CASE WHEN ${accountPasswordVerifyAttempts.windowStartedAt} <= ${windowStartIso}
+                        THEN ${nowIso} ELSE ${accountPasswordVerifyAttempts.windowStartedAt} END`
+                },
+                setWhere: or(
+                    lte(accountPasswordVerifyAttempts.windowStartedAt, new Date(windowStartIso)),
+                    lt(accountPasswordVerifyAttempts.failures, PASSWORD_VERIFY_MAX_FAILURES)
+                )
+            }).run();
+            if (changesOf(reservation) !== 1) {
+                const current = await db.select({ window_started_at: accountPasswordVerifyAttempts.windowStartedAt })
+                    .from(accountPasswordVerifyAttempts).where(eq(accountPasswordVerifyAttempts.accountId, accountId)).get();
+                const startedAt = current?.window_started_at ? new Date(current.window_started_at).getTime() : at;
+                res.set("Retry-After", String(Math.max(1, Math.ceil((startedAt + PASSWORD_VERIFY_WINDOW_MS - at) / 1000))));
+                return res.status(429).json({ success: false, message: "Too many attempts. Try again later." });
             }
             const user = await db.select({
                 password_salt: loginUsers.passwordSalt,
@@ -336,22 +351,7 @@ export function registerAccountSessionRoutes(app: Express, deps: AppDeps & { ses
             const candidate = await scryptAsync(password, String(user.password_salt), PASSWORD_KEY_LENGTH);
             const expectedHex = String(user.password_hash);
             const matches = /^[a-f0-9]{128}$/i.test(expectedHex) && crypto.timingSafeEqual(candidate, Buffer.from(expectedHex, "hex"));
-            const nowIso = iso(at);
-            const windowStartIso = iso(at - PASSWORD_VERIFY_WINDOW_MS);
             if (!matches) {
-                await db.insert(accountPasswordVerifyAttempts).values({
-                    accountId: accountId,
-                    failures: 1,
-                    windowStartedAt: new Date(nowIso)
-                }).onConflictDoUpdate({
-                    target: accountPasswordVerifyAttempts.accountId,
-                    set: {
-                        failures: sql`CASE WHEN ${accountPasswordVerifyAttempts.windowStartedAt} <= ${windowStartIso}
-                                        THEN 1 ELSE ${accountPasswordVerifyAttempts.failures} + 1 END`,
-                        windowStartedAt: sql`CASE WHEN ${accountPasswordVerifyAttempts.windowStartedAt} <= ${windowStartIso}
-                                        THEN ${nowIso} ELSE ${accountPasswordVerifyAttempts.windowStartedAt} END`
-                    }
-                }).run();
                 return res.status(403).json({ success: false, message: "Password verification failed." });
             }
             const verificationTicket = randomToken(32);

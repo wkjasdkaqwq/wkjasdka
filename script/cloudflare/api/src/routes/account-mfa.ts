@@ -13,7 +13,7 @@ import QRCode from "qrcode";
 import { generateRegistrationOptions, generateAuthenticationOptions, verifyRegistrationResponse, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import type { AuthenticatorTransportFuture, RegistrationResponseJSON, AuthenticationResponseJSON } from "@simplewebauthn/server";
 import type { Express, Request } from "express";
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import {
     getClientIp,
     generateAlphaNumericCode,
@@ -97,7 +97,7 @@ interface RecoveryActionError {
     message: string;
 }
 type RecoveryActionValidation =
-    | { error: RecoveryActionError; wrongCode?: { accountId: string; codeHash: string } }
+    | { error: RecoveryActionError }
     | { consume: BatchItem };
 
 const AUTHENTICATOR_TRANSPORTS: readonly AuthenticatorTransportFuture[] = ["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"];
@@ -238,23 +238,14 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
         return sent.ok ? null : `phone:${sent.reason}`;
     }
 
-    function recordManagementFailureStatement(accountId: string, nowIso: string, windowStartIso: string): BatchItem {
-        return db.update(accountTotp).set({
-            managementFailedAttempts: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
-                OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN 1 ELSE ${accountTotp.managementFailedAttempts} + 1 END`,
-            managementFailureWindowStartedAt: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
-                OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN ${nowIso} ELSE ${accountTotp.managementFailureWindowStartedAt} END`
-        }).where(eq(accountTotp.accountId, accountId));
-    }
-
     // --- shared recovery-action OTP (server.js 3746-3794) ---
 
     async function loadRecoveryActionOtp(accountId: string): Promise<RecoveryActionOtp | undefined> {
         return db.select().from(accountRecoveryActionOtps).where(eq(accountRecoveryActionOtps.accountId, accountId)).get();
     }
 
-    /** Validate the pending OTP. Returns { error } or { consume, consumedAt }. */
-    function validateRecoveryActionOtp(
+    /** Validate and atomically reserve the pending OTP attempt; returns { error } or { consume }. */
+    async function validateRecoveryActionOtp(
         challenge: RecoveryActionOtp | undefined,
         req: Request,
         expectedAction: RecoveryAction,
@@ -262,7 +253,7 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
         destinationForMethod: string,
         code: string,
         at: number
-    ): RecoveryActionValidation {
+    ): Promise<RecoveryActionValidation> {
         const session = req.loginSession!; // set by requireSession
         const accountId = session.account_id;
         if (!challenge) return { error: { status: 400, message: "Request a new verification code to continue." } };
@@ -272,14 +263,34 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
             || (method === "email" && String(challenge.destination).toLowerCase() !== destinationForMethod)) {
             return { error: { status: 400, message: "The verification code is invalid or expired. Request a new code." } };
         }
+        const nowIso = iso(at);
+        const reservation = await db.update(accountRecoveryActionOtps)
+            .set({ attempts: sql`${accountRecoveryActionOtps.attempts} + 1` })
+            .where(and(
+                eq(accountRecoveryActionOtps.accountId, accountId),
+                eq(accountRecoveryActionOtps.codeHash, challenge.codeHash),
+                eq(accountRecoveryActionOtps.sessionTokenHash, session.token_hash),
+                eq(accountRecoveryActionOtps.action, expectedAction),
+                eq(accountRecoveryActionOtps.method, method),
+                isNull(accountRecoveryActionOtps.consumedAt),
+                gt(accountRecoveryActionOtps.expiresAt, dateOf(nowIso)),
+                lt(accountRecoveryActionOtps.attempts, 5)
+            )).run();
+        if (changesOf(reservation) !== 1) {
+            return { error: { status: 400, message: "The verification code is invalid or expired. Request a new code." } };
+        }
         const expectedHash = hmac(`recovery-action-otp:${String(session.username).toLowerCase()}:${session.token_hash}:${expectedAction}:${method}:${String(challenge.destination).toLowerCase()}:${code}`);
         if (!safeHexEqual(challenge.codeHash, expectedHash)) {
-            const attempts = Number(challenge.attempts) + 1;
+            const current = await db.select({ attempts: accountRecoveryActionOtps.attempts })
+                .from(accountRecoveryActionOtps).where(and(
+                    eq(accountRecoveryActionOtps.accountId, accountId),
+                    eq(accountRecoveryActionOtps.codeHash, challenge.codeHash)
+                )).get();
+            const attempts = Number(current?.attempts ?? 5);
             return {
                 error: attempts >= 5
                     ? { status: 429, message: "Too many incorrect codes. Request a new verification code." }
-                    : { status: 400, message: "The verification code is incorrect. Please try again." },
-                wrongCode: { accountId, codeHash: challenge.codeHash }
+                    : { status: 400, message: "The verification code is incorrect. Please try again." }
             };
         }
         return {
@@ -287,9 +298,12 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
                 .where(and(
                     eq(accountRecoveryActionOtps.accountId, accountId),
                     eq(accountRecoveryActionOtps.codeHash, challenge.codeHash),
+                    eq(accountRecoveryActionOtps.sessionTokenHash, session.token_hash),
+                    eq(accountRecoveryActionOtps.action, expectedAction),
+                    eq(accountRecoveryActionOtps.method, method),
                     isNull(accountRecoveryActionOtps.consumedAt),
-                    gt(accountRecoveryActionOtps.expiresAt, dateOf(iso(at))),
-                    lt(accountRecoveryActionOtps.attempts, 5)
+                    gt(accountRecoveryActionOtps.expiresAt, dateOf(nowIso)),
+                    lte(accountRecoveryActionOtps.attempts, 5)
                 ))
         };
     }
@@ -433,13 +447,35 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
             if (Number(row.setupAttempts) >= AUTHENTICATOR_ATTEMPT_LIMIT) {
                 return res.status(409).json({ success: false, message: "Authenticator setup has expired. Start setup again." });
             }
+            const windowStartIso = iso(at - AUTHENTICATOR_FAILURE_WINDOW_MS);
+            const reservation = await db.update(accountTotp).set({
+                setupAttempts: sql`${accountTotp.setupAttempts} + 1`,
+                managementFailedAttempts: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
+                    OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN 1 ELSE ${accountTotp.managementFailedAttempts} + 1 END`,
+                managementFailureWindowStartedAt: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
+                    OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN ${nowIso} ELSE ${accountTotp.managementFailureWindowStartedAt} END`
+            }).where(and(
+                eq(accountTotp.accountId, accountId),
+                isNull(accountTotp.enabledAt),
+                gt(accountTotp.setupExpiresAt, dateOf(nowIso)),
+                lt(accountTotp.setupAttempts, AUTHENTICATOR_ATTEMPT_LIMIT),
+                eq(accountTotp.secretCiphertext, row.secretCiphertext),
+                or(
+                    isNull(accountTotp.managementFailureWindowStartedAt),
+                    lte(accountTotp.managementFailureWindowStartedAt, dateOf(windowStartIso)),
+                    lt(accountTotp.managementFailedAttempts, AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT)
+                )
+            )).run();
+            if (changesOf(reservation) !== 1) {
+                const current = await db.select().from(accountTotp).where(eq(accountTotp.accountId, accountId)).get();
+                if (isAuthenticatorManagementLocked(current, at)) {
+                    res.set("Retry-After", String(managementRetryAfterSeconds(current, at)));
+                    return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+                }
+                return res.status(409).json({ success: false, message: "Authenticator setup has expired. Start setup again." });
+            }
             const matchedStep = findMatchingTotpStep(decryptAuthenticatorSecret(env, encryptedAuthenticatorFields(row)), code, at, 1);
             if (matchedStep === null) {
-                await runBatch(db, [
-                    db.update(accountTotp).set({ setupAttempts: sql`${accountTotp.setupAttempts} + 1` })
-                        .where(and(eq(accountTotp.accountId, accountId), isNull(accountTotp.enabledAt))),
-                    recordManagementFailureStatement(accountId, nowIso, iso(at - AUTHENTICATOR_FAILURE_WINDOW_MS))
-                ]);
                 const failure = await db.select({
                     managementFailedAttempts: accountTotp.managementFailedAttempts,
                     managementFailureWindowStartedAt: accountTotp.managementFailureWindowStartedAt
@@ -498,13 +534,30 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
                 res.set("Retry-After", String(managementRetryAfterSeconds(row, at)));
                 return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
             }
+            const windowStartIso = iso(at - AUTHENTICATOR_FAILURE_WINDOW_MS);
+            const reservation = await db.update(accountTotp).set({
+                managementFailedAttempts: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
+                    OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN 1 ELSE ${accountTotp.managementFailedAttempts} + 1 END`,
+                managementFailureWindowStartedAt: sql`CASE WHEN ${accountTotp.managementFailureWindowStartedAt} IS NULL
+                    OR ${accountTotp.managementFailureWindowStartedAt} <= ${windowStartIso} THEN ${nowIso} ELSE ${accountTotp.managementFailureWindowStartedAt} END`
+            }).where(and(
+                eq(accountTotp.accountId, accountId),
+                isNotNull(accountTotp.enabledAt),
+                eq(accountTotp.secretCiphertext, row.secretCiphertext),
+                or(
+                    isNull(accountTotp.managementFailureWindowStartedAt),
+                    lte(accountTotp.managementFailureWindowStartedAt, dateOf(windowStartIso)),
+                    lt(accountTotp.managementFailedAttempts, AUTHENTICATOR_ACCOUNT_ATTEMPT_LIMIT)
+                )
+            )).run();
+            if (changesOf(reservation) !== 1) {
+                const current = await db.select().from(accountTotp).where(eq(accountTotp.accountId, accountId)).get();
+                res.set("Retry-After", String(managementRetryAfterSeconds(current, at)));
+                return res.status(429).json({ success: false, message: "Too many incorrect authenticator codes. Please wait before trying again." });
+            }
             const matchedStep = findMatchingTotpStep(decryptAuthenticatorSecret(env, encryptedAuthenticatorFields(row)), code, at, 1);
             const last = row.lastUsedStep === null || row.lastUsedStep === undefined ? null : Number(row.lastUsedStep);
             if (matchedStep === null || (last !== null && matchedStep <= last)) {
-                await runBatch(db, [
-                    recordManagementFailureStatement(accountId, nowIso, iso(at - AUTHENTICATOR_FAILURE_WINDOW_MS)),
-                    guard(db, 1)
-                ]);
                 const failure = await db.select({
                     managementFailedAttempts: accountTotp.managementFailedAttempts,
                     managementFailureWindowStartedAt: accountTotp.managementFailureWindowStartedAt
@@ -679,12 +732,12 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
             if (!challenge || challenge.sessionTokenHash !== session.token_hash) {
                 return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
             }
-            const expected = hmac(`recovery-action-otp:${String(session.username).toLowerCase()}:${session.token_hash}:${action}:${method}:${String(challenge.destination).toLowerCase()}:${code}`);
-            if (!challenge.consumedAt && challenge.action === action && challenge.method === method
-                && challenge.expiresAt.getTime() > at && Number(challenge.attempts) < 5 && !safeHexEqual(expected, challenge.codeHash)) {
-                await db.update(accountRecoveryActionOtps).set({ attempts: sql`${accountRecoveryActionOtps.attempts} + 1` })
-                    .where(and(eq(accountRecoveryActionOtps.accountId, accountId), eq(accountRecoveryActionOtps.codeHash, challenge.codeHash))).run();
-                return res.status(401).json({ success: false, message: "The verification code is incorrect." });
+            const validation = await validateRecoveryActionOtp(
+                challenge, req, action, method, String(challenge.destination).toLowerCase(), code, at
+            );
+            if ("error" in validation) {
+                const status = validation.error.status === 400 ? 401 : validation.error.status;
+                return res.status(status).json({ success: false, message: validation.error.message });
             }
             const targets = await getRecoveryCodeVerificationTargets(db, accountId, nowIso);
             if (method === "email" && !targets.emails.some(e => e.toLowerCase() === String(challenge.destination).toLowerCase())) {
@@ -707,17 +760,7 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
             const noFactorsMessage = action === "two_step_enable"
                 ? "Add at least one available verification method before enabling two-step verification."
                 : "Keep at least one available verification method.";
-            const consume = db.update(accountRecoveryActionOtps).set({ consumedAt: dateOf(nowIso) })
-                .where(and(
-                    eq(accountRecoveryActionOtps.accountId, accountId),
-                    eq(accountRecoveryActionOtps.codeHash, challenge.codeHash),
-                    eq(accountRecoveryActionOtps.sessionTokenHash, session.token_hash),
-                    eq(accountRecoveryActionOtps.action, action),
-                    eq(accountRecoveryActionOtps.method, method),
-                    isNull(accountRecoveryActionOtps.consumedAt),
-                    gt(accountRecoveryActionOtps.expiresAt, dateOf(nowIso)),
-                    lt(accountRecoveryActionOtps.attempts, 5)
-                ));
+            const consume = validation.consume;
             // Render checks getTwoStepAvailableMethods() before the write; factors cannot
             // be removed concurrently without passing this same check, and D1 serializes
             // batches, so a pre-check plus a changes()-guard on the OTP consume is enough.
@@ -903,18 +946,8 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
         }
         const at = now();
         const challenge = await loadRecoveryActionOtp(session.account_id);
-        const validation = validateRecoveryActionOtp(challenge, req, expectedAction, method, email, code, at);
-        if ("error" in validation) {
-            if (validation.wrongCode) {
-                await db.update(accountRecoveryActionOtps)
-                    .set({ attempts: sql`${accountRecoveryActionOtps.attempts} + 1` })
-                    .where(and(
-                        eq(accountRecoveryActionOtps.accountId, validation.wrongCode.accountId),
-                        eq(accountRecoveryActionOtps.codeHash, validation.wrongCode.codeHash)
-                    )).run();
-            }
-            return { error: validation.error };
-        }
+        const validation = await validateRecoveryActionOtp(challenge, req, expectedAction, method, email, code, at);
+        if ("error" in validation) return { error: validation.error };
         const targets = await getRecoveryCodeVerificationTargets(db, session.account_id, iso(at));
         const stillAvailable = method === "email"
             ? targets.emails.some(c => c.toLowerCase() === String(challenge?.destination).toLowerCase())
@@ -1545,10 +1578,18 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
                 lt(accountPhonePendingOtps.attempts, 5)
             )).get();
             if (!record) return res.status(400).json({ success: false, message: "The verification code has expired. Request a new code." });
+            const reservation = await db.update(accountPhonePendingOtps)
+                .set({ attempts: sql`${accountPhonePendingOtps.attempts} + 1` })
+                .where(and(
+                    eq(accountPhonePendingOtps.accountId, accountId),
+                    eq(accountPhonePendingOtps.sessionTokenHash, session.token_hash),
+                    eq(accountPhonePendingOtps.codeHash, record.codeHash),
+                    gt(accountPhonePendingOtps.expiresAt, dateOf(nowIso)),
+                    lt(accountPhonePendingOtps.attempts, 5)
+                )).run();
+            if (changesOf(reservation) !== 1) return res.status(400).json({ success: false, message: "The verification code has expired. Request a new code." });
             const valid = safeHexEqual(record.codeHash, hmac(`phone-verification-code:${username}:${record.phoneNumber}:${code}`));
             if (!valid) {
-                await db.update(accountPhonePendingOtps).set({ attempts: sql`${accountPhonePendingOtps.attempts} + 1` })
-                    .where(eq(accountPhonePendingOtps.accountId, accountId)).run();
                 return res.status(400).json({ success: false, message: "The verification code is invalid or expired." });
             }
             const taken = await db.select({ one: sql<number>`1` }).from(accountPhoneNumbers)
@@ -1570,8 +1611,10 @@ export function registerAccountMfaRoutes(app: Express, deps: AppDeps): void {
                     db.delete(accountPhonePendingOtps).where(and(
                         eq(accountPhonePendingOtps.accountId, accountId),
                         eq(accountPhonePendingOtps.sessionTokenHash, session.token_hash),
-                        eq(accountPhonePendingOtps.codeHash, record.codeHash)
+                        eq(accountPhonePendingOtps.codeHash, record.codeHash),
+                        lte(accountPhonePendingOtps.attempts, 5)
                     )),
+                    guard(db, 1),
                     db.delete(accountPhoneSendReservations).where(eq(accountPhoneSendReservations.accountId, accountId))
                 ]);
             } catch (error) {
