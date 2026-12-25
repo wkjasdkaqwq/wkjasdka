@@ -2591,13 +2591,27 @@
 
       function formatAccountDisplayDate(value) {
         const formatter = window.CommunityDisplayFormat;
-        if (!formatter || !value) return '';
+        if (!value) return '';
         const date = value instanceof Date ? value : new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
-        const settings = window.accountCentreLanguagePreferences?.getDisplayFormat?.()
-          || formatter.DEFAULT_DISPLAY_FORMAT;
         const locale = window.SiteI18n?.locale || document.documentElement.lang || 'en-GB';
-        return formatter.formatDate(date, locale, settings);
+        const preferredSettings = window.accountCentreLanguagePreferences?.getDisplayFormat?.();
+        if (formatter?.formatDate) {
+          const settings = formatter.normalize?.(preferredSettings) || formatter.DEFAULT_DISPLAY_FORMAT;
+          try {
+            const formatted = formatter.formatDate(date, locale, settings);
+            if (formatted) return formatted;
+            const fallback = formatter.DEFAULT_DISPLAY_FORMAT
+              ? formatter.formatDate(date, locale, formatter.DEFAULT_DISPLAY_FORMAT)
+              : '';
+            if (fallback) return fallback;
+          } catch (_) {}
+        }
+        try {
+          return new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+        } catch (_) {
+          return new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+        }
       }
 
       function formatEmailPreferenceDate(value) {
@@ -5107,7 +5121,7 @@
         if (enabled && typeof enabledAt === 'string' && enabledAt) {
           const date = new Date(enabledAt);
           const enabledDate = Number.isNaN(date.getTime()) ? '' : formatAccountDisplayDate(date);
-          authenticatorEnabledAt.textContent = enabledDate ? `Enabled date: ${enabledDate}` : '';
+          authenticatorEnabledAt.textContent = enabledDate ? `Enabled time: ${enabledDate}` : '';
         } else {
           authenticatorEnabledAt.textContent = '';
         }
@@ -5733,7 +5747,9 @@
       function formatAuthenticatorDateAdded(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) throw new Error('Invalid authenticator enabled date.');
-        return formatAccountDisplayDate(date);
+        const formatted = formatAccountDisplayDate(date);
+        if (!formatted) throw new Error('Unable to format authenticator enabled date.');
+        return formatted;
       }
 
       async function loadAccountTwoStepOptionStatus() {
@@ -5768,7 +5784,7 @@
           if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Status unavailable');
           if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
           setAccountSignInOptionSummary('authenticator', result.enabled
-            ? `Date added: ${formatAuthenticatorDateAdded(result.enabledAt)}`
+            ? `Enabled time: ${formatAuthenticatorDateAdded(result.enabledAt)}`
             : 'Deactivated');
         } catch (_) {
           if (token !== accountAuthenticatorStatusRequestGeneration || currentSecurityRoute() !== '/security') return;
