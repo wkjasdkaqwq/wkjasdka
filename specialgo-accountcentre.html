@@ -447,7 +447,7 @@
     .profile-status { min-height: 1.3em; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
     .profile-status.is-error { color: #b42318; }
     .profile-status.is-success { color: #218457; }
-    .save-button, .signout-button {
+    .save-button, .signout-button, .close-account-button {
       min-height: 44px;
       padding: 0 18px;
       border: 0;
@@ -461,8 +461,18 @@
     }
     .save-button:hover, .signout-button:hover { background: var(--accent-hover); box-shadow: 0 7px 18px rgba(255, 128, 0, .2); }
     .save-button:active, .signout-button:active { transform: translateY(1px); }
-    .save-button:disabled, .signout-button:disabled { background: #9ca3af; cursor: default; box-shadow: none; }
-    .account-actions { display: flex; align-items: center; justify-content: flex-end; gap: 18px; margin-top: 4px; }
+    .save-button:disabled, .signout-button:disabled, .close-account-button:disabled { background: #9ca3af; cursor: default; box-shadow: none; }
+    .account-actions { display: flex; align-items: flex-end; flex-direction: column; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+    .close-account-button { position: relative; overflow: hidden; border: 1px solid rgba(180, 35, 24, .34); background: transparent; color: #b42318; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .close-account-button::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; transform: scaleX(0); transform-origin: left; background: currentColor; content: ''; pointer-events: none; }
+    .close-account-button.is-holding::after { transform: scaleX(1); transition: transform .8s linear; }
+    .close-account-button:not(.is-holding)::after { transition: none; }
+    .close-account-button:hover { background: #fff1f0; box-shadow: none; }
+    .close-account-button:active { transform: translateY(1px); }
+    .close-account-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .close-account-hint { margin: -5px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.4; text-align: right; }
+    html.dark-mode .close-account-button { border-color: rgba(255, 143, 143, .46); color: #ff9f9a; }
+    html.dark-mode .close-account-button:hover { background: rgba(255, 143, 143, .08); box-shadow: none; }
     .empty-state {
       margin: 0;
       padding: 20px;
@@ -1206,8 +1216,9 @@
       .welcome-card { gap: 12px; padding: 16px; }
       .welcome-card-content { gap: 12px; }
       .profile-card { padding: 16px; }
-      .account-actions { align-items: flex-start; flex-direction: column-reverse; }
-      .signout-button { width: 100%; }
+      .account-actions { align-items: stretch; flex-direction: column; }
+      .signout-button, .close-account-button { width: 100%; }
+      .close-account-hint { text-align: left; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -1596,6 +1607,8 @@
       </section>
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
+        <button class="signout-button close-account-button" id="closeAccountButton" type="button" aria-haspopup="dialog" aria-controls="closeAccountDialog" aria-describedby="closeAccountHint"><span data-i18n="closeAccountAction">Close account</span></button>
+        <p class="close-account-hint" id="closeAccountHint" data-i18n="closeAccountHoldHint">Press and hold to open this information window.</p>
       </div>
     </section>
 
@@ -2333,6 +2346,15 @@
       <div class="signed-in-device-signout-actions">
         <button class="secondary-button" id="cancelSignedInDeviceSignOut" type="button">Cancel</button>
         <button class="save-button" id="confirmSignedInDeviceSignOut" type="button">Sign out</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="signed-in-device-signout-dialog" id="closeAccountDialog" aria-labelledby="closeAccountDialogTitle" aria-describedby="closeAccountDialogCopy">
+    <div class="signed-in-device-signout-content">
+      <h2 id="closeAccountDialogTitle" data-i18n="closeAccountAction">Close account</h2>
+      <p class="signed-in-device-signout-copy" id="closeAccountDialogCopy" data-i18n="closeAccountInformationOnly">This window is informational only. Your account will not be closed or changed.</p>
+      <div class="signed-in-device-signout-actions">
+        <button class="secondary-button" id="closeAccountDialogDismiss" type="button" data-i18n="Close">Close</button>
       </div>
     </div>
   </dialog>
@@ -3779,6 +3801,9 @@
       const avatarUploadProgressFill = document.getElementById('avatarUploadProgressFill');
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
+      const closeAccountButton = document.getElementById('closeAccountButton');
+      const closeAccountDialog = document.getElementById('closeAccountDialog');
+      const closeAccountDialogDismiss = document.getElementById('closeAccountDialogDismiss');
       const functionalCookies = document.getElementById('functionalCookies');
       const analyticsCookies = document.getElementById('analyticsCookies');
       const marketingCookies = document.getElementById('marketingCookies');
@@ -8405,6 +8430,52 @@
           updateProfileSaveButton();
         }
       });
+
+      const CLOSE_ACCOUNT_HOLD_DURATION_MS = 800;
+      let closeAccountHoldTimer = null;
+      let closeAccountPress = null;
+      function resetCloseAccountHold() {
+        if (closeAccountHoldTimer !== null) window.clearTimeout(closeAccountHoldTimer);
+        closeAccountHoldTimer = null;
+        closeAccountPress = null;
+        closeAccountButton.classList.remove('is-holding');
+      }
+      function openCloseAccountInformation() {
+        resetCloseAccountHold();
+        if (!closeAccountDialog.open) closeAccountDialog.showModal();
+      }
+      closeAccountButton.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        resetCloseAccountHold();
+        closeAccountPress = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+        closeAccountButton.classList.add('is-holding');
+        closeAccountHoldTimer = window.setTimeout(() => {
+          closeAccountHoldTimer = null;
+          closeAccountPress = null;
+          closeAccountButton.classList.remove('is-holding');
+          if (!closeAccountDialog.open) closeAccountDialog.showModal();
+        }, CLOSE_ACCOUNT_HOLD_DURATION_MS);
+      });
+      closeAccountButton.addEventListener('pointermove', event => {
+        if (!closeAccountPress || event.pointerId !== closeAccountPress.pointerId) return;
+        if (Math.hypot(event.clientX - closeAccountPress.startX, event.clientY - closeAccountPress.startY) > 12) resetCloseAccountHold();
+      });
+      closeAccountButton.addEventListener('pointerleave', event => {
+        if (closeAccountPress?.pointerId === event.pointerId) resetCloseAccountHold();
+      });
+      const finishCloseAccountHold = event => {
+        if (closeAccountPress && event.pointerId !== closeAccountPress.pointerId) return;
+        resetCloseAccountHold();
+      };
+      window.addEventListener('pointerup', finishCloseAccountHold);
+      window.addEventListener('pointercancel', finishCloseAccountHold);
+      window.addEventListener('blur', resetCloseAccountHold);
+      closeAccountButton.addEventListener('click', event => {
+        if (event.detail === 0) openCloseAccountInformation();
+        else event.preventDefault();
+      });
+      closeAccountButton.addEventListener('contextmenu', event => event.preventDefault());
+      closeAccountDialogDismiss.addEventListener('click', () => closeAccountDialog.close());
 
       signoutButton.addEventListener('click', async () => {
         signoutButton.disabled = true;

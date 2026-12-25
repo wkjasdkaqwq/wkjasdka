@@ -18,3 +18,27 @@ test('a device already revoked by a duplicate request is treated as success and 
   assert.match(handler, /if \(!response\.ok && response\.status !== 404\) throw new Error/);
   assert.match(handler, /await loadSignedInDevices\(\);\s*signedInDevicesStatus\.hidden = true;/);
 });
+
+test('close-account action is hold-gated and opens an information-only dialog', () => {
+  const start = html.indexOf('const CLOSE_ACCOUNT_HOLD_DURATION_MS = 800;');
+  const end = html.indexOf("signoutButton.addEventListener('click'", start);
+  assert.ok(start >= 0 && end > start, 'the close-account hold handler is present before the independent sign-out handler');
+  const holdHandler = html.slice(start, end);
+
+  assert.match(html, /id="signoutButton"[^>]*>[\s\S]*?id="closeAccountButton"/);
+  assert.match(html, /id="closeAccountButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="closeAccountDialog"/);
+  assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?closeAccountDialog\.showModal\(\)/);
+  assert.match(holdHandler, /event\.detail === 0\) openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
+  assert.doesNotMatch(holdHandler, /fetch\(|API_BASE|\/api\//, 'opening the information dialog must not submit an account action');
+  assert.match(html, /closeAccountInformationOnly/);
+  assert.match(html, /closeAccountDialogDismiss[\s\S]*?closeAccountDialog\.close\(\)/);
+
+  const languageDirectory = path.resolve(__dirname, '../../resource/language/user-pages');
+  for (const locale of ['de.json', 'en-gb.json', 'fr.json', 'ru.json', 'zh-cn.json', 'zh-hk.json', 'zh-mo.json', 'zh-tw.json']) {
+    const settings = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), 'utf8')).settings.__autoText;
+    for (const key of ['closeAccountAction', 'closeAccountHoldHint', 'closeAccountInformationOnly']) {
+      assert.equal(typeof settings[key], 'string', `${locale} is missing ${key}`);
+      assert.ok(settings[key].trim(), `${locale} has an empty ${key}`);
+    }
+  }
+});
