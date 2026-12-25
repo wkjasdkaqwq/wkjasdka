@@ -28,8 +28,11 @@ test('authenticator enabled time uses the account date format and never falls ba
   assert.match(html, /const enabledDate = Number\.isNaN\(date\.getTime\(\)\) \? '' : formatAccountDisplayDate\(date\);/);
   assert.match(html, /authenticatorEnabledAt\.textContent = enabledDate \? `Enabled time: \$\{enabledDate\}` : '';/);
   assert.doesNotMatch(html, /Enabled:\s*\$\{enabledAt\}/);
-  assert.match(html, /function formatAccountDisplayDate\(value\)[\s\S]*?formatter\.formatDate\(date, locale, settings\)/);
-  assert.match(html, /formatter\.DEFAULT_DISPLAY_FORMAT\s*\?\s*formatter\.formatDate\(date, locale, formatter\.DEFAULT_DISPLAY_FORMAT\)/);
-  assert.match(html, /new Intl\.DateTimeFormat\(locale, \{ year: 'numeric', month: '2-digit', day: '2-digit' \}\)/);
+  const formatter = html.match(/function formatAccountDisplayDate\(value\) \{([\s\S]*?)\n      \}/)?.[1] || '';
+  assert.match(formatter, /const preferredSettings = window\.accountCentreLanguagePreferences\?\.getDisplayFormat\?\.\(\);/);
+  assert.match(formatter, /const settings = formatter\.normalize\?\.\(preferredSettings\);/);
+  assert.match(formatter, /if \(!settings\) return '';/);
+  assert.match(formatter, /return formatter\.formatDate\(date, locale, settings\);/);
+  assert.doesNotMatch(formatter, /DEFAULT_DISPLAY_FORMAT|Intl\.DateTimeFormat/);
   assert.match(html, /`Enabled time: \$\{formatAuthenticatorDateAdded\(result\.enabledAt\)\}`/);
 });

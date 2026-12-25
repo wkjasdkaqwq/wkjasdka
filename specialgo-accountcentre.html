@@ -2591,26 +2591,17 @@
 
       function formatAccountDisplayDate(value) {
         const formatter = window.CommunityDisplayFormat;
-        if (!value) return '';
+        if (!formatter?.formatDate || !value) return '';
         const date = value instanceof Date ? value : new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
         const locale = window.SiteI18n?.locale || document.documentElement.lang || 'en-GB';
         const preferredSettings = window.accountCentreLanguagePreferences?.getDisplayFormat?.();
-        if (formatter?.formatDate) {
-          const settings = formatter.normalize?.(preferredSettings) || formatter.DEFAULT_DISPLAY_FORMAT;
-          try {
-            const formatted = formatter.formatDate(date, locale, settings);
-            if (formatted) return formatted;
-            const fallback = formatter.DEFAULT_DISPLAY_FORMAT
-              ? formatter.formatDate(date, locale, formatter.DEFAULT_DISPLAY_FORMAT)
-              : '';
-            if (fallback) return fallback;
-          } catch (_) {}
-        }
+        const settings = formatter.normalize?.(preferredSettings);
+        if (!settings) return '';
         try {
-          return new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+          return formatter.formatDate(date, locale, settings);
         } catch (_) {
-          return new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+          return '';
         }
       }
 
