@@ -32,9 +32,11 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
   assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
   assert.match(html, /\.close-account-label\s*\{[^}]*z-index:\s*1/);
-  assert.match(html, /\.save-button,\s*\.signout-button,\s*\.close-account-button\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*#fff/);
+  assert.match(html, /\.authenticator-danger-button\s*\{\s*background:\s*#b42318;\s*\}/);
+  assert.match(html, /\.authenticator-danger-button:hover\s*\{\s*background:\s*#8f1d14;/);
   assert.match(html, /class="signout-button authenticator-danger-button" id="recoveryCodeDisableButton"/);
-  assert.doesNotMatch(html, /\.close-account-button\s*\{[^}]*background:\s*transparent|html\.dark-mode \.close-account-button\s*\{/);
+  assert.match(html, /class="signout-button authenticator-danger-button close-account-button" id="closeAccountButton"/);
+  assert.doesNotMatch(html, /html\.dark-mode \.close-account-button\s*\{/);
   assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?closeAccountDialog\.showModal\(\)/);
   assert.match(holdHandler, /event\.detail === 0\) openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
   assert.doesNotMatch(holdHandler, /fetch\(|API_BASE|\/api\//, 'opening the information dialog must not submit an account action');
