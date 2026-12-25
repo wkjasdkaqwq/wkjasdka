@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-focus-sync-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261225-contacts-empty-state-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -1030,6 +1030,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /if \(communityFriendSearchPanel\) communityFriendSearchPanel\.hidden = selectedFriendOption !== 'search';/);
     assert.doesNotMatch(home, /id="communityFriendEmpty"|data-i18n="communityFriendEmpty(?:Title|Description)"/, "the friend list should not render an empty-state card");
     assert.match(home, /\.community-friend-list-panel \{[^}]*margin-top: 56px;/, "the friend list panel should retain its original spacing below the option row");
+    assert.match(feedScript, /createCommunityFriendSection\('communityFriendSectionContacts', 'communityFriendContactsEmpty'\)/, "the Contacts section should use its matching empty-state prompt");
+    assert.match(feedScript, /if \(communicationEmptyMessage\) communicationEmptyMessage\.hidden = friendsToRender\.length > 0;/, "the Contacts empty-state prompt should only appear when there are no friends");
     assert.match(home, /\.community-friend-section-heading \{[^}]*text-align: center;/, "friend category headings should be centered");
     assert.match(home, /\.community-friend-contact-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 30px;[^}]*\}/, "the contact list should reserve a narrow right-side alphabet rail");
     assert.match(home, /\.community-friend-contact-groups \{ display: grid; gap: 34px;/, "nickname letter groups should have visibly more separation than the 11px card gap");
@@ -1109,7 +1111,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         "communityFriendRequestsOption",
         "communityFriendOptionLabelFriend", "communityFriendOptionLabelRequest", "communityFriendOptionLabelSearch", "communityFriendOptionLabelSetting", "communityFriendSearchHeading", "communityFriendSearchPlaceholder",
         "communityFriendLoading", "communityFriendLoadError", "communityFriendPageDescription",
-        "communityFriendSectionService", "communityFriendSectionPinned", "communityFriendSectionContacts", "communityFriendPinnedEmpty",
+        "communityFriendSectionService", "communityFriendSectionPinned", "communityFriendSectionContacts", "communityFriendPinnedEmpty", "communityFriendContactsEmpty",
         "communityPlatformSupportDescription", "communityPlatformSupportLink",
         "communityGroupPageDescription", "communityGroupEmptyTitle", "communityGroupEmptyDescription",
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",

@@ -4659,8 +4659,9 @@
         const serviceItems = createCommunityFriendSection('communityFriendSectionService');
         serviceItems.append(createCommunityPlatformSupportEntry());
         createCommunityFriendSection('communityFriendSectionPinned', 'communityFriendPinnedEmpty');
-        const communicationItems = createCommunityFriendSection('communityFriendSectionContacts');
+        const communicationItems = createCommunityFriendSection('communityFriendSectionContacts', 'communityFriendContactsEmpty');
         const communicationSection = communicationItems.parentElement;
+        const communicationEmptyMessage = communicationSection.querySelector('.community-friend-section-empty');
         const contactLayout = document.createElement('div');
         contactLayout.className = 'community-friend-contact-layout';
         communicationItems.classList.add('community-friend-contact-groups');
@@ -4676,6 +4677,7 @@
         communicationSection.append(contactLayout);
 
         const friendsToRender = [...communityFriendItems];
+        if (communicationEmptyMessage) communicationEmptyMessage.hidden = friendsToRender.length > 0;
 
         const groupedFriends = new Map([['#', []], ...communityFriendAlphabet.map(letter => [letter, []])]);
         for (const friend of friendsToRender) {
