@@ -347,5 +347,16 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - Deployed `wkjasdka-api-prod`, etag
   `299f182bb9a674aad20e275db5a543f4bcac64305636a17512ed025beac667b2`.
 - Validation: backend 96/96 and TypeScript check passed.
-- Production data-clear request is pending explicit final confirmation; no D1
-  or R2 objects were deleted as part of this change.
+- Production data clear subsequently completed: 48 application tables empty;
+  all objects in production bucket `specialgo-avatars` removed (user-confirmed).
+
+## 2026-12-25 Remove staging avatar bucket
+
+- User confirmed removal. The staging Worker `wkjasdka-api` was redeployed
+  without the `AVATARS` binding (version
+  `b61bca78-46d2-46e6-9f87-4d2c4e1a9814`); `wrangler.toml` no longer binds a
+  staging avatar bucket.
+- Deleted the 2 staging test objects and the empty R2 bucket
+  `wkjasdka-api-avatars-staging`; Cloudflare GET confirmed 404 (bucket absent).
+- Production Worker, D1 and `specialgo-avatars` bucket were not changed.
+- Backend 96/96 and TypeScript check passed before deployment.

@@ -19,12 +19,6 @@ migrations_dir = "migrations"
 [observability]
 enabled = true
 
-# Isolated avatar bucket for the staging Worker (migration item 6). The
-# production bucket (specialgo-avatars) is never touched from here.
-[[r2_buckets]]
-binding = "AVATARS"
-bucket_name = "wkjasdka-api-avatars-staging"
-
 [vars]
 # Absolute origin used in signed avatar read URLs (15 min TTL).
 PUBLIC_BASE_URL = "https://wkjasdka-api.wjskisverynb.workers.dev"
