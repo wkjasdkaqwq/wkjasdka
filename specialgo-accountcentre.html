@@ -1352,7 +1352,7 @@
         </section>
       </div>
       <div class="security-placeholder-content" id="emailContent" hidden>
-        <p class="security-placeholder-description email-main-description">Manage the email address associated with your account.</p>
+        <p class="security-placeholder-description email-main-description">Manage the email address associated with your account</p>
         <p class="security-placeholder-description email-security-note">If you have trouble signing in, or if we detect suspicious activity, SpecialGo will contact you at your email address.</p>
         <div class="email-add-actions">
           <button class="secondary-button email-add-button" id="emailAddButton" type="button" disabled><img class="email-add-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/plus-circle.svg" alt="" aria-hidden="true">Add</button>
@@ -2223,7 +2223,7 @@
           <div class="email-input-capsule">
             <input id="emailAddInput" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="Enter your email address" aria-describedby="emailAddModalHelper">
           </div>
-          <p class="email-modal-helper" id="emailAddModalHelper">This email address will be added as unverified.</p>
+          <p class="email-modal-helper" id="emailAddModalHelper"></p>
         </div>
         <div class="email-modal-field" id="emailPreferenceDeliveryField" hidden>
           <label class="email-modal-label" for="emailPreferenceDeliverySelect">Send verification code to</label>
@@ -3224,7 +3224,7 @@
         emailModalMode = email ? 'verify' : 'add';
         emailModalReturnFocus = returnFocus;
         emailAddModalTitle.textContent = email ? 'Verify email address' : 'Add an email address';
-        emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : 'This email address will be added as unverified.';
+        emailAddModalHelper.textContent = email ? 'A verification code will be sent to this email address.' : '';
         emailAddInput.value = email;
         emailAddInput.readOnly = Boolean(email);
         emailAddInput.closest('.email-modal-field').hidden = false;
