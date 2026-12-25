@@ -84,6 +84,9 @@
       transition: background-color .22s ease, color .22s ease;
       -webkit-tap-highlight-color: transparent;
     }
+    html.community-handoff-pending,
+    html.community-handoff-pending body { background: #fff !important; }
+    html.community-handoff-pending body { visibility: hidden !important; }
     button, input { font: inherit; }
     button, a { touch-action: manipulation; }
     ::selection { background: #e67e22; color: #fff; }
@@ -678,6 +681,15 @@
     const communityLanguageSyncUrl = `https://liuyanlin.wkjasdka.net/language/sync/start?return=${encodeURIComponent('/community.html')}`;
     const accountCentreUrl = 'https://account.specialgo.net/';
     const postLoginUrl = CONNECT_RETURN_REQUESTED ? connectUrl : (COMMUNITY_RETURN_REQUESTED ? communityLanguageSyncUrl : (LANGUAGE_SYNC_RETURN_REQUESTED ? languageSyncStartUrl : accountCentreUrl));
+    function redirectAfterLogin(delayMs = 450) {
+      if (COMMUNITY_RETURN_REQUESTED || CONNECT_RETURN_REQUESTED) {
+        document.documentElement.classList.add('community-handoff-pending');
+        window.location.replace(postLoginUrl);
+        return;
+      }
+      if (delayMs <= 0) window.location.replace(postLoginUrl);
+      else window.setTimeout(() => window.location.replace(postLoginUrl), delayMs);
+    }
     const TOAST_DURATION_MS = 5000;
     const TOAST_RESET_TRANSITION_MS = 150;
     const MAX_STACKED_TOASTS = 3;
@@ -1218,7 +1230,7 @@
         const result = await response.json().catch(() => ({}));
         if (response.ok && result.success === true) {
           clearChallenge(); announceSessionChange(); redirectScheduled = true;
-          window.setTimeout(() => window.location.replace(postLoginUrl), 450);
+          redirectAfterLogin();
         } else if (result.restartLogin === true) { returnToCredentials(); showToast('Your verification session expired. Sign in again to continue.', 'error'); }
         else { const message = response.status === 429 ? 'Too many incorrect verification attempts. Please wait before trying again.' : (result.message || 'Verification failed. Check the code and try again.'); authenticatorStatus.textContent = message; showToast(message, 'error'); }
       } catch (_) { authenticatorStatus.textContent = 'Verification is temporarily unavailable. Please try again.'; }
@@ -1335,13 +1347,8 @@
             }
           } else {
             announceSessionChange();
-            if (COMMUNITY_RETURN_REQUESTED || CONNECT_RETURN_REQUESTED) {
-              redirectScheduled = true;
-              window.setTimeout(() => window.location.replace(postLoginUrl), 450);
-            } else {
-              redirectScheduled = true;
-              window.setTimeout(() => window.location.replace(accountCentreUrl), 450);
-            }
+            redirectScheduled = true;
+            redirectAfterLogin();
           }
         } else {
           showToast(response.status === 401
@@ -1375,7 +1382,7 @@
           });
           if (response.ok) {
             sessionRedirecting = true;
-            window.location.replace(postLoginUrl);
+            redirectAfterLogin(0);
             return;
           }
           if (response.status === 401 && legacyToken) {

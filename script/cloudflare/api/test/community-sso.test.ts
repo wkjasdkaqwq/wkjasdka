@@ -15,7 +15,10 @@ function landing(res: { text: string }): string | null {
     const match = res.text.match(/data-landing-url="([^"]*)"/);
     return match ? match[1].replace(/&amp;/g, "&") : null;
 }
-const EXPIRED = "This Community sign-in link has expired.";
+function assertBlankLanding(text: string): void {
+    assert.match(text, /data-landing-url="[^"]+"[^>]*hidden/);
+    assert.doesNotMatch(text, /Signing you in to Community|This Community sign-in link has expired|>Continue</);
+}
 
 const SECRET = "community-sso-test-secret-0123456789abcdef";
 const START = Date.parse("2026-12-24T07:00:10.000Z");
@@ -159,19 +162,20 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         const noStateCookie = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, { cookie: `wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null });
         assert.equal(noStateCookie.status, 200);
         assert.equal(landing(noStateCookie), `${COMMUNITY_ORIGIN}/community.html`);
-        assert.match(noStateCookie.text, new RegExp(EXPIRED));
+        assertBlankLanding(noStateCookie.text);
         assert.equal(noStateCookie.json, null);
 
         const wrongVerifier = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${pkce().verifier}`, origin: null
         });
-        assert.match(wrongVerifier.text, new RegExp(EXPIRED));
+        assertBlankLanding(wrongVerifier.text);
 
         const ok = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null
         });
         assert.equal(ok.status, 200);
         assert.equal(landing(ok), `${COMMUNITY_ORIGIN}/community.html`);
+        assertBlankLanding(ok.text);
         assert.ok(ok.text.includes(`location.replace("https://liuyanlin.wkjasdka.net/community.html")`));
         const token = cookieValue(ok, "wkjasdka_community_session");
         assert.ok(token);
@@ -183,12 +187,12 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         });
         assert.equal(replayWithSession.status, 200);
         assert.equal(landing(replayWithSession), `${COMMUNITY_ORIGIN}/community.html`);
-        assert.doesNotMatch(replayWithSession.text, new RegExp(EXPIRED));
+        assertBlankLanding(replayWithSession.text);
 
         const replay = await call(ctx, "GET", `${path}?code=${code}&state=${state}`, {
             cookie: `wkjasdka_community_sso_state=${state}; wkjasdka_community_sso_verifier=${auth.verifier}`, origin: null
         });
-        assert.match(replay.text, new RegExp(EXPIRED));
+        assertBlankLanding(replay.text);
 
         // Wrong client: a community code cannot be exchanged on connect-callback.
         const auth2 = await authorize(ctx, account.cookie);
@@ -197,7 +201,7 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
             cookie: `wkjasdka_community_sso_state=${q2.state}; wkjasdka_community_sso_verifier=${auth2.verifier}`, origin: null
         });
         assert.equal(landing(wrongClient), `https://connect.specialgo.net/next=${encodeURIComponent(`${COMMUNITY_ORIGIN}/community.html`)}`);
-        assert.match(wrongClient.text, new RegExp(EXPIRED));
+        assertBlankLanding(wrongClient.text);
 
         // Expired code (60 s).
         const auth3 = await authorize(ctx, account.cookie);
@@ -206,7 +210,7 @@ test("SSO: PKCE exchange, one-time code, expiry, verifier and client binding", a
         const expired = await call(ctx, "GET", `${q3.path}?code=${q3.code}&state=${q3.state}`, {
             cookie: `wkjasdka_community_sso_state=${q3.state}; wkjasdka_community_sso_verifier=${auth3.verifier}`, origin: null
         });
-        assert.match(expired.text, new RegExp(EXPIRED));
+        assertBlankLanding(expired.text);
     });
 });
 
@@ -241,7 +245,7 @@ test("SSO: connect client returns to connect.specialgo.net; source logout ends C
         const exchange = await call(ctx, "GET", `${pendingQ.path}?code=${pendingQ.code}&state=${pendingQ.state}`, {
             cookie: `wkjasdka_community_sso_state=${pendingQ.state}; wkjasdka_community_sso_verifier=${pending.verifier}`, origin: null
         });
-        assert.match(exchange.text, new RegExp(EXPIRED));
+        assertBlankLanding(exchange.text);
     });
 });
 

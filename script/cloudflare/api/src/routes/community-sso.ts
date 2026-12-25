@@ -94,13 +94,11 @@ function ssoLandingUrl(req: Request, returnUrl: string): string {
 // Browsers must end up on `target` even when they mishandle a 303 from an
 // in-app webview (production: an iPhone in-app browser stayed on the callback
 // URL after a successful 303 and the user's reload then hit the replay guard).
-// The page navigates itself (JS first, meta refresh and a link as fallbacks).
-function sendLandingPage(res: Response, target: string, expired: boolean): Response {
+// The page navigates itself (JS first, meta refresh as a fallback) without
+// rendering an intermediate sign-in message or button.
+function sendLandingPage(res: Response, target: string): Response {
     const attr = escapeHtml(target);
     const jsTarget = JSON.stringify(target).replace(/</g, "\\u003c");
-    const message = expired
-        ? "This Community sign-in link has expired. Starting a new sign-in&hellip;"
-        : "Signing you in to Community&hellip;";
     res.status(200);
     res.set("Cache-Control", "no-store");
     res.set("Pragma", "no-cache");
@@ -113,8 +111,8 @@ function sendLandingPage(res: Response, target: string, expired: boolean): Respo
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Community</title>
 <meta http-equiv="refresh" content="0;url=${attr}">
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;color:#222;background:#fff}main{text-align:center;padding:24px}a{color:#1a5fb4}</style>
-</head><body><main><p>${message}</p><p><a href="${attr}" data-landing-url="${attr}">Continue</a></p></main>
+<style>html,body{margin:0;min-height:100%;background:#fff}</style>
+</head><body><a href="${attr}" data-landing-url="${attr}" hidden aria-hidden="true" tabindex="-1"></a>
 <script>location.replace(${jsTarget});</script></body></html>`);
     return res;
 }
@@ -229,7 +227,7 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
             } catch (error) {
                 logger.warn?.("Community SSO replay check failed:", errorMessage(error));
             }
-            return sendLandingPage(res, ssoLandingUrl(req, returnUrl), !live);
+            return sendLandingPage(res, ssoLandingUrl(req, returnUrl));
         };
         const code = queryString(req.query.code);
         const state = queryString(req.query.state);
@@ -296,7 +294,7 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
 
             setCommunitySessionCookie(res, communityToken, communityExpiresAt, at);
             clearCommunityCookies(res);
-            return sendLandingPage(res, ssoLandingUrl(req, returnUrl), false);
+            return sendLandingPage(res, ssoLandingUrl(req, returnUrl));
         } catch (error) {
             logger.error?.("Community SSO code exchange failed:", errorMessage(error));
             return res.status(503).json({ success: false, message: "Community sign-in is temporarily unavailable." });
