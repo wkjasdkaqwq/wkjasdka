@@ -84,6 +84,7 @@
       "Close": "關閉",
       "closeAccountAction": "關閉帳戶",
       "closeAccountHoldHint": "長按以開啟此說明視窗。",
+      "closeAccountHoldTooltip": "長按互動",
       "closeAccountInformationOnly": "此視窗僅供說明，不會關閉或更改你的帳戶。",
       "Close country and region dialog": "關閉國家及地區對話框",
       "Close dialog": "關閉對話框",

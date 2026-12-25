@@ -84,6 +84,7 @@
       "Close": "Закрыть",
       "closeAccountAction": "Закрыть аккаунт",
       "closeAccountHoldHint": "Нажмите и удерживайте, чтобы открыть это информационное окно.",
+      "closeAccountHoldTooltip": "Нажмите и удерживайте",
       "closeAccountInformationOnly": "Это окно носит информационный характер. Аккаунт не будет закрыт или изменён.",
       "Close country and region dialog": "Закрыть диалог выбора страны и региона",
       "Close dialog": "Закрыть диалоговое окно",

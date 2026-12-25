@@ -84,6 +84,7 @@
       "Close": "Schließen",
       "closeAccountAction": "Konto schließen",
       "closeAccountHoldHint": "Halten Sie die Taste gedrückt, um dieses Informationsfenster zu öffnen.",
+      "closeAccountHoldTooltip": "Zum Öffnen gedrückt halten",
       "closeAccountInformationOnly": "Dieses Fenster dient nur zur Information. Ihr Konto wird nicht geschlossen oder geändert.",
       "Close country and region dialog": "Dialogfeld für Land und Region schließen",
       "Close dialog": "Dialogfeld schließen",

@@ -477,6 +477,12 @@
     .close-account-button:not(.is-holding)::after { transition: none; }
     .close-account-label { position: relative; z-index: 1; }
     .close-account-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .close-account-tooltip { position: fixed; z-index: 1200; top: 0; left: 0; max-width: min(190px, calc(100vw - 24px)); padding: 8px 11px; border-radius: 10px; background: var(--text); color: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, .2); font-size: .82rem; font-weight: 650; line-height: 1.3; white-space: nowrap; visibility: hidden; pointer-events: none; }
+    .close-account-tooltip.is-visible { visibility: visible; }
+    .close-account-tooltip::before { position: absolute; top: 50%; right: 100%; width: 0; height: 0; transform: translateY(-50%); border: 6px solid transparent; border-right-color: var(--text); content: ''; }
+    .close-account-tooltip.is-left::before { right: auto; left: 100%; border-right-color: transparent; border-left-color: var(--text); }
+    .close-account-tooltip.is-above::before { top: 100%; right: auto; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-top-color: var(--text); }
+    .close-account-tooltip.is-below::before { top: auto; right: auto; bottom: 100%; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-bottom-color: var(--text); }
     .close-account-button:active { transform: translateY(1px); }
     .close-account-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
     .empty-state {
@@ -1612,6 +1618,7 @@
       <div class="account-actions" id="accountActions" hidden>
         <button class="signout-button" id="signoutButton" type="button">Sign out</button>
         <button class="signout-button authenticator-danger-button close-account-button" id="closeAccountButton" type="button" aria-haspopup="dialog" aria-controls="closeAccountDialog" aria-describedby="closeAccountHint"><span class="close-account-label" data-i18n="closeAccountAction">Close account</span><span class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint">Press and hold to open this information window.</span></button>
+        <span class="close-account-tooltip" id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold</span>
       </div>
     </section>
 
@@ -3805,6 +3812,7 @@
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
       const closeAccountButton = document.getElementById('closeAccountButton');
+      const closeAccountTooltip = document.getElementById('closeAccountTooltip');
       const closeAccountDialog = document.getElementById('closeAccountDialog');
       const closeAccountDialogDismiss = document.getElementById('closeAccountDialogDismiss');
       const functionalCookies = document.getElementById('functionalCookies');
@@ -8437,6 +8445,54 @@
       const CLOSE_ACCOUNT_HOLD_DURATION_MS = 800;
       let closeAccountHoldTimer = null;
       let closeAccountPress = null;
+      let closeAccountHoldTriggered = false;
+      function positionCloseAccountTooltip() {
+        if (closeAccountTooltip.hidden) return;
+        const buttonRect = closeAccountButton.getBoundingClientRect();
+        const tooltipRect = closeAccountTooltip.getBoundingClientRect();
+        const viewportPadding = 12;
+        const gap = 9;
+        const fitsRight = buttonRect.right + gap + tooltipRect.width <= window.innerWidth - viewportPadding;
+        const fitsLeft = buttonRect.left - gap - tooltipRect.width >= viewportPadding;
+        closeAccountTooltip.classList.remove('is-right', 'is-left', 'is-above', 'is-below');
+        let left;
+        let top = Math.max(viewportPadding, Math.min(window.innerHeight - tooltipRect.height - viewportPadding, buttonRect.top + (buttonRect.height - tooltipRect.height) / 2));
+        if (fitsRight) {
+          closeAccountTooltip.classList.add('is-right');
+          left = buttonRect.right + gap;
+        } else if (fitsLeft) {
+          closeAccountTooltip.classList.add('is-left');
+          left = buttonRect.left - gap - tooltipRect.width;
+        } else {
+          left = Math.max(viewportPadding, Math.min(window.innerWidth - tooltipRect.width - viewportPadding, buttonRect.left + (buttonRect.width - tooltipRect.width) / 2));
+          const aboveTop = buttonRect.top - tooltipRect.height - gap;
+          if (aboveTop >= viewportPadding) {
+            closeAccountTooltip.classList.add('is-above');
+            top = aboveTop;
+          } else {
+            closeAccountTooltip.classList.add('is-below');
+            top = Math.min(window.innerHeight - tooltipRect.height - viewportPadding, buttonRect.bottom + gap);
+          }
+          const arrowLeft = Math.max(9, Math.min(tooltipRect.width - 9, buttonRect.left + buttonRect.width / 2 - left));
+          closeAccountTooltip.style.setProperty('--close-account-tooltip-arrow-left', `${arrowLeft}px`);
+        }
+        closeAccountTooltip.style.left = `${left}px`;
+        closeAccountTooltip.style.top = `${top}px`;
+      }
+      function showCloseAccountTooltip() {
+        if (closeAccountDialog.open) return;
+        closeAccountTooltip.hidden = false;
+        closeAccountButton.setAttribute('aria-describedby', 'closeAccountHint closeAccountTooltip');
+        positionCloseAccountTooltip();
+        closeAccountTooltip.classList.add('is-visible');
+      }
+      function hideCloseAccountTooltip() {
+        closeAccountTooltip.classList.remove('is-visible', 'is-right', 'is-left', 'is-above', 'is-below');
+        closeAccountTooltip.hidden = true;
+        closeAccountButton.setAttribute('aria-describedby', 'closeAccountHint');
+      }
+      window.addEventListener('scroll', positionCloseAccountTooltip, true);
+      window.addEventListener('resize', positionCloseAccountTooltip);
       function resetCloseAccountHold() {
         if (closeAccountHoldTimer !== null) window.clearTimeout(closeAccountHoldTimer);
         closeAccountHoldTimer = null;
@@ -8445,10 +8501,13 @@
       }
       function openCloseAccountInformation() {
         resetCloseAccountHold();
+        hideCloseAccountTooltip();
         if (!closeAccountDialog.open) closeAccountDialog.showModal();
       }
       closeAccountButton.addEventListener('pointerdown', event => {
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        closeAccountHoldTriggered = false;
+        hideCloseAccountTooltip();
         resetCloseAccountHold();
         closeAccountPress = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
         closeAccountButton.classList.add('is-holding');
@@ -8456,6 +8515,8 @@
           closeAccountHoldTimer = null;
           closeAccountPress = null;
           closeAccountButton.classList.remove('is-holding');
+          closeAccountHoldTriggered = true;
+          hideCloseAccountTooltip();
           if (!closeAccountDialog.open) closeAccountDialog.showModal();
         }, CLOSE_ACCOUNT_HOLD_DURATION_MS);
       });
@@ -8473,10 +8534,24 @@
       window.addEventListener('pointerup', finishCloseAccountHold);
       window.addEventListener('pointercancel', finishCloseAccountHold);
       window.addEventListener('blur', resetCloseAccountHold);
+      closeAccountButton.addEventListener('blur', hideCloseAccountTooltip);
       closeAccountButton.addEventListener('click', event => {
-        if (event.detail === 0) openCloseAccountInformation();
-        else event.preventDefault();
+        if (event.detail === 0) {
+          closeAccountHoldTriggered = false;
+          openCloseAccountInformation();
+          return;
+        }
+        event.preventDefault();
+        if (closeAccountHoldTriggered) {
+          closeAccountHoldTriggered = false;
+          return;
+        }
+        if (document.activeElement !== closeAccountButton) closeAccountButton.focus({ preventScroll: true });
+        showCloseAccountTooltip();
       });
+      document.addEventListener('pointerdown', event => {
+        if (!closeAccountButton.contains(event.target)) hideCloseAccountTooltip();
+      }, true);
       closeAccountButton.addEventListener('contextmenu', event => event.preventDefault());
       closeAccountDialogDismiss.addEventListener('click', () => closeAccountDialog.close());
 

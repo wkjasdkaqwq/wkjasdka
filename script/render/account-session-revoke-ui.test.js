@@ -28,6 +28,7 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /id="signoutButton"[^>]*>[\s\S]*?id="closeAccountButton"/);
   assert.match(html, /id="closeAccountButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="closeAccountDialog"[^>]*aria-describedby="closeAccountHint"/);
   assert.match(html, /class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint"/);
+  assert.match(html, /id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold<\/span>/);
   assert.doesNotMatch(html, /class="close-account-hint"|<p[^>]*id="closeAccountHint"/, 'the hold hint must not render as a separate visible line');
   assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
   assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
@@ -38,7 +39,10 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /class="signout-button authenticator-danger-button close-account-button" id="closeAccountButton"/);
   assert.doesNotMatch(html, /html\.dark-mode \.close-account-button\s*\{/);
   assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?closeAccountDialog\.showModal\(\)/);
-  assert.match(holdHandler, /event\.detail === 0\) openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
+  assert.match(holdHandler, /event\.detail === 0\) \{[\s\S]*?openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
+  assert.match(holdHandler, /closeAccountButton\.addEventListener\('click', event => \{[\s\S]*?showCloseAccountTooltip\(\)/, 'a pointer click should display the hold tooltip');
+  assert.match(holdHandler, /closeAccountButton\.addEventListener\('blur', hideCloseAccountTooltip\)/, 'the tooltip should hide when the button loses focus');
+  assert.match(holdHandler, /closeAccountHoldTriggered = true;[\s\S]*?if \(closeAccountHoldTriggered\) \{\s*closeAccountHoldTriggered = false;\s*return;/, 'a successful hold should not display the tooltip on pointer release');
   assert.doesNotMatch(holdHandler, /fetch\(|API_BASE|\/api\//, 'opening the information dialog must not submit an account action');
   assert.match(html, /closeAccountInformationOnly/);
   assert.match(html, /closeAccountDialogDismiss[\s\S]*?closeAccountDialog\.close\(\)/);
@@ -46,7 +50,7 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   const languageDirectory = path.resolve(__dirname, '../../resource/language/user-pages');
   for (const locale of ['de.json', 'en-gb.json', 'fr.json', 'ru.json', 'zh-cn.json', 'zh-hk.json', 'zh-mo.json', 'zh-tw.json']) {
     const settings = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), 'utf8')).settings.__autoText;
-    for (const key of ['closeAccountAction', 'closeAccountHoldHint', 'closeAccountInformationOnly']) {
+    for (const key of ['closeAccountAction', 'closeAccountHoldHint', 'closeAccountHoldTooltip', 'closeAccountInformationOnly']) {
       assert.equal(typeof settings[key], 'string', `${locale} is missing ${key}`);
       assert.ok(settings[key].trim(), `${locale} has an empty ${key}`);
     }

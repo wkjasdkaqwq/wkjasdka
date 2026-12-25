@@ -84,6 +84,7 @@
       "Close": "Close",
       "closeAccountAction": "Close account",
       "closeAccountHoldHint": "Press and hold to open this information window.",
+      "closeAccountHoldTooltip": "Press and hold",
       "closeAccountInformationOnly": "This window is informational only. Your account will not be closed or changed.",
       "Close country and region dialog": "Close country and region dialog",
       "Close dialog": "Close dialog",
