@@ -6,7 +6,7 @@
   const API_CREDENTIALS = 'include';
   const SIGNED_OUT_RETURN_PARAM = 'wkjasdka_language_sync';
   const RETURN_TARGET_PARAM = 'wkjasdka_language_return';
-  const RETURN_TARGET_PATHS = new Set(['/', '/community', '/community.html']);
+  const RETURN_TARGET_PATHS = new Set(['/', '/community', '/community.html', '/about.html']);
   const RETURN_TARGET_TABS = new Set(['feed', 'friend', 'group', 'notification', 'search']);
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;

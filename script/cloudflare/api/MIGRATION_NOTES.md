@@ -307,3 +307,11 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 问题 2（账户中心已登录设备浏览器未识别）：cloudflare:node 的 httpServerHandler 在第一个逗号处截断 User-Agent（最小 Worker 复现），D1 中存成 "...(KHTML"，缺少 CriOS 标记。修复：Worker 入口把原始 UA 复制到 x-specialgo-user-agent，account-security 优先读取。旧会话记录不回填（当前会话本身回退到实时 UA，新会话存完整 UA）。
 - 问题 3（登录后语言不同步到 liuyanlin）：后端不存在自动选语言逻辑（仅 Render 原样移植的 SSO 连接），问题 1 中前端会话中断导致同步未发生；另外语言同步 SSO 增加了 return 参数（仅允许站内相对路径），登录后回到原页面并带语言；liuyanlin /language/sync/start 已有登录 Cookie 时短路。
 - 部署：wkjasdka-api-prod（etag 2653cbb1…）、wkjasdka-domain-router（etag ac2826c1…）；线上回调返回 200 HTML 落地页；liuyanlin /language/sync/start?return 正常 302，外部 return 被丢弃。
+
+## 账户中心头像 + 主站语言同步（2026-12-25 09:44）
+- 头像不显示：账户中心 showAvatarImage 只接受 Render 时代的 *.r2.cloudflarestorage.com 预签名链接，Worker 下发的 /api/community/avatars/<uid>/<file>.webp?exp&sig 被当作无效 → 始终显示首字母。修复：avatarUrlIdentity() 同时接受两种链接（仅 https、specialgo.net/api.specialgo.net 且带 exp/sig），上传兜底判断复用同一识别。生产数据核对：R2 对象 avatars/0/088918c5… 存在，DB avatar_key 已写入。
+- 主站语言不同步：所有页面 data-auto-connect="false"，登录态提示 Cookie specialgo_signed_in 是第三方 Cookie（iOS Safari/ITP 默认拦截），前端 signedIn 恒为 false → 自动连接从未执行。修复：新增 script/language-signin-check.js，在 <head> 同步执行、首帧前经 /language/sync/start?check=1&return= 走一次顶级跳转 SSO；未登录直接弹回（不可见），每浏览器 10 分钟节流（localStorage），来自 specialgo.net 的访问不受节流；跳过爬虫/WebDriver/自身回跳。已挂载于 /、/community、/community.html、/about.html。
+- 路由器：check=1 且已有语言访问 Cookie 时直接 302 回目标；返回路径白名单增加 /about.html（Worker/路由器/客户端三处一致）。
+- 社区“手动同步”面板实为“从社区取回资料”；社区语言由访问社区时的同步决定，挂上预检后每次进入社区（含手动返回）都会按账户语言同步。
+- 测试：Worker 单测 96/96；前端 617 通过（14 项为既有失败：push 诊断遗留测试 + _protected 社区页版本断言）；新增 language-signin-check 与账户中心头像 URL 识别测试。
+- 部署：wkjasdka-api-prod（etag f8f946e1…）、wkjasdka-domain-router（etag a1a19d2c…）。线上：/language/sync/start?check=1&return=/ → 302 authorize → 未登录回 /?wkjasdka_language_sync=skipped。

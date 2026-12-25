@@ -336,6 +336,20 @@ test("language sync start forwards a validated post-login return target", async 
     assert.equal(already.status, 302);
     assert.equal(already.headers.get("location"), "https://liuyanlin.wkjasdka.net/community.html");
     assert.equal(already.headers.getSetCookie().length, 0);
+
+    const about = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?check=1&return=%2Fabout.html"), env);
+    assert.equal(about.status, 302);
+    assert.equal(new URL(about.headers.get("location")).searchParams.get("return"), "/about.html");
+
+    // The early sign-in check short-circuits for "/" too when already connected.
+    const checked = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?check=1&return=%2F", {
+        headers: { Cookie: `wkjasdka_language_sync=${access}` }
+    }), env);
+    assert.equal(checked.status, 302);
+    assert.equal(checked.headers.get("location"), "https://liuyanlin.wkjasdka.net/");
+
+    const checkedOut = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?check=1&return=%2F"), env);
+    assert.equal(new URL(checkedOut.headers.get("location")).hostname, "specialgo.net");
 });
 
 test("SSO method guards remain local and precede the missing-binding check", async t => {

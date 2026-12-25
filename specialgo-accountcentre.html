@@ -6459,19 +6459,37 @@
         }
       }
 
-      function showAvatarImage(url) {
+      const AVATAR_SERVICE_HOSTS = new Set(['specialgo.net', 'api.specialgo.net']);
+      const AVATAR_SIGNED_PATH = /^\/api\/community\/avatars\/(0|[1-9]\d{0,9})\/[0-9a-f-]{36}\.webp$/i;
+
+      // Accepted avatar read URLs: legacy Render R2 presigned links
+      // (*.r2.cloudflarestorage.com) and the Worker's signed links
+      // https://specialgo.net/api/community/avatars/<uid>/<file>.webp?exp=&sig=.
+      function avatarUrlIdentity(value) {
         let parsedUrl = null;
         try {
-          parsedUrl = typeof url === 'string' && url.trim() ? new URL(url) : null;
+          parsedUrl = typeof value === 'string' && value.trim() ? new URL(value) : null;
         } catch (_) {}
-        if (!parsedUrl || parsedUrl.protocol !== 'https:' || !parsedUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
+        if (!parsedUrl || parsedUrl.protocol !== 'https:') return null;
+        if (parsedUrl.hostname.endsWith('.r2.cloudflarestorage.com')) return parsedUrl.pathname;
+        if (AVATAR_SERVICE_HOSTS.has(parsedUrl.hostname.toLowerCase()) && AVATAR_SIGNED_PATH.test(parsedUrl.pathname)
+          && parsedUrl.searchParams.has('exp') && parsedUrl.searchParams.has('sig')) {
+          return parsedUrl.pathname;
+        }
+        return null;
+      }
+
+      function showAvatarImage(url) {
+        const identity = avatarUrlIdentity(url);
+        if (!identity) {
           currentAvatarObjectPath = null;
           avatarImage.hidden = true;
           avatarImage.removeAttribute('src');
           avatarInitial.hidden = false;
           return;
         }
-        currentAvatarObjectPath = parsedUrl.pathname;
+        const parsedUrl = new URL(url);
+        currentAvatarObjectPath = identity;
         avatarImage.hidden = false;
         avatarInitial.hidden = true;
         avatarImage.src = parsedUrl.href;
@@ -8250,13 +8268,7 @@
                   cache: 'no-store'
                 });
                 const profileResult = await profileResponse.json().catch(() => ({}));
-                let savedAvatarObjectPath = null;
-                try {
-                  const avatarUrl = typeof profileResult.avatarUrl === 'string' ? new URL(profileResult.avatarUrl) : null;
-                  if (avatarUrl?.protocol === 'https:' && avatarUrl.hostname.endsWith('.r2.cloudflarestorage.com')) {
-                    savedAvatarObjectPath = avatarUrl.pathname;
-                  }
-                } catch (_) {}
+                const savedAvatarObjectPath = avatarUrlIdentity(profileResult.avatarUrl);
                 if (profileResponse.ok && savedAvatarObjectPath && savedAvatarObjectPath !== previousAvatarObjectPath) {
                   savedAvatarUrl = profileResult.avatarUrl;
                   selectedAvatarFile = null;

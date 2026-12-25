@@ -48,7 +48,7 @@ export const LANGUAGE_SYNC_MAIN_ORIGINS: ReadonlySet<string> = new Set([
 ]);
 
 export const LANGUAGE_SYNC_RETURN_PARAM = "wkjasdka_language_return";
-const LANGUAGE_SYNC_RETURN_PATHS: ReadonlySet<string> = new Set(["/", "/community", "/community.html"]);
+const LANGUAGE_SYNC_RETURN_PATHS: ReadonlySet<string> = new Set(["/", "/community", "/community.html", "/about.html"]);
 const LANGUAGE_SYNC_RETURN_TABS: ReadonlySet<string> = new Set(["feed", "friend", "group", "notification", "search"]);
 
 /**

@@ -89,6 +89,10 @@ test("language sync: authorize carries a validated post-sync return target", asy
         const root = await withReturn("/", alice.cookie);
         assert.equal(new URLSearchParams(new URL(root.location!).hash.slice(1)).has("wkjasdka_language_return"), false);
 
+        const about = await withReturn("/about.html", alice.cookie);
+        assert.equal(new URLSearchParams(new URL(about.location!).hash.slice(1)).get("wkjasdka_language_return"), "/about.html");
+        assert.equal(normalizeLanguageSyncReturn("/about.html"), "/about.html");
+
         for (const bad of ["https://evil.example/", "//evil.example/community.html", "/accountcentre", "/community.html#x", "/community.html?tab=x", "/community.html?a=1", "/community.html\u0000"]) {
             const res = await withReturn(bad, alice.cookie);
             assert.equal(res.status, 302, bad);

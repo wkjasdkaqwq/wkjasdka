@@ -231,8 +231,66 @@ test("the home page loads language-sync in the head to clear callback URL data e
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    assert.match(head, /language-sync\.js\?v=20261225-language-return" data-auto-connect="false"/);
+    assert.match(head, /language-sync\.js\?v=20261225-signin-check-v1" data-auto-connect="false"/);
     assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
+});
+
+const signInCheckSource = fs.readFileSync(path.join(__dirname, "../language-signin-check.js"), "utf8");
+
+function runSignInCheck({ pathname = "/", search = "", hash = "", referrer = "", userAgent = "Mozilla/5.0 (iPhone) CriOS/159",
+    cookieEnabled = true, stored = null, webdriver = false } = {}) {
+    const values = new Map();
+    if (stored !== null) values.set("wkjasdka-language-signin-check-v1", String(stored));
+    const replaced = [];
+    const location = { pathname, search, hash, replace(url) { replaced.push(url); } };
+    const window = {
+        location,
+        localStorage: {
+            getItem(key) { return values.has(key) ? values.get(key) : null; },
+            setItem(key, value) { values.set(key, String(value)); }
+        }
+    };
+    const document = { referrer };
+    const navigator = { userAgent, cookieEnabled, webdriver };
+    vm.runInNewContext(signInCheckSource, { window, document, location, navigator, URLSearchParams, encodeURIComponent, Number, Date, Set });
+    return { replaced, values };
+}
+
+test("sign-in check redirects once through the first-party language SSO before the page paints", () => {
+    const first = runSignInCheck({ pathname: "/", search: "?utm=1" });
+    assert.deepEqual(first.replaced, ["/language/sync/start?check=1&return=%2F%3Futm%3D1"]);
+    assert.ok(Number(first.values.get("wkjasdka-language-signin-check-v1")) > 0);
+    const community = runSignInCheck({ pathname: "/community", search: "?tab=friend" });
+    assert.deepEqual(community.replaced, ["/language/sync/start?check=1&return=%2Fcommunity%3Ftab%3Dfriend"]);
+    const about = runSignInCheck({ pathname: "/about.html" });
+    assert.deepEqual(about.replaced, ["/language/sync/start?check=1&return=%2Fabout.html"]);
+});
+
+test("sign-in check is throttled, skipped for its own redirects, bots, and non-sync pages", () => {
+    assert.deepEqual(runSignInCheck({ stored: Date.now() - 60_000 }).replaced, []);
+    assert.deepEqual(runSignInCheck({ stored: Date.now() - 11 * 60_000 }).replaced.length, 1);
+    assert.deepEqual(runSignInCheck({ hash: "#wkjasdka_language_code=abc&state=def" }).replaced, []);
+    assert.deepEqual(runSignInCheck({ hash: "#wkjasdka_language_sync=skipped" }).replaced, []);
+    assert.deepEqual(runSignInCheck({ search: "?wkjasdka_language_sync=skipped" }).replaced, []);
+    assert.deepEqual(runSignInCheck({ pathname: "/other.html" }).replaced, []);
+    assert.deepEqual(runSignInCheck({ userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1)" }).replaced, []);
+    assert.deepEqual(runSignInCheck({ webdriver: true }).replaced, []);
+    assert.deepEqual(runSignInCheck({ cookieEnabled: false }).replaced, []);
+});
+
+test("a visit coming from specialgo.net skips the throttle so a fresh sign-in syncs right away", () => {
+    const result = runSignInCheck({ stored: Date.now() - 30_000, referrer: "https://account.specialgo.net/" });
+    assert.deepEqual(result.replaced, ["/language/sync/start?check=1&return=%2F"]);
+    assert.deepEqual(runSignInCheck({ stored: Date.now() - 30_000, referrer: "https://evil-specialgo.net/" }).replaced, []);
+});
+
+test("homepage, About, and Community run the sign-in check before language-sync", () => {
+    for (const page of [homepage, aboutPage, publicCommunityPage]) {
+        const checkIndex = page.indexOf("script/language-signin-check.js?v=");
+        const syncIndex = page.indexOf("script/language-sync.js?v=");
+        assert.ok(checkIndex > -1 && syncIndex > checkIndex, "check script precedes language-sync");
+        assert.ok(checkIndex < page.indexOf("</head>"), "check script is in the head");
+    }
 });
 
 test("about and Community pages use the shared watcher without starting a sign-in redirect", async () => {

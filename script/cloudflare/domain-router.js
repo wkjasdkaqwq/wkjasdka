@@ -39,7 +39,7 @@ function redirectToHttps(url) {
   return Response.redirect(secure.toString(), 301);
 }
 
-const LANGUAGE_SYNC_RETURN_PATHS = new Set(["/", "/community", "/community.html"]);
+const LANGUAGE_SYNC_RETURN_PATHS = new Set(["/", "/community", "/community.html", "/about.html"]);
 const LANGUAGE_SYNC_RETURN_TABS = new Set(["feed", "friend", "group", "notification", "search"]);
 
 // Mirrors normalizeLanguageSyncReturn in the API Worker: only same-site page
@@ -178,7 +178,8 @@ export default {
           });
         }
         const returnPath = languageSyncReturnPath(incoming.searchParams.get("return"));
-        if (returnPath !== "/" && hasLanguageAccessCookie(request)) {
+        const signInCheck = incoming.searchParams.get("check") === "1";
+        if ((signInCheck || returnPath !== "/") && hasLanguageAccessCookie(request)) {
           // Already synced on this browser: no round trip needed.
           return new Response(null, {
             status: 302,
