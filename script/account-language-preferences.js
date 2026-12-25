@@ -1738,6 +1738,9 @@
     return {
       activate,
       loadLanguagePreferences: loadAccountLanguagePreferences,
+      getDisplayFormat() {
+        return currentDisplayFormat() || window.CommunityDisplayFormat?.DEFAULT_DISPLAY_FORMAT || null;
+      },
       getCommunitySyncState,
       deactivate() {
         suspendLanguageLoading();

@@ -2589,11 +2589,24 @@
         });
       }
 
+      function formatAccountDisplayDate(value, includeTime = false) {
+        const formatter = window.CommunityDisplayFormat;
+        if (!formatter || !value) return '';
+        const date = value instanceof Date ? value : new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        const settings = window.accountCentreLanguagePreferences?.getDisplayFormat?.()
+          || formatter.DEFAULT_DISPLAY_FORMAT;
+        const locale = window.SiteI18n?.locale || document.documentElement.lang || 'en-GB';
+        return includeTime
+          ? formatter.formatDateTime(date, locale, settings)
+          : formatter.formatDate(date, locale, settings);
+      }
+
       function formatEmailPreferenceDate(value) {
         if (!value) return '';
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
-        return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+        return formatAccountDisplayDate(date);
       }
 
       function createEmailAddressCard(email, addedDate, verified, index, useForVerification = false, isPrimary = false,
@@ -4668,7 +4681,7 @@
         if (!value) return 'No changes';
         const date = new Date(value);
         const label = String(window.SiteI18n?.locale || '').toLowerCase().startsWith('zh') ? '上次更改：' : 'Last changed: ';
-        return Number.isNaN(date.getTime()) ? 'Unavailable' : `${label}${date.toISOString().slice(0, 10).replaceAll('-', '.')}`;
+        return Number.isNaN(date.getTime()) ? 'Unavailable' : `${label}${formatAccountDisplayDate(date)}`;
       }
 
       async function loadPasswordStatus() {
@@ -5095,7 +5108,7 @@
         authenticatorRetry.hidden = true;
         if (enabled && typeof enabledAt === 'string' && enabledAt) {
           const date = new Date(enabledAt);
-          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${date.toLocaleString()}`;
+          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${formatAccountDisplayDate(date, true)}`;
         } else {
           authenticatorEnabledAt.textContent = '';
         }
@@ -5313,7 +5326,7 @@
         if (!value) return '';
         const date = new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
-        return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+        return formatAccountDisplayDate(date);
       }
 
       function recoveryCodeRouteIsCurrent(token) {
@@ -5721,10 +5734,7 @@
       function formatAuthenticatorDateAdded(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) throw new Error('Invalid authenticator enabled date.');
-        const year = String(date.getFullYear()).padStart(4, '0');
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}.${month}.${day}`;
+        return formatAccountDisplayDate(date);
       }
 
       async function loadAccountTwoStepOptionStatus() {
@@ -7348,12 +7358,7 @@
       function formatSessionTimestamp(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
-        const parts = new Intl.DateTimeFormat('en-GB', {
-          calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-        }).formatToParts(date);
-        const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-        return `${values.year}.${values.month}.${values.day} ${values.hour}:${values.minute}`;
+        return formatAccountDisplayDate(date, true) || 'Sign-in date unavailable';
       }
 
       function formatSessionDate(value) {

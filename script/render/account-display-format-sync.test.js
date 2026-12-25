@@ -1,0 +1,30 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const page = fs.readFileSync(path.resolve(__dirname, '../../specialgo-accountcentre.html'), 'utf8');
+const preferences = fs.readFileSync(path.resolve(__dirname, '../account-language-preferences.js'), 'utf8');
+
+test('account-centre date formatter reads the selected account display format', () => {
+  assert.match(preferences, /getDisplayFormat\(\)\s*\{\s*return currentDisplayFormat\(\) \|\| window\.CommunityDisplayFormat\?\.DEFAULT_DISPLAY_FORMAT/);
+  assert.match(page, /function formatAccountDisplayDate\(value, includeTime = false\)[\s\S]*?getDisplayFormat\?\.\(\)[\s\S]*?formatter\.formatDateTime\(date, locale, settings\)[\s\S]*?formatter\.formatDate\(date, locale, settings\)/);
+});
+
+test('security-option dates no longer hard-code a date order or locale time format', () => {
+  for (const functionName of [
+    'formatEmailPreferenceDate',
+    'formatPasswordChangedAt',
+    'showAuthenticatorState',
+    'formatRecoveryCodeCreatedAt',
+    'formatAuthenticatorDateAdded',
+    'formatSessionTimestamp'
+  ]) {
+    const start = page.indexOf(`function ${functionName}(`);
+    assert.ok(start >= 0, `${functionName} exists`);
+    const nextFunction = page.indexOf('\n      function ', start + 1);
+    const block = page.slice(start, nextFunction >= 0 ? nextFunction : page.length);
+    assert.match(block, /formatAccountDisplayDate\(/, `${functionName} uses the shared account display formatter`);
+  }
+  assert.doesNotMatch(page, /new Intl\.DateTimeFormat\('en-GB',[\s\S]{0,250}function formatSessionTimestamp/);
+});
