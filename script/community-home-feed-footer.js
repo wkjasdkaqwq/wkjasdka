@@ -4770,6 +4770,7 @@
             const card = document.createElement('article');
             card.className = 'community-notification-item';
             card.setAttribute('role', 'listitem');
+            if (isRequestList) card.dataset.communityFriendRequestId = String(notification.id);
 
             const avatar = document.createElement('span');
             avatar.className = 'community-notification-avatar';
@@ -4860,15 +4861,72 @@
         renderCommunityNotificationItems(communityFriendRequestsList, true);
     }
 
-    function dismissCommunityVirtualFriendRequest(notification) {
-        communityNotificationItems = communityNotificationItems.filter(item => item !== notification);
-        try {
-            const dismissed = JSON.parse(window.sessionStorage?.getItem(communityVirtualFriendRequestStorageKey) || '[]');
-            const next = Array.isArray(dismissed) ? dismissed : [];
-            if (!next.includes(notification.id)) next.push(notification.id);
-            window.sessionStorage?.setItem(communityVirtualFriendRequestStorageKey, JSON.stringify(next));
-        } catch (_) {}
+    function removeCommunityFriendRequestWithAnimation(notification, updateItems) {
+        const list = communityFriendRequestsList;
+        const requestId = String(notification?.id ?? '');
+        const oldCards = list ? Array.from(list.children) : [];
+        const oldTops = new Map(oldCards.map(card => [card.dataset.communityFriendRequestId, card.getBoundingClientRect().top]));
+        const target = oldCards.find(card => card.dataset.communityFriendRequestId === requestId);
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+        const canAnimate = Boolean(target && list && !reduceMotion && typeof target.animate === 'function');
+        let exitingCard = null;
+        let listRect = null;
+        let targetRect = null;
+
+        if (canAnimate) {
+            listRect = list.getBoundingClientRect();
+            targetRect = target.getBoundingClientRect();
+            exitingCard = target.cloneNode(true);
+            exitingCard.removeAttribute('role');
+            exitingCard.setAttribute('aria-hidden', 'true');
+            exitingCard.inert = true;
+            Object.assign(exitingCard.style, {
+                position: 'absolute',
+                top: `${targetRect.top - listRect.top + list.scrollTop}px`,
+                left: `${targetRect.left - listRect.left + list.scrollLeft}px`,
+                width: `${targetRect.width}px`,
+                height: `${targetRect.height}px`,
+                boxSizing: 'border-box',
+                margin: '0',
+                pointerEvents: 'none',
+                zIndex: '1'
+            });
+        }
+
+        updateItems();
         renderCommunityNotifications();
+
+        if (!canAnimate || !exitingCard || !list || !targetRect) return false;
+        list.append(exitingCard);
+        for (const card of Array.from(list.children)) {
+            if (card === exitingCard) continue;
+            const previousTop = oldTops.get(card.dataset.communityFriendRequestId);
+            if (!Number.isFinite(previousTop)) continue;
+            const deltaY = previousTop - card.getBoundingClientRect().top;
+            if (Math.abs(deltaY) < 0.5) continue;
+            card.animate(
+                [{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }],
+                { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }
+            );
+        }
+        const exitAnimation = exitingCard.animate(
+            [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(-4px) scale(.985)' }],
+            { duration: 240, easing: 'ease-out' }
+        );
+        exitAnimation.finished.then(() => exitingCard.remove()).catch(() => exitingCard?.remove());
+        return true;
+    }
+
+    function dismissCommunityVirtualFriendRequest(notification) {
+        removeCommunityFriendRequestWithAnimation(notification, () => {
+            communityNotificationItems = communityNotificationItems.filter(item => item !== notification);
+            try {
+                const dismissed = JSON.parse(window.sessionStorage?.getItem(communityVirtualFriendRequestStorageKey) || '[]');
+                const next = Array.isArray(dismissed) ? dismissed : [];
+                if (!next.includes(notification.id)) next.push(notification.id);
+                window.sessionStorage?.setItem(communityVirtualFriendRequestStorageKey, JSON.stringify(next));
+            } catch (_) {}
+        });
         if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
     }
 
@@ -4882,6 +4940,7 @@
         if (!notification.handle) return;
         notification.accepting = true;
         notification.actionError = null;
+        let requestRemoved = false;
         renderCommunityNotifications();
         try {
             const response = await fetch('/community-api/friend-requests', {
@@ -4902,11 +4961,12 @@
             });
             renderCommunityFriends();
             updateFriendRequestStatus(notification.username, 'accepted');
+            requestRemoved = removeCommunityFriendRequestWithAnimation(notification, () => {});
         } catch (_) {
             notification.actionError = 'communityNotificationAcceptError';
         } finally {
             notification.accepting = false;
-            renderCommunityNotifications();
+            if (!requestRemoved) renderCommunityNotifications();
         }
     }
 
@@ -4920,6 +4980,7 @@
         if (!notification.handle) return;
         notification.declining = true;
         notification.actionError = null;
+        let requestRemoved = false;
         renderCommunityNotifications();
         try {
             const response = await fetch('/community-api/friend-requests', {
@@ -4931,13 +4992,15 @@
             });
             const result = await readResponse(response);
             if (result.status !== 'declined') throw new Error('Community friend-request decline failed');
-            communityNotificationItems = communityNotificationItems.filter(item => item !== notification);
+            requestRemoved = removeCommunityFriendRequestWithAnimation(notification, () => {
+                communityNotificationItems = communityNotificationItems.filter(item => item !== notification);
+            });
             updateFriendRequestStatus(notification.username, 'none');
         } catch (_) {
             notification.actionError = 'communityNotificationDeclineError';
         } finally {
             notification.declining = false;
-            renderCommunityNotifications();
+            if (!requestRemoved) renderCommunityNotifications();
             if (communityNotificationEmpty) communityNotificationEmpty.hidden = communityNotificationItems.length > 0;
         }
     }
