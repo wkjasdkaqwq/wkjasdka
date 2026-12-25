@@ -5192,7 +5192,7 @@
         try {
           const result = await requestAuthenticator('/api/account/authenticator/setup', 'POST', {}, token);
           if (!result || !authenticatorRouteIsCurrent(token)) return;
-          if (typeof result.secret !== 'string' || !result.secret || typeof result.qrDataUrl !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(result.qrDataUrl)) throw new Error('Invalid authenticator setup data.');
+          if (typeof result.secret !== 'string' || !result.secret || typeof result.qrDataUrl !== 'string' || !/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/]+=*$/.test(result.qrDataUrl)) throw new Error('Invalid authenticator setup data.');
           authenticatorSetupSecret = result.secret;
           authenticatorSecret.value = result.secret;
           authenticatorQr.src = result.qrDataUrl;
