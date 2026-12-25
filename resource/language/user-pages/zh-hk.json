@@ -519,8 +519,25 @@
       "Yearly digest": "每年彙總",
       "Once per week": "每週 1 次",
       "Once per month": "每月 1 次",
-      "Once per year": "每年 1 次"
-    }
+      "Once per year": "每年 1 次",
+      "Unable to load authenticator status right now.": "目前無法載入驗證器狀態。",
+      "Your account or session changed. Please try again.": "您的帳戶或工作階段已變更，請再試一次。",
+      "An authenticator is already enabled.": "驗證器已啟用。",
+      "Too many incorrect authenticator codes. Please wait before trying again.": "驗證器驗證碼錯誤次數過多，請稍後再試。",
+      "Unable to start authenticator setup right now.": "目前無法開始設定驗證器。",
+      "An enabled authenticator cannot be cancelled as setup.": "已啟用的驗證器無法取消設定。",
+      "Unable to cancel authenticator setup right now.": "目前無法取消驗證器設定。",
+      "Enter the current 6-digit authenticator code.": "請輸入目前的 6 位驗證器驗證碼。",
+      "Authenticator setup has expired. Start setup again.": "驗證器設定已過期，請重新開始設定。",
+      "That code is incorrect or has expired. Try the current code from your authenticator app.": "該驗證碼錯誤或已過期，請嘗試使用驗證器應用程式中的目前驗證碼。",
+      "Authenticator setup changed. Please try again.": "驗證器設定已變更，請再試一次。",
+      "Unable to enable your authenticator right now.": "目前無法啟用驗證器。",
+      "No authenticator is currently enabled.": "目前沒有啟用驗證器。",
+      "That code is incorrect, expired, or has already been used.": "該驗證碼錯誤、已過期或已使用。",
+      "Add another available verification method before disabling your authenticator.": "停用驗證器前，請先新增另一種可用的驗證方式。",
+      "Unable to disable your authenticator right now.": "目前無法停用驗證器。",
+      "Enter the 6-digit code shown in your authenticator app.": "請輸入驗證器應用程式中顯示的 6 位數驗證碼。"
+}
   },
   "auth": {
     "__autoText": {

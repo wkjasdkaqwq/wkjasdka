@@ -519,8 +519,25 @@
       "Yearly digest": "每年汇总",
       "Once per week": "每周 1 次",
       "Once per month": "每月 1 次",
-      "Once per year": "每年 1 次"
-    }
+      "Once per year": "每年 1 次",
+      "Unable to load authenticator status right now.": "暂时无法加载身份验证器状态。",
+      "Your account or session changed. Please try again.": "账户或会话已更改，请重试。",
+      "An authenticator is already enabled.": "身份验证器已启用。",
+      "Too many incorrect authenticator codes. Please wait before trying again.": "身份验证器验证码错误次数过多，请稍后再试。",
+      "Unable to start authenticator setup right now.": "暂时无法开始设置身份验证器。",
+      "An enabled authenticator cannot be cancelled as setup.": "已启用的身份验证器不能取消设置。",
+      "Unable to cancel authenticator setup right now.": "暂时无法取消身份验证器设置。",
+      "Enter the current 6-digit authenticator code.": "请输入当前的 6 位身份验证器验证码。",
+      "Authenticator setup has expired. Start setup again.": "身份验证器设置已过期，请重新开始设置。",
+      "That code is incorrect or has expired. Try the current code from your authenticator app.": "验证码不正确或已过期，请尝试身份验证器应用中的当前验证码。",
+      "Authenticator setup changed. Please try again.": "身份验证器设置已更改，请重试。",
+      "Unable to enable your authenticator right now.": "暂时无法启用身份验证器。",
+      "No authenticator is currently enabled.": "当前未启用身份验证器。",
+      "That code is incorrect, expired, or has already been used.": "验证码不正确、已过期或已使用。",
+      "Add another available verification method before disabling your authenticator.": "停用身份验证器前，请先添加另一种可用的验证方式。",
+      "Unable to disable your authenticator right now.": "暂时无法停用身份验证器。",
+      "Enter the 6-digit code shown in your authenticator app.": "请输入身份验证器应用中显示的 6 位验证码。"
+}
   },
   "auth": {
     "__autoText": {

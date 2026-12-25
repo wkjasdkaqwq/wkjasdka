@@ -517,8 +517,25 @@
       "Yearly digest": "Yearly digest",
       "Once per week": "Once per week",
       "Once per month": "Once per month",
-      "Once per year": "Once per year"
-    }
+      "Once per year": "Once per year",
+      "Unable to load authenticator status right now.": "Unable to load authenticator status right now.",
+      "Your account or session changed. Please try again.": "Your account or session changed. Please try again.",
+      "An authenticator is already enabled.": "An authenticator is already enabled.",
+      "Too many incorrect authenticator codes. Please wait before trying again.": "Too many incorrect authenticator codes. Please wait before trying again.",
+      "Unable to start authenticator setup right now.": "Unable to start authenticator setup right now.",
+      "An enabled authenticator cannot be cancelled as setup.": "An enabled authenticator cannot be cancelled as setup.",
+      "Unable to cancel authenticator setup right now.": "Unable to cancel authenticator setup right now.",
+      "Enter the current 6-digit authenticator code.": "Enter the current 6-digit authenticator code.",
+      "Authenticator setup has expired. Start setup again.": "Authenticator setup has expired. Start setup again.",
+      "That code is incorrect or has expired. Try the current code from your authenticator app.": "That code is incorrect or has expired. Try the current code from your authenticator app.",
+      "Authenticator setup changed. Please try again.": "Authenticator setup changed. Please try again.",
+      "Unable to enable your authenticator right now.": "Unable to enable your authenticator right now.",
+      "No authenticator is currently enabled.": "No authenticator is currently enabled.",
+      "That code is incorrect, expired, or has already been used.": "That code is incorrect, expired, or has already been used.",
+      "Add another available verification method before disabling your authenticator.": "Add another available verification method before disabling your authenticator.",
+      "Unable to disable your authenticator right now.": "Unable to disable your authenticator right now.",
+      "Enter the 6-digit code shown in your authenticator app.": "Enter the 6-digit code shown in your authenticator app."
+}
   },
   "auth": {
     "__autoText": {

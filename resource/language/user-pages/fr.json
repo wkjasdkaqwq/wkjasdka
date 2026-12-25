@@ -517,8 +517,25 @@
       "Yearly digest": "Récapitulatif annuel",
       "Once per week": "Une fois par semaine",
       "Once per month": "Une fois par mois",
-      "Once per year": "Une fois par an"
-    }
+      "Once per year": "Une fois par an",
+      "Unable to load authenticator status right now.": "Impossible de charger l’état de l’application d’authentification pour le moment.",
+      "Your account or session changed. Please try again.": "Votre compte ou votre session a changé. Veuillez réessayer.",
+      "An authenticator is already enabled.": "Une application d’authentification est déjà activée.",
+      "Too many incorrect authenticator codes. Please wait before trying again.": "Trop de codes d’authentification incorrects. Veuillez patienter avant de réessayer.",
+      "Unable to start authenticator setup right now.": "Impossible de démarrer la configuration de l’application d’authentification pour le moment.",
+      "An enabled authenticator cannot be cancelled as setup.": "Une application d’authentification activée ne peut pas être annulée comme configuration.",
+      "Unable to cancel authenticator setup right now.": "Impossible d’annuler la configuration de l’application d’authentification pour le moment.",
+      "Enter the current 6-digit authenticator code.": "Saisissez le code actuel à 6 chiffres de l’application d’authentification.",
+      "Authenticator setup has expired. Start setup again.": "La configuration de l’application d’authentification a expiré. Recommencez la configuration.",
+      "That code is incorrect or has expired. Try the current code from your authenticator app.": "Ce code est incorrect ou a expiré. Essayez le code actuel de votre application d’authentification.",
+      "Authenticator setup changed. Please try again.": "La configuration de l’application d’authentification a changé. Veuillez réessayer.",
+      "Unable to enable your authenticator right now.": "Impossible d’activer l’application d’authentification pour le moment.",
+      "No authenticator is currently enabled.": "Aucune application d’authentification n’est actuellement activée.",
+      "That code is incorrect, expired, or has already been used.": "Ce code est incorrect, expiré ou a déjà été utilisé.",
+      "Add another available verification method before disabling your authenticator.": "Ajoutez une autre méthode de vérification disponible avant de désactiver l’application d’authentification.",
+      "Unable to disable your authenticator right now.": "Impossible de désactiver l’application d’authentification pour le moment.",
+      "Enter the 6-digit code shown in your authenticator app.": "Saisissez le code à 6 chiffres affiché dans votre application d’authentification."
+}
   },
   "auth": {
     "__autoText": {

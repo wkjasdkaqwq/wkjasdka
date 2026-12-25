@@ -517,8 +517,25 @@
       "Yearly digest": "Ежегодная сводка",
       "Once per week": "Раз в неделю",
       "Once per month": "Раз в месяц",
-      "Once per year": "Раз в год"
-    }
+      "Once per year": "Раз в год",
+      "Unable to load authenticator status right now.": "Не удалось загрузить состояние приложения-аутентификатора. Повторите попытку позже.",
+      "Your account or session changed. Please try again.": "Ваш аккаунт или сеанс изменился. Повторите попытку.",
+      "An authenticator is already enabled.": "Приложение-аутентификатор уже включено.",
+      "Too many incorrect authenticator codes. Please wait before trying again.": "Слишком много неверных кодов аутентификатора. Подождите и попробуйте снова.",
+      "Unable to start authenticator setup right now.": "Не удалось начать настройку приложения-аутентификатора. Повторите попытку позже.",
+      "An enabled authenticator cannot be cancelled as setup.": "Нельзя отменить настройку уже включенного приложения-аутентификатора.",
+      "Unable to cancel authenticator setup right now.": "Не удалось отменить настройку приложения-аутентификатора. Повторите попытку позже.",
+      "Enter the current 6-digit authenticator code.": "Введите текущий 6-значный код аутентификатора.",
+      "Authenticator setup has expired. Start setup again.": "Срок настройки приложения-аутентификатора истёк. Начните настройку заново.",
+      "That code is incorrect or has expired. Try the current code from your authenticator app.": "Код неверен или срок его действия истёк. Используйте текущий код из приложения-аутентификатора.",
+      "Authenticator setup changed. Please try again.": "Настройка приложения-аутентификатора изменилась. Повторите попытку.",
+      "Unable to enable your authenticator right now.": "Не удалось включить приложение-аутентификатор. Повторите попытку позже.",
+      "No authenticator is currently enabled.": "Приложение-аутентификатор сейчас не включено.",
+      "That code is incorrect, expired, or has already been used.": "Код неверен, срок его действия истёк или он уже использован.",
+      "Add another available verification method before disabling your authenticator.": "Добавьте другой доступный способ проверки, прежде чем отключать приложение-аутентификатор.",
+      "Unable to disable your authenticator right now.": "Не удалось отключить приложение-аутентификатор. Повторите попытку позже.",
+      "Enter the 6-digit code shown in your authenticator app.": "Введите 6-значный код, отображаемый в приложении-аутентификаторе."
+}
   },
   "auth": {
     "__autoText": {
