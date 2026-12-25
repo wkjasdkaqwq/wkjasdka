@@ -4988,16 +4988,10 @@
         if (communityNotificationsLoaded && !force) return Promise.resolve();
 
         const sequence = ++communityNotificationLoadSequence;
-        if (communityFriendStatus) {
-            communityFriendStatus.textContent = translate('communityFriendLoading');
-            communityFriendStatus.hidden = false;
-        }
+        if (communityFriendStatus) communityFriendStatus.hidden = true;
         if (communityFriendRetry) communityFriendRetry.hidden = true;
         communityFriendList?.setAttribute('aria-busy', 'true');
-        if (communityFriendRequestsStatus) {
-            communityFriendRequestsStatus.textContent = translate('communityFriendLoading');
-            communityFriendRequestsStatus.hidden = false;
-        }
+        if (communityFriendRequestsStatus) communityFriendRequestsStatus.hidden = true;
         if (communityFriendRequestsRetry) communityFriendRequestsRetry.hidden = true;
         communityFriendRequestsList?.setAttribute('aria-busy', 'true');
         communityNotificationStatus.textContent = translate('communityNotificationLoading');
