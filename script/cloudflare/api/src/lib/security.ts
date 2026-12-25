@@ -5,7 +5,7 @@
 //   encrypted on Render decrypt unchanged on the Worker.
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
-import { getRegistrationHmacSecret } from "./account-security.ts";
+import { getRegistrationHmacSecret, SIGNED_IN_HINT_COOKIE_NAME } from "./account-security.ts";
 import type { AppEnv } from "../types.ts";
 
 export const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000;
@@ -347,6 +347,13 @@ export function clearSessionCookie(res: Response, sessionCookieName: string): vo
         httpOnly: true,
         secure: true,
         sameSite: "lax"
+    });
+    res.clearCookie(SIGNED_IN_HINT_COOKIE_NAME, {
+        domain: SESSION_COOKIE_DOMAIN,
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "none"
     });
 }
 

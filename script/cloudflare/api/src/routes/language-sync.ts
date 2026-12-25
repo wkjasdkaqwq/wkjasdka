@@ -19,7 +19,7 @@ import {
     s256Challenge,
     safeStringEqual
 } from "../lib/community-sso.ts";
-import { SESSION_COOKIE_NAME } from "../lib/account-security.ts";
+import { SESSION_COOKIE_NAME, SIGNED_IN_HINT_COOKIE_NAME } from "../lib/account-security.ts";
 import { iso } from "../lib/security.ts";
 import { guard, runBatch } from "../db/db.ts";
 import {
@@ -250,9 +250,12 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
         setNoStore(res);
         const includeAvatar = queryValue(req, "includeAvatar") === "1";
         const accessToken = getRequestCookie(req, LANGUAGE_SYNC_ACCESS_COOKIE);
+        // Whether this browser has a login session (only used by the frontend to
+        // avoid starting the SSO sync for signed-out visitors).
+        const signedIn = getRequestCookie(req, SIGNED_IN_HINT_COOKIE_NAME) === "1";
         if (!isToken(accessToken)) {
             if (accessToken) clearAccessCookie(res);
-            return res.json({ success: true, connected: false, primaryLocale: null, ...(includeAvatar ? { avatarUrl: null } : {}) });
+            return res.json({ success: true, connected: false, signedIn, primaryLocale: null, ...(includeAvatar ? { avatarUrl: null } : {}) });
         }
         try {
             await ensureSchema();
@@ -269,9 +272,9 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                 )).limit(1).get();
             if (!connected) {
                 clearAccessCookie(res);
-                return res.json({ success: true, connected: false, primaryLocale: null, appearancePreference: null, ...(includeAvatar ? { avatarUrl: null } : {}) });
+                return res.json({ success: true, connected: false, signedIn: getRequestCookie(req, SIGNED_IN_HINT_COOKIE_NAME) === "1", primaryLocale: null, appearancePreference: null, ...(includeAvatar ? { avatarUrl: null } : {}) });
             }
-            const response: Record<string, unknown> = { success: true, connected: true };
+            const response: Record<string, unknown> = { success: true, connected: true, signedIn: true };
             if (!includeAvatar) {
                 const [appearance, preferences] = await Promise.all([
                     db.select({ value: accountAppearancePreferences.appearancePreference }).from(accountAppearancePreferences)

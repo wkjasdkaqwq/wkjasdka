@@ -11,6 +11,7 @@
   const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
   const manualOnly = Boolean(scriptElement && scriptElement.dataset && scriptElement.dataset.manualOnly === 'true');
   let connected = false;
+  let signedIn = false;
   let primaryLocale = null;
   let appliedLocale = null;
   let appearancePreference = null;
@@ -80,6 +81,7 @@
       throw new Error(result.message || 'Unable to load account language.');
     }
     connected = result.connected === true;
+    signedIn = result.signedIn === true;
     primaryLocale = connected && typeof result.primaryLocale === 'string'
       ? result.primaryLocale
       : null;
@@ -140,9 +142,10 @@
     const callbackReceived = await exchangeAuthorization();
     if (manualOnly && !callbackReceived) {
       connected = false;
+      signedIn = false;
       primaryLocale = null;
       appearancePreference = null;
-      return { connected, primaryLocale, appearancePreference };
+      return { connected, signedIn, primaryLocale, appearancePreference };
     }
     let preferencesLoaded = false;
     try {
@@ -150,14 +153,17 @@
       preferencesLoaded = true;
     } catch (_) {
       connected = false;
+      signedIn = false;
       primaryLocale = null;
     }
 
-    if (preferencesLoaded && autoConnect && !connected && !callbackReceived && !signedOutReturn) {
+    // Only signed-in visitors start the account language sync; signed-out
+    // visitors keep the current (stored or default) language without a redirect.
+    if (preferencesLoaded && autoConnect && !connected && signedIn && !callbackReceived && !signedOutReturn) {
       window.location.assign('/language/sync/start');
     }
     if (connected) startPrimaryLocaleMonitor();
-    return { connected, primaryLocale, appearancePreference };
+    return { connected, signedIn, primaryLocale, appearancePreference };
   })();
 
   window.WkjasdkaLanguageSync = Object.freeze({ ready });

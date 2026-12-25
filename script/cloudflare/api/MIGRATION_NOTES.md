@@ -295,3 +295,9 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 发现：Worker 仍保留 POST /api/community/push-subscriptions/diagnostics（截止时间后的 200 no-op），前端探针已删但仍可被调用。
 - 清理：删除路由、相关常量（DIAGNOSTIC_*、SUPPORTED_*、INSPECTION_DETAILS、ABORT_CATEGORIES）；单测改为断言 404；workerd-e2e-push 断言 404（本地 workerd 全过）。正式 Worker 经 REST 重新部署（etag 12b2838b…），6 个 secrets 保留，线上三入口均返回 404，public-key / session 行为不变。
 - Render 源码（script/render/community-push-subscriptions.js）仍含该路由，但 Render 已挂起；恢复 Render 时该接口会以 200 no-op 存在（不影响功能）。
+
+## 语言同步：未登录不触发（2026-12-25 08:31）
+- 检查结论：后端确有相关逻辑（Worker 从 Render 原样移植）：/language/sync/start → /api/sso/wkjasdka-language/authorize，未登录时 302 回 liuyanlin/?wkjasdka_language_sync=skipped；前端 language-sync.js 据此做自动连接。无其他行为改动。
+- 根因：liuyanlin 首页 wkjasdka.html 的 language-sync.js 未写 data-auto-connect="false"，每次加载都走一次 SSO 跳转再回来 = 二次加载（已关闭）。
+- 新逻辑：登录时额外下发 specialgo_signed_in=1（Domain=.specialgo.net; HttpOnly; Secure; SameSite=None；仅提示值，不含密钥，伪造只影响本人多一次跳转），登出清除；preferences 返回 signedIn；前端仅 signedIn===true 时才自动连接。第三方 Cookie 被浏览器屏蔽时退化为不自动连接。
+- 测试：Worker 单测 94/94；language-sync-client 17/17；本地 workerd 注册登录 e2e 通过，登录/登出确认下发与清除两个 Cookie。正式 Worker 已部署（etag 5dd4eb63…）。

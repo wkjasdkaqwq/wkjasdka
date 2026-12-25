@@ -12,6 +12,11 @@ const scryptAsync = promisify<BinaryLike, BinaryLike, number, Buffer>(crypto.scr
 export const PASSWORD_KEY_LENGTH = 64;
 export const SESSION_TTL_MS = 64 * 24 * 60 * 60 * 1000;
 export const SESSION_COOKIE_NAME = "specialgo_session";
+// Cross-site hint (SameSite=None) read by /api/wkjasdka-language-sync/preferences
+// so liuyanlin pages only start language sync for signed-in browsers. It holds
+// no secret ("1"); a forged value only costs its own browser one SSO round trip,
+// because the authorize endpoint still checks the real HttpOnly session.
+export const SIGNED_IN_HINT_COOKIE_NAME = "specialgo_signed_in";
 export const SESSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
 
 // phone-number.js VERIFICATION_CODE_ALPHABET / LETTERS / DIGITS
@@ -145,6 +150,14 @@ export function setSessionCookie(res: Response, token: string): void {
         httpOnly: true,
         secure: true,
         sameSite: "lax"
+    });
+    res.cookie(SIGNED_IN_HINT_COOKIE_NAME, "1", {
+        domain: ".specialgo.net",
+        path: "/",
+        maxAge: SESSION_TTL_MS,
+        httpOnly: true,
+        secure: true,
+        sameSite: "none"
     });
 }
 

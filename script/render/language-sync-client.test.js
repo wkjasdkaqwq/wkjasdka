@@ -40,7 +40,7 @@ function createStorage() {
 
 function createClient({
     url = "https://liuyanlin.wkjasdka.net/",
-    preferences = { success: true, connected: false, primaryLocale: null, appearancePreference: null },
+    preferences = { success: true, connected: false, signedIn: true, primaryLocale: null, appearancePreference: null },
     exchangeStatus = 201,
     preferenceStatus = 200,
     autoConnect = true,
@@ -126,6 +126,22 @@ test("automatically starts one top-level sync without requiring any visible UI",
     assert.equal(client.calls[0].url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences");
 });
 
+test("signed-out visitors never start the language sync", async () => {
+    const client = createClient({ preferences: { success: true, connected: false, signedIn: false, primaryLocale: null, appearancePreference: null } });
+    const result = await client.ready;
+    assert.equal(result.connected, false);
+    assert.equal(result.signedIn, false);
+    assert.deepEqual(client.window.location.assigned, []);
+    assert.equal(client.window.location.href, "https://liuyanlin.wkjasdka.net/");
+    assert.equal(client.calls.length, 1);
+});
+
+test("a preferences response without signedIn does not start the sync", async () => {
+    const client = createClient({ preferences: { success: true, connected: false, primaryLocale: null, appearancePreference: null } });
+    await client.ready;
+    assert.deepEqual(client.window.location.assigned, []);
+});
+
 test("a signed-out return marker is removed and prevents another authorization redirect", async () => {
     const client = createClient({
         url: "https://liuyanlin.wkjasdka.net/?wkjasdka_language_sync=skipped"
@@ -144,7 +160,7 @@ test("automatic sync remains available on a later independent page visit", async
 });
 
 test("connected pages poll the account language and refresh after a remote primary-language change", async () => {
-    const preferences = { success: true, connected: true, primaryLocale: "en", appearancePreference: "dark" };
+    const preferences = { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "dark" };
     const client = createClient({ preferences, autoConnect: false });
     const result = await client.ready;
     assert.equal(result.connected, true);
@@ -213,7 +229,7 @@ test("the home page loads language-sync in the head to clear callback URL data e
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    assert.match(head, /language-sync\.js\?v=20261216-language-marker-cache-bust-v3/);
+    assert.match(head, /language-sync\.js\?v=20261225-signed-in-only" data-auto-connect="false"/);
     assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
 });
 

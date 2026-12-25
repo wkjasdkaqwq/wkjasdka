@@ -121,7 +121,7 @@ test("language sync: exchange is origin-checked, PKCE-bound, single-use and sess
         // Preferences via the access token.
         const cookie = `wkjasdka_language_sync=${token}`;
         const prefs = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { cookie, origin: null });
-        assert.deepEqual(prefs.json, { success: true, connected: true, primaryLocale: "en", appearancePreference: "system" });
+        assert.deepEqual(prefs.json, { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "system" });
         const withAvatar = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { cookie, origin: null });
         assert.equal(withAvatar.json!.connected, true);
         assert.equal(withAvatar.json!.avatarInitial, "A");
@@ -161,9 +161,14 @@ test("language sync: codes expire and unauthenticated preference reads stay anon
         assert.equal(late.status, 401);
 
         const anon = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { origin: null });
-        assert.deepEqual(anon.json, { success: true, connected: false, primaryLocale: null });
+        assert.deepEqual(anon.json, { success: true, connected: false, signedIn: false, primaryLocale: null });
         const anonAvatar = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { origin: null });
-        assert.deepEqual(anonAvatar.json, { success: true, connected: false, primaryLocale: null, avatarUrl: null });
+        assert.deepEqual(anonAvatar.json, { success: true, connected: false, signedIn: false, primaryLocale: null, avatarUrl: null });
+        // The cross-site hint cookie only tells the frontend to start the sync.
+        const hinted = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { cookie: "specialgo_signed_in=1", origin: null });
+        assert.equal(hinted.json!.signedIn, true);
+        assert.equal(hinted.json!.connected, false);
+        assert.equal(hinted.json!.primaryLocale, null, "a hint never reveals account data");
         const junk = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { cookie: `wkjasdka_language_sync=${"a".repeat(64)}`, origin: null });
         assert.equal(junk.json!.connected, false);
     });
