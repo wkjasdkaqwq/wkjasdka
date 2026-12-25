@@ -5619,16 +5619,20 @@
 
       function scrollRecoveryCodePageToBottom() {
         requestAnimationFrame(() => {
-          const panel = securitySubpagePanel;
-          const panelCanScroll = panel
-            && ['auto', 'scroll'].includes(window.getComputedStyle(panel).overflowY)
-            && panel.scrollHeight > panel.clientHeight;
-          if (panelCanScroll) {
-            panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
-            return;
-          }
-          const scroller = document.scrollingElement || document.documentElement;
-          window.scrollTo({ top: Math.max(0, scroller.scrollHeight - window.innerHeight), behavior: 'smooth' });
+          requestAnimationFrame(() => {
+            let ancestor = recoveryCodeConfirmation.parentElement;
+            while (ancestor && ancestor !== document.body && ancestor !== document.documentElement) {
+              const overflowY = window.getComputedStyle(ancestor).overflowY;
+              if (overflowY !== 'visible' && ancestor.scrollHeight > ancestor.clientHeight) {
+                ancestor.scrollTo({ top: ancestor.scrollHeight, behavior: 'smooth' });
+              }
+              ancestor = ancestor.parentElement;
+            }
+            const scroller = document.scrollingElement || document.documentElement;
+            if (scroller.scrollHeight > scroller.clientHeight) {
+              window.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+            }
+          });
         });
       }
 
