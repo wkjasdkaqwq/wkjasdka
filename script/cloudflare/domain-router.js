@@ -237,6 +237,7 @@ export default {
       if (new Set([
         "/api/wkjasdka-language-sync/preferences",
         "/api/wkjasdka-language-sync/exchange",
+        "/api/wkjasdka-language-sync/primary",
         "/api/wkjasdka-language-sync",
       ]).has(incoming.pathname)) {
         const upstream = new URL(`https://${API_HOST}${incoming.pathname}`);

@@ -2,6 +2,7 @@
 //   GET    /api/sso/wkjasdka-language/authorize
 //   POST   /api/wkjasdka-language-sync/exchange
 //   GET    /api/wkjasdka-language-sync/preferences
+//   PUT    /api/wkjasdka-language-sync/primary   (liuyanlin pages, access cookie)
 //   DELETE /api/wkjasdka-language-sync
 //
 // Differences forced by Workers + D1 (same policy as Community SSO, item 3):
@@ -32,6 +33,7 @@ import {
     loginUsers
 } from "../db/schema.ts";
 import type { GetAvatarReadUrl } from "../lib/avatar-url.ts";
+import { normalizeAccountLanguageLocale } from "./account-preferences.ts";
 import type { AppDeps } from "../types.ts";
 
 export const LANGUAGE_SYNC_CLIENT_ID = "wkjasdka-language-sync";
@@ -141,6 +143,18 @@ const liveSource = (nowIso: string) => sql`(login_sessions.expires_at > ${nowIso
 export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options: { getAvatarReadUrl?: GetAvatarReadUrl } = {}): void {
     const { db, ensureSchema, logger = console, now = () => Date.now() } = deps;
     const sourceJoin = eq(loginUsers.accountId, loginSessions.accountId);
+
+    /** Account behind a live language-sync access cookie, or null. */
+    const loadConnectedAccount = async (accessToken: string, nowIso: string) => db.select({
+        accountId: accountLanguageSyncSessions.accountId
+    }).from(accountLanguageSyncSessions).innerJoin(loginSessions, eq(loginSessions.tokenHash, accountLanguageSyncSessions.sourceSessionHash))
+        .innerJoin(loginUsers, sourceJoin)
+        .where(and(
+            eq(accountLanguageSyncSessions.tokenHash, sha256(accessToken)),
+            isNull(accountLanguageSyncSessions.revokedAt),
+            gt(accountLanguageSyncSessions.expiresAt, dateOf(nowIso)),
+            liveSource(nowIso)
+        )).limit(1).get();
 
     // --- authorize (Render language-sync.js 109) ----------------------------
     app.get("/api/sso/wkjasdka-language/authorize", async (req, res) => {
@@ -293,15 +307,7 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
             await ensureSchema();
             const at = now();
             const nowIso = iso(at);
-            const connected = await db.select({ accountId: accountLanguageSyncSessions.accountId })
-                .from(accountLanguageSyncSessions).innerJoin(loginSessions, eq(loginSessions.tokenHash, accountLanguageSyncSessions.sourceSessionHash))
-                .innerJoin(loginUsers, sourceJoin)
-                .where(and(
-                    eq(accountLanguageSyncSessions.tokenHash, sha256(accessToken)),
-                    isNull(accountLanguageSyncSessions.revokedAt),
-                    gt(accountLanguageSyncSessions.expiresAt, dateOf(nowIso)),
-                    liveSource(nowIso)
-                )).limit(1).get();
+            const connected = await loadConnectedAccount(accessToken, nowIso);
             if (!connected) {
                 clearAccessCookie(res);
                 return res.json({ success: true, connected: false, signedIn: getRequestCookie(req, SIGNED_IN_HINT_COOKIE_NAME) === "1", primaryLocale: null, appearancePreference: null, ...(includeAvatar ? { avatarUrl: null } : {}) });
@@ -314,7 +320,9 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                     db.select({ value: accountLanguagePreferences.primaryLocale }).from(accountLanguagePreferences)
                         .where(eq(accountLanguagePreferences.accountId, connected.accountId)).limit(1).get()
                 ]);
-                response.primaryLocale = preferences?.value || "en";
+                // null when the account never chose a language: the page then keeps
+                // (and records) the visitor's current language instead of forcing "en".
+                response.primaryLocale = preferences?.value ?? null;
                 response.appearancePreference = appearance?.value || "system";
             }
             if (includeAvatar) {
@@ -332,6 +340,55 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
         } catch (error) {
             logger.error?.("Wkjasdka language preference sync read failed:", errorName(error));
             return res.status(503).json({ success: false, message: "Unable to load your account language right now." });
+        }
+    });
+
+    // --- primary language from liuyanlin pages ------------------------------
+    // Lets a language picked on wkjasdka.net / liuyanlin (where Safari and
+    // other browsers block the specialgo.net session cookie) become the account
+    // language, exactly like PUT /api/account/language-preferences/primary.
+    app.put("/api/wkjasdka-language-sync/primary", async (req, res) => {
+        setNoStore(res);
+        if (!requestOriginIsAllowed(req)) {
+            return res.status(403).json({ success: false, message: "Request origin is not allowed." });
+        }
+        const accessToken = getRequestCookie(req, LANGUAGE_SYNC_ACCESS_COOKIE);
+        if (!isToken(accessToken)) {
+            clearAccessCookie(res);
+            return res.status(401).json({ success: false, connected: false, message: "Sign in to save your language." });
+        }
+        const locale = normalizeAccountLanguageLocale(((req.body ?? {}) as Record<string, unknown>).locale) as
+            typeof accountLanguagePreferences.$inferInsert.primaryLocale | null;
+        if (!locale) {
+            return res.status(400).json({ success: false, message: "Choose a supported primary language." });
+        }
+        try {
+            await ensureSchema();
+            const nowIso = iso(now());
+            const connected = await loadConnectedAccount(accessToken, nowIso);
+            if (!connected) {
+                clearAccessCookie(res);
+                return res.status(401).json({ success: false, connected: false, message: "Sign in to save your language." });
+            }
+            const row = await db.select({ primaryLocale: accountLanguagePreferences.primaryLocale, additionalLocales: accountLanguagePreferences.additionalLocales })
+                .from(accountLanguagePreferences).where(eq(accountLanguagePreferences.accountId, connected.accountId)).limit(1).get();
+            let additionalLocales: string[] = Array.isArray(row?.additionalLocales) ? [...row.additionalLocales] : [];
+            if (row && row.primaryLocale !== locale) {
+                if (!additionalLocales.includes(row.primaryLocale)) additionalLocales.unshift(row.primaryLocale);
+                additionalLocales = additionalLocales.filter(value => value !== locale);
+            }
+            if (!row || row.primaryLocale !== locale) {
+                await db.insert(accountLanguagePreferences)
+                    .values({ accountId: connected.accountId, primaryLocale: locale, additionalLocales, updatedAt: new Date(nowIso) })
+                    .onConflictDoUpdate({
+                        target: accountLanguagePreferences.accountId,
+                        set: { primaryLocale: locale, additionalLocales, updatedAt: new Date(nowIso) }
+                    }).run();
+            }
+            return res.json({ success: true, primaryLocale: locale, additionalLocales });
+        } catch (error) {
+            logger.error?.("Wkjasdka language primary save failed:", errorName(error));
+            return res.status(503).json({ success: false, message: "Unable to save your language right now." });
         }
     });
 

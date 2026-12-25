@@ -350,6 +350,20 @@ test("language sync start forwards a validated post-login return target", async 
 
     const checkedOut = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/language/sync/start?check=1&return=%2F"), env);
     assert.equal(new URL(checkedOut.headers.get("location")).hostname, "specialgo.net");
+
+    // The liuyanlin-side primary language write is forwarded to the API worker.
+    const forwarded = [];
+    const boundEnv = {
+        API_WORKER_ENABLED: "true",
+        API_WORKER: { async fetch(request) { forwarded.push(new URL(request.url)); return new Response(null, { status: 204 }); } }
+    };
+    const put = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/primary", {
+        method: "PUT",
+        headers: { Cookie: `wkjasdka_language_sync=${access}`, "Content-Type": "application/json", Origin: "https://liuyanlin.wkjasdka.net" },
+        body: JSON.stringify({ locale: "zh-CN" })
+    }), boundEnv);
+    assert.equal(put.status, 204);
+    assert.equal(forwarded[0].pathname, "/api/wkjasdka-language-sync/primary");
 });
 
 test("SSO method guards remain local and precede the missing-binding check", async t => {

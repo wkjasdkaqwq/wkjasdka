@@ -94,6 +94,7 @@ function createClient({
   const document = {
     currentScript: { dataset: { autoConnect: autoConnect ? "true" : "false", manualOnly: manualOnly ? "true" : "false" } },
     hidden: false,
+    documentElement: { lang: "en-GB" },
     addEventListener(type, handler) { documentListeners.set(type, handler); },
     getElementById() { return null; }
     };
@@ -101,6 +102,11 @@ function createClient({
         calls.push({ url: String(urlValue), options });
         if (String(urlValue).endsWith("/preferences")) return response(preferenceStatus, preferences);
         if (String(urlValue).endsWith("/exchange")) return response(exchangeStatus, { success: exchangeStatus < 400 });
+        if (String(urlValue).endsWith("/primary") && options.method === "PUT") {
+            const { locale } = JSON.parse(options.body);
+            preferences.primaryLocale = locale;
+            return response(200, { success: true, primaryLocale: locale, additionalLocales: [] });
+        }
         throw new Error(`Unexpected request: ${urlValue}`);
     };
     const context = {
@@ -222,6 +228,62 @@ test("About subdomain reads account language from the main-site API with credent
     assert.deepEqual(client.window.location.assigned, []);
 });
 
+test("first connect without an account language keeps and records the site's language", async () => {
+    const client = createClient({
+        preferences: { success: true, connected: true, signedIn: true, primaryLocale: null, appearancePreference: "system" },
+        autoConnect: false
+    });
+    client.localStorage.setItem("wkjasdka-language-v2", "zh-CN");
+    const result = await client.ready;
+    assert.equal(result.primaryLocale, "zh-CN");
+    assert.equal(client.window.location.reloadCount, 0, "the visitor's language must not be replaced by a default");
+    const put = client.calls.find(call => call.url.endsWith("/primary"));
+    assert.ok(put, "the chosen language is stored on the account");
+    assert.equal(put.options.method, "PUT");
+    assert.equal(put.options.credentials, "include");
+    assert.deepEqual(JSON.parse(put.options.body), { locale: "zh-CN" });
+
+    // A stored language outside the account set is never sent.
+    const unknown = createClient({
+        preferences: { success: true, connected: true, signedIn: true, primaryLocale: null, appearancePreference: "system" },
+        autoConnect: false
+    });
+    unknown.localStorage.setItem("wkjasdka-language-v2", "ja");
+    await unknown.ready;
+    assert.equal(unknown.calls.some(call => call.url.endsWith("/primary")), false);
+});
+
+test("a language picked while connected is saved as the account language", async () => {
+    const client = createClient({
+        preferences: { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "system" },
+        autoConnect: false
+    });
+    await client.ready;
+    client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "zh-CN", userInitiated: true } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const put = client.calls.find(call => call.url.endsWith("/primary"));
+    assert.ok(put, "explicit choice is stored on the account");
+    assert.deepEqual(JSON.parse(put.options.body), { locale: "zh-CN" });
+
+    // Programmatic application of the account language never writes back.
+    const passive = createClient({
+        preferences: { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "system" },
+        autoConnect: false
+    });
+    await passive.ready;
+    passive.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "fr", userInitiated: false } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(passive.calls.some(call => call.url.endsWith("/primary")), false);
+});
+
+test("signed-out visitors never write an account language", async () => {
+    const client = createClient({ preferences: { success: true, connected: false, signedIn: true, primaryLocale: null, appearancePreference: null } });
+    await client.ready;
+    client.window.dispatchEvent({ type: "site:languagechange", detail: { locale: "zh-CN", userInitiated: true } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(client.calls.some(call => call.url.endsWith("/primary")), false);
+});
+
 test("the home page loads language-sync in the head to clear callback URL data early", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
     const body = homepage.slice(homepage.indexOf("<body"));
@@ -231,7 +293,7 @@ test("the home page loads language-sync in the head to clear callback URL data e
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    assert.match(head, /language-sync\.js\?v=20261225-signin-check-v1" data-auto-connect="false"/);
+    assert.match(head, /language-sync\.js\?v=20261225-account-locale-v1" data-auto-connect="false"/);
     assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
 });
 

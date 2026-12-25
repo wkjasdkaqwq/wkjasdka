@@ -315,3 +315,9 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 社区“手动同步”面板实为“从社区取回资料”；社区语言由访问社区时的同步决定，挂上预检后每次进入社区（含手动返回）都会按账户语言同步。
 - 测试：Worker 单测 96/96；前端 617 通过（14 项为既有失败：push 诊断遗留测试 + _protected 社区页版本断言）；新增 language-signin-check 与账户中心头像 URL 识别测试。
 - 部署：wkjasdka-api-prod（etag f8f946e1…）、wkjasdka-domain-router（etag a1a19d2c…）。线上：/language/sync/start?check=1&return=/ → 302 authorize → 未登录回 /?wkjasdka_language_sync=skipped。
+
+## 语言主偏好缺失导致“主站不同步 / 社区取回无变化”（2026-12-25 10:08）
+- 线上核查（账号 1562e730…）：account_language_preferences 无记录；language-sync preferences 原按 Render 原样 `|| "en"`，同步把主站强制刷成英文；账户中心“Retrieve selected information”把 account 的 language/appearance/displayFormat 写入 community_profiles，但 language 源为空 → preferred_locale 仍为 null，社区不变化。用户的语言选择此前只在浏览器 localStorage，从未写入账户。
+- 修复：preferences 在账户未选语言时返回 primaryLocale:null（不再默认 en）；新增 PUT /api/wkjasdka-language-sync/primary（liuyanlin/wkjasdka 源站，凭语言同步访问 Cookie 鉴权，来源校验、live source session 校验、不支持语言 400），等价于 PUT /api/account/language-preferences/primary；语言-sync.js：已连接且账户无语言时用站点当前语言初始化账户（不刷新）；用户在已连接状态下主动切换语言（i18n 事件新增 userInitiated 标记）时写入账户；社区等 manual-only 页面不做隐式初始化。路由器转发新路径。
+- 之后：账户中心“Retrieve selected information”勾选 Preferred language → community_profiles.preferred_locale 写入，社区页按此显示。
+- 测试：Worker 96/96；前端 620 通过（14 项既有失败不变）。部署：wkjasdka-api-prod（etag bfce5a51…）、wkjasdka-domain-router（etag 725d6d97…）。线上：PUT primary 无 Cookie → 401，外部来源 → 403。

@@ -577,7 +577,7 @@
       if (manageAccountLocale) saveAccountPrimaryLocale(currentLocale);
     }
     if (optimisticLocaleWrite && (optimisticLocaleWrite === optimisticWrite || optimisticLocaleWrite.locale === currentLocale)) optimisticLocaleWrite = null;
-    window.dispatchEvent(new CustomEvent('site:languagechange', { detail: { locale: currentLocale } }));
+    window.dispatchEvent(new CustomEvent('site:languagechange', { detail: { locale: currentLocale, userInitiated: Boolean(optimisticLocaleWrite) } }));
     return currentLocale;
   }
 

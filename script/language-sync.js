@@ -10,6 +10,7 @@
   const RETURN_TARGET_TABS = new Set(['feed', 'friend', 'group', 'notification', 'search']);
   const LANGUAGE_STORAGE_KEY = 'wkjasdka-language-v2';
   const PRIMARY_LOCALE_POLL_INTERVAL_MS = 15000;
+  const ACCOUNT_LOCALES = new Set(['en', 'zh-CN', 'ru', 'de', 'fr', 'zh-HK', 'zh-TW', 'zh-MO']);
   const scriptElement = document.currentScript;
   const autoConnect = !(scriptElement && scriptElement.dataset && scriptElement.dataset.autoConnect === 'false');
   const manualOnly = Boolean(scriptElement && scriptElement.dataset && scriptElement.dataset.manualOnly === 'true');
@@ -140,7 +141,7 @@
     }
     connected = result.connected === true;
     signedIn = result.signedIn === true;
-    primaryLocale = connected && typeof result.primaryLocale === 'string'
+    primaryLocale = connected && typeof result.primaryLocale === 'string' && ACCOUNT_LOCALES.has(result.primaryLocale)
       ? result.primaryLocale
       : null;
     appearancePreference = connected && ['dark', 'light', 'system'].includes(result.appearancePreference)
@@ -161,12 +162,57 @@
     } catch (_) {}
   }
 
+  // The language this page is showing: the applied UI language, else the stored
+  // choice, else <html lang>.
+  function currentLocale() {
+    if (appliedLocale) return appliedLocale;
+    try {
+      const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (stored) return stored;
+    } catch (_) {}
+    const htmlLang = document.documentElement && document.documentElement.lang;
+    return typeof htmlLang === 'string' ? htmlLang : '';
+  }
+
+  // Stores a liuyanlin-side language choice on the account (access cookie).
+  async function saveAccountPrimaryLocale(locale) {
+    if (!connected || !ACCOUNT_LOCALES.has(locale)) return false;
+    try {
+      const response = await fetch(`${API_ROOT}/primary`, {
+        method: 'PUT',
+        credentials: API_CREDENTIALS,
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locale }),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+          ? AbortSignal.timeout(5000)
+          : undefined
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.success === true && typeof result.primaryLocale === 'string') {
+        primaryLocale = result.primaryLocale;
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // First connect without an account language: keep the language this visitor
+  // already picked on the site and record it as the account language.
+  async function initializeAccountLocale() {
+    if (manualOnly || !connected || primaryLocale) return;
+    const locale = currentLocale();
+    if (ACCOUNT_LOCALES.has(locale)) await saveAccountPrimaryLocale(locale);
+  }
+
   async function checkForPrimaryLocaleChange() {
     if (!connected || localeCheckPending || reloadStarted) return;
     localeCheckPending = true;
     try {
       await loadAccountLanguage();
-      if (!connected || !primaryLocale || !appliedLocale || primaryLocale === appliedLocale) return;
+      if (!connected || !primaryLocale) return;
+      const shown = currentLocale();
+      if (!shown || primaryLocale === shown) return;
       persistPrimaryLocale(primaryLocale);
       reloadStarted = true;
       window.location.reload();
@@ -192,6 +238,10 @@
     const locale = event.detail && event.detail.locale;
     if (typeof locale !== 'string' || !locale) return;
     appliedLocale = locale;
+    // A language the user picks while connected becomes the account language,
+    // so the other sites (Community, the account centre) follow it.
+    const userInitiated = Boolean(event.detail && event.detail.userInitiated);
+    if (userInitiated && connected && locale !== primaryLocale) void saveAccountPrimaryLocale(locale);
     startPrimaryLocaleMonitor();
   });
 
@@ -233,6 +283,7 @@
     if (preferencesLoaded && autoConnect && !connected && signedIn && !callbackReceived && !signedOutReturn) {
       window.location.assign('/language/sync/start');
     }
+    await initializeAccountLocale();
     if (connected) startPrimaryLocaleMonitor();
     return { connected, signedIn, primaryLocale, appearancePreference };
   })();
