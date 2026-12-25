@@ -69,6 +69,12 @@ test("account language preferences: initialize, add, reorder, primary, remove", 
         const alice = await createAccount(ctx, "alice@example.com");
         const path = "/api/account/language-preferences";
 
+        // New registrations store English as the primary language.
+        const fresh = await authed(ctx, alice, "GET", path);
+        assert.deepEqual(fresh.json, { success: true, primaryLocale: "en", additionalLocales: [] });
+
+        // Legacy accounts without a saved row start unset and are initialized on demand.
+        ctx.d1._raw.prepare("DELETE FROM account_language_preferences WHERE account_id = ?").run(alice.accountId);
         const empty = await authed(ctx, alice, "GET", path);
         assert.deepEqual(empty.json, { success: true, primaryLocale: null, additionalLocales: [] });
 

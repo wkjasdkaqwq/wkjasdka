@@ -172,7 +172,7 @@ test("language sync: exchange is origin-checked, PKCE-bound, single-use and sess
         // Preferences via the access token.
         const cookie = `wkjasdka_language_sync=${token}`;
         const prefs = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { cookie, origin: null });
-        assert.deepEqual(prefs.json, { success: true, connected: true, signedIn: true, primaryLocale: null, appearancePreference: "system" });
+        assert.deepEqual(prefs.json, { success: true, connected: true, signedIn: true, primaryLocale: "en", appearancePreference: "system" });
         const withAvatar = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { cookie, origin: null });
         assert.equal(withAvatar.json!.connected, true);
         assert.equal(withAvatar.json!.avatarInitial, "A");
@@ -185,9 +185,9 @@ test("language sync: exchange is origin-checked, PKCE-bound, single-use and sess
         assert.equal((await call(ctx, "PUT", primaryPath, { cookie, origin: COMMUNITY_ORIGIN, body: { locale: "xx" } })).status, 400);
         const saved = await call(ctx, "PUT", primaryPath, { cookie, origin: COMMUNITY_ORIGIN, body: { locale: "zh-CN" } });
         assert.equal(saved.status, 200, JSON.stringify(saved.json));
-        assert.deepEqual(saved.json, { success: true, primaryLocale: "zh-CN", additionalLocales: [] });
+        assert.deepEqual(saved.json, { success: true, primaryLocale: "zh-CN", additionalLocales: ["en"] });
         const changed = await call(ctx, "PUT", primaryPath, { cookie, origin: "https://wkjasdka.net", body: { locale: "fr" } });
-        assert.deepEqual(changed.json, { success: true, primaryLocale: "fr", additionalLocales: ["zh-CN"] });
+        assert.deepEqual(changed.json, { success: true, primaryLocale: "fr", additionalLocales: ["zh-CN", "en"] });
         assert.deepEqual((await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { cookie, origin: null })).json!.primaryLocale, "fr");
         assert.equal((await call(ctx, "PUT", primaryPath, { cookie: `wkjasdka_language_sync=${"b".repeat(64)}`, origin: COMMUNITY_ORIGIN, body: { locale: "de" } })).status, 401);
 

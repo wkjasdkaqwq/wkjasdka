@@ -134,6 +134,11 @@ test("full registration: send-code, verify-code, complete", async () => {
         assert.deepEqual(emails.map(e => ({ ...e })), [{ email_key: "alice@example.com", delivery_email: "alice@example.com", is_primary: 1 }]);
         assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM account_profiles WHERE uid = 0").get()).c, 1);
         assert.equal(rowOf<{ verification_state: string }>(d1._raw.prepare("SELECT verification_state FROM account_email_preferences").get()).verification_state, "enabled");
+        const language = rowOf<{ account_id: string; primary_locale: string; additional_locales: string }>(
+            d1._raw.prepare("SELECT account_id, primary_locale, additional_locales FROM account_language_preferences").get());
+        assert.equal(language.account_id, users[0].account_id, "every new account gets a stored primary language");
+        assert.equal(language.primary_locale, "en");
+        assert.deepEqual(JSON.parse(language.additional_locales), []);
         assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM login_sessions").get()).c, 1);
         assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM login_session_handoffs").get()).c, 1);
         assert.ok(rowOf<{ consumed_at: string }>(d1._raw.prepare("SELECT consumed_at FROM registration_email_tickets").get()).consumed_at);

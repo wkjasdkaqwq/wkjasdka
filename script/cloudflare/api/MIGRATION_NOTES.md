@@ -321,3 +321,19 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 修复：preferences 在账户未选语言时返回 primaryLocale:null（不再默认 en）；新增 PUT /api/wkjasdka-language-sync/primary（liuyanlin/wkjasdka 源站，凭语言同步访问 Cookie 鉴权，来源校验、live source session 校验、不支持语言 400），等价于 PUT /api/account/language-preferences/primary；语言-sync.js：已连接且账户无语言时用站点当前语言初始化账户（不刷新）；用户在已连接状态下主动切换语言（i18n 事件新增 userInitiated 标记）时写入账户；社区等 manual-only 页面不做隐式初始化。路由器转发新路径。
 - 之后：账户中心“Retrieve selected information”勾选 Preferred language → community_profiles.preferred_locale 写入，社区页按此显示。
 - 测试：Worker 96/96；前端 620 通过（14 项既有失败不变）。部署：wkjasdka-api-prod（etag bfce5a51…）、wkjasdka-domain-router（etag 725d6d97…）。线上：PUT primary 无 Cookie → 401，外部来源 → 403。
+
+## 2026-12-25 New accounts default to English (preference panel honesty)
+
+- Root cause: the Render original never wrote `account_language_preferences` at
+  registration, so the account-centre panel showed a "detected" language while
+  the stored primary was unset (or `|| "en"`).
+- `POST /api/register/complete` now inserts `('en', '[]')` in the same batch as
+  the profile and email-preference rows (guarded by profile existence).
+- Production D1 backfill (2026-12-25): existing accounts without a row were set
+  to `en` (`INSERT ... SELECT account_profiles WHERE NOT IN (...)`; 1 row).
+- Tests: account-preferences now asserts the fresh `en` row and deletes it to
+  keep covering the legacy null-initialize path; community SSO test updates the
+  pre-seeded row instead of inserting; language-sync expects `en` in the
+  additional list after switching. Backend 96/96, tsc clean, frontend 620 pass
+  / 14 pre-existing failures.
+- Worker etag 6da84cd62cc2fedf740e19acd49fb532f04e7c8a415ec38b0bb8c1154812b5f3.

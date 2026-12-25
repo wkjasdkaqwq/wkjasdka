@@ -39,6 +39,7 @@ import { registrationCodeEmail } from "../lib/mail.ts";
 import { guard, runBatch } from "../db/db.ts";
 import {
     accountEmailPreferences,
+    accountLanguagePreferences,
     accountProfiles,
     loginSessionHandoffs,
     loginSessions,
@@ -391,6 +392,10 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
                         db.insert(verifiedEmails).select(sql`SELECT ${emailKey}, ${deliveryEmail}, ${accountId}, 1, 1, ${nowIso}, ${nowIso} WHERE EXISTS (SELECT 1 FROM ${loginUsers} WHERE ${loginUsers.accountId} = ${accountId})`).onConflictDoNothing({ target: verifiedEmails.emailKey }),
                         db.insert(accountProfiles).select(sql`SELECT ${uid}, ${accountId}, ${username}, ${deliveryEmail}, ${emailKey}, ${firstName}, ${lastName}, ${nickname}, ${birthDate}, ${gender}, NULL, NULL, ${nowIso} WHERE EXISTS (SELECT 1 FROM ${loginUsers} WHERE ${loginUsers.accountId} = ${accountId}) AND EXISTS (SELECT 1 FROM ${verifiedEmails} WHERE ${verifiedEmails.emailKey} = ${emailKey} AND ${verifiedEmails.accountId} = ${accountId})`),
                         db.insert(accountEmailPreferences).select(sql`SELECT ${accountId}, ${emailKey}, 1, 'enabled', NULL, NULL, 1, ${nowIso} WHERE EXISTS (SELECT 1 FROM ${accountProfiles} WHERE ${accountProfiles.accountId} = ${accountId})`),
+                        // Every new account starts with English as its chosen
+                        // primary language, so the preference panel never shows an
+                        // "automatically detected" language that is not stored.
+                        db.insert(accountLanguagePreferences).select(sql`SELECT ${accountId}, 'en', '[]', ${nowIso} WHERE EXISTS (SELECT 1 FROM ${accountProfiles} WHERE ${accountProfiles.accountId} = ${accountId})`),
                         db.insert(loginSessions).select(sql`SELECT ${sessionTokenHash}, (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',1+(random() & 3),1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))), ${loginUsers.accountId}, ${loginUsers.securityRevision}, ${loginUsers.sessionEpoch}, ${nowIso}, ${userAgent}, NULL, ${expiresAtIso}, NULL, NULL FROM ${loginUsers} WHERE ${loginUsers.accountId} = ${accountId}`),
                         db.insert(loginSessionHandoffs).select(sql`SELECT ${hashSessionToken(handoffCode)}, ${sessionTokenHash}, ${nowIso}, ${handoffExpiresIso}, NULL WHERE EXISTS (SELECT 1 FROM ${loginSessions} WHERE ${loginSessions.tokenHash} = ${sessionTokenHash})`),
                         db.update(registrationEmailTickets).set({ consumedAt: at }).where(and(

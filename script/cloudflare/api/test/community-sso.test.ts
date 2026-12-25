@@ -248,7 +248,8 @@ test("SSO: connect client returns to connect.specialgo.net; source logout ends C
 test("Community register: confirmation, profile import, idempotency, handle collision", async () => {
     await withServer(async ctx => {
         const alice = await createAccount(ctx, "alice@example.com", "Alice", "Anderson");
-        ctx.d1._raw.prepare("INSERT INTO account_language_preferences (account_id, primary_locale) VALUES (?, 'zh-CN')").run(alice.accountId);
+        // Registration already stores the default English row; switch it to zh-CN.
+        ctx.d1._raw.prepare("UPDATE account_language_preferences SET primary_locale = 'zh-CN' WHERE account_id = ?").run(alice.accountId);
         ctx.d1._raw.prepare("INSERT INTO account_appearance_preferences (account_id) VALUES (?)").run(alice.accountId);
 
         const profileBefore = await call(ctx, "GET", "/api/account/profile", { cookie: alice.cookie });
