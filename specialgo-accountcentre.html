@@ -483,6 +483,7 @@
     .close-account-tooltip.is-left::before { right: auto; left: 100%; border-right-color: transparent; border-left-color: var(--text); }
     .close-account-tooltip.is-above::before { top: 100%; right: auto; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-top-color: var(--text); }
     .close-account-tooltip.is-below::before { top: auto; right: auto; bottom: 100%; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-bottom-color: var(--text); }
+    html:has(#closeAccountDialog[open]), body:has(#closeAccountDialog[open]) { overflow: hidden; overscroll-behavior: none; }
     .close-account-button:active { transform: translateY(1px); }
     .close-account-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
     .empty-state {

@@ -30,6 +30,7 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint"/);
   assert.match(html, /id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold<\/span>/);
   assert.doesNotMatch(html, /class="close-account-hint"|<p[^>]*id="closeAccountHint"/, 'the hold hint must not render as a separate visible line');
+  assert.match(html, /html:has\(#closeAccountDialog\[open\]\), body:has\(#closeAccountDialog\[open\]\)\s*\{\s*overflow:\s*hidden;\s*overscroll-behavior:\s*none;\s*\}/, 'the page should not scroll while the information dialog is open');
   assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
   assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
   assert.match(html, /\.close-account-label\s*\{[^}]*z-index:\s*1/);
