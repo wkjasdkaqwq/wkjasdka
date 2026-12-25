@@ -214,7 +214,7 @@
       "Fund": "基金",
       "Gender": "性別",
       "Generate 10 one-time codes. Each code can be used once for account recovery or security verification.": "產生 10 個一次性代碼。每個代碼只能使用一次，用於帳號復原或安全驗證。",
-      "Generate new codes": "產生新程式碼",
+      "Generate new codes": "重設復原代碼",
       "Generate recovery codes": "產生復原程式碼",
       "Generating a new set will invalidate every existing recovery code. Continue?": "產生新的一組將使所有現有的復原程式碼無效。繼續？",
       "German": "德文",

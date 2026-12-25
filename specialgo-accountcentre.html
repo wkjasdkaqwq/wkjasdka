@@ -5617,6 +5617,21 @@
         }
       }
 
+      function scrollRecoveryCodePageToBottom() {
+        requestAnimationFrame(() => {
+          const panel = securitySubpagePanel;
+          const panelCanScroll = panel
+            && ['auto', 'scroll'].includes(window.getComputedStyle(panel).overflowY)
+            && panel.scrollHeight > panel.clientHeight;
+          if (panelCanScroll) {
+            panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
+            return;
+          }
+          const scroller = document.scrollingElement || document.documentElement;
+          window.scrollTo({ top: Math.max(0, scroller.scrollHeight - window.innerHeight), behavior: 'smooth' });
+        });
+      }
+
       function askRecoveryCodeConfirmation(action) {
         if (recoveryCodeBusy) return;
         recoveryCodePendingAction = action;
@@ -5626,6 +5641,7 @@
         recoveryCodeConfirmButton.textContent = 'Continue';
         recoveryCodeConfirmation.hidden = false;
         recoveryCodeConfirmButton.focus({ preventScroll: true });
+        scrollRecoveryCodePageToBottom();
       }
 
       recoveryCodeGenerateButton.addEventListener('click', () => {
