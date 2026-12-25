@@ -5819,6 +5819,7 @@
               || !(result.enabledAt === null || typeof result.enabledAt === 'string') || !Array.isArray(result.availableMethods)) throw new Error('Status unavailable');
           if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
           const availableMethods = result.availableMethods;
+          const authenticatorEnabled = availableMethods.includes('Authenticator');
           twoStepOtpMethods = Array.isArray(result.verificationMethods)
             ? result.verificationMethods.filter(method => method === 'Email' || method === 'Phone')
             : [];
@@ -5831,9 +5832,9 @@
           const hasAvailableFactor = availableMethods.length > 0;
           await loadRecoveryCodeOptionStatus();
           if (token !== twoStepAuthenticatorRequestGeneration || currentSecurityRoute() !== '/security/2fa') return;
-          twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', result.enabled);
+          twoStepAuthenticatorOptionStatus.classList.toggle('is-enabled', authenticatorEnabled);
           setAccountSignInOptionSummary('twoStep', result.enabled ? 'Enabled' : 'Disabled');
-          twoStepAuthenticatorStatusText.textContent = result.enabled ? 'Enabled' : 'Not set up';
+          twoStepAuthenticatorStatusText.textContent = authenticatorEnabled ? 'Enabled' : 'Not set up';
           twoStepDescriptionTitle.textContent = result.enabled
             ? 'Your account is protected by two-step verification'
             : 'Two-step verification is turned off for your account';
@@ -6063,7 +6064,7 @@
           if (response.status === 403 && result.verificationRequired === true) { window.location.replace(getSecurityVerifyUrl('/security/2fa')); return; }
           if (generation !== twoStepOtpGeneration || !twoStepOtpModal.classList.contains('open')) return;
           if (!response.ok || result.success !== true) throw new Error(result.message || 'Verification failed. Check the code and try again.');
-          closeTwoStepOtpModal();
+          closeTwoStepOtpModal(true, true);
           await loadTwoStepAuthenticatorStatus();
           await loadTwoStepPasskeyOptionStatus();
           await loadTwoStepEmailOptionStatus();
