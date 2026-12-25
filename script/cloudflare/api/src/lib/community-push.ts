@@ -21,9 +21,6 @@ import type { FriendPushPayload, SendFriendPush } from "./community-friend-push.
 
 export const COMMUNITY_PUSH_SUBSCRIPTIONS_PATH = "/api/community/push-subscriptions";
 export const COMMUNITY_PUSH_PUBLIC_KEY_PATH = `${COMMUNITY_PUSH_SUBSCRIPTIONS_PATH}/public-key`;
-export const COMMUNITY_PUSH_DIAGNOSTICS_PATH = `${COMMUNITY_PUSH_SUBSCRIPTIONS_PATH}/diagnostics`;
-/** Render's Windows/Android Chrome diagnostic window; it has already ended. */
-export const COMMUNITY_PUSH_DIAGNOSTICS_END = Date.parse("2026-12-22T13:00:00Z");
 export const COMMUNITY_VAPID_PUBLIC_KEY_PATTERN = /^[A-Za-z0-9_-]{80,100}$/;
 export const COMMUNITY_VAPID_PRIVATE_KEY_PATTERN = /^[A-Za-z0-9_-]{40,50}$/;
 export const COMMUNITY_PUSH_KEY_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
@@ -36,34 +33,6 @@ export const COMMUNITY_PUSH_ENDPOINT_HOSTS: readonly string[] = Object.freeze([
 export const COMMUNITY_PUSH_SUBSCRIPTION_LIMIT = 50;
 export const COMMUNITY_PUSH_TTL_SECONDS = 60 * 60 * 24;
 export const COMMUNITY_PUSH_TIMEOUT_MS = 5000;
-export const COMMUNITY_PUSH_DIAGNOSTIC_STAGES: ReadonlySet<string> = new Set([
-    "setup", "permission", "vapid_fetch", "vapid_response", "vapid_key_validation",
-    "service_worker_register", "service_worker_ready", "service_worker_get_registration", "push_subscription_lookup",
-    "push_subscription_replace", "push_manager_subscribe", "subscription_save", "subscription_check", "subscription_setup",
-    "existing_registration_lookup", "existing_subscription_lookup", "android_worker_inspect", "android_key_inspect"
-]);
-export const COMMUNITY_PUSH_DIAGNOSTIC_OUTCOMES: ReadonlySet<string> = new Set(["started", "waiting", "failed", "succeeded"]);
-export const COMMUNITY_PUSH_DIAGNOSTIC_DETAILS: ReadonlySet<string> = new Set([
-    "", "Waiting", "Error", "AbortError", "NotAllowedError", "NotSupportedError", "SecurityError",
-    "TypeError", "RangeError", "ReferenceError", "URIError", "EvalError", "InvalidStateError", "NetworkError",
-    "TimeoutError", "NotFoundError", "NotReadableError", "ConstraintError", "DataCloneError", "EncodingError",
-    "InvalidAccessError", "OperationError", "DataError", "UnknownError", "SyntaxError", "QuotaExceededError"
-]);
-export const COMMUNITY_PUSH_INSPECTION_DETAILS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-    ["android_worker_inspect", new Set([
-        "WorkerActiveSameScope", "WorkerActiveOtherScope", "WorkerInactiveSameScope", "WorkerInactiveOtherScope",
-        "WorkerMissing", "WorkerUnexpectedScript", "WorkerInspectFailed"
-    ])],
-    ["android_key_inspect", new Set([
-        "KeyValid", "KeyBadFormat", "KeyImportFailed", "KeyImportUnsupported", "KeyUnavailable"
-    ])]
-]);
-export const COMMUNITY_PUSH_ABORT_CATEGORIES: ReadonlySet<string> = new Set([
-    "AbortNoActiveWorker", "AbortNoServiceWorker", "AbortPushServiceUnavailable", "AbortRegistrationLimit",
-    "AbortPushServiceError", "AbortNetworkFailure", "AbortStorageError", "AbortStorageCorrupt",
-    "AbortPublicKeyUnavailable", "AbortRendererShutdown", "AbortNoServerKey", "AbortUnsupportedSender",
-    "AbortWorkerContextUnavailable", "AbortOther"
-]);
 
 /**
  * Endpoint allowlist. Production accepts only https on the default port of

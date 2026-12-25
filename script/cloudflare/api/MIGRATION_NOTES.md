@@ -290,3 +290,8 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
 - 推送：前端只用 GET public-key 与 POST subscriptions（均存在）；POST diagnostics 为过期探针，前后端都已在 2026-12-22 截止，404 无影响。
 - Cloudflare 统计（近 1 小时）：605 请求，0 错误。测试写入的 login_failure_events 已清空。
 - 提示：旧 Render 用户数据未迁移，avatars/0、1、5 仍存于 R2 但无对应账号，社区头像访问会 403。
+
+## 下线 diagnostics 接口（2026-12-25 08:15）
+- 发现：Worker 仍保留 POST /api/community/push-subscriptions/diagnostics（截止时间后的 200 no-op），前端探针已删但仍可被调用。
+- 清理：删除路由、相关常量（DIAGNOSTIC_*、SUPPORTED_*、INSPECTION_DETAILS、ABORT_CATEGORIES）；单测改为断言 404；workerd-e2e-push 断言 404（本地 workerd 全过）。正式 Worker 经 REST 重新部署（etag 12b2838b…），6 个 secrets 保留，线上三入口均返回 404，public-key / session 行为不变。
+- Render 源码（script/render/community-push-subscriptions.js）仍含该路由，但 Render 已挂起；恢复 Render 时该接口会以 200 no-op 存在（不影响功能）。

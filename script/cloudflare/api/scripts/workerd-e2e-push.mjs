@@ -140,11 +140,9 @@ try {
     assert.equal((await env.call("DELETE", PUSH, { cookie: alice.community, origin: COMMUNITY_ORIGIN, ip: alice.ip, body: { endpoint: aliceSub.endpoint } })).status, 200, "idempotent");
     step("owner DELETE removes the subscription");
 
-    // Diagnostics: the Render window has ended, so any body is an accepted no-op.
-    const diag = await env.call("POST", `${PUSH}/diagnostics`, { cookie: alice.community, origin: COMMUNITY_ORIGIN, ip: alice.ip, body: { garbage: true } });
-    assert.equal(diag.status, 200);
-    assert.deepEqual(diag.json, { success: true });
-    step("diagnostics endpoint answers 200 after its deadline");
+    // The retired diagnostics endpoint must be gone (frontend probe removed too).
+    assert.equal((await env.call("POST", `${PUSH}/diagnostics`, { cookie: alice.community, origin: COMMUNITY_ORIGIN, ip: alice.ip, body: {} })).status, 404);
+    step("diagnostics endpoint removed (404)");
     console.log("PUSH E2E PASSED");
 } finally {
     await env.close();

@@ -1,4 +1,4 @@
-// Migration item 7: Community Web Push (subscriptions, delivery, diagnostics).
+// Migration item 7: Community Web Push (subscriptions, delivery).
 // Delivery is exercised against a real node:http endpoint: web-push encrypts
 // (aes128gcm), the test decrypts with http_ece and verifies the VAPID JWT.
 import assert from "node:assert/strict";
@@ -15,10 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import webPush from "web-push";
 import {
-    COMMUNITY_PUSH_DIAGNOSTICS_END,
     COMMUNITY_PUSH_SUBSCRIPTIONS_PATH,
     COMMUNITY_PUSH_PUBLIC_KEY_PATH,
-    COMMUNITY_PUSH_DIAGNOSTICS_PATH,
     COMMUNITY_PUSH_ENDPOINT_HOSTS,
     createCommunityPushDelivery,
     createPushEndpointValidator,
@@ -449,45 +447,14 @@ test("Routes: upsert ownership, cross-account DELETE isolation and friend-reques
     }
 });
 
-test("Routes: diagnostics window, Chrome/Android filter and per-username rate limit", async () => {
+test("Routes: the retired diagnostics endpoint is gone", async () => {
     const keys = vapid();
     await withServer(async ctx => {
         const alice = await createAccount(ctx, "push-diag@example.com", "Alice", "A");
         const community = await registerCommunity(ctx, alice);
-        ctx.d1._raw.prepare("UPDATE community_push_subscriptions SET updated_at = ?").run(new Date().toISOString());
-        const diag = (body: Record<string, unknown>, ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36") =>
-            fetch(`${ctx.base}${COMMUNITY_PUSH_DIAGNOSTICS_PATH}`, { method: "POST", headers: { "Content-Type": "application/json", Origin: COMMUNITY_ORIGIN, Cookie: community, "User-Agent": ua, "X-Forwarded-For": "203.0.113.9" }, body: JSON.stringify(body) });
-        // Render's window ended on 2026-12-22; START is later, so this is a 200 no-op even with an invalid body.
-        assert.ok(ctx.clock.t >= COMMUNITY_PUSH_DIAGNOSTICS_END);
-        assert.equal((await diag({ garbage: true })).status, 200);
-        assert.equal((await call(ctx, "POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { cookie: "", origin: null, body: {} })).status, 403, "no Origin on an unsafe method");
-        assert.equal((await call(ctx, "POST", COMMUNITY_PUSH_DIAGNOSTICS_PATH, { cookie: "", origin: COMMUNITY_ORIGIN, body: {} })).status, 401);
-        ctx.clock.t = COMMUNITY_PUSH_DIAGNOSTICS_END - 120_000;
-        const logs: unknown[][] = [];
-        const info = ctx.app.deps.logger.info;
-        ctx.app.deps.logger.info = (...a: unknown[]) => logs.push(a);
-        try {
-            assert.equal((await diag({ stage: "setup", outcome: "failed" })).status, 200);
-            assert.equal((await diag({ stage: "setup", outcome: "failed", extra: 1 })).status, 400);
-            assert.equal((await diag({ stage: "nope", outcome: "failed" })).status, 400);
-            assert.equal((await diag({ stage: "setup", outcome: "failed", detail: "HTTP_200\n" })).status, 400);
-            assert.equal((await diag({ stage: "setup", outcome: "failed", detail: "HTTP_503" })).status, 200);
-            assert.equal((await diag({ stage: "push_manager_subscribe", outcome: "failed", detail: "AbortNoActiveWorker" })).status, 200);
-            assert.equal((await diag({ stage: "android_key_inspect", outcome: "failed", detail: "KeyValid" })).status, 400);
-            assert.equal((await diag({ stage: "setup", outcome: "failed" }, "Mozilla/5.0 (Windows NT 10.0; rv:120.0) Gecko/20100101 Firefox/120.0")).status, 200, "non-Chrome ignored");
-            for (let i = 0; i < 25; i++) assert.equal((await diag({ stage: "setup", outcome: "started" })).status, 200);
-            assert.deepEqual(logs.map(l => l[0]), [
-                "Community push diagnostic: setup failed",
-                "Community push diagnostic: setup failed HTTP_503",
-                "Community push diagnostic: push_manager_subscribe failed AbortNoActiveWorker",
-                ...Array.from({ length: 17 }, () => "Community push diagnostic: setup started")
-            ], "20 per minute per username, nothing logged for invalid/ignored reports");
-            ctx.clock.t += 60_000;
-            logs.length = 0;
-            assert.equal((await diag({ stage: "setup", outcome: "started" })).status, 200);
-            assert.equal(logs.length, 1, "window resets after 60 s");
-        } finally {
-            ctx.app.deps.logger.info = info;
-        }
+        const diag = (cookie: string, origin: string | null) =>
+            fetch(`${ctx.base}/api/community/push-subscriptions/diagnostics`, { method: "POST", headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify({ stage: "setup", outcome: "started" }) });
+        assert.equal((await diag(community, COMMUNITY_ORIGIN)).status, 404, "no route even for a Community session");
+        assert.equal((await diag("", COMMUNITY_ORIGIN)).status, 404);
     }, PUSH_ENV(keys));
 });
