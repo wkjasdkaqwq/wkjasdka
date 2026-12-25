@@ -8,7 +8,9 @@ const preferences = fs.readFileSync(path.resolve(__dirname, '../account-language
 
 test('account-centre date formatter reads the selected account display format', () => {
   assert.match(preferences, /getDisplayFormat\(\)\s*\{\s*return currentDisplayFormat\(\) \|\| window\.CommunityDisplayFormat\?\.DEFAULT_DISPLAY_FORMAT/);
-  assert.match(page, /function formatAccountDisplayDate\(value, includeTime = false\)[\s\S]*?getDisplayFormat\?\.\(\)[\s\S]*?formatter\.formatDateTime\(date, locale, settings\)[\s\S]*?formatter\.formatDate\(date, locale, settings\)/);
+  assert.match(page, /function formatAccountDisplayDate\(value\)[\s\S]*?getDisplayFormat\?\.\(\)[\s\S]*?formatter\.formatDate\(date, locale, settings\)/);
+  assert.doesNotMatch(page, /formatAccountDisplayDate\([^)]*,\s*true\)/);
+  assert.doesNotMatch(page, /function formatAccountDisplayDate\(value\)[\s\S]*?formatDateTime\(/);
 });
 
 test('security-option dates no longer hard-code a date order or locale time format', () => {

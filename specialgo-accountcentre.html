@@ -2589,7 +2589,7 @@
         });
       }
 
-      function formatAccountDisplayDate(value, includeTime = false) {
+      function formatAccountDisplayDate(value) {
         const formatter = window.CommunityDisplayFormat;
         if (!formatter || !value) return '';
         const date = value instanceof Date ? value : new Date(value);
@@ -2597,9 +2597,7 @@
         const settings = window.accountCentreLanguagePreferences?.getDisplayFormat?.()
           || formatter.DEFAULT_DISPLAY_FORMAT;
         const locale = window.SiteI18n?.locale || document.documentElement.lang || 'en-GB';
-        return includeTime
-          ? formatter.formatDateTime(date, locale, settings)
-          : formatter.formatDate(date, locale, settings);
+        return formatter.formatDate(date, locale, settings);
       }
 
       function formatEmailPreferenceDate(value) {
@@ -5108,7 +5106,7 @@
         authenticatorRetry.hidden = true;
         if (enabled && typeof enabledAt === 'string' && enabledAt) {
           const date = new Date(enabledAt);
-          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${formatAccountDisplayDate(date, true)}`;
+          authenticatorEnabledAt.textContent = Number.isNaN(date.getTime()) ? `Enabled: ${enabledAt}` : `Enabled ${formatAccountDisplayDate(date)}`;
         } else {
           authenticatorEnabledAt.textContent = '';
         }
@@ -7358,7 +7356,7 @@
       function formatSessionTimestamp(value) {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return 'Sign-in date unavailable';
-        return formatAccountDisplayDate(date, true) || 'Sign-in date unavailable';
+        return formatAccountDisplayDate(date) || 'Sign-in date unavailable';
       }
 
       function formatSessionDate(value) {
