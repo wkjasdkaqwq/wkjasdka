@@ -179,6 +179,7 @@
       "Enter the 5-character letter-and-number verification code sent to your phone.": "Введите буквенно-цифровой код подтверждения из 5 символов, отправленный на ваш телефон.",
       "Enter the 5-character verification code.": "Введите код подтверждения из 5 символов.",
       "Enter the 6-digit code from your app": "Введите 6-значный код из приложения",
+      "Enter the current 6-digit code from your authenticator app.": "Введите текущий 6-значный код из приложения-аутентификатора.",
       "Enter the new phone number you want to verify.": "Введите новый номер телефона, который нужно подтвердить.",
       "Enter your email address": "Введите адрес электронной почты",
       "Esc": "Esc",

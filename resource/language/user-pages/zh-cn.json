@@ -179,6 +179,7 @@
       "Enter the 5-character letter-and-number verification code sent to your phone.": "请输入发送到您手机的 5 位字母数字验证码。",
       "Enter the 5-character verification code.": "请输入 5 位验证码。",
       "Enter the 6-digit code from your app": "输入应用中的 6 位代码",
+      "Enter the current 6-digit code from your authenticator app.": "请输入身份验证器应用中当前的 6 位验证码。",
       "Enter the new phone number you want to verify.": "请输入您要验证的新电话号码。",
       "Enter your email address": "请输入您的电子邮件地址",
       "Esc": "Esc",
