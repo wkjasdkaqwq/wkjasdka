@@ -153,7 +153,7 @@ test("avatar upload: normalization (inside 512, no enlargement, EXIF rotation) a
             const url = res.json!.avatarUrl as string;
             assert.match(url, new RegExp(`^https://avatars\\.test/api/community/avatars/${account.uid}/[0-9a-f-]{36}\\.webp\\?exp=\\d+&sig=[A-Za-z0-9_-]+$`));
             const key = (await storedKey(ctx, account))!;
-            assert.match(key, new RegExp(`^avatars/${account.uid}/[0-9a-f-]{36}\\.webp$`));
+            assert.match(key, new RegExp(`^specialgo-avatar/${account.uid}/[0-9a-f-]{36}\\.webp$`));
             assert.ok(url.includes(key.split("/").at(-1)!));
             const object = storage.objects.get(key)!;
             assert.equal(object.contentType, "image/webp");

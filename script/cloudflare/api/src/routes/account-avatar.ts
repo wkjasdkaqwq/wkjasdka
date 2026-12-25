@@ -24,6 +24,7 @@ import { parseAvatarMultipart } from "../lib/avatar-multipart.ts";
 import {
     AVATAR_CACHE_CONTROL,
     AVATAR_CONTENT_TYPE,
+    AVATAR_KEY_PREFIX,
     AvatarStorageConfigurationError,
     avatarKeySegments,
     createAvatarObjectKey,
@@ -188,7 +189,7 @@ export function registerAccountAvatarRoutes(app: Express, deps: AppDeps, options
         const uid = String(req.params.uid);
         const file = String(req.params.file);
         if (!/^(0|[1-9]\d{0,9})$/.test(uid) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/i.test(file)
-            || !isAvatarObjectKeyForUser(`avatars/${uid}/${file}`, uid)) {
+            || !isAvatarObjectKeyForUser(`${AVATAR_KEY_PREFIX}/${uid}/${file}`, uid)) {
             return res.status(403).json({ success: false, message: "The avatar link is invalid or has expired." });
         }
         const at = now();
@@ -202,7 +203,8 @@ export function registerAccountAvatarRoutes(app: Express, deps: AppDeps, options
         if (!storage) return res.status(503).json({ success: false, message: "Avatar storage is not configured yet." });
         let object;
         try {
-            object = await storage.get(`avatars/${uid}/${file}`);
+            object = await storage.get(`${AVATAR_KEY_PREFIX}/${uid}/${file}`)
+                ?? await storage.get(`avatars/${uid}/${file}`);
         } catch (error) {
             logger.error?.("Avatar object read failed:", (error as Error).name);
             return res.status(503).json({ success: false, message: "Unable to load the avatar right now." });

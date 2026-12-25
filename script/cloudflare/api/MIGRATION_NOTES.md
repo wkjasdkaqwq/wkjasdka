@@ -337,3 +337,15 @@ server.js 中 716 条静态 SQL：278 条事务控制（由 pool.connect() 客�
   additional list after switching. Backend 96/96, tsc clean, frontend 620 pass
   / 14 pre-existing failures.
 - Worker etag 6da84cd62cc2fedf740e19acd49fb532f04e7c8a415ec38b0bb8c1154812b5f3.
+
+## 2026-12-25 Avatar object key prefix
+
+- New avatar uploads in the production `specialgo-avatars` R2 bucket now use
+  `specialgo-avatar/<uid>/<uuid>.webp` (singular folder prefix). The bucket name
+  remains unchanged. Existing `avatars/<uid>/<uuid>.webp` references and reads
+  remain accepted during the transition.
+- Deployed `wkjasdka-api-prod`, etag
+  `299f182bb9a674aad20e275db5a543f4bcac64305636a17512ed025beac667b2`.
+- Validation: backend 96/96 and TypeScript check passed.
+- Production data-clear request is pending explicit final confirmation; no D1
+  or R2 objects were deleted as part of this change.

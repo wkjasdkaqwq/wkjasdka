@@ -13,7 +13,9 @@
 // The object key never appears in responses other than inside that URL, and the
 // bucket itself stays private. Same TTL (900 s) and the same response headers.
 
-export const AVATAR_KEY_PATTERN = /^avatars\/(0|[1-9]\d*)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.webp$/i;
+export const AVATAR_KEY_PREFIX = "specialgo-avatar";
+// Accept the old prefix for existing references until the requested data reset.
+export const AVATAR_KEY_PATTERN = /^(?:specialgo-avatar|avatars)\/(0|[1-9]\d*)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.webp$/i;
 export const AVATAR_READ_URL_TTL_SECONDS = 900;
 export const AVATAR_CACHE_CONTROL = "private, max-age=300";
 export const AVATAR_CONTENT_TYPE = "image/webp";
@@ -29,7 +31,7 @@ export class AvatarStorageConfigurationError extends Error {
 export function createAvatarObjectKey(uid: number | string): string {
     const normalizedUid = String(uid);
     if (!/^(0|[1-9]\d*)$/.test(normalizedUid)) throw new TypeError("Invalid account UID.");
-    return `avatars/${normalizedUid}/${crypto.randomUUID()}.webp`;
+    return `${AVATAR_KEY_PREFIX}/${normalizedUid}/${crypto.randomUUID()}.webp`;
 }
 
 /** Render isAvatarObjectKeyForUser (avatar-storage.js 70). */
@@ -39,7 +41,7 @@ export function isAvatarObjectKeyForUser(key: unknown, uid: number | string | nu
     return Boolean(match && match[1] === String(uid));
 }
 
-/** Splits avatars/<uid>/<uuid>.webp into its read-URL segments. */
+/** Splits <prefix>/<uid>/<uuid>.webp into its read-URL segments. */
 export function avatarKeySegments(key: string): { uid: string; file: string } | null {
     const match = key.match(AVATAR_KEY_PATTERN);
     return match ? { uid: match[1], file: `${match[2]}.webp` } : null;

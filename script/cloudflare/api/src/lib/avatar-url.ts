@@ -8,7 +8,7 @@
 // and throws AvatarStorageConfigurationError when a key is present but no
 // secret/base URL exists, which callers that must report the failure (GET
 // /api/account/profile, upload) treat as 503 like Render did.
-import { AvatarStorageConfigurationError, createAvatarUrlSigner, type AvatarUrlSigner } from "./avatar-storage.ts";
+import { AVATAR_KEY_PATTERN, AvatarStorageConfigurationError, createAvatarUrlSigner, type AvatarUrlSigner } from "./avatar-storage.ts";
 
 export type GetAvatarReadUrl = (avatarKey: string, uid: number) => Promise<string | null>;
 
@@ -20,7 +20,7 @@ export function avatarSignerFromEnv(env: { EMAIL_OTP_HMAC_SECRET?: string }): Av
 }
 
 export function signAvatarUrl(signer: AvatarUrlSigner, baseUrl: string, avatarKey: string, uid: number | string, atMs: number): Promise<string> {
-    const match = /^avatars\/(0|[1-9]\d*)\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.webp$/i.exec(avatarKey);
+    const match = AVATAR_KEY_PATTERN.exec(avatarKey);
     if (!match || match[1] !== String(uid)) throw new TypeError("Invalid avatar object key.");
     const file = `${match[2]}.webp`;
     return signer.sign(match[1], file, atMs).then(({ exp, sig }) =>
