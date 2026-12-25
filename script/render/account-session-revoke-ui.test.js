@@ -31,6 +31,9 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold<\/span>/);
   assert.doesNotMatch(html, /class="close-account-hint"|<p[^>]*id="closeAccountHint"/, 'the hold hint must not render as a separate visible line');
   assert.match(html, /html:has\(#closeAccountDialog\[open\]\), body:has\(#closeAccountDialog\[open\]\), html:has\(#signoutConfirmDialog\[open\]\), body:has\(#signoutConfirmDialog\[open\]\)\s*\{\s*overflow:\s*hidden;\s*overscroll-behavior:\s*none;\s*\}/, 'the page should not scroll while either account dialog is open');
+  assert.match(html, /body\.style\.position = 'fixed';[\s\S]*?body\.style\.top = `-\$\{accountCentreDeviceDialogScrollLock\.scrollY\}px`/);
+  assert.match(html, /settingsPanel\.style\.overflow = 'hidden'/, 'the active account panel should not scroll behind a dialog');
+  assert.match(html, /lock\.settingsPanel\.scrollTop = lock\.settingsPanelStyles\.scrollTop[\s\S]*?window\.scrollTo\(lock\.scrollX, lock\.scrollY\)/, 'the active panel and page positions should be restored');
   assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
   assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
   assert.match(html, /\.close-account-label\s*\{[^}]*z-index:\s*1/);
@@ -39,7 +42,8 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /class="signout-button authenticator-danger-button" id="recoveryCodeDisableButton"/);
   assert.match(html, /class="signout-button authenticator-danger-button close-account-button" id="closeAccountButton"/);
   assert.doesNotMatch(html, /html\.dark-mode \.close-account-button\s*\{/);
-  assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?closeAccountDialog\.showModal\(\)/);
+  assert.match(holdHandler, /function openCloseAccountInformation\(\) \{[\s\S]*?lockAccountCentrePageScroll\(\);[\s\S]*?closeAccountDialog\.showModal\(\)/);
+  assert.match(holdHandler, /setTimeout\(\(\) => \{[\s\S]*?openCloseAccountInformation\(\)/);
   assert.match(holdHandler, /event\.detail === 0\) \{[\s\S]*?openCloseAccountInformation\(\)/, 'keyboard activation should remain accessible');
   assert.match(holdHandler, /closeAccountButton\.addEventListener\('click', event => \{[\s\S]*?showCloseAccountTooltip\(\)/, 'a pointer click should display the hold tooltip');
   assert.match(holdHandler, /closeAccountButton\.addEventListener\('blur', hideCloseAccountTooltip\)/, 'the tooltip should hide when the button loses focus');
@@ -49,6 +53,8 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /\.signed-in-device-signout-dialog\[open\]\.is-closing[^}]*\{[^}]*animation:\s*signed-in-device-dialog-out/);
   assert.match(html, /closeAccountDialogDismiss\.addEventListener\('click', \(\) => closeSignedInDeviceDialog\(closeAccountDialog\)\)/, 'the close button should play the exit animation');
   assert.match(html, /closeAccountDialog\.addEventListener\('cancel', event => \{\s*event\.preventDefault\(\);\s*closeSignedInDeviceDialog\(closeAccountDialog\);\s*\}\)/, 'Escape should play the exit animation');
+  assert.match(html, /closeAccountDialog\.addEventListener\('close', unlockAccountCentrePageScroll\)/);
+  assert.match(html, /signoutConfirmDialog\.addEventListener\('close', unlockAccountCentrePageScroll\)/);
 
   const languageDirectory = path.resolve(__dirname, '../../resource/language/user-pages');
   for (const locale of ['de.json', 'en-gb.json', 'fr.json', 'ru.json', 'zh-cn.json', 'zh-hk.json', 'zh-mo.json', 'zh-tw.json']) {
@@ -70,7 +76,7 @@ test('logout requires explicit confirmation and both account dialogs close on ba
 
   assert.match(html, /id="signoutButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="signoutConfirmDialog"/);
   assert.match(html, /id="signoutConfirmDialog" aria-labelledby="signoutConfirmTitle" aria-describedby="signoutConfirmCopy"/);
-  assert.match(triggerHandler, /signoutConfirmDialog\.showModal\(\)/);
+  assert.match(triggerHandler, /lockAccountCentrePageScroll\(\);\s*signoutConfirmDialog\.showModal\(\)/);
   assert.doesNotMatch(triggerHandler, /fetch\(|clearSession\(\)|\/api\/logout/, 'clicking Sign out alone must not execute logout');
   assert.match(confirmHandler, /fetch\(`\$\{API_BASE\}\/api\/logout`/);
   assert.match(confirmHandler, /clearSession\(\)[\s\S]*?window\.location\.replace/);

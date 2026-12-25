@@ -7489,24 +7489,42 @@
         if (accountCentreDeviceDialogScrollLock) return;
         const body = document.body;
         const root = document.documentElement;
-        const bodyProperties = ['overflow'];
+        const settingsPanel = document.querySelector('.settings-panel:not([hidden])');
+        const bodyProperties = ['overflow', 'position', 'top', 'left', 'right', 'width'];
         accountCentreDeviceDialogScrollLock = {
           scrollX: window.scrollX,
           scrollY: window.scrollY,
           bodyStyles: Object.fromEntries(bodyProperties.map(property => [property, body.style[property]])),
           rootOverflow: root.style.overflow,
           rootOverscrollBehavior: root.style.overscrollBehavior,
-          rootScrollbarGutter: root.style.scrollbarGutter
+          rootScrollbarGutter: root.style.scrollbarGutter,
+          settingsPanel,
+          settingsPanelStyles: settingsPanel ? {
+            overflow: settingsPanel.style.overflow,
+            overscrollBehavior: settingsPanel.style.overscrollBehavior,
+            scrollTop: settingsPanel.scrollTop,
+            scrollLeft: settingsPanel.scrollLeft
+          } : null
         };
         body.style.overflow = 'hidden';
+        body.style.position = 'fixed';
+        body.style.top = `-${accountCentreDeviceDialogScrollLock.scrollY}px`;
+        body.style.left = `-${accountCentreDeviceDialogScrollLock.scrollX}px`;
+        body.style.right = 'auto';
+        body.style.width = `${root.clientWidth}px`;
         root.style.overflow = 'hidden';
         root.style.overscrollBehavior = 'none';
         root.style.scrollbarGutter = 'stable';
+        if (settingsPanel) {
+          settingsPanel.style.overflow = 'hidden';
+          settingsPanel.style.overscrollBehavior = 'none';
+        }
       }
 
       function unlockAccountCentrePageScroll() {
         if (signedInDeviceRenameDialog.open || signedInDeviceSignOutDialog.open || signedInDeviceInfoDialog.open
           || passkeyRenameDialog.open || passkeyDeleteDialog.open || emailPendingEnableDeleteDialog.open
+          || closeAccountDialog.open || signoutConfirmDialog.open
           || !accountCentreDeviceDialogScrollLock) return;
         const lock = accountCentreDeviceDialogScrollLock;
         accountCentreDeviceDialogScrollLock = null;
@@ -7516,6 +7534,12 @@
         document.documentElement.style.overflow = lock.rootOverflow;
         document.documentElement.style.overscrollBehavior = lock.rootOverscrollBehavior;
         document.documentElement.style.scrollbarGutter = lock.rootScrollbarGutter;
+        if (lock.settingsPanel?.isConnected && lock.settingsPanelStyles) {
+          lock.settingsPanel.style.overflow = lock.settingsPanelStyles.overflow;
+          lock.settingsPanel.style.overscrollBehavior = lock.settingsPanelStyles.overscrollBehavior;
+          lock.settingsPanel.scrollTop = lock.settingsPanelStyles.scrollTop;
+          lock.settingsPanel.scrollLeft = lock.settingsPanelStyles.scrollLeft;
+        }
         window.scrollTo(lock.scrollX, lock.scrollY);
       }
 
@@ -8516,7 +8540,10 @@
       function openCloseAccountInformation() {
         resetCloseAccountHold();
         hideCloseAccountTooltip();
-        if (!closeAccountDialog.open) closeAccountDialog.showModal();
+        if (!closeAccountDialog.open) {
+          lockAccountCentrePageScroll();
+          closeAccountDialog.showModal();
+        }
       }
       closeAccountButton.addEventListener('pointerdown', event => {
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -8531,7 +8558,7 @@
           closeAccountButton.classList.remove('is-holding');
           closeAccountHoldTriggered = true;
           hideCloseAccountTooltip();
-          if (!closeAccountDialog.open) closeAccountDialog.showModal();
+          if (!closeAccountDialog.open) openCloseAccountInformation();
         }, CLOSE_ACCOUNT_HOLD_DURATION_MS);
       });
       closeAccountButton.addEventListener('pointermove', event => {
@@ -8576,9 +8603,13 @@
         if (event.target !== closeAccountDialog) return;
         closeSignedInDeviceDialog(closeAccountDialog);
       });
+      closeAccountDialog.addEventListener('close', unlockAccountCentrePageScroll);
 
       signoutButton.addEventListener('click', () => {
-        if (!signoutConfirmDialog.open) signoutConfirmDialog.showModal();
+        if (!signoutConfirmDialog.open) {
+          lockAccountCentrePageScroll();
+          signoutConfirmDialog.showModal();
+        }
       });
       signoutConfirmCancel.addEventListener('click', () => closeSignedInDeviceDialog(signoutConfirmDialog));
       signoutConfirmDialog.addEventListener('cancel', event => {
@@ -8589,6 +8620,7 @@
         if (event.target !== signoutConfirmDialog) return;
         closeSignedInDeviceDialog(signoutConfirmDialog);
       });
+      signoutConfirmDialog.addEventListener('close', unlockAccountCentrePageScroll);
       signoutConfirmButton.addEventListener('click', async () => {
         if (signoutConfirmButton.disabled) return;
         signoutConfirmButton.disabled = true;
