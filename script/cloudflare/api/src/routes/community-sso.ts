@@ -24,7 +24,6 @@ import { SESSION_COOKIE_NAME, hashSessionToken } from "../lib/account-security.t
 import { LANGUAGE_SYNC_ACCESS_COOKIE } from "./language-sync.ts";
 import {
     AUTHORIZATION_CODE_PATTERN,
-    COMMUNITY_SESSION_COOKIE,
     COMMUNITY_CONNECT_SSO_CALLBACK_URL,
     COMMUNITY_CONNECT_SSO_CLIENT_ID,
     COMMUNITY_ORIGIN,
@@ -196,37 +195,12 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
         }
     });
 
-    // A replayed or stale callback link is not an error for the visitor: if
-    // this browser already holds a live Community session, continue there;
-    // otherwise Community starts a fresh (usually silent) sign-in.
-    async function hasLiveCommunitySession(req: Request, at: number): Promise<boolean> {
-        const token = getRequestCookie(req, COMMUNITY_SESSION_COOKIE);
-        if (!AUTHORIZATION_CODE_PATTERN.test(token)) return false;
-        const row = await db.select({ tokenHash: communitySessions.tokenHash })
-            .from(communitySessions).innerJoin(loginUsers, eq(loginUsers.accountId, communitySessions.accountId))
-            .where(and(
-                eq(communitySessions.tokenHash, hashSessionToken(token)),
-                gt(communitySessions.expiresAt, new Date(at)),
-                validSourceSessionSql(communitySessions.sourceSessionHash, at)
-            ))
-            .limit(1)
-            .get();
-        return Boolean(row);
-    }
-
     async function completeCommunitySsoCallback(req: Request, res: Response, clientId: CommunityClientId, callbackUrl: string, returnUrl: string) {
         res.set("Cache-Control", "no-store");
         res.set("Pragma", "no-cache");
         res.set("Referrer-Policy", "no-referrer");
-        const reject = async (status = 401) => {
+        const reject = async () => {
             clearCommunityCookies(res);
-            let live = false;
-            try {
-                await ensureSchema();
-                live = await hasLiveCommunitySession(req, now());
-            } catch (error) {
-                logger.warn?.("Community SSO replay check failed:", errorMessage(error));
-            }
             return sendLandingPage(res, ssoLandingUrl(req, returnUrl));
         };
         const code = queryString(req.query.code);
@@ -235,7 +209,7 @@ export function registerCommunitySsoRoutes(app: Express, deps: AppDeps): void {
         const verifier = getRequestCookie(req, COMMUNITY_SSO_VERIFIER_COOKIE);
         if (!AUTHORIZATION_CODE_PATTERN.test(code) || !STATE_OR_VERIFIER_PATTERN.test(state)
             || !STATE_OR_VERIFIER_PATTERN.test(verifier) || !safeStringEqual(state, stateCookie)) {
-            return reject(400);
+            return reject();
         }
 
         try {
