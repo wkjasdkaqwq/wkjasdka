@@ -7492,6 +7492,7 @@
 
       function openSignedInDeviceSignOutConfirm(session, actionButton, returnFocusTarget) {
         pendingSignedInDeviceSignOut = { session, actionButton, returnFocusTarget };
+        confirmSignedInDeviceSignOut.disabled = false;
         const deviceName = session.deviceName || describeSignedInDevice(session.userAgent);
         signedInDeviceSignOutCopy.textContent = `Sign out of “${deviceName}”? This device will need to sign in again.`;
         lockAccountCentrePageScroll();
@@ -7516,7 +7517,8 @@
       cancelSignedInDeviceSignOut.addEventListener('click', () => closeSignedInDeviceDialog(signedInDeviceSignOutDialog));
       confirmSignedInDeviceSignOut.addEventListener('click', async () => {
         const pending = pendingSignedInDeviceSignOut;
-        if (!pending) return;
+        if (!pending || confirmSignedInDeviceSignOut.disabled) return;
+        confirmSignedInDeviceSignOut.disabled = true;
         await closeSignedInDeviceDialog(signedInDeviceSignOutDialog);
         if (pending.session.isCurrent) signOutCurrentDevice(pending.actionButton);
         else signOutOtherDevice(pending.session, pending.actionButton);
@@ -7556,7 +7558,7 @@
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok) throw new Error(result.message || 'Unable to sign out this device. Please try again.');
+          if (!response.ok && response.status !== 404) throw new Error(result.message || 'Unable to sign out this device. Please try again.');
           await loadSignedInDevices();
           signedInDevicesStatus.hidden = true;
           if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
