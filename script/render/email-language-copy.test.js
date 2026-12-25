@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const localeDir = path.resolve(__dirname, '../../resource/language/user-pages');
-const manageEmailKey = 'Manage the email address associated with your account';
+const manageEmailKey = 'Manage the email address associated with your account.';
 const removedUnverifiedKey = 'This email address will be added as unverified.';
 const securityKeys = {
   contact: 'If you have trouble signing in, or if we detect suspicious activity, SpecialGo will contact you at your email address.',
@@ -37,7 +37,7 @@ test('email description has no terminal punctuation and unverified helper text i
   for (const file of localeFiles) {
     const dictionary = JSON.parse(fs.readFileSync(path.join(localeDir, file), 'utf8'));
     const translations = dictionary.settings?.__autoText || {};
-    assert.ok(Object.hasOwn(translations, manageEmailKey), `${file}: no-period email description key`);
+    assert.ok(Object.hasOwn(translations, manageEmailKey), `${file}: source-compatible email description key`);
     assert.doesNotMatch(translations[manageEmailKey], /[.!。！？]$/u, `${file}: email description has terminal punctuation`);
     assert.ok(!Object.hasOwn(translations, removedUnverifiedKey), `${file}: unverified helper translation removed`);
   }
