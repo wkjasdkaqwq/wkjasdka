@@ -17,6 +17,7 @@ function landing(res: { text: string }): string | null {
 }
 function assertBlankLanding(text: string): void {
     assert.match(text, /data-landing-url="[^"]+"[^>]*hidden/);
+    assert.match(text, /background:#000/);
     assert.doesNotMatch(text, /Signing you in to Community|This Community sign-in link has expired|>Continue</);
 }
 

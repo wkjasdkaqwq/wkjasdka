@@ -47,10 +47,18 @@
     html[data-i18n-pending]::before { content: ""; position: fixed; inset: 0; z-index: 2147483646; background: var(--page, #f3f5f7); }
     html[data-i18n-pending]::after { content: ""; position: fixed; top: calc(50% - 14px); left: calc(50% - 14px); z-index: 2147483647; width: 28px; height: 28px; border: 3px solid rgba(105, 119, 128, .2); border-top-color: #ff8000; border-radius: 50%; animation: i18n-first-paint-spin .8s linear infinite; }
     html.dark-mode[data-i18n-pending]::before { background: var(--page, #111920); }
+    html[data-community-handoff][data-i18n-pending]::before { background: #000; }
+    html[data-community-handoff][data-i18n-pending]::after { display: none; }
     @keyframes i18n-first-paint-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { html[data-i18n-pending]::after { animation: none; } }
   </style>
   <script>
+    (function () {
+      const destination = new URLSearchParams(window.location.search).get('next');
+      if (destination === 'wkjasdka-community' || destination === 'wkjasdka-community-connect') {
+        document.documentElement.setAttribute('data-community-handoff', '');
+      }
+    })();
     document.documentElement.setAttribute('data-i18n-pending', '');
     window.setTimeout(() => document.documentElement.removeAttribute('data-i18n-pending'), 55000);
   </script>
@@ -85,7 +93,7 @@
       -webkit-tap-highlight-color: transparent;
     }
     html.community-handoff-pending,
-    html.community-handoff-pending body { background: #fff !important; }
+    html.community-handoff-pending body { background: #000 !important; }
     html.community-handoff-pending body { visibility: hidden !important; }
     button, input { font: inherit; }
     button, a { touch-action: manipulation; }

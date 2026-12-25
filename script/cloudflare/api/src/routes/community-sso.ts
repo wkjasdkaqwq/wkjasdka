@@ -110,7 +110,7 @@ function sendLandingPage(res: Response, target: string): Response {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Community</title>
 <meta http-equiv="refresh" content="0;url=${attr}">
-<style>html,body{margin:0;min-height:100%;background:#fff}</style>
+<style>html,body{margin:0;min-height:100%;background:#000}</style>
 </head><body><a href="${attr}" data-landing-url="${attr}" hidden aria-hidden="true" tabindex="-1"></a>
 <script>location.replace(${jsTarget});</script></body></html>`);
     return res;
