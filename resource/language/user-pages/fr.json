@@ -86,6 +86,8 @@
       "closeAccountHoldHint": "Maintenez le bouton enfoncé pour ouvrir cette fenêtre d’information.",
       "closeAccountHoldTooltip": "Maintenir appuyé",
       "closeAccountInformationOnly": "Cette fenêtre est uniquement informative. Votre compte ne sera pas fermé ni modifié.",
+      "signOutConfirmTitle": "Confirmer la déconnexion",
+      "signOutConfirmCopy": "Voulez-vous vraiment vous déconnecter de votre compte ?",
       "Close country and region dialog": "Fermer la boîte de dialogue des pays et régions",
       "Close dialog": "Fermer la boîte de dialogue",
       "Close image preview": "Fermer l’aperçu de l’image",

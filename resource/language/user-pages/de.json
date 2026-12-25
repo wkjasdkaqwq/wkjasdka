@@ -86,6 +86,8 @@
       "closeAccountHoldHint": "Halten Sie die Taste gedrückt, um dieses Informationsfenster zu öffnen.",
       "closeAccountHoldTooltip": "Zum Öffnen gedrückt halten",
       "closeAccountInformationOnly": "Dieses Fenster dient nur zur Information. Ihr Konto wird nicht geschlossen oder geändert.",
+      "signOutConfirmTitle": "Abmeldung bestätigen",
+      "signOutConfirmCopy": "Möchten Sie sich wirklich von Ihrem Konto abmelden?",
       "Close country and region dialog": "Dialogfeld für Land und Region schließen",
       "Close dialog": "Dialogfeld schließen",
       "Close image preview": "Bildvorschau schließen",

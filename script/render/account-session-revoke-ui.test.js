@@ -30,7 +30,7 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   assert.match(html, /class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint"/);
   assert.match(html, /id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold<\/span>/);
   assert.doesNotMatch(html, /class="close-account-hint"|<p[^>]*id="closeAccountHint"/, 'the hold hint must not render as a separate visible line');
-  assert.match(html, /html:has\(#closeAccountDialog\[open\]\), body:has\(#closeAccountDialog\[open\]\)\s*\{\s*overflow:\s*hidden;\s*overscroll-behavior:\s*none;\s*\}/, 'the page should not scroll while the information dialog is open');
+  assert.match(html, /html:has\(#closeAccountDialog\[open\]\), body:has\(#closeAccountDialog\[open\]\), html:has\(#signoutConfirmDialog\[open\]\), body:has\(#signoutConfirmDialog\[open\]\)\s*\{\s*overflow:\s*hidden;\s*overscroll-behavior:\s*none;\s*\}/, 'the page should not scroll while either account dialog is open');
   assert.match(html, /\.close-account-button::after\s*\{[^}]*inset:\s*1px;[^}]*transform:\s*scaleX\(0\);[^}]*transform-origin:\s*left/);
   assert.match(html, /\.close-account-button\.is-holding::after\s*\{[^}]*transform:\s*scaleX\(1\);\s*transition:\s*transform\s+\.8s\s+linear/);
   assert.match(html, /\.close-account-label\s*\{[^}]*z-index:\s*1/);
@@ -53,11 +53,30 @@ test('close-account action is hold-gated and opens an information-only dialog', 
   const languageDirectory = path.resolve(__dirname, '../../resource/language/user-pages');
   for (const locale of ['de.json', 'en-gb.json', 'fr.json', 'ru.json', 'zh-cn.json', 'zh-hk.json', 'zh-mo.json', 'zh-tw.json']) {
     const settings = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), 'utf8')).settings.__autoText;
-    for (const key of ['closeAccountAction', 'closeAccountHoldHint', 'closeAccountHoldTooltip', 'closeAccountInformationOnly']) {
+    for (const key of ['closeAccountAction', 'closeAccountHoldHint', 'closeAccountHoldTooltip', 'closeAccountInformationOnly', 'signOutConfirmTitle', 'signOutConfirmCopy']) {
       assert.equal(typeof settings[key], 'string', `${locale} is missing ${key}`);
       assert.ok(settings[key].trim(), `${locale} has an empty ${key}`);
     }
   }
+});
+
+test('logout requires explicit confirmation and both account dialogs close on backdrop clicks', () => {
+  const triggerStart = html.indexOf("signoutButton.addEventListener('click', () => {");
+  const confirmStart = html.indexOf("signoutConfirmButton.addEventListener('click', async () => {", triggerStart);
+  const confirmEnd = html.indexOf('\n\n      savedCookiePreferences', confirmStart);
+  assert.ok(triggerStart >= 0 && confirmStart > triggerStart && confirmEnd > confirmStart, 'logout trigger and confirmation handler are present');
+  const triggerHandler = html.slice(triggerStart, confirmStart);
+  const confirmHandler = html.slice(confirmStart, confirmEnd);
+
+  assert.match(html, /id="signoutButton"[^>]*aria-haspopup="dialog"[^>]*aria-controls="signoutConfirmDialog"/);
+  assert.match(html, /id="signoutConfirmDialog" aria-labelledby="signoutConfirmTitle" aria-describedby="signoutConfirmCopy"/);
+  assert.match(triggerHandler, /signoutConfirmDialog\.showModal\(\)/);
+  assert.doesNotMatch(triggerHandler, /fetch\(|clearSession\(\)|\/api\/logout/, 'clicking Sign out alone must not execute logout');
+  assert.match(confirmHandler, /fetch\(`\$\{API_BASE\}\/api\/logout`/);
+  assert.match(confirmHandler, /clearSession\(\)[\s\S]*?window\.location\.replace/);
+  assert.match(html, /closeAccountDialog\.addEventListener\('click', event => \{\s*if \(event\.target !== closeAccountDialog\) return;\s*closeSignedInDeviceDialog\(closeAccountDialog\);\s*\}\)/, 'clicking outside the close-account content should dismiss its dialog');
+  assert.match(html, /signoutConfirmDialog\.addEventListener\('click', event => \{\s*if \(event\.target !== signoutConfirmDialog\) return;\s*closeSignedInDeviceDialog\(signoutConfirmDialog\);\s*\}\)/, 'clicking outside the confirmation content should dismiss it');
+  assert.match(html, /signoutConfirmCancel\.addEventListener\('click', \(\) => closeSignedInDeviceDialog\(signoutConfirmDialog\)\)/);
 });
 
 test('pointer-opened dialogs suppress transient focus outlines without removing designated return-focus rings', () => {

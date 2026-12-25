@@ -483,7 +483,7 @@
     .close-account-tooltip.is-left::before { right: auto; left: 100%; border-right-color: transparent; border-left-color: var(--text); }
     .close-account-tooltip.is-above::before { top: 100%; right: auto; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-top-color: var(--text); }
     .close-account-tooltip.is-below::before { top: auto; right: auto; bottom: 100%; left: var(--close-account-tooltip-arrow-left, 50%); transform: translateX(-50%); border-right-color: transparent; border-bottom-color: var(--text); }
-    html:has(#closeAccountDialog[open]), body:has(#closeAccountDialog[open]) { overflow: hidden; overscroll-behavior: none; }
+    html:has(#closeAccountDialog[open]), body:has(#closeAccountDialog[open]), html:has(#signoutConfirmDialog[open]), body:has(#signoutConfirmDialog[open]) { overflow: hidden; overscroll-behavior: none; }
     .close-account-button:active { transform: translateY(1px); }
     .close-account-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
     .empty-state {
@@ -1617,7 +1617,7 @@
         </ul>
       </section>
       <div class="account-actions" id="accountActions" hidden>
-        <button class="signout-button" id="signoutButton" type="button">Sign out</button>
+        <button class="signout-button" id="signoutButton" type="button" aria-haspopup="dialog" aria-controls="signoutConfirmDialog">Sign out</button>
         <button class="signout-button authenticator-danger-button close-account-button" id="closeAccountButton" type="button" aria-haspopup="dialog" aria-controls="closeAccountDialog" aria-describedby="closeAccountHint"><span class="close-account-label" data-i18n="closeAccountAction">Close account</span><span class="close-account-sr-only" id="closeAccountHint" data-i18n="closeAccountHoldHint">Press and hold to open this information window.</span></button>
         <span class="close-account-tooltip" id="closeAccountTooltip" role="tooltip" data-i18n="closeAccountHoldTooltip" hidden>Press and hold</span>
       </div>
@@ -2366,6 +2366,16 @@
       <p class="signed-in-device-signout-copy" id="closeAccountDialogCopy" data-i18n="closeAccountInformationOnly">This window is informational only. Your account will not be closed or changed.</p>
       <div class="signed-in-device-signout-actions">
         <button class="secondary-button" id="closeAccountDialogDismiss" type="button" data-i18n="Close">Close</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="signed-in-device-signout-dialog" id="signoutConfirmDialog" aria-labelledby="signoutConfirmTitle" aria-describedby="signoutConfirmCopy">
+    <div class="signed-in-device-signout-content">
+      <h2 id="signoutConfirmTitle" data-i18n="signOutConfirmTitle">Confirm sign out</h2>
+      <p class="signed-in-device-signout-copy" id="signoutConfirmCopy" data-i18n="signOutConfirmCopy">Are you sure you want to sign out of your account?</p>
+      <div class="signed-in-device-signout-actions">
+        <button class="secondary-button" id="signoutConfirmCancel" type="button" data-i18n="Cancel">Cancel</button>
+        <button class="save-button" id="signoutConfirmButton" type="button" data-i18n="Sign out">Sign out</button>
       </div>
     </div>
   </dialog>
@@ -3812,6 +3822,9 @@
       const avatarUploadProgressFill = document.getElementById('avatarUploadProgressFill');
       const accountActions = document.getElementById('accountActions');
       const signoutButton = document.getElementById('signoutButton');
+      const signoutConfirmDialog = document.getElementById('signoutConfirmDialog');
+      const signoutConfirmCancel = document.getElementById('signoutConfirmCancel');
+      const signoutConfirmButton = document.getElementById('signoutConfirmButton');
       const closeAccountButton = document.getElementById('closeAccountButton');
       const closeAccountTooltip = document.getElementById('closeAccountTooltip');
       const closeAccountDialog = document.getElementById('closeAccountDialog');
@@ -8559,10 +8572,27 @@
         event.preventDefault();
         closeSignedInDeviceDialog(closeAccountDialog);
       });
+      closeAccountDialog.addEventListener('click', event => {
+        if (event.target !== closeAccountDialog) return;
+        closeSignedInDeviceDialog(closeAccountDialog);
+      });
 
-      signoutButton.addEventListener('click', async () => {
-        signoutButton.disabled = true;
-        signoutButton.setAttribute('aria-busy', 'true');
+      signoutButton.addEventListener('click', () => {
+        if (!signoutConfirmDialog.open) signoutConfirmDialog.showModal();
+      });
+      signoutConfirmCancel.addEventListener('click', () => closeSignedInDeviceDialog(signoutConfirmDialog));
+      signoutConfirmDialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeSignedInDeviceDialog(signoutConfirmDialog);
+      });
+      signoutConfirmDialog.addEventListener('click', event => {
+        if (event.target !== signoutConfirmDialog) return;
+        closeSignedInDeviceDialog(signoutConfirmDialog);
+      });
+      signoutConfirmButton.addEventListener('click', async () => {
+        if (signoutConfirmButton.disabled) return;
+        signoutConfirmButton.disabled = true;
+        signoutConfirmButton.setAttribute('aria-busy', 'true');
         try {
           const response = await fetch(`${API_BASE}/api/logout`, {
             method: 'POST',
@@ -8575,8 +8605,10 @@
         } catch (error) {
           authStatus.textContent = error.message || 'We could not sign you out. Please try again.';
           authStatus.hidden = false;
-          signoutButton.disabled = false;
-          signoutButton.removeAttribute('aria-busy');
+          await closeSignedInDeviceDialog(signoutConfirmDialog);
+        } finally {
+          signoutConfirmButton.disabled = false;
+          signoutConfirmButton.removeAttribute('aria-busy');
         }
       });
 

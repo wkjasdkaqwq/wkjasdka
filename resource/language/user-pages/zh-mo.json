@@ -86,6 +86,8 @@
       "closeAccountHoldHint": "長按以開啟此說明視窗。",
       "closeAccountHoldTooltip": "長按互動",
       "closeAccountInformationOnly": "此視窗僅作說明，不會關閉或更改你的帳戶。",
+      "signOutConfirmTitle": "確認註銷",
+      "signOutConfirmCopy": "確定要註銷目前帳戶嗎？",
       "Close country and region dialog": "關閉國家及地區對話框",
       "Close dialog": "關閉對話框",
       "Close image preview": "關閉圖片預覽",
