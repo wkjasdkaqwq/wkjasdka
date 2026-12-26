@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="description" content="SpecialGo 账户状态通知模板。">
+  <title>账户已被封禁 · SpecialGo</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const themeKey = 'specialgo-theme-preference';
+      const systemTheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      let preference = 'system';
+
+      function readPreference() {
+        try {
+          const saved = localStorage.getItem(themeKey);
+          return ['light', 'dark', 'system'].includes(saved) ? saved : 'system';
+        } catch (_) {
+          return 'system';
+        }
+      }
+
+      function applyTheme(nextPreference = readPreference()) {
+        preference = ['light', 'dark', 'system'].includes(nextPreference) ? nextPreference : 'system';
+        const dark = preference === 'dark' || (preference === 'system' && Boolean(systemTheme && systemTheme.matches));
+        root.classList.toggle('dark-mode', dark);
+        root.classList.toggle('light-mode', !dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111920' : '#f3f5f7');
+      }
+
+      applyTheme();
+      window.addEventListener('storage', event => {
+        if (event.key === themeKey || event.key === null) applyTheme();
+      });
+      window.addEventListener('wkjasdka:theme-preference-change', event => {
+        applyTheme(event.detail && event.detail.preference);
+      });
+      if (systemTheme) {
+        const onSystemThemeChange = () => {
+          if (preference === 'system') applyTheme('system');
+        };
+        if (systemTheme.addEventListener) systemTheme.addEventListener('change', onSystemThemeChange);
+        else if (systemTheme.addListener) systemTheme.addListener(onSystemThemeChange);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f5f7;
+      --surface: #fff;
+      --surface-soft: #fafbfc;
+      --text: #263238;
+      --muted: #697780;
+      --line: #e2e7eb;
+      --accent: #b94a3b;
+      --accent-soft: #fff1ee;
+      --accent-line: #f0c6bf;
+      --focus: rgba(185, 74, 59, .22);
+      --shadow: 0 24px 70px rgba(32, 44, 54, .12);
+    }
+
+    html.dark-mode {
+      color-scheme: dark;
+      --page: #111920;
+      --surface: #1b252c;
+      --surface-soft: #172128;
+      --text: #edf2f4;
+      --muted: #a5b1b8;
+      --line: #34414a;
+      --accent: #ff8c78;
+      --accent-soft: #352421;
+      --accent-line: #66413a;
+      --focus: rgba(255, 140, 120, .24);
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: clamp(16px, 4vw, 32px);
+      background: var(--page);
+      color: var(--text);
+      transition: background-color .2s ease, color .2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+    .page-shell { width: min(100%, 560px); }
+    .brand {
+      display: block;
+      width: fit-content;
+      margin: 0 auto 22px;
+      color: var(--text);
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: .2em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+    .notice-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .notice-content { padding: clamp(24px, 6vw, 38px); }
+    .status-row { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    .status-mark {
+      display: grid;
+      flex: 0 0 54px;
+      width: 54px;
+      height: 54px;
+      place-items: center;
+      border: 1px solid var(--accent-line);
+      border-radius: 17px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .status-mark svg { display: block; width: 28px; height: 28px; }
+    .status-copy { min-width: 0; }
+    .status-label {
+      display: inline-flex;
+      align-items: center;
+      min-height: 27px;
+      padding: 4px 10px;
+      border: 1px solid var(--accent-line);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: .76rem;
+      font-weight: 700;
+      letter-spacing: .025em;
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: .72rem;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.65rem, 5vw, 2.1rem);
+      font-weight: 760;
+      letter-spacing: -.035em;
+      line-height: 1.2;
+    }
+    .lede {
+      margin: 13px 0 0;
+      color: var(--muted);
+      font-size: .98rem;
+      line-height: 1.75;
+    }
+
+    .details {
+      display: grid;
+      gap: 0;
+      margin: 26px 0 0;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--surface-soft);
+    }
+    .detail-row {
+      display: grid;
+      grid-template-columns: minmax(112px, .75fr) minmax(0, 1.5fr);
+      gap: 14px;
+      padding: 15px 17px;
+    }
+    .detail-row + .detail-row { border-top: 1px solid var(--line); }
+    .detail-row dt { color: var(--muted); font-size: .85rem; line-height: 1.55; }
+    .detail-row dd {
+      min-width: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: .9rem;
+      font-weight: 620;
+      line-height: 1.55;
+    }
+
+    .next-steps {
+      margin-top: 22px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--surface-soft);
+    }
+    .next-steps h2 { margin: 0; font-size: .96rem; font-weight: 720; }
+    .next-steps p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: .88rem;
+      line-height: 1.7;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .button {
+      display: inline-flex;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 17px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font: inherit;
+      font-size: .9rem;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      transition: transform .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+      touch-action: manipulation;
+    }
+    .button:active { transform: translateY(1px); }
+    .button-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 5px 14px rgba(185, 74, 59, .18);
+    }
+    .button-primary:hover { filter: brightness(.96); }
+    .button-secondary {
+      border-color: var(--line);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .button-secondary:hover { border-color: var(--muted); }
+    .notice-footer {
+      padding: 16px clamp(24px, 6vw, 38px);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .78rem;
+      line-height: 1.6;
+    }
+    .notice-footer p { margin: 0; }
+    .brand-footer { margin: 17px 0 0; color: var(--muted); font-size: .76rem; text-align: center; }
+
+    @media (max-width: 480px) {
+      .brand { margin-bottom: 16px; }
+      .notice-card { border-radius: 18px; }
+      .status-row { align-items: flex-start; }
+      .detail-row { grid-template-columns: 1fr; gap: 4px; padding: 13px 15px; }
+      .actions { flex-direction: column; }
+      .button { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <a class="brand" href="https://specialgo.net/" aria-label="SpecialGo">SpecialGo</a>
+    <article class="notice-card" aria-labelledby="notice-title">
+      <div class="notice-content">
+        <div class="status-row">
+          <span class="status-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M24 4.5 39 10v11.2c0 10.1-6.1 17.8-15 22.3-8.9-4.5-15-12.2-15-22.3V10L24 4.5Z" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/>
+              <path d="M24 15v11" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="24" cy="32.5" r="1.9" fill="currentColor"/>
+            </svg>
+          </span>
+          <div class="status-copy">
+            <p class="eyebrow">账户状态通知</p>
+            <span class="status-label">访问权限已限制</span>
+          </div>
+        </div>
+
+        <h1 id="notice-title">账户已被封禁</h1>
+        <p class="lede">此账户目前无法使用 SpecialGo 的相关服务。请查看以下状态信息；如果你认为这是误判，可以提交复核申请。</p>
+
+        <!--
+          Template fields to replace when rendering this page:
+          {{ACCOUNT_IDENTIFIER}}      Account username or masked email; HTML-escape before insertion.
+          {{BAN_REASON}}              User-facing reason; HTML-escape before insertion.
+          {{EFFECTIVE_AT_DISPLAY}}    Preformatted using the account's saved display format.
+          {{CASE_REFERENCE}}          Moderation case or reference ID.
+          {{APPEAL_URL}}              Validated HTTPS appeal URL; never insert an untrusted URL directly.
+          {{SUPPORT_URL}}             Validated HTTPS support URL.
+          Hide optional rows/actions when their values are unavailable.
+        -->
+        <dl class="details" aria-label="封禁信息">
+          <div class="detail-row">
+            <dt>账户</dt>
+            <dd data-template-field="account-identifier">{{ACCOUNT_IDENTIFIER}}</dd>
+          </div>
+          <div class="detail-row">
+            <dt>处理原因</dt>
+            <dd data-template-field="ban-reason">{{BAN_REASON}}</dd>
+          </div>
+          <div class="detail-row">
+            <dt>生效时间</dt>
+            <dd data-template-field="effective-at">{{EFFECTIVE_AT_DISPLAY}}</dd>
+          </div>
+          <div class="detail-row" data-optional-field="case-reference">
+            <dt>案件编号</dt>
+            <dd data-template-field="case-reference">{{CASE_REFERENCE}}</dd>
+          </div>
+        </dl>
+
+        <section class="next-steps" aria-labelledby="next-steps-title">
+          <h2 id="next-steps-title">接下来可以怎么做</h2>
+          <p>如果你认为账户受限有误，请提交复核申请，并在申请中注明案件编号。请勿通过创建其他账户来绕过当前限制。</p>
+          <div class="actions">
+            <a class="button button-primary" data-template-link="appeal" href="{{APPEAL_URL}}">提交复核申请</a>
+            <a class="button button-secondary" data-template-link="support" href="{{SUPPORT_URL}}">联系支持团队</a>
+          </div>
+        </section>
+      </div>
+      <footer class="notice-footer">
+        <p>本页面为账户状态通知模板。接入时请仅展示适合告知用户的原因，并对账户标识、案件编号及相关链接进行安全处理。</p>
+      </footer>
+    </article>
+    <p class="brand-footer">© SpecialGo</p>
+  </main>
+</body>
+</html>
