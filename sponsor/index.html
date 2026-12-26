@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d7d7d7">
+  <meta name="description" content="感谢你支持 W.K.Jasdka 与 Liuyanlin Community。">
+  <title>赞助 — W.K.Jasdka</title>
+  <link rel="icon" href="../resource/icon/bootstrap-icons/valentine.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: #f3f4f5;
+      --surface: #fff;
+      --text: #18212a;
+      --muted: #66717c;
+      --nav: #d7d7d7;
+      --accent: #e67e22;
+      --line: rgba(15, 31, 46, .1);
+      --shadow: 0 18px 55px rgba(15, 31, 46, .09);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); }
+    .topbar {
+      height: 66px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 clamp(18px, 5vw, 64px); background: var(--nav);
+      box-shadow: 0 2px 5px rgba(0,0,0,.1);
+    }
+    .brand { color: #333; font-size: 1.2rem; font-weight: 750; letter-spacing: -.035em; text-decoration: none; }
+    .back-link { color: #333; text-decoration: none; font-size: .94rem; font-weight: 550; transition: color .18s ease; }
+    .back-link:hover { color: var(--accent); }
+    main { min-height: calc(100vh - 66px); display: grid; place-items: center; padding: 64px 20px 88px; }
+    .hero { width: min(100%, 760px); text-align: center; }
+    .mark {
+      width: 84px; height: 84px; display: grid; place-items: center; margin: 0 auto 25px;
+      border-radius: 26px; background: var(--surface); box-shadow: var(--shadow); transform: rotate(-3deg);
+    }
+    .mark img { width: 43px; height: 43px; transform: rotate(3deg); }
+    .eyebrow { margin: 0 0 12px; color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.35rem); letter-spacing: -.055em; line-height: 1.14; }
+    .intro { max-width: 540px; margin: 18px auto 0; color: var(--muted); font-size: clamp(1rem, 2.6vw, 1.12rem); line-height: 1.85; }
+    .info {
+      max-width: 560px; margin: 42px auto 0; padding: 23px 26px; border: 1px solid var(--line);
+      border-radius: 18px; background: var(--surface); box-shadow: 0 8px 28px rgba(15,31,46,.045); text-align: left;
+    }
+    .info h2 { margin: 0 0 8px; font-size: 1rem; }
+    .info p { margin: 0; color: var(--muted); font-size: .94rem; line-height: 1.7; }
+    footer { padding: 0 20px 28px; color: var(--muted); text-align: center; font-size: .8rem; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark; --page: #07121c; --surface: #0d1b29; --text: #edf2f7;
+        --muted: #a5b0bb; --nav: #0f1f2e; --line: rgba(255,255,255,.1);
+        --shadow: 0 18px 55px rgba(0,0,0,.24);
+      }
+      .brand, .back-link { color: #edf2f7; }
+      .back-link:hover { color: #f3a04e; }
+    }
+    @media (max-width: 520px) {
+      .topbar { height: 60px; padding-inline: 18px; }
+      .brand { font-size: 1.05rem; }
+      main { min-height: calc(100vh - 60px); padding: 50px 18px 64px; }
+      .mark { width: 72px; height: 72px; border-radius: 23px; }
+      .mark img { width: 38px; height: 38px; }
+      .info { margin-top: 32px; padding: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="https://liuyanlin.wkjasdka.net/">W.K.Jasdka</a>
+    <a class="back-link" href="https://liuyanlin.wkjasdka.net/">返回主站</a>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="mark"><img src="../resource/icon/bootstrap-icons/valentine.svg" alt=""></div>
+      <p class="eyebrow">Sponsor</p>
+      <h1 id="page-title">感谢你的支持</h1>
+      <p class="intro">感谢你关注 W.K.Jasdka 与 Liuyanlin Community。每一份鼓励，都是继续完善项目的动力。</p>
+      <div class="info">
+        <h2>赞助说明</h2>
+        <p>赞助方式与相关说明将在这里更新。感谢你的理解与支持。</p>
+      </div>
+    </section>
+  </main>
+  <footer>© W.K.Jasdka</footer>
+</body>
+</html>
