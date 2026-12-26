@@ -2,15 +2,45 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const page = fs.readFileSync(path.resolve(__dirname, '../../specialgo-accountcentre.html'), 'utf8');
 const preferences = fs.readFileSync(path.resolve(__dirname, '../account-language-preferences.js'), 'utf8');
+
+function createAccountDateFormatter(overrides = {}) {
+  const start = page.indexOf('function formatAccountDisplayDate(value) {');
+  const end = page.indexOf('\n      function formatEmailPreferenceDate', start);
+  assert.ok(start >= 0 && end > start, 'account date formatter exists');
+  return vm.runInNewContext(`(${page.slice(start, end).trim()})`, {
+    window: {
+      SiteI18n: { locale: 'en-GB' },
+      CommunityDisplayFormat: overrides.formatter,
+      accountCentreLanguagePreferences: overrides.preferences
+    },
+    document: { documentElement: { lang: 'en-GB' } }
+  });
+}
 
 test('account-centre date formatter reads the selected account display format', () => {
   assert.match(preferences, /getDisplayFormat\(\)\s*\{\s*return currentDisplayFormat\(\) \|\| window\.CommunityDisplayFormat\?\.DEFAULT_DISPLAY_FORMAT/);
   assert.match(page, /function formatAccountDisplayDate\(value\)[\s\S]*?getDisplayFormat\?\.\(\)[\s\S]*?formatter\.formatDate\(date, locale, settings\)/);
   assert.doesNotMatch(page, /formatAccountDisplayDate\([^)]*,\s*true\)/);
   assert.doesNotMatch(page, /function formatAccountDisplayDate\(value\)[\s\S]*?formatDateTime\(/);
+});
+
+test('account date formatter falls back to Intl when the shared formatter is absent, empty, or throws', () => {
+  const value = '2026-12-24T07:00:10.000Z';
+  const expected = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value));
+  const formatters = [
+    createAccountDateFormatter(),
+    createAccountDateFormatter({ formatter: { normalize: () => ({}), formatDate: () => '' } }),
+    createAccountDateFormatter({ formatter: { normalize: () => ({}), formatDate: () => { throw new Error('broken date formatter'); } } }),
+    createAccountDateFormatter({ formatter: { normalize: () => { throw new Error('broken formatter'); } } }),
+    createAccountDateFormatter({ preferences: { getDisplayFormat: () => { throw new Error('broken preferences'); } } })
+  ];
+  for (const formatDate of formatters) assert.equal(formatDate(value), expected);
+  assert.equal(formatters[0](Date.parse(value)), expected, 'millisecond timestamps are supported');
+  assert.equal(formatters[0](Math.floor(Date.parse(value) / 1000)), expected, 'second timestamps are supported');
 });
 
 test('security-option dates no longer hard-code a date order or locale time format', () => {

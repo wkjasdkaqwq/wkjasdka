@@ -65,6 +65,7 @@ interface AuthenticatorSetupJson {
 
 interface AuthenticatorStatusJson {
     enabled: boolean;
+    enabledAt: string | null;
 }
 
 interface LoginChallengeJson {
@@ -104,6 +105,7 @@ interface PasswordChangeJson {
 interface SessionRow {
     id: string;
     isCurrent: boolean;
+    createdAt: string;
 }
 
 interface SessionsJson {
@@ -322,7 +324,10 @@ test("authenticator: setup, enable, 2FA login, replay rejection, window", async 
         const acc = await createAccount(ctx);
         const { secret, enabledAt } = await enableAuthenticator(ctx, acc);
         const status = await api<AuthenticatorStatusJson>(ctx.base, "GET", "/api/account/authenticator/status", { cookie: acc.cookie, origin: null });
+        assert.equal(status.status, 200);
         assert.equal(status.json.enabled, true);
+        assert.equal(typeof status.json.enabledAt, "string");
+        assert.equal(Date.parse(status.json.enabledAt!), enabledAt);
         // Like Render, enabling the authenticator alone does not turn on two-step
         // sign-in; that needs the emailed confirmation. Password-only login until then.
         assert.equal((await login<LoginChallengeJson>(ctx, acc.username)).json.authenticatorRequired, undefined);
@@ -659,6 +664,10 @@ test("sessions: list, rename, revoke other device, logout and handoff exchange",
         const list = await api<SessionsJson>(ctx.base, "GET", "/api/account/sessions", { cookie: acc.cookie, origin: null });
         assert.equal(list.status, 200);
         assert.equal(list.json.sessions.length, 2);
+        for (const session of list.json.sessions) {
+            assert.equal(typeof session.createdAt, "string");
+            assert.ok(Number.isFinite(Date.parse(session.createdAt)), `invalid createdAt: ${session.createdAt}`);
+        }
         assert.equal(list.json.sessions[0].isCurrent, true);
         const other = list.json.sessions.find(s => !s.isCurrent)!;
         assert.ok(other.id);

@@ -1611,7 +1611,7 @@
           <li><a class="account-sign-in-option-button" href="/security/password"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/three-dots.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Password</span><span class="account-sign-in-option-count" id="passwordLastChanged" aria-live="polite">No changes</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/phone-number"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/telephone.svg" alt="" aria-hidden="true"><span>Phone number</span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/email"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/envelope.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Email address</span><span class="account-sign-in-option-count" id="emailVerifiedCount" aria-live="polite" hidden>0 verified email addresses</span></span></a></li>
-          <li><a class="account-sign-in-option-button" href="/security/authenticator"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Authenticator</span><span class="account-sign-in-option-count" id="accountAuthenticatorStatusText" role="status" aria-live="polite">Deactivated</span></span></a></li>
+          <li><a class="account-sign-in-option-button" href="/security/authenticator"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/qr-code-scan.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Authenticator</span><span class="account-sign-in-option-count" id="accountAuthenticatorStatusText" role="status" aria-live="polite">Checking status…</span></span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/login-request"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/bell.svg" alt="" aria-hidden="true"><span>Push login request</span></a></li>
           <li><a class="account-sign-in-option-button" href="/security/recovery-code"><img class="account-sign-in-option-icon" src="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/icons/arrow-counterclockwise.svg" alt="" aria-hidden="true"><span class="account-sign-in-option-copy"><span>Recovery code</span><span class="account-sign-in-option-count" id="recoveryCodeOptionStatus" role="status" aria-live="polite">Deactivated</span></span></a></li>
         </ul>
@@ -2633,19 +2633,28 @@
       }
 
       function formatAccountDisplayDate(value) {
-        const formatter = window.CommunityDisplayFormat;
-        if (!formatter?.formatDate || !value) return '';
-        const date = value instanceof Date ? value : new Date(value);
+        if (value == null || value === '') return '';
+        const numericTimestamp = typeof value === 'number'
+          ? value
+          : typeof value === 'string' && /^-?\d{10,13}$/.test(value.trim()) ? Number(value) : NaN;
+        const date = value instanceof Date
+          ? value
+          : Number.isFinite(numericTimestamp)
+            ? new Date(Math.abs(numericTimestamp) < 1e12 ? numericTimestamp * 1000 : numericTimestamp)
+            : new Date(value);
         if (!Number.isFinite(date.getTime())) return '';
         const locale = window.SiteI18n?.locale || document.documentElement.lang || 'en-GB';
-        const preferredSettings = window.accountCentreLanguagePreferences?.getDisplayFormat?.();
-        const settings = formatter.normalize?.(preferredSettings);
-        if (!settings) return '';
         try {
-          return formatter.formatDate(date, locale, settings);
-        } catch (_) {
-          return '';
-        }
+          const formatter = window.CommunityDisplayFormat;
+          const preferredSettings = window.accountCentreLanguagePreferences?.getDisplayFormat?.();
+          const settings = formatter?.normalize?.(preferredSettings) || formatter?.DEFAULT_DISPLAY_FORMAT;
+          if (typeof formatter?.formatDate === 'function' && settings) {
+            const formatted = formatter.formatDate(date, locale, settings);
+            if (formatted) return formatted;
+          }
+        } catch (_) {}
+        try { return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date); }
+        catch (_) { return date.toISOString().slice(0, 10); }
       }
 
       function formatEmailPreferenceDate(value) {
@@ -4560,10 +4569,13 @@
       function persistAccountSignInOptionSummaries() {
         if (!accountSignInOptionCacheUid) return;
         const values = Object.fromEntries(Object.entries(accountSignInOptionSummaries)
-          .filter(([field, value]) => isValidAccountSignInOptionSummary(field, value)));
-        if (!Object.keys(values).length) return;
+          .filter(([field, value]) => field !== 'authenticator' && isValidAccountSignInOptionSummary(field, value)));
         try {
-          sessionStorage.setItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY, JSON.stringify({ uid: accountSignInOptionCacheUid, values }));
+          if (Object.keys(values).length) {
+            sessionStorage.setItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY, JSON.stringify({ uid: accountSignInOptionCacheUid, values }));
+          } else {
+            sessionStorage.removeItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY);
+          }
         } catch (_) {}
       }
 
@@ -4583,7 +4595,7 @@
         try { saved = JSON.parse(sessionStorage.getItem(ACCOUNT_SIGN_IN_OPTION_CACHE_KEY) || 'null'); } catch (_) {}
         if (saved && saved.uid === uid && saved.values && typeof saved.values === 'object' && !Array.isArray(saved.values)) {
           Object.entries(saved.values).forEach(([field, value]) => {
-            if (accountSignInOptionFreshFields.has(field) || !isValidAccountSignInOptionSummary(field, value)) return;
+            if (field === 'authenticator' || accountSignInOptionFreshFields.has(field) || !isValidAccountSignInOptionSummary(field, value)) return;
             accountSignInOptionSummaries[field] = value;
             applyAccountSignInOptionSummary(field, value);
           });
@@ -5806,11 +5818,10 @@
       }
 
       function formatAuthenticatorDateAdded(value) {
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) throw new Error('Invalid authenticator enabled date.');
-        const formatted = formatAccountDisplayDate(date);
-        if (!formatted) throw new Error('Unable to format authenticator enabled date.');
-        return formatted;
+        if (value == null || value === '') return '';
+        const date = value instanceof Date ? value : new Date(value);
+        if (!Number.isFinite(date.getTime())) return '';
+        return formatAccountDisplayDate(date);
       }
 
       async function loadAccountTwoStepOptionStatus() {
@@ -5833,6 +5844,7 @@
 
       async function loadAccountAuthenticatorOptionStatus() {
         const token = ++accountAuthenticatorStatusRequestGeneration;
+        setAccountSignInOptionSummary('authenticator', 'Checking status…');
         try {
           const response = await fetch(`${API_BASE}/api/account/authenticator/status`, { credentials: 'include', cache: 'no-store' });
           const result = await response.json().catch(() => ({}));
@@ -5842,13 +5854,14 @@
             window.location.replace(getLoginUrl());
             return;
           }
-          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Status unavailable');
-          if (result.enabled && typeof result.enabledAt !== 'string') throw new Error('Status unavailable');
+          if (!response.ok || result.success !== true || typeof result.enabled !== 'boolean') throw new Error('Status unavailable');
+          const enabledAt = result.enabled ? formatAuthenticatorDateAdded(result.enabledAt) : '';
           setAccountSignInOptionSummary('authenticator', result.enabled
-            ? `Enabled time: ${formatAuthenticatorDateAdded(result.enabledAt)}`
+            ? (enabledAt ? `Enabled time: ${enabledAt}` : 'Authenticator enabled')
             : 'Deactivated');
         } catch (_) {
           if (token !== accountAuthenticatorStatusRequestGeneration || currentSecurityRoute() !== '/security') return;
+          setAccountSignInOptionSummary('authenticator', 'Status unavailable');
         }
       }
 
