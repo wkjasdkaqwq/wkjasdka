@@ -28,6 +28,15 @@ test('account-centre date formatter reads the selected account display format', 
   assert.doesNotMatch(page, /function formatAccountDisplayDate\(value\)[\s\S]*?formatDateTime\(/);
 });
 
+test('device and authenticator dates wait until the saved account display format has loaded', () => {
+  assert.match(page, /const accountDisplayFormatPreferencesReady = new Promise\(resolve => \{\s*resolveAccountDisplayFormatPreferencesReady = resolve;\s*\}\);/);
+  assert.match(page, /async function loadSignedInDevices\(\) \{\s*try \{\s*await accountDisplayFormatPreferencesReady;/);
+  assert.match(page, /async function loadAuthenticatorStatus\(\) \{[\s\S]*?try \{\s*await accountDisplayFormatPreferencesReady;\s*if \(!authenticatorRouteIsCurrent\(token\)\) return;\s*const result = await requestAuthenticator/);
+  assert.match(page, /async function loadAccountAuthenticatorOptionStatus\(\) \{[\s\S]*?try \{\s*await accountDisplayFormatPreferencesReady;\s*const response = await fetch\(`\$\{API_BASE\}\/api\/account\/authenticator\/status`/);
+  assert.match(page, /await window\.accountCentreLanguagePreferences\.loadLanguagePreferences\(headers\);[\s\S]*?finally \{\s*resolveAccountDisplayFormatPreferencesReady\(\);\s*\}/);
+  assert.match(page, /finally \{\s*resolveAccountDisplayFormatPreferencesReady\(\);\s*if \(resolveAccountEmailDataReady\)/);
+});
+
 test('account date formatter falls back to Intl when the shared formatter is absent, empty, or throws', () => {
   const value = '2026-12-24T07:00:10.000Z';
   const expected = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value));

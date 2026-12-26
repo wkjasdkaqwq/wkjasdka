@@ -3973,6 +3973,10 @@
       let passkeyPageRenderToken = 0;
       let resolveAccountEmailDataReady;
       const accountEmailDataReady = new Promise(resolve => { resolveAccountEmailDataReady = resolve; });
+      let resolveAccountDisplayFormatPreferencesReady;
+      const accountDisplayFormatPreferencesReady = new Promise(resolve => {
+        resolveAccountDisplayFormatPreferencesReady = resolve;
+      });
 
       function getSecurityVerifyUrl(route) {
         const verifyUrl = new URL('https://specialgo.net/verify');
@@ -5241,6 +5245,8 @@
         authenticatorRetry.hidden = true;
         setAuthenticatorBusy(true, '');
         try {
+          await accountDisplayFormatPreferencesReady;
+          if (!authenticatorRouteIsCurrent(token)) return;
           const result = await requestAuthenticator('/api/account/authenticator', 'GET', null, token);
           if (!result || !authenticatorRouteIsCurrent(token)) return;
           if (typeof result.enabled !== 'boolean' || !(result.enabledAt === null || typeof result.enabledAt === 'string')) throw new Error('Invalid authenticator status.');
@@ -5846,6 +5852,7 @@
         const token = ++accountAuthenticatorStatusRequestGeneration;
         setAccountSignInOptionSummary('authenticator', 'Checking status…');
         try {
+          await accountDisplayFormatPreferencesReady;
           const response = await fetch(`${API_BASE}/api/account/authenticator/status`, { credentials: 'include', cache: 'no-store' });
           const result = await response.json().catch(() => ({}));
           if (token !== accountAuthenticatorStatusRequestGeneration || currentSecurityRoute() !== '/security') return;
@@ -7803,6 +7810,7 @@
 
       async function loadSignedInDevices() {
         try {
+          await accountDisplayFormatPreferencesReady;
           const response = await fetch(`${API_BASE}/api/account/sessions`, {
             method: 'GET', credentials: 'include', cache: 'no-store'
           });
@@ -8051,17 +8059,19 @@
             throw new Error(result.message || 'We could not load your account profile. Please try again.');
           }
           restoreAccountSignInOptionSummaries(result.uid);
-          if (window.accountCentreLanguagePreferences && typeof window.accountCentreLanguagePreferences.loadLanguagePreferences === 'function') {
-            try {
+          try {
+            if (window.accountCentreLanguagePreferences && typeof window.accountCentreLanguagePreferences.loadLanguagePreferences === 'function') {
               await window.accountCentreLanguagePreferences.loadLanguagePreferences(headers);
-            } catch (languagePreferenceError) {
-              if (languagePreferenceError.status === 401) {
-                clearSession();
-                window.location.replace(getLoginUrl());
-                return;
-              }
-              console.warn('[account-centre] Could not load language preferences.', languagePreferenceError);
             }
+          } catch (languagePreferenceError) {
+            if (languagePreferenceError.status === 401) {
+              clearSession();
+              window.location.replace(getLoginUrl());
+              return;
+            }
+            console.warn('[account-centre] Could not load language preferences.', languagePreferenceError);
+          } finally {
+            resolveAccountDisplayFormatPreferencesReady();
           }
           let additionalEmailAddresses = [];
           let emailListLoaded = false;
@@ -8115,6 +8125,7 @@
           console.error('[account-centre] Session verification failed.', error);
           if (!initialSecurityVerificationPending) revealAccountCentre();
         } finally {
+          resolveAccountDisplayFormatPreferencesReady();
           if (resolveAccountEmailDataReady) {
             resolveAccountEmailDataReady();
             resolveAccountEmailDataReady = null;
