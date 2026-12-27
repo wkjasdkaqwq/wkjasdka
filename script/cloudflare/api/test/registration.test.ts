@@ -145,6 +145,27 @@ test("full registration: send-code, verify-code, complete", async () => {
     });
 });
 
+test("registration accepts Unicode legal names with D1-compatible usernames", async () => {
+    await withServer({}, async ({ base, sent, d1, clock }) => {
+        await post(base, "/api/register/send-code", { email: "unicode-names@example.com" });
+        const code = (sent[0].text.match(/code is ([A-Z0-9]{5})/) as RegExpMatchArray)[1];
+        clock.t += 61_000;
+        const token = await register(base, "unicode-names@example.com", code);
+        const done = await post(base, "/api/register/complete", {
+            registrationToken: token,
+            ...validProfile,
+            firstName: "刘",
+            lastName: "言林"
+        });
+        assert.equal(done.status, 201, await done.clone().text());
+        const user = rowOf<{ username: string; username_key: string }>(
+            d1._raw.prepare("SELECT username, username_key FROM login_users").get());
+        assert.match(user.username, /^user\d{2,6}$/);
+        assert.equal(user.username_key, user.username);
+        assert.equal(Buffer.byteLength(user.username, "utf8"), user.username.length);
+    });
+});
+
 test("wrong code counts attempts; the challenge locks after 5", async () => {
     await withServer({}, async ({ base, sent, d1, clock }) => {
         await post(base, "/api/register/send-code", { email: "bob@example.com" });

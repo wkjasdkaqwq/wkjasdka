@@ -113,13 +113,15 @@ export function normalizeRegistrationBirthDate(value: unknown, timezoneOffsetMin
     return value <= today ? value : "";
 }
 
-// Render lowercases the NFKC name base with JS toLowerCase(); the Worker keeps
-// that for the generated display username and adds the reviewed identity key.
+// D1's login_users username and username_key checks require ASCII. Keep Unicode
+// legal names in profile fields, but generate a compatible ASCII login name.
 export function generateRegistrationUsername(firstName: string, lastName: string): string {
     const nameBase = `${firstName}${lastName}`
-        .normalize("NFKC")
+        .normalize("NFKD")
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, "")
+        .replace(/ß/g, "ss")
+        .replace(/\p{M}/gu, "")
+        .replace(/[^a-z0-9]/g, "")
         .slice(0, 48) || "user";
     const digitCount = crypto.randomInt(2, 7);
     const digits = String(crypto.randomInt(10 ** (digitCount - 1), 10 ** digitCount));
@@ -129,8 +131,8 @@ export function generateRegistrationUsername(firstName: string, lastName: string
 export function usernameIdentityKey(username: unknown): string | null {
     const identity = identityName(username);
     if (!identity) return null;
-    // Generated usernames are NFKC + ASCII lower; the identity key applies full
-    // case folding, so e.g. "straße" keys the same as "strasse".
+    // Generated usernames are lowercase ASCII; identity keys still use full
+    // case folding for user-selected names such as "straße".
     return identity.key;
 }
 
