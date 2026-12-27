@@ -145,6 +145,27 @@ test("full registration: send-code, verify-code, complete", async () => {
     });
 });
 
+test("registration accepts Unicode legal names with D1-compatible usernames", async () => {
+    await withServer({}, async ({ base, sent, d1, clock }) => {
+        await post(base, "/api/register/send-code", { email: "unicode-names@example.com" });
+        const code = (sent[0].text.match(/code is ([A-Z0-9]{5})/) as RegExpMatchArray)[1];
+        clock.t += 61_000;
+        const token = await register(base, "unicode-names@example.com", code);
+        const done = await post(base, "/api/register/complete", {
+            registrationToken: token,
+            ...validProfile,
+            firstName: "刘",
+            lastName: "言林"
+        });
+        assert.equal(done.status, 201, await done.clone().text());
+        const user = rowOf<{ username: string; username_key: string }>(
+            d1._raw.prepare("SELECT username, username_key FROM login_users").get());
+        assert.match(user.username, /^user\d{2,6}$/);
+        assert.equal(user.username_key, user.username);
+        assert.equal(Buffer.byteLength(user.username, "utf8"), user.username.length);
+    });
+});
+
 test("wrong code counts attempts; the challenge locks after 5", async () => {
     await withServer({}, async ({ base, sent, d1, clock }) => {
         await post(base, "/api/register/send-code", { email: "bob@example.com" });
@@ -200,7 +221,7 @@ test("existing accounts are rejected at send-code and complete", async () => {
         clock.t += 61_000;
         const again = await post(base, "/api/register/send-code", { email: "ERIN@example.com" });
         assert.equal(again.status, 409);
-        assert.equal((await post(base, "/api/register/complete", { registrationToken: token, ...validProfile })).status, 400);
+        assert.equal((await post(base, "/api/register/complete", { registrationToken: token, ...validProfile })).status, 201, "a retried completion restores the committed session");
     });
 });
 
@@ -222,6 +243,56 @@ test("send-code enforces the 60 s cooldown and 5/hour quota per email, 20/hour p
             if (r.status === 200) ok += 1; else if (r.status === 429) limited += 1;
         }
         assert.ok(ok <= 20 && limited >= 1, `ok=${ok} limited=${limited}`);
+    });
+});
+
+test("parallel send-code requests cannot bypass the atomic 60 second cooldown", async () => {
+    await withServer({}, async ({ base, d1 }) => {
+        const [a, b] = await Promise.all([
+            post(base, "/api/register/send-code", { email: "parallel@example.com" }),
+            post(base, "/api/register/send-code", { email: "parallel@example.com" })
+        ]);
+        assert.deepEqual([a.status, b.status].sort(), [200, 429]);
+        assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM registration_email_send_events WHERE email_key = 'parallel@example.com'").get()).c, 1);
+    });
+});
+
+test("uncertain email timeout keeps the challenge usable", async () => {
+    await withServer({ sendEmail: async () => ({ ok: false, status: 0, message: "timeout" }) }, async ({ base, d1 }) => {
+        const response = await post(base, "/api/register/send-code", { email: "timeout@example.com" });
+        assert.equal(response.status, 503, await response.clone().text());
+        assert.equal((await response.json() as { deliveryUnknown?: boolean }).deliveryUnknown, true);
+        const challenge = rowOf<{ consumed_at: unknown }>(d1._raw.prepare("SELECT consumed_at FROM registration_email_challenges").get());
+        assert.equal(challenge.consumed_at, null);
+    });
+});
+
+test("verify retries recover the same ticket after a lost response", async () => {
+    await withServer({}, async ({ base, sent, d1 }) => {
+        await post(base, "/api/register/send-code", { email: "verify-retry@example.com" });
+        const code = (sent[0].text.match(/code is ([A-Z0-9]{5})/) as RegExpMatchArray)[1];
+        const first = await post(base, "/api/register/verify-code", { email: "verify-retry@example.com", code });
+        const second = await post(base, "/api/register/verify-code", { email: "verify-retry@example.com", code });
+        assert.equal(first.status, 200, await first.clone().text());
+        assert.equal(second.status, 200, await second.clone().text());
+        assert.equal((await first.json() as { registrationToken: string }).registrationToken, (await second.json() as { registrationToken: string }).registrationToken);
+        assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM registration_email_tickets").get()).c, 1);
+    });
+});
+
+test("completed registration retries restore the same session after a lost response", async () => {
+    await withServer({}, async ({ base, sent, d1 }) => {
+        await post(base, "/api/register/send-code", { email: "complete-retry@example.com" });
+        const code = (sent[0].text.match(/code is ([A-Z0-9]{5})/) as RegExpMatchArray)[1];
+        const token = await register(base, "complete-retry@example.com", code);
+        const first = await post(base, "/api/register/complete", { registrationToken: token, ...validProfile });
+        const second = await post(base, "/api/register/complete", { registrationToken: token, ...validProfile });
+        assert.equal(first.status, 201, await first.clone().text());
+        assert.equal(second.status, 201, await second.clone().text());
+        assert.equal((await first.json() as { handoffCode: string }).handoffCode, (await second.json() as { handoffCode: string }).handoffCode);
+        assert.equal(first.headers.get("set-cookie"), second.headers.get("set-cookie"));
+        assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM login_users").get()).c, 1);
+        assert.equal(rowOf<CountRow>(d1._raw.prepare("SELECT COUNT(*) AS c FROM login_sessions").get()).c, 1);
     });
 });
 
