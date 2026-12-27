@@ -1486,9 +1486,19 @@
         setVerificationStatus(`Code sent to ${email}. Check your inbox and spam folder.`);
         verificationCodeInputs[0].focus();
       } catch (error) {
-        showVerificationSendIconState(error.status === 429 ? 'cooldown' : 'failure');
-        const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
-        setVerificationStatus(message, 'error');
+        if (!error.status) {
+          // A dropped connection cannot tell us whether the mail provider
+          // accepted the request. Permit entering a possibly delivered code.
+          showVerificationSendIconState('success');
+          sentVerificationEmail = email;
+          syncVerificationCodeRow(true);
+          setVerificationStatus('The send result could not be confirmed. If a code arrives, enter it here.');
+          verificationCodeInputs[0].focus();
+        } else {
+          showVerificationSendIconState(error.status === 429 ? 'cooldown' : 'failure');
+          const message = getRegistrationErrorMessage(error, 'Email verification is temporarily unavailable.');
+          setVerificationStatus(message, 'error');
+        }
       } finally {
         sendVerificationButton.disabled = false;
         sendVerificationButton.removeAttribute('aria-busy');

@@ -9,12 +9,14 @@
 //     hour-quota postconditions (concurrent batches are serialized on D1, so a
 //     racing second send sees the first event and fails the guard).
 //   * verify-code: conditional ticket insert + conditional challenge consume,
-//     guarded by "ticket exists"; a mismatch falls through to the attempt
-//     counter update.
+//     guarded by "ticket exists"; secret-derived stable tickets let retries
+//     recover after a lost response.
 //   * complete: all inserts are conditional on the preceding ones, the ticket
 //     is consumed last, and guard() requires ticket consumption (changes() = 1)
 //     plus the account/profile/session postconditions. A ticket can therefore
-//     create exactly one account, even under concurrent submission.
+//     create exactly one account, even under concurrent submission. Session and
+//     handoff credentials are secret-derived from the one-use ticket so retries
+//     after a lost response can restore the original committed session.
 import crypto from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { and, eq, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
@@ -31,7 +33,6 @@ import {
     normalizeRegistrationBirthDate,
     normalizeRegistrationEmail,
     normalizeRegistrationName,
-    randomToken,
     setSessionCookie,
     usernameIdentityKey
 } from "../lib/account-security.ts";
@@ -145,6 +146,7 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
         }
 
         let codeHash: string | null = null;
+        let deliveryStarted = false;
         try {
             await ensureSchema();
             const startedAt = now();
@@ -197,7 +199,8 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
                     guard(db, 1,
                         sql`(SELECT COUNT(*) FROM ${registrationEmailSendEvents} WHERE ${registrationEmailSendEvents.emailKey} = ${email} AND ${registrationEmailSendEvents.createdAt} >= ${hourAgoIso}) <= ${REGISTRATION_SEND_PER_EMAIL_PER_HOUR}`,
                         sql`(SELECT COUNT(*) FROM ${registrationEmailSendEvents} WHERE ${registrationEmailSendEvents.ipHash} = ${ipHash} AND ${registrationEmailSendEvents.createdAt} >= ${hourAgoIso}) <= ${REGISTRATION_SEND_PER_IP_PER_HOUR}`,
-                        sql`(SELECT COUNT(*) FROM ${registrationEmailChallenges} WHERE ${registrationEmailChallenges.emailKey} = ${email} AND ${registrationEmailChallenges.codeHash} = ${codeHash}) = 1`)
+                        sql`(SELECT COUNT(*) FROM ${registrationEmailChallenges} WHERE ${registrationEmailChallenges.emailKey} = ${email} AND ${registrationEmailChallenges.codeHash} = ${codeHash}) = 1`,
+                        sql`(SELECT COUNT(*) FROM ${registrationEmailSendEvents} WHERE ${registrationEmailSendEvents.emailKey} = ${email} AND ${registrationEmailSendEvents.createdAt} > ${iso(startedAt - REGISTRATION_SEND_COOLDOWN_MS)}) = 1`)
                 ]);
             } catch (error) {
                 // The quota guard is the expected failure; tell 429 apart from 503.
@@ -207,15 +210,17 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
                 throw error;
             }
 
+            deliveryStarted = true;
             const sent = await sendEmail({ to: email, ...registrationCodeEmail(code) });
             if (!sent?.ok) {
-                await revokeChallenge(email, codeHash);
-                logger.error?.("Registration verification email was rejected by Resend:", sent?.message || "Unknown error");
-                return res.status(503).json({ success: false, message: "Unable to send the verification email right now. Please try later." });
+                const definitiveRejection = sent.status >= 400 && sent.status < 500;
+                if (definitiveRejection) await revokeChallenge(email, codeHash);
+                logger.error?.("Registration verification email delivery did not succeed:", sent?.message || "Unknown error");
+                return res.status(503).json({ success: false, deliveryUnknown: !definitiveRejection, message: definitiveRejection ? "Unable to send the verification email right now. Please try later." : "Delivery could not be confirmed. If the code arrives, you can still use it." });
             }
             return res.status(200).json({ success: true, message: "If the address can receive mail, a verification code has been sent." });
         } catch (error) {
-            if (codeHash) await revokeChallenge(email, codeHash);
+            if (codeHash && !deliveryStarted) await revokeChallenge(email, codeHash);
             const known = error instanceof SchemaContractError;
             logger.error?.("Registration verification email request failed:", errorMessage(error));
             return res.status(503).json({
@@ -240,8 +245,41 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
             const at = new Date(atMs);
             const nowIso = iso(at);
             const codeHash = hmac(`registration-email-code:${email}:${code}`);
-            const registrationToken = randomToken(32);
+            const challenge = await db.select({ generation: registrationEmailChallenges.generation }).from(registrationEmailChallenges).where(and(
+                eq(registrationEmailChallenges.emailKey, email), eq(registrationEmailChallenges.codeHash, codeHash),
+                gt(registrationEmailChallenges.expiresAt, at), isNull(registrationEmailChallenges.consumedAt),
+                lt(registrationEmailChallenges.attempts, REGISTRATION_CODE_ATTEMPT_LIMIT)
+            )).limit(1).get();
+            if (!challenge) {
+                // A retry after successful consumption finds its existing ticket below.
+                const retryChallenge = await db.select({ generation: registrationEmailChallenges.generation }).from(registrationEmailChallenges).where(and(
+                    eq(registrationEmailChallenges.emailKey, email), eq(registrationEmailChallenges.codeHash, codeHash), gt(registrationEmailChallenges.expiresAt, at)
+                )).limit(1).get();
+                if (!retryChallenge) {
+                    try {
+                        await runBatch(db, [
+                            db.update(registrationEmailChallenges).set({ attempts: sql`${registrationEmailChallenges.attempts} + 1` }).where(and(
+                                eq(registrationEmailChallenges.emailKey, email), isNull(registrationEmailChallenges.consumedAt),
+                                gt(registrationEmailChallenges.expiresAt, at), lt(registrationEmailChallenges.attempts, REGISTRATION_CODE_ATTEMPT_LIMIT),
+                                sql`${registrationEmailChallenges.codeHash} <> ${codeHash}`
+                            )),
+                            guard(db, 1)
+                        ]);
+                    } catch { /* invalid, expired, consumed, or locked */ }
+                    return invalid();
+                }
+            }
+            const generation = challenge?.generation ?? (await db.select({ generation: registrationEmailChallenges.generation }).from(registrationEmailChallenges).where(and(
+                eq(registrationEmailChallenges.emailKey, email), eq(registrationEmailChallenges.codeHash, codeHash)
+            )).limit(1).get())?.generation;
+            if (!generation) return invalid();
+            const registrationToken = hmac(`registration-ticket-token:${email}:${generation}:${codeHash}`);
             const tokenHash = hmac(`registration-ticket:${registrationToken}`);
+            const priorTicket = await db.select({ one: sql<number>`1` }).from(registrationEmailTickets).where(and(eq(registrationEmailTickets.tokenHash, tokenHash), gt(registrationEmailTickets.expiresAt, at))).limit(1);
+            if (priorTicket.length) {
+                const prior = await db.select({ expiresAt: registrationEmailTickets.expiresAt }).from(registrationEmailTickets).where(eq(registrationEmailTickets.tokenHash, tokenHash)).limit(1).get();
+                return res.status(200).json({ success: true, message: "Email verified.", registrationToken, expiresInSeconds: Math.max(0, Math.floor((prior!.expiresAt.getTime() - atMs) / 1000)) });
+            }
             const ticketExpiresIso = iso(atMs + REGISTRATION_TICKET_TTL_MS);
 
             try {
@@ -350,7 +388,18 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
                 gt(registrationEmailTickets.expiresAt, at),
                 isNull(registrationEmailTickets.consumedAt)
             )).limit(1).get();
-            if (!ticket) return expired();
+            if (!ticket) {
+                const consumed = await db.select({ emailKey: registrationEmailTickets.emailKey }).from(registrationEmailTickets).where(and(eq(registrationEmailTickets.tokenHash, tokenHash), gt(registrationEmailTickets.expiresAt, at))).limit(1).get();
+                if (!consumed) return expired();
+                const profile = await db.select({ accountId: accountProfiles.accountId }).from(accountProfiles).where(eq(accountProfiles.emailKey, consumed.emailKey)).limit(1).get();
+                if (!profile) return expired();
+                const sessionToken = hmac(`registration-session:${tokenHash}`);
+                const sessionTokenHash = hashSessionToken(sessionToken);
+                const session = await db.select({ one: sql<number>`1` }).from(loginSessions).where(and(eq(loginSessions.tokenHash, sessionTokenHash), eq(loginSessions.accountId, profile.accountId), isNull(loginSessions.revokedAt), gt(loginSessions.expiresAt, at))).limit(1);
+                if (!session.length) return expired();
+                setSessionCookie(res, sessionToken);
+                return res.status(201).json({ success: true, message: "Account created successfully.", handoffCode: hmac(`registration-handoff:${tokenHash}`), expiresAt: iso(startedAt + SESSION_TTL_MS) });
+            }
             const emailKey = ticket.emailKey;
             const deliveryEmail = ticket.deliveryEmail;
             if (await emailAlreadyRegistered(emailKey)) {
@@ -370,10 +419,10 @@ export function registerRegistrationRoutes(app: Express, deps: AppDeps): void {
                 if (!usernameKey) throw new Error("Generated username failed identity validation.");
                 uid = await allocateUid();
                 const accountId = crypto.randomUUID();
-                const sessionToken = randomToken(32);
+                const sessionToken = hmac(`registration-session:${tokenHash}`);
                 const sessionTokenHash = hashSessionToken(sessionToken);
                 const expiresAtIso = iso(startedAt + SESSION_TTL_MS);
-                const handoffCode = randomToken(32);
+                const handoffCode = hmac(`registration-handoff:${tokenHash}`);
                 const handoffExpiresIso = iso(startedAt + SESSION_HANDOFF_TTL_MS);
                 const userAgent = getSessionUserAgent(req);
 
