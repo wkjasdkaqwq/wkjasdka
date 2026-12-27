@@ -3334,14 +3334,17 @@
             icon.setAttribute('aria-hidden', 'true');
             const favicon = document.createElement('img');
             favicon.className = 'community-post-link-favicon';
-            favicon.src = new URL('/favicon.ico', parsedUrl.origin).href;
+            const faviconUrl = new URL('https://www.google.com/s2/favicons');
+            faviconUrl.searchParams.set('domain', parsedUrl.hostname);
+            faviconUrl.searchParams.set('sz', '32');
+            favicon.src = faviconUrl.href;
             favicon.alt = '';
             favicon.loading = 'lazy';
             favicon.referrerPolicy = 'no-referrer';
             const fallback = document.createElement('span');
             fallback.className = 'community-post-link-icon-fallback';
             fallback.hidden = true;
-            fallback.textContent = parsedUrl.hostname.replace(/^www\./i, '').charAt(0).toUpperCase() || '↗';
+            fallback.textContent = (parsedUrl.hostname.replace(/^www\./i, '').match(/[a-z0-9]/i) || ['?'])[0].toUpperCase();
             favicon.addEventListener('error', () => {
                 favicon.hidden = true;
                 fallback.hidden = false;
