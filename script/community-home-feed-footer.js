@@ -3302,6 +3302,58 @@
         navigateToPost(post.id);
     }
 
+    function renderPostContentWithLinks(container, text) {
+        const source = typeof text === 'string' ? text : '';
+        const urlPattern = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi;
+        const trailingPunctuation = /[.,!?;:，。！？；：、）》」』】）》]+$/;
+        let cursor = 0;
+        for (const match of source.matchAll(urlPattern)) {
+            const rawMatch = match[0];
+            const trailing = (rawMatch.match(trailingPunctuation) || [''])[0];
+            const visibleUrl = rawMatch.slice(0, rawMatch.length - trailing.length);
+            const start = match.index;
+            if (!visibleUrl) continue;
+            let parsedUrl;
+            try {
+                parsedUrl = new URL(/^www\./i.test(visibleUrl) ? `https://${visibleUrl}` : visibleUrl);
+            } catch (_) {
+                continue;
+            }
+            if (!['http:', 'https:'].includes(parsedUrl.protocol)) continue;
+
+            if (start > cursor) container.append(document.createTextNode(source.slice(cursor, start)));
+            const link = document.createElement('a');
+            link.className = 'community-post-inline-link';
+            link.href = parsedUrl.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = visibleUrl;
+
+            const icon = document.createElement('span');
+            icon.className = 'community-post-link-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            const favicon = document.createElement('img');
+            favicon.className = 'community-post-link-favicon';
+            favicon.src = new URL('/favicon.ico', parsedUrl.origin).href;
+            favicon.alt = '';
+            favicon.loading = 'lazy';
+            favicon.referrerPolicy = 'no-referrer';
+            const fallback = document.createElement('span');
+            fallback.className = 'community-post-link-icon-fallback';
+            fallback.hidden = true;
+            fallback.textContent = parsedUrl.hostname.replace(/^www\./i, '').charAt(0).toUpperCase() || '↗';
+            favicon.addEventListener('error', () => {
+                favicon.hidden = true;
+                fallback.hidden = false;
+            }, { once: true });
+            icon.append(favicon, fallback);
+            container.append(icon, link);
+            if (trailing) container.append(document.createTextNode(trailing));
+            cursor = start + rawMatch.length;
+        }
+        if (cursor < source.length) container.append(document.createTextNode(source.slice(cursor)));
+    }
+
     function createPostCard(post, profileAvatar = null) {
         applyOwnProfileToAuthor(post);
         const article = document.createElement('article');
@@ -3470,7 +3522,7 @@
             content.tabIndex = 0;
             content.dataset.postId = post.id;
         }
-        content.textContent = typeof post.content === 'string' ? post.content : '';
+        renderPostContentWithLinks(content, post.content);
         const actionStatus = document.createElement('p');
         actionStatus.className = 'community-home-post-action-status';
         actionStatus.setAttribute('role', 'status');
@@ -5108,6 +5160,7 @@
 
     function handlePostContentNavigation(event) {
         const target = event.target;
+        if (target instanceof Element && target.closest('a')) return;
         const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
         if (!content || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const selection = window.getSelection && window.getSelection();
@@ -5500,6 +5553,7 @@
 
     function handlePostContentKeydown(event) {
         const target = event.target;
+        if (target instanceof Element && target.closest('a')) return;
         const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
         if (!content || event.defaultPrevented || event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

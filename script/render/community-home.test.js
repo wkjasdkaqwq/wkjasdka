@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261225-contacts-empty-state-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-focus-sync-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -623,7 +623,12 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /url\.searchParams\.set\('cursor', nextCursor\)/);
     assert.match(feedScript, /https:\/\/connect\.specialgo\.net/);
     assert.match(feedScript, /window\.location\.origin}\/community\.html/);
-    assert.match(feedScript, /content\.textContent = typeof post\.content === 'string' \? post\.content : ''/);
+    assert.match(feedScript, /function renderPostContentWithLinks\(container, text\)/);
+    assert.match(feedScript, /const urlPattern = \/https\?:/);
+    assert.match(feedScript, /link\.rel = 'noopener noreferrer'/);
+    assert.match(feedScript, /link\.textContent = visibleUrl/);
+    assert.match(feedScript, /renderPostContentWithLinks\(content, post\.content\)/);
+    assert.match(feedScript, /target\.closest\('a'\)/);
     assert.match(feedScript, /shareUrl\.searchParams\.set\('post', post\.id\)/);
     assert.match(feedScript, /const content = document\.createElement\('p'\)/);
     assert.match(feedScript, /content\.setAttribute\('role', 'link'\)/);
@@ -976,7 +981,7 @@ test("Community refresh initializes language from the saved Community locale sna
 test("homepage carries its generic page metadata and theme/i18n bootstrap", () => {
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Liuyanlin Community<\/title>/);
-    assert.match(home, /script\/language-sync\.js\?v=20261220-community-manual-profile-refresh/);
+    assert.match(home, /script\/language-sync\.js\?v=20261225-account-locale-v1/);
     assert.match(home, /script\/i18n\.js\?v=20261221-community-push-setup-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);
@@ -1257,7 +1262,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261223-friend-search-focus-sync-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);
