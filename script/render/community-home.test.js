@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v3/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v3/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -629,7 +629,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /link\.textContent = visibleUrl/);
     assert.match(feedScript, /new URL\('https:\/\/www\.google\.com\/s2\/favicons'\)/);
     assert.match(feedScript, /faviconUrl\.searchParams\.set\('domain', parsedUrl\.hostname\)/);
-    assert.match(feedScript, /match\(\/\[a-z0-9\]\/i\)/);
+    assert.match(feedScript, /favicon\.addEventListener\('error', \(\) => \{\s*icon\.hidden = true;/);
+    assert.doesNotMatch(feedScript, /community-post-link-icon-fallback|fallback\.textContent/);
     assert.match(feedScript, /renderPostContentWithLinks\(content, post\.content\)/);
     assert.match(feedScript, /target\.closest\('a'\)/);
     assert.match(home, /\.community-home-post-content \.community-post-inline-link \{ color: #E67E22;/);
@@ -1266,7 +1267,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v2/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20261227-post-inline-links-v3/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);

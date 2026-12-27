@@ -3341,15 +3341,10 @@
             favicon.alt = '';
             favicon.loading = 'lazy';
             favicon.referrerPolicy = 'no-referrer';
-            const fallback = document.createElement('span');
-            fallback.className = 'community-post-link-icon-fallback';
-            fallback.hidden = true;
-            fallback.textContent = (parsedUrl.hostname.replace(/^www\./i, '').match(/[a-z0-9]/i) || ['?'])[0].toUpperCase();
             favicon.addEventListener('error', () => {
-                favicon.hidden = true;
-                fallback.hidden = false;
+                icon.hidden = true;
             }, { once: true });
-            icon.append(favicon, fallback);
+            icon.append(favicon);
             container.append(icon, link);
             if (trailing) container.append(document.createTextNode(trailing));
             cursor = start + rawMatch.length;
