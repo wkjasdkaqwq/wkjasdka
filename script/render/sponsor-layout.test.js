@@ -9,6 +9,9 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /<nav class="navbar" id="navbar">/);
   assert.match(page, /id="sponsorIntro"[^>]*>你可以通过赞助获得这个徽章[\s\S]*?2026 赞助者<\/span><\/p>/);
   assert.match(page, /id="sponsorDetails" aria-hidden="true"><div class="sponsor-details-row"><span>RMB 0\.01<\/span><span class="sponsor-arrow-icon" aria-hidden="true"><\/span><span class="sponsor-inline-badge" role="img" aria-label="赞助者徽章">[\s\S]*?2026 赞助者<\/span>/);
+  assert.match(page, /<p class="sponsor-detail-caption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
+  assert.match(page, /\.sponsor-details \{[^}]*flex-direction: column;[^}]*align-items: center/);
+  assert.match(page, /\.sponsor-detail-caption \{[^}]*margin: 16px 0 0/);
   assert.match(page, /\.sponsor-details-row \{[^}]*color: #333/);
   assert.match(page, /\.sponsor-arrow-icon \{[^}]*background-color: currentColor/);
   assert.match(page, /\.sponsor-detail-year \{ color: #f28c28/);
