@@ -12,7 +12,8 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /<p class="sponsor-detail-caption" id="sponsorDetailCaption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
   assert.match(page, /\.sponsor-details \{[^}]*flex-direction: column;[^}]*align-items: center/);
   assert.match(page, /\.sponsor-detail-caption \{[^}]*margin: 16px 0 0/);
-  assert.match(page, /\.sponsor-detail-caption \{[^}]*font-size: clamp\(1\.35rem, 3\.5vw, 2\.25rem\); font-weight: 650/);
+  assert.match(page, /\.sponsor-details-row \{[^}]*font-size: clamp\(1\.35rem, 3\.5vw, 2\.25rem\); font-weight: 650/);
+  assert.match(page, /\.sponsor-detail-caption \{[^}]*font-size: clamp\(1\.1rem, 3vw, 1\.5rem\); font-weight: 650/);
   assert.match(page, /\.sponsor-details-row \{[^}]*color: #333/);
   assert.match(page, /\.sponsor-arrow-icon \{[^}]*background-color: currentColor/);
   assert.match(page, /\.sponsor-detail-year \{ color: #f28c28/);
