@@ -60,7 +60,11 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /const item = document\.createElement\('button'\);\s*item\.type = 'button';\s*item\.className = 'sponsor-payment-option'/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /const showPaymentMethods = \(\) => \{\s*button\.disabled = true;\s*button\.classList\.remove\('is-highlighted', 'is-touch-pressed'\);/);
+  assert.match(page, /const showPaymentMethods = \(\) => \{\s*hasEnteredPaymentStep = true;\s*button\.disabled = true;\s*button\.classList\.remove\('is-highlighted', 'is-touch-pressed'\);/);
+  assert.match(page, /buttonLabel\.textContent = '已完成付款'/);
+  assert.match(page, /window\.addEventListener\('blur', startPaymentFocusLossTimer\)/);
+  assert.match(page, /const waitForTwoSeconds = \(\) => \{[\s\S]*?2000 - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForTwoSeconds, 2000\)/);
+  assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
   assert.match(page, /captionFadeIn\.addEventListener\('finish'[\s\S]*?querySelectorAll\('\.sponsor-payment-icon'\)[\s\S]*?\}, 500\);/);
   assert.match(page, /transform: 'translateY\(-8px\)'/);
   assert.match(page, /duration: 500, easing: 'ease-in-out'/);

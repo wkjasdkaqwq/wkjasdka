@@ -675,7 +675,45 @@
       const paymentImageStage = document.getElementById('sponsorPaymentImageStage');
       let hasSwitchedContent = false;
       let hasShownPaymentMethods = false;
+      let hasEnteredPaymentStep = false;
+      let paymentFocusLostAt = null;
+      let paymentFocusTimer = null;
       const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750;
+      const enablePaymentCompletionButton = () => {
+        button.disabled = false;
+        paymentFocusLostAt = null;
+        paymentFocusTimer = null;
+      };
+      const startPaymentFocusLossTimer = () => {
+        if (!hasEnteredPaymentStep || !button.disabled || paymentFocusLostAt !== null) return;
+        paymentFocusLostAt = Date.now();
+        const waitForTwoSeconds = () => {
+          const remaining = 2000 - (Date.now() - paymentFocusLostAt);
+          if (remaining > 0) {
+            paymentFocusTimer = window.setTimeout(waitForTwoSeconds, remaining);
+            return;
+          }
+          enablePaymentCompletionButton();
+        };
+        paymentFocusTimer = window.setTimeout(waitForTwoSeconds, 2000);
+      };
+      const handlePaymentFocusReturn = () => {
+        if (paymentFocusLostAt === null) return;
+        if (Date.now() - paymentFocusLostAt >= 2000) {
+          if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
+          enablePaymentCompletionButton();
+          return;
+        }
+        if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
+        paymentFocusTimer = null;
+        paymentFocusLostAt = null;
+      };
+      window.addEventListener('blur', startPaymentFocusLossTimer);
+      window.addEventListener('focus', handlePaymentFocusReturn);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') startPaymentFocusLossTimer();
+        else handlePaymentFocusReturn();
+      });
       function loadPaymentImage(payment) {
         if (!paymentImageStage) return;
         paymentImageStage.hidden = false;
@@ -724,8 +762,10 @@
           if (hasShownPaymentMethods || !detailCaption) return;
           hasShownPaymentMethods = true;
           const showPaymentMethods = () => {
+            hasEnteredPaymentStep = true;
             button.disabled = true;
             button.classList.remove('is-highlighted', 'is-touch-pressed');
+            if (buttonLabel) buttonLabel.textContent = '已完成付款';
             const paymentMethods = [
               { label: '微信支付', icon: 'wechat.svg', image: '/sponsor/wechat-pay.jpeg' },
               { label: '支付宝', icon: 'alipay.svg', image: '/sponsor/alipay.jpeg' },
