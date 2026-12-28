@@ -52,7 +52,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /image\.src = `\/resource\/icon\/bootstrap-icons\/\$\{icon\}`/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /\.sponsor-detail-caption\.is-payment-methods \{[^}]*gap: 5px/);
+  assert.match(page, /\.sponsor-detail-caption\.is-payment-methods \{[^}]*gap: 16px/);
   assert.match(page, /\.sponsor-payment-option \{[^}]*flex-direction: column/);
   for (const icon of ['credit-card.svg', 'alipay.svg', 'wechat.svg']) {
     assert.ok(fs.existsSync(path.resolve(__dirname, '../../resource/icon/bootstrap-icons', icon)), `${icon} should exist`);
