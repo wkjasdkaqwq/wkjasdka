@@ -179,7 +179,7 @@
     .sponsor-payment-retry:active { transform: translate(2px, 2px); }
     .sponsor-purchase-complete { display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
     .sponsor-purchase-complete-title { margin: 0; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; }
-    .sponsor-purchase-complete-dots { position: relative; display: block; width: 64px; height: 64px; margin-top: 20px; color: #f28c28; animation: sponsor-purchase-complete-spin 1.714286s linear infinite; }
+    .sponsor-purchase-complete-dots { position: relative; display: block; width: 64px; height: 64px; margin-top: 20px; color: #f28c28; animation: sponsor-purchase-complete-spin 1.8s linear infinite; }
     .sponsor-purchase-complete-dot { position: absolute; top: 50%; left: 50%; display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; transform: translate(-50%, -50%) rotate(var(--sponsor-dot-angle)) translateY(-24px); }
     @keyframes sponsor-purchase-complete-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .sponsor-purchase-complete-dots { animation: none; } }
@@ -736,12 +736,9 @@
         if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
         paymentFocusTimer = null;
         paymentFocusLostAt = null;
-        const renderCompletion = () => {
-          const completion = document.createElement('div');
-          completion.className = 'sponsor-purchase-complete';
-          const title = document.createElement('p');
-          title.className = 'sponsor-purchase-complete-title';
-          title.textContent = '你已完成购买';
+        const renderVerification = () => {
+          const verification = document.createElement('div');
+          verification.className = 'sponsor-purchase-complete';
           const dots = document.createElement('span');
           dots.className = 'sponsor-purchase-complete-dots';
           dots.setAttribute('aria-hidden', 'true');
@@ -753,7 +750,18 @@
           }
           const status = document.createElement('p');
           status.className = 'sponsor-purchase-complete-status';
+          status.setAttribute('role', 'status');
           status.textContent = '核对购买状态中...';
+          verification.append(dots, status);
+          details.setAttribute('aria-live', 'polite');
+          details.replaceChildren(verification);
+        };
+        const renderCompletion = () => {
+          const completion = document.createElement('div');
+          completion.className = 'sponsor-purchase-complete';
+          const title = document.createElement('p');
+          title.className = 'sponsor-purchase-complete-title';
+          title.textContent = '你已完成购买';
           const badge = document.createElement('span');
           badge.className = 'sponsor-purchase-complete-badge';
           badge.setAttribute('role', 'img');
@@ -765,14 +773,72 @@
           const year = document.createElement('span');
           year.className = 'sponsor-purchase-complete-year';
           year.textContent = '2026 赞助者';
-          completion.append(title, dots, status, badge, year);
-          details.setAttribute('aria-live', 'polite');
+          completion.append(title, badge, year);
           details.replaceChildren(completion);
         };
+        const verificationDuration = 3000 + Math.floor(Math.random() * 6001);
+        const enterCompletion = () => {
+          const showFinalPanel = () => {
+            renderCompletion();
+            if (buttonLabel) {
+              buttonLabel.textContent = '去查看';
+              if (delay > 0) {
+                buttonLabel.animate(
+                  [{ opacity: 0 }, { opacity: 1 }],
+                  { duration: delay, easing: 'ease', fill: 'forwards' }
+                );
+              } else {
+                buttonLabel.style.opacity = '1';
+              }
+            }
+            if (delay === 0) {
+              details.style.opacity = '1';
+              button.disabled = false;
+              return;
+            }
+            const fadeIn = details.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: delay, easing: 'ease', fill: 'forwards' }
+            );
+            fadeIn.addEventListener('finish', () => { button.disabled = false; }, { once: true });
+          };
+          if (delay === 0) {
+            showFinalPanel();
+            return;
+          }
+          const verificationFadeOut = details.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
+          verificationFadeOut.addEventListener('finish', showFinalPanel, { once: true });
+        };
+        const enterVerification = () => {
+          renderVerification();
+          if (buttonLabel) {
+            buttonLabel.textContent = '核对中...';
+            if (delay > 0) {
+              buttonLabel.animate(
+                [{ opacity: 0 }, { opacity: 1 }],
+                { duration: delay, easing: 'ease', fill: 'forwards' }
+              );
+            } else {
+              buttonLabel.style.opacity = '1';
+            }
+          }
+          const beginVerificationTimer = () => window.setTimeout(enterCompletion, verificationDuration);
+          if (delay === 0) {
+            details.style.opacity = '1';
+            beginVerificationTimer();
+            return;
+          }
+          const verificationFadeIn = details.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
+          verificationFadeIn.addEventListener('finish', beginVerificationTimer, { once: true });
+        };
         if (delay === 0) {
-          renderCompletion();
-          if (buttonLabel) buttonLabel.textContent = '去查看';
-          button.disabled = false;
+          enterVerification();
           return;
         }
         if (buttonLabel) {
@@ -785,21 +851,7 @@
           [{ opacity: 1 }, { opacity: 0 }],
           { duration: delay, easing: 'ease', fill: 'forwards' }
         );
-        fadeOut.addEventListener('finish', () => {
-          renderCompletion();
-          if (buttonLabel) {
-            buttonLabel.textContent = '去查看';
-            buttonLabel.animate(
-              [{ opacity: 0 }, { opacity: 1 }],
-              { duration: delay, easing: 'ease', fill: 'forwards' }
-            );
-          }
-          const fadeIn = details.animate(
-            [{ opacity: 0 }, { opacity: 1 }],
-            { duration: delay, easing: 'ease', fill: 'forwards' }
-          );
-          fadeIn.addEventListener('finish', () => { button.disabled = false; }, { once: true });
-        }, { once: true });
+        fadeOut.addEventListener('finish', enterVerification, { once: true });
       };
       function loadPaymentImage(payment) {
         if (!paymentImageStage) return;
