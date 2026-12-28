@@ -26,6 +26,7 @@ test('main site sponsor link appears directly above About with the Valentine ico
   assert.match(sponsorTag, /resource\/icon\/bootstrap-icons\/valentine\.svg/);
   assert.match(sponsorTag, /data-i18n="sponsorLink"/);
   assert.ok(fs.existsSync(path.join(root, 'resource/icon/bootstrap-icons/valentine.svg')));
+  assert.match(html, /\.dark-mode \.sponsor-link-icon \{\s*filter:\s*invert\(1\);\s*\}/);
 });
 
 test('sponsor menu label is translated in every supported home locale', () => {
