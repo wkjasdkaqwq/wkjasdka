@@ -159,8 +159,8 @@
     #mainContent { display: none; }
     .content { position: relative; min-height: auto; min-height: calc(100vh - 5rem); margin-top: 5rem; padding: 1.8rem; text-align: center; box-sizing: border-box; }
     .sponsor-message { position: absolute; top: calc(var(--sponsor-navbar-height) + 16px - 5rem); left: 0; width: 100%; box-sizing: border-box; margin: 0; padding: 0 1rem; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; letter-spacing: .02em; }
-    .sponsor-membership-badge { position: absolute; top: 50%; left: 50%; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; transform: translate(-50%, calc(-50% + 36px)); }
-    .sponsor-membership-badge-icon { display: block; width: 27px; height: 27px; background: linear-gradient(135deg, #c8f0ff 0%, #75cefa 48%, #4d9ee0 100%); -webkit-mask: url("/resource/icon/bootstrap-icons/gem.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/gem.svg") center / contain no-repeat; }
+    .sponsor-supporter-badge { position: absolute; top: 50%; left: 50%; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; transform: translate(-50%, calc(-50% + 36px)); }
+    .sponsor-supporter-badge-icon { display: block; width: 27px; height: 27px; background-color: #f28c28; -webkit-mask: url("/resource/icon/fontawesome/hand-holding-heart.svg") center / contain no-repeat; mask: url("/resource/icon/fontawesome/hand-holding-heart.svg") center / contain no-repeat; }
     .dark-mode .sponsor-message { color: #e0e0e0; }
     .content h1 { font-size: 3rem; font-weight: 750; letter-spacing: 0.9px; }
     .cards-wrapper { display: flex; justify-content: space-around; margin: 2rem auto; max-width: 1200px; gap: 1.6rem; }
@@ -231,7 +231,7 @@
   </div>
   <div class="overlay" id="overlay"></div>
   <div class="loading-screen" id="loadingScreen"><img data-src="/resource/logo3.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoLight"><img data-src="/resource/dark_mode.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoDark"><div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="/resource/under%20logo.png" alt="from - Wkjasdka -"></div></div>
-  <main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-membership-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-membership-badge-icon" aria-hidden="true"></span></span></p></main>
+  <main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-supporter-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"></span></span></p></main>
   <script src="/script/i18n.js?v=20261226-sponsor-link-v1"></script>
   <script src="/script/site-account-avatar.js?v=20261214-account-avatar-v2"></script>
   <script src="/script/community-account-menu.js?v=20261221-avatar-account-menu-v1"></script>

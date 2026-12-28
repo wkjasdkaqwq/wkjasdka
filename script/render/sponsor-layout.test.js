@@ -7,9 +7,10 @@ const page = fs.readFileSync(path.resolve(__dirname, '../../sponsor/index.html')
 
 test('Sponsor page displays the badge sponsorship message without adding unrelated content', () => {
   assert.match(page, /<nav class="navbar" id="navbar">/);
-  assert.match(page, /<main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-membership-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-membership-badge-icon" aria-hidden="true"><\/span><\/span><\/p><\/main>/);
+  assert.match(page, /<main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-supporter-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"><\/span><\/span><\/p><\/main>/);
   assert.match(page, /transform: translate\(-50%, calc\(-50% \+ 36px\)\)/);
-  assert.match(page, /\/resource\/icon\/bootstrap-icons\/gem\.svg/);
+  assert.match(page, /background-color: #f28c28;[^}]*\/resource\/icon\/fontawesome\/hand-holding-heart\.svg/);
+  assert.doesNotMatch(page, /bootstrap-icons\/gem\.svg/);
   assert.doesNotMatch(page, /id="infoCard[12]"|class="project-card"|class="projects-section"|<footer>/);
   assert.doesNotMatch(page, /getElementById\('infoCard|cardContainer/);
 });
