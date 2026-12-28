@@ -263,6 +263,7 @@ export default {
       }
 
       if (new Set([
+        "/api/sponsor-badges/claim",
         "/api/wkjasdka-language-sync/preferences",
         "/api/wkjasdka-language-sync/exchange",
         "/api/wkjasdka-language-sync/primary",

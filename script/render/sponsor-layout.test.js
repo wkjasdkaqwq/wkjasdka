@@ -42,11 +42,11 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 });
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
-  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v6"/);
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-sponsor-ticket-v1"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button" disabled><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   assert.match(page, /window\.fetch\('https:\/\/liuyanlin\.wkjasdka\.net\/api\/wkjasdka-language-sync\/preferences\?includeAvatar=1',\s*\{\s*credentials: 'include',\s*cache: 'no-store'/);
   assert.match(page, /account\.success === true && account\.signedIn === true\) button\.disabled = false/);
-  assert.match(page, /\.catch\(\(\) => \{\}\)/);
+  assert.match(page, /beginTopLevelSessionCheck/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
   assert.match(buttonStyles, /bottom: calc\(36px \+ env\(safe-area-inset-bottom, 0px\)\)/);
@@ -75,14 +75,20 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /status\.textContent = '核对购买状态中\.\.\.'/);
   assert.match(page, /year\.textContent = '2026 赞助者'/);
   assert.match(page, /buttonLabel\.textContent = '去查看'/);
+  assert.match(page, /fetch\(`\$\{sponsorMainApiOrigin\}\/api\/sponsor-badges\/claim`[\s\S]*?method: 'POST'[\s\S]*?credentials: 'omit'[\s\S]*?ticket: authorizedReturn\.ticket, state: authorizedReturn\.state/);
+  assert.match(page, /renderClaimError = \(\) => \{[\s\S]*?赞助者徽章发放失败，请重试。[\s\S]*?button\.disabled = false/);
   assert.match(page, /renderVerification = \(\) => \{[\s\S]*?dots\.className = 'sponsor-purchase-complete-dots';[\s\S]*?for \(let index = 0; index < 8; index\+\+\) \{[\s\S]*?dot\.className = 'sponsor-purchase-complete-dot';[\s\S]*?dot\.style\.setProperty\('--sponsor-dot-angle', `\$\{index \* 45\}deg`\);[\s\S]*?status\.textContent = '核对购买状态中\.\.\.';[\s\S]*?verification\.append\(dots, status\);/);
   assert.match(page, /renderCompletion = \(\) => \{[\s\S]*?title\.textContent = '你已完成购买';[\s\S]*?year\.textContent = '2026 赞助者';[\s\S]*?completion\.append\(title, badge, year\);/);
   assert.match(page, /const verificationDuration = 3000 \+ Math\.floor\(Math\.random\(\) \* 6001\)/);
-  assert.match(page, /verificationFadeIn\.addEventListener\('finish', beginVerificationTimer/);
+  assert.match(page, /claimResult\.then\(success => \{\s*if \(!success\) return renderClaimError\(\);\s*hasCompletedPurchase = true;/);
   assert.match(page, /setTimeout\(enterCompletion, verificationDuration\)/);
   assert.match(page, /const verificationFadeOut = details\.animate\([\s\S]*?verificationFadeOut\.addEventListener\('finish', showFinalPanel/);
-  const purchaseCompletionFlow = page.match(/const showPurchaseComplete = \(\) => \{([\s\S]*?)\n      \};\n      function loadPaymentImage/)[1];
+  assert.match(page, /const returnParams = new URLSearchParams\(location\.hash\.slice\(1\)\)/);
+  assert.match(page, /sessionStorage\.setItem\(claimStateKey, state\);\s*window\.location\.assign\(`\$\{sponsorApiOrigin\}\/api\/sponsor-badges\/authorize\?state=/);
+  const purchaseCompletionFlow = page.match(/const showPurchaseComplete = \(authorizedReturn = null\) => \{([\s\S]*?)\n      \};\n      function loadPaymentImage/)[1];
   assert.match(purchaseCompletionFlow, /buttonLabel\.textContent = '去查看'/);
+  assert.match(purchaseCompletionFlow, /claimResult = fetch\(`\$\{sponsorMainApiOrigin\}\/api\/sponsor-badges\/claim`/);
+  assert.match(purchaseCompletionFlow, /claimResult\.then\(success => \{\s*if \(!success\) return renderClaimError\(\);\s*hasCompletedPurchase = true;/);
   assert.match(purchaseCompletionFlow, /button\.style\.setProperty\('--sponsor-button-state-duration', `\$\{delay\}ms`\);\s*button\.disabled = true;/);
   assert.doesNotMatch(purchaseCompletionFlow, /buttonLabel\.textContent = '核对中\.\.\.'/);
   assert.match(purchaseCompletionFlow, /const animateButtonLabel = \(from, to\) => \{[\s\S]*?duration: delay, easing: 'ease', fill: 'forwards'/);

@@ -38,6 +38,7 @@ import {
     communityPostViews,
     communityPosts,
     communityProfiles,
+    communitySponsorBadges,
     loginUsers
 } from "../db/schema.ts";
 import { getAvatarReadUrl as defaultAvatarUrl, type GetAvatarReadUrl } from "../lib/avatar-url.ts";
@@ -127,6 +128,7 @@ function postColumns(viewerAccountId: string) {
         communityUsername: communityProfiles.communityUsername,
         nickname: communityProfiles.nickname,
         avatarKey: communityProfiles.avatarKey,
+        hasSponsorBadge: sql<number>`EXISTS (SELECT 1 FROM ${communitySponsorBadges} WHERE ${communitySponsorBadges.accountId} = ${communityPosts.accountId})`,
         ...viewerStats(viewerAccountId, sql`${communityPosts.id}`),
         ...friendship(viewerAccountId, sql`${communityPosts.accountId}`)
     };
@@ -260,6 +262,11 @@ export function registerCommunityPostRoutes(app: Express, deps: AppDeps, options
                 .limit(1)
                 .get();
             if (!profile) return jsonError(res, 404, "The profile was not found.");
+            const sponsorBadge = await db.select({ accountId: communitySponsorBadges.accountId })
+                .from(communitySponsorBadges)
+                .where(eq(communitySponsorBadges.accountId, resolved.accountId))
+                .limit(1)
+                .get();
             const avatarUrl = await avatarUrlFor(profile, getAvatarReadUrl, new Map());
             return res.status(200).json({
                 success: true,
@@ -273,7 +280,8 @@ export function registerCommunityPostRoutes(app: Express, deps: AppDeps, options
                 isOwnProfile: resolved.accountId === session.account_id,
                 description: typeof profile.description === "string" ? profile.description : "",
                 avatarPresent: Boolean(profile.avatarKey),
-                avatarUrl
+                avatarUrl,
+                hasSponsorBadge: Boolean(sponsorBadge)
             });
         } catch (error) {
             logger.error?.("Community profile avatar could not be loaded:", errorMessage(error));
@@ -547,7 +555,8 @@ export function registerCommunityPostRoutes(app: Express, deps: AppDeps, options
                     uid: communityProfiles.uid,
                     communityUsername: communityProfiles.communityUsername,
                     nickname: communityProfiles.nickname,
-                    avatarKey: communityProfiles.avatarKey
+                    avatarKey: communityProfiles.avatarKey,
+                    hasSponsorBadge: sql<number>`EXISTS (SELECT 1 FROM ${communitySponsorBadges} WHERE ${communitySponsorBadges.accountId} = ${communityPostComments.accountId})`
                 })
                 .from(communityPostComments)
                 .innerJoin(loginUsers, eq(loginUsers.accountId, communityPostComments.accountId))
@@ -603,7 +612,8 @@ export function registerCommunityPostRoutes(app: Express, deps: AppDeps, options
                     uid: communityProfiles.uid,
                     communityUsername: communityProfiles.communityUsername,
                     nickname: communityProfiles.nickname,
-                    avatarKey: communityProfiles.avatarKey
+                    avatarKey: communityProfiles.avatarKey,
+                    hasSponsorBadge: sql<number>`EXISTS (SELECT 1 FROM ${communitySponsorBadges} WHERE ${communitySponsorBadges.accountId} = ${communityPostComments.accountId})`
                 })
                 .from(communityPostComments)
                 .innerJoin(loginUsers, eq(loginUsers.accountId, communityPostComments.accountId))

@@ -20,6 +20,8 @@ const WORKER_SOURCES = readdirSync(join(apiRoot, "src", "routes"))
     .map(name => join("src", "routes", name));
 
 const ROUTE_CALL = /\bapp\.(get|post|put|patch|delete|all|use)\(\s*(["'`])([^"'`]+)\2/g;
+const ROUTE_CONSTANT = /(?:export\s+)?const\s+(\w+)\s*=\s*(["'`])([^"'`]+)\2/g;
+const ROUTE_CONSTANT_CALL = /\bapp\.(get|post|put|patch|delete|all|use)\(\s*(\w+)\s*,/g;
 const PATH_LOOP = /for \(const (\w+) of (\[[^\]]+\]|\w+)\)/g;
 const QUOTED = /"([^"]+)"/g;
 
@@ -51,10 +53,18 @@ function collect(files, root) {
     for (const file of files) {
         const text = readFileSync(join(root, file), "utf8");
         const loops = loopPaths(text);
+        const constants = new Map([...text.matchAll(ROUTE_CONSTANT)].map(([, name, , path]) => [name, path]));
         for (const match of text.matchAll(ROUTE_CALL)) {
             const [, method, , path] = match;
             if (!path.startsWith("/")) continue;
             if (path === "*" || path.startsWith("/uploads")) continue; // static, not API
+            const key = `${method.toUpperCase()} ${path}`;
+            if (!routes.has(key)) routes.set(key, { method: method.toUpperCase(), path, file, line: lineOf(text, match.index) });
+        }
+        for (const match of text.matchAll(ROUTE_CONSTANT_CALL)) {
+            const [, method, name] = match;
+            const path = constants.get(name);
+            if (!path?.startsWith("/") || path === "*" || path.startsWith("/uploads")) continue;
             const key = `${method.toUpperCase()} ${path}`;
             if (!routes.has(key)) routes.set(key, { method: method.toUpperCase(), path, file, line: lineOf(text, match.index) });
         }

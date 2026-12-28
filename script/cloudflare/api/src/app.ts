@@ -22,6 +22,7 @@ import { registerAccountEmailRoutes } from "./routes/account-emails.ts";
 import { registerAccountPreferenceRoutes } from "./routes/account-preferences.ts";
 import { registerLanguageSyncRoutes } from "./routes/language-sync.ts";
 import { registerSystemRoutes } from "./routes/system.ts";
+import { registerSponsorBadgeRoutes } from "./routes/sponsor-badges.ts";
 import { createCommunityPushDelivery, type CommunityPushDelivery } from "./lib/community-push.ts";
 import webPush from "web-push";
 import { avatarSignerFromEnv, createGetAvatarReadUrl, type GetAvatarReadUrl } from "./lib/avatar-url.ts";
@@ -40,6 +41,7 @@ export const ALLOWED_ORIGINS = [
 ];
 const SPONSOR_AVATAR_ORIGIN = "https://sponsor.wkjasdka.net";
 const AVATAR_PREFERENCES_PATH = "/api/wkjasdka-language-sync/preferences";
+const SPONSOR_BADGE_CLAIM_PATH = "/api/sponsor-badges/claim";
 
 export interface CreateAppOptions {
     db: D1Database;
@@ -90,7 +92,15 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
         allowedHeaders: ["Accept"],
         credentials: true
     });
+    const sponsorBadgeClaimCors = cors({
+        origin: SPONSOR_AVATAR_ORIGIN,
+        methods: ["POST"],
+        allowedHeaders: ["Accept", "Content-Type"]
+    });
     app.use((req, res, next) => {
+        if (req.path === SPONSOR_BADGE_CLAIM_PATH && req.get("Origin") === SPONSOR_AVATAR_ORIGIN) {
+            return sponsorBadgeClaimCors(req, res, next);
+        }
         if (req.method === "GET" && req.path === AVATAR_PREFERENCES_PATH
             && req.query.includeAvatar === "1" && req.get("Origin") === SPONSOR_AVATAR_ORIGIN) {
             return sponsorAvatarCors(req, res, next);
@@ -153,6 +163,7 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
     registerAccountEmailRoutes(app, deps);
     registerAccountPreferenceRoutes(app, deps);
     registerLanguageSyncRoutes(app, deps, { getAvatarReadUrl: avatarReadUrl });
+    registerSponsorBadgeRoutes(app, deps);
 
     app.use((_req: Request, res: Response) => res.status(404).json({ success: false, message: "Not found." }));
     // Express JSON body parser errors (malformed JSON, too large).

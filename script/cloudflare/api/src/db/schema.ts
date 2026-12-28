@@ -409,6 +409,23 @@ export const communityProfiles = sqliteTable("community_profiles", {
     uniqueIndex("community_profiles_community_username_key_idx").on(t.communityUsernameKey)
 ]);
 
+// community_sponsor_badges ----------------------------------------------------
+export const communitySponsorBadges = sqliteTable("community_sponsor_badges", {
+    accountId: text("account_id").primaryKey().references(accountIdRef, cascade),
+    awardedAt: timestamp("awarded_at").notNull().default(nowDefault()),
+    awardSource: text("award_source", { enum: ["self_reported"] }).notNull().default("self_reported")
+});
+
+export const communitySponsorClaimTickets = sqliteTable("community_sponsor_claim_tickets", {
+    ticketHash: text("ticket_hash").primaryKey(),
+    accountId: text("account_id").notNull().references(accountIdRef, cascade),
+    sourceSessionHash: text("source_session_hash").notNull().references(sessionHashRef, cascade),
+    stateHash: text("state_hash").notNull(),
+    createdAt: timestamp("created_at").notNull().default(nowDefault()),
+    expiresAt: timestamp("expires_at").notNull(),
+    consumedAt: timestamp("consumed_at")
+}, t => [index("community_sponsor_claim_tickets_expires_idx").on(t.expiresAt)]);
+
 // account_language_preferences ------------------------------------------------
 export const accountLanguagePreferences = sqliteTable("account_language_preferences", {
     accountId: text("account_id").primaryKey().references(accountIdRef, cascade),
@@ -605,6 +622,7 @@ export const schema = {
     accountPasskeyRegistrationChallenges, accountPasskeyAuthenticationChallenges,
     communitySsoCodes, communitySessions, communityAccountLinks, communityProfiles,
     accountLanguagePreferences, accountAppearancePreferences, accountDisplayFormatPreferences,
+    communitySponsorBadges, communitySponsorClaimTickets,
     communityPosts, communityPostComments, communityPostReactions, communityPostBookmarks,
     communityPostViews, communityFriendRequests, communityPushSubscriptions,
     accountEmailUnverifiedAddresses, accountEmailPendingOtps, accountEmailPreferencePendingOtps,

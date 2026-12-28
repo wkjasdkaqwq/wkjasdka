@@ -421,7 +421,7 @@
         return slot;
     }
 
-    function appendNicknameBadges(parent, username, { profileIdentity = false } = {}) {
+    function appendNicknameBadges(parent, username, { profileIdentity = false, hasSponsorBadge = false } = {}) {
         if (!parent) return;
         parent.classList.toggle('has-membership-nickname', hasCommunityMembershipBadge(username));
         const badges = [];
@@ -434,7 +434,7 @@
         if (hasCommunityMembershipBadge(username)) {
             badges.push(createCommunityMembershipBadge(profileIdentity ? 'community-profile-badge-membership-name' : 'community-inline-membership-badge'));
         }
-        if (hasEchoOrganizationBadge(username)) {
+        if (hasEchoOrganizationBadge(username) || hasSponsorBadge) {
             badges.push(createCommunityCareBadge(profileIdentity ? 'community-profile-badge-community-name' : 'community-inline-community-badge'));
         }
         parent.append(...badges.slice(0, 2));
@@ -533,7 +533,7 @@
         displayName.textContent = typeof cachedProfile.nickname === 'string' ? cachedProfile.nickname : '';
         if (!displayName.textContent.trim() && cachedProfile.isOwnProfile === true) displayName.textContent = canonicalUsername;
         displayName.hidden = !displayName.textContent;
-        appendNicknameBadges(nameRow, canonicalUsername, { profileIdentity: true });
+        appendNicknameBadges(nameRow, canonicalUsername, { profileIdentity: true, hasSponsorBadge: cachedProfile.hasSponsorBadge === true });
         nameRow.append(displayName);
         const usernameHandle = document.createElement('div');
         usernameHandle.className = 'community-profile-username';
@@ -663,12 +663,12 @@
             badgesPanel.classList.add('has-badges');
             badgesPanel.append(createOfficialEmployeeBadge());
         }
-        if (hasEchoBadge || hasMembershipBadge) {
+        if (hasEchoBadge || hasMembershipBadge || cachedProfile.hasSponsorBadge === true) {
             badgesPanel.classList.add('has-badges');
             const communityBadgeRow = document.createElement('div');
             communityBadgeRow.className = 'community-profile-badges-community-row';
             if (hasMembershipBadge) communityBadgeRow.append(createCommunityMembershipBadge());
-            if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
+            if (hasEchoBadge || cachedProfile.hasSponsorBadge === true) communityBadgeRow.append(createCommunityCareBadge());
             badgesPanel.append(communityBadgeRow);
         }
         initializeBadgeDetails(badgesPanel);
@@ -2998,7 +2998,7 @@
                 const author = document.createElement('strong');
                 author.textContent = comment.author || comment.handle || comment.username || translate('communityMember');
                 author.className = 'community-home-comment-author';
-                appendNicknameBadges(meta, comment.username);
+                appendNicknameBadges(meta, comment.username, { hasSponsorBadge: comment.hasSponsorBadge === true });
                 meta.append(author);
                 const time = document.createElement('time');
                 time.className = 'community-home-comment-time';
@@ -3398,7 +3398,7 @@
         const author = document.createElement('h3');
         author.className = 'community-home-post-author';
         author.textContent = authorName;
-        appendNicknameBadges(nameRow, username);
+        appendNicknameBadges(nameRow, username, { hasSponsorBadge: post.hasSponsorBadge === true });
         nameRow.append(author);
         if (handle) {
             const usernameHandle = document.createElement('span');

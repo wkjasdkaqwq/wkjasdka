@@ -7,7 +7,7 @@ import { IDENTITY_KEY_VERSION } from "../identity/identity-keys.ts";
 import type { Db } from "./db.ts";
 import { schemaMeta } from "./schema.ts";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export class SchemaContractError extends Error {
     constructor(message: string) {

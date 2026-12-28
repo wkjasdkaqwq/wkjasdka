@@ -280,3 +280,40 @@ test("sponsor origin gets credentialed CORS only for the account avatar preferen
     ), env);
     assert.equal(otherOrigin.headers.get("access-control-allow-origin"), null);
 });
+
+test("sponsor badge claim is forwarded only through its exact API route with ticket body and origin", async () => {
+    const worker = await loadWorker();
+    const apiRequests = [];
+    const env = {
+        API_WORKER_ENABLED: "true",
+        API_WORKER: {
+            fetch: async request => {
+                apiRequests.push(request);
+                return new Response('{"success":true,"badge":"sponsor","awarded":true}', {
+                    status: 200,
+                    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+                });
+            },
+        },
+    };
+    const response = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/sponsor-badges/claim",
+        {
+            method: "POST",
+            headers: {
+                Origin: "https://sponsor.wkjasdka.net",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ticket: "a".repeat(64), state: "b".repeat(43) }),
+        },
+    ), env);
+    assert.equal(response.status, 200);
+    assert.equal(await response.json().then(body => body.badge), "sponsor");
+    assert.equal(apiRequests.length, 1);
+    assert.equal(new URL(apiRequests[0].url).hostname, "wkjasdka.onrender.com");
+    assert.equal(new URL(apiRequests[0].url).pathname, "/api/sponsor-badges/claim");
+    assert.equal(apiRequests[0].method, "POST");
+    assert.equal(apiRequests[0].headers.get("origin"), "https://sponsor.wkjasdka.net");
+    assert.equal(apiRequests[0].headers.get("cookie"), null);
+    assert.equal(await apiRequests[0].text(), JSON.stringify({ ticket: "a".repeat(64), state: "b".repeat(43) }));
+});

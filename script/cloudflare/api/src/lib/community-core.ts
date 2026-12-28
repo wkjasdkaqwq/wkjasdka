@@ -118,6 +118,7 @@ export interface PostRow {
     communityUsername: string | null;
     nickname: string | null;
     avatarKey: string | null;
+    hasSponsorBadge?: number | boolean;
     likeCount: number;
     dislikeCount: number;
     commentCount: number;
@@ -170,6 +171,7 @@ export function mapPost(row: PostRow, avatarUrl: string | null, viewerAccountId:
         createdAt: new Date(row.createdAt).toISOString(),
         isHidden: row.isHidden === true,
         avatarUrl,
+        hasSponsorBadge: row.hasSponsorBadge === true || Number(row.hasSponsorBadge) === 1,
         likeCount: countValue(row.likeCount),
         dislikeCount: countValue(row.dislikeCount),
         commentCount: countValue(row.commentCount),
@@ -206,6 +208,7 @@ export async function mapFullPost(row: PostRow, viewerAccountId: string, getUrl:
         createdAt: new Date(row.createdAt).toISOString(),
         isHidden: row.isHidden === true,
         avatarUrl,
+        hasSponsorBadge: row.hasSponsorBadge === true || Number(row.hasSponsorBadge) === 1,
         friendRequestStatus: friendRequestStatus(row.friendStatus, row.friendRequester, viewerAccountId, row.accountId),
         ...mapStats(row)
     };
@@ -221,6 +224,7 @@ export interface CommentRow {
     communityUsername: string | null;
     nickname: string | null;
     avatarKey: string | null;
+    hasSponsorBadge?: number | boolean;
 }
 
 /** Render mapComment. */
@@ -234,6 +238,7 @@ export async function mapComment(row: CommentRow, getUrl: GetAvatarReadUrl): Pro
         author: displayAuthor(row.nickname, handle),
         content: row.content,
         createdAt: new Date(row.createdAt).toISOString(),
-        avatarUrl
+        avatarUrl,
+        hasSponsorBadge: row.hasSponsorBadge === true || Number(row.hasSponsorBadge) === 1
     };
 }
