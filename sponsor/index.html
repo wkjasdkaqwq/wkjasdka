@@ -703,10 +703,26 @@
           );
           captionFadeOut.addEventListener('finish', () => {
             showPaymentMethods();
-            detailCaption.animate(
+            const captionFadeIn = detailCaption.animate(
               [{ opacity: 0 }, { opacity: 1 }],
               { duration: delay, easing: 'ease', fill: 'forwards' }
             );
+            captionFadeIn.addEventListener('finish', () => {
+              window.setTimeout(() => {
+                detailCaption.querySelectorAll('.sponsor-payment-icon').forEach((icon, index) => {
+                  window.setTimeout(() => {
+                    icon.animate(
+                      [
+                        { transform: 'translateY(0)', offset: 0 },
+                        { transform: 'translateY(-8px)', offset: 0.35 },
+                        { transform: 'translateY(0)', offset: 1 }
+                      ],
+                      { duration: 500, easing: 'ease-in-out' }
+                    );
+                  }, index * 350);
+                });
+              }, 500);
+            }, { once: true });
           }, { once: true });
           return;
         }
