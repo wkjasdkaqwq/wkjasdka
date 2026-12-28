@@ -5,9 +5,9 @@ const path = require('node:path');
 
 const page = fs.readFileSync(path.resolve(__dirname, '../../sponsor/index.html'), 'utf8');
 
-test('Sponsor page keeps navigation while leaving the content area empty', () => {
+test('Sponsor page displays the badge sponsorship message without adding unrelated content', () => {
   assert.match(page, /<nav class="navbar" id="navbar">/);
-  assert.match(page, /<main class="content" id="mainContent" aria-label="Sponsor page content"><\/main>/);
+  assert.match(page, /<main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<\/p><\/main>/);
   assert.doesNotMatch(page, /id="infoCard[12]"|class="project-card"|class="projects-section"|<footer>/);
   assert.doesNotMatch(page, /getElementById\('infoCard|cardContainer/);
 });
