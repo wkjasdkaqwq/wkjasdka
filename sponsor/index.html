@@ -579,6 +579,20 @@
         });
       }
 
+      const iconPreloadSources = [
+        '/resource/icon/bootstrap-icons/arrow-right.svg',
+        '/resource/icon/fontawesome/hand-holding-heart.svg',
+        '/resource/icon/bootstrap-icons/wechat.svg',
+        '/resource/icon/bootstrap-icons/alipay.svg',
+        '/resource/icon/bootstrap-icons/credit-card-fill.svg'
+      ];
+      const iconPreloadsReady = Promise.all(iconPreloadSources.map(source => {
+        const icon = new Image();
+        icon.src = source;
+        return waitForImage(icon);
+      }));
+      const iconFontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+
       function loadContentImages() {
         document.querySelectorAll('img[data-src]:not(.loading-logo)').forEach(setImageSource);
       }
@@ -610,7 +624,11 @@
         loadContentImages();
         await pageLoad;
         await (window.siteI18nReady || Promise.resolve());
-        await Promise.all(Array.from(document.images, waitForImage));
+        await Promise.all([
+          Promise.all(Array.from(document.images, waitForImage)),
+          iconPreloadsReady,
+          iconFontsReady
+        ]);
         if (loading) loading.style.display = 'none';
         if (main) main.style.display = 'block';
       }, { once: true });

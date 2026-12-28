@@ -9,6 +9,8 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /<nav class="navbar" id="navbar">/);
   assert.match(page, /id="sponsorIntro"[^>]*>你可以通过赞助获得这个徽章[\s\S]*?2026 赞助者<\/span><\/p>/);
   assert.match(page, /id="sponsorDetails" aria-hidden="true"><div class="sponsor-details-row"><span>RMB 0\.01<\/span><span class="sponsor-arrow-icon" aria-hidden="true"><\/span><span class="sponsor-inline-badge" role="img" aria-label="赞助者徽章">[\s\S]*?2026 赞助者<\/span>/);
+  assert.match(page, /const iconPreloadSources = \[[\s\S]*?'\/resource\/icon\/bootstrap-icons\/arrow-right\.svg'[\s\S]*?'\/resource\/icon\/fontawesome\/hand-holding-heart\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/wechat\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/alipay\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/credit-card-fill\.svg'[\s\S]*?\];/);
+  assert.match(page, /await Promise\.all\(\[[\s\S]*?iconPreloadsReady,[\s\S]*?iconFontsReady[\s\S]*?\]\);[\s\S]*?if \(loading\) loading\.style\.display = 'none'/);
   assert.match(page, /<p class="sponsor-detail-caption" id="sponsorDetailCaption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
   assert.match(page, /\.sponsor-details \{[^}]*flex-direction: column;[^}]*align-items: center/);
   assert.match(page, /\.sponsor-detail-caption \{[^}]*margin: 32px 0 0/);
