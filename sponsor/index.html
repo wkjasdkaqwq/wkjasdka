@@ -159,7 +159,14 @@
     html.dark-mode .loading-footer-image { filter: invert(1); }
     #mainContent { display: none; }
     .content { position: relative; min-height: auto; min-height: calc(100vh - 5rem); min-height: calc(100dvh - 5rem); margin-top: 5rem; padding: 1.8rem; text-align: center; box-sizing: border-box; }
-    .sponsor-message { position: absolute; top: calc(var(--sponsor-navbar-height) + 16px - 5rem); left: 0; width: 100%; box-sizing: border-box; margin: 0; padding: 0 1rem; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; letter-spacing: .02em; }
+    .sponsor-message { position: absolute; top: calc(var(--sponsor-navbar-height) + 16px - 5rem); left: 0; width: 100%; box-sizing: border-box; margin: 0; padding: 0 1rem; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; letter-spacing: .02em; opacity: 1; visibility: visible; transition: opacity .75s ease, visibility 0s linear .75s; }
+    .sponsor-message.is-hidden { opacity: 0; visibility: hidden; }
+    .sponsor-details { position: absolute; top: calc(var(--sponsor-navbar-height) + 16px - 5rem); left: 0; display: flex; width: 100%; box-sizing: border-box; justify-content: center; padding: 0 1rem; opacity: 0; visibility: hidden; transition: opacity .75s ease, visibility 0s linear .75s; }
+    .sponsor-details.is-active { opacity: 1; visibility: visible; transition: opacity .75s ease; }
+    .sponsor-details-row { display: inline-flex; align-items: center; justify-content: center; gap: clamp(.45rem, 2vw, .8rem); color: #f28c28; font-size: clamp(1.1rem, 3vw, 1.5rem); font-weight: 650; line-height: 1.45; white-space: nowrap; }
+    .sponsor-arrow-icon { display: inline-block; flex: 0 0 1.2em; width: 1.2em; height: 1.2em; background-color: #f28c28; -webkit-mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; }
+    .sponsor-inline-badge { display: inline-flex; flex: 0 0 32px; width: 32px; height: 32px; align-items: center; justify-content: center; }
+    .sponsor-inline-badge .sponsor-supporter-badge-icon { width: 27px; height: 27px; }
     .sponsor-supporter-badge { position: absolute; top: 50%; left: 50%; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; transform: translate(-50%, calc(-50% + 96px)); }
     .sponsor-supporter-badge-icon { display: block; width: 27px; height: 27px; background-color: #f28c28; -webkit-mask: url("/resource/icon/fontawesome/hand-holding-heart.svg") center / contain no-repeat; mask: url("/resource/icon/fontawesome/hand-holding-heart.svg") center / contain no-repeat; }
     .sponsor-year-label { position: absolute; top: calc(50% + 120px); left: 50%; transform: translateX(-50%); color: #f28c28; font-size: 1rem; font-weight: 600; line-height: 1.4; white-space: nowrap; }
@@ -233,7 +240,7 @@
   </div>
   <div class="overlay" id="overlay"></div>
   <div class="loading-screen" id="loadingScreen"><img data-src="/resource/logo3.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoLight"><img data-src="/resource/dark_mode.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoDark"><div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="/resource/under%20logo.png" alt="from - Wkjasdka -"></div></div>
-  <main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-supporter-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"></span></span><span class="sponsor-year-label">2026 赞助者</span></p></main>
+  <main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message" id="sponsorIntro">你可以通过赞助获得这个徽章<span class="sponsor-supporter-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"></span></span><span class="sponsor-year-label">2026 赞助者</span></p><div class="sponsor-details" id="sponsorDetails" aria-hidden="true"><div class="sponsor-details-row"><span>0.01¥</span><span class="sponsor-arrow-icon" aria-hidden="true"></span><span class="sponsor-inline-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"></span></span><span>2026 赞助者</span></div></div></main>
   <button class="animated-btn" id="sponsorExampleButton" type="button">Example</button>
   <script src="/script/i18n.js?v=20261226-sponsor-link-v1"></script>
   <script src="/script/site-account-avatar.js?v=20261214-account-avatar-v2"></script>
@@ -626,6 +633,20 @@
       button.addEventListener('click', () => button.classList.add('is-highlighted'));
       document.addEventListener('pointerdown', event => {
         if (!button.contains(event.target)) button.classList.remove('is-highlighted');
+      });
+      const intro = document.getElementById('sponsorIntro');
+      const details = document.getElementById('sponsorDetails');
+      let hasSwitchedContent = false;
+      button.addEventListener('click', () => {
+        if (hasSwitchedContent || !intro || !details) return;
+        hasSwitchedContent = true;
+        intro.classList.add('is-hidden');
+        intro.setAttribute('aria-hidden', 'true');
+        const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750;
+        window.setTimeout(() => {
+          details.classList.add('is-active');
+          details.setAttribute('aria-hidden', 'false');
+        }, delay);
       });
     })();
   </script>
