@@ -48,13 +48,13 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /classList\.add\('is-highlighted'\)/);
   assert.match(page, /buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?\{ duration: delay, easing: 'ease', fill: 'forwards' \}/);
   assert.match(page, /fadeOut\.addEventListener\('finish'[\s\S]*?buttonLabel\.textContent = '继续';[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /\{ label: '微信支付', icon: 'wechat\.svg' \}[\s\S]*\{ label: '支付宝', icon: 'alipay\.svg' \}[\s\S]*\{ label: '信用卡', icon: 'credit-card\.svg' \}/);
+  assert.match(page, /\{ label: '微信支付', icon: 'wechat\.svg' \}[\s\S]*\{ label: '支付宝', icon: 'alipay\.svg' \}[\s\S]*\{ label: '信用卡', icon: 'credit-card-fill\.svg' \}/);
   assert.match(page, /image\.src = `\/resource\/icon\/bootstrap-icons\/\$\{icon\}`/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /\.sponsor-detail-caption\.is-payment-methods \{[^}]*gap: 16px/);
   assert.match(page, /\.sponsor-payment-option \{[^}]*flex-direction: column/);
-  for (const icon of ['credit-card.svg', 'alipay.svg', 'wechat.svg']) {
+  for (const icon of ['credit-card-fill.svg', 'alipay.svg', 'wechat.svg']) {
     assert.ok(fs.existsSync(path.resolve(__dirname, '../../resource/icon/bootstrap-icons', icon)), `${icon} should exist`);
   }
   assert.match(buttonStyles, /\.sponsor-button-label \{\s*opacity: 1;/);
