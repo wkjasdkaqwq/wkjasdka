@@ -48,7 +48,8 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /classList\.add\('is-highlighted'\)/);
   assert.match(page, /buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?\{ duration: delay, easing: 'ease', fill: 'forwards' \}/);
   assert.match(page, /fadeOut\.addEventListener\('finish'[\s\S]*?buttonLabel\.textContent = '继续';[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /if \(hasSwitchedContent\) \{[\s\S]*?const paymentMethods = '微信支付 支付宝 信用卡';[\s\S]*?captionFadeOut\.addEventListener\('finish'[\s\S]*?detailCaption\.textContent = paymentMethods;[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
+  assert.match(page, /if \(hasSwitchedContent\) \{[\s\S]*?const showPaymentMethods = \(\) => \{[\s\S]*?\['微信支付', '支付宝', '信用卡'\][\s\S]*?item\.textContent = method;[\s\S]*?detailCaption\.classList\.add\('is-payment-methods'\)[\s\S]*?captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
+  assert.match(page, /\.sponsor-detail-caption\.is-payment-methods \{[^}]*gap: 5px/);
   assert.match(buttonStyles, /\.sponsor-button-label \{\s*opacity: 1;/);
   assert.doesNotMatch(buttonStyles, /\.sponsor-button-label[^}]*color:/);
   assert.match(buttonStyles, /\.animated-btn \{[\s\S]*?color: #E67E22/);
