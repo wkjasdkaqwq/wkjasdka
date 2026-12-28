@@ -9,7 +9,7 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /<nav class="navbar" id="navbar">/);
   assert.match(page, /id="sponsorIntro"[^>]*>你可以通过赞助获得这个徽章[\s\S]*?2026 赞助者<\/span><\/p>/);
   assert.match(page, /id="sponsorDetails" aria-hidden="true"><div class="sponsor-details-row"><span>RMB 0\.01<\/span><span class="sponsor-arrow-icon" aria-hidden="true"><\/span><span class="sponsor-inline-badge" role="img" aria-label="赞助者徽章">[\s\S]*?2026 赞助者<\/span>/);
-  assert.match(page, /<p class="sponsor-detail-caption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
+  assert.match(page, /<p class="sponsor-detail-caption" id="sponsorDetailCaption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
   assert.match(page, /\.sponsor-details \{[^}]*flex-direction: column;[^}]*align-items: center/);
   assert.match(page, /\.sponsor-detail-caption \{[^}]*margin: 16px 0 0/);
   assert.match(page, /\.sponsor-detail-caption \{[^}]*font-size: clamp\(1\.35rem, 3\.5vw, 2\.25rem\); font-weight: 650/);
@@ -46,6 +46,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /classList\.add\('is-highlighted'\)/);
   assert.match(page, /buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?\{ duration: delay, easing: 'ease', fill: 'forwards' \}/);
   assert.match(page, /fadeOut\.addEventListener\('finish'[\s\S]*?buttonLabel\.textContent = '继续';[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
+  assert.match(page, /if \(hasSwitchedContent\) \{[\s\S]*?const paymentMethods = '微信支付 支付宝 信用卡';[\s\S]*?captionFadeOut\.addEventListener\('finish'[\s\S]*?detailCaption\.textContent = paymentMethods;[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(buttonStyles, /\.sponsor-button-label \{\s*opacity: 1;/);
   assert.doesNotMatch(buttonStyles, /\.sponsor-button-label[^}]*color:/);
   assert.match(buttonStyles, /\.animated-btn \{[\s\S]*?color: #E67E22/);
