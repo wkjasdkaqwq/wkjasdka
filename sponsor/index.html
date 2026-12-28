@@ -5,6 +5,7 @@
   <title data-i18n="documentTitle">W.K.Jasdka Welcomes you!</title>
   <link rel="icon" href="/resource/echo logo.png" type="image/x-icon">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <link rel="stylesheet" href="/resource/template/sponsor-button.css">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
   <script>
     (() => {
@@ -233,6 +234,7 @@
   <div class="overlay" id="overlay"></div>
   <div class="loading-screen" id="loadingScreen"><img data-src="/resource/logo3.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoLight"><img data-src="/resource/dark_mode.png" alt="Loading logo" data-i18n-alt="loadingLogoAlt" class="loading-logo" id="loadingLogoDark"><div class="loading-text-container" id="loadingTexts" aria-hidden="false"><img class="loading-footer-image" data-src="/resource/under%20logo.png" alt="from - Wkjasdka -"></div></div>
   <main class="content" id="mainContent" aria-label="Sponsor page content"><p class="sponsor-message">你可以通过赞助获得这个徽章<span class="sponsor-supporter-badge" role="img" aria-label="赞助者徽章"><span class="sponsor-supporter-badge-icon" aria-hidden="true"></span></span><span class="sponsor-year-label">2026 赞助者</span></p></main>
+  <button class="animated-btn" id="sponsorExampleButton" type="button">Example</button>
   <script src="/script/i18n.js?v=20261226-sponsor-link-v1"></script>
   <script src="/script/site-account-avatar.js?v=20261214-account-avatar-v2"></script>
   <script src="/script/community-account-menu.js?v=20261221-avatar-account-menu-v1"></script>
@@ -597,6 +599,34 @@
         if (loading) loading.style.display = 'none';
         if (main) main.style.display = 'block';
       }, { once: true });
+    })();
+    (function () {
+      const button = document.getElementById('sponsorExampleButton');
+      if (!button) return;
+      let pressedPointer = null;
+      button.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'mouse') return;
+        pressedPointer = event.pointerId;
+        button.classList.add('is-touch-pressed');
+      }, { capture: true });
+      button.addEventListener('touchstart', () => {
+        pressedPointer = null;
+        button.classList.add('is-touch-pressed');
+      }, { capture: true, passive: true });
+      ['pointerup', 'pointercancel'].forEach(type => {
+        document.addEventListener(type, event => {
+          if (event.pointerId !== pressedPointer) return;
+          button.classList.remove('is-touch-pressed');
+          pressedPointer = null;
+        });
+      });
+      ['touchend', 'touchcancel'].forEach(type => {
+        document.addEventListener(type, () => button.classList.remove('is-touch-pressed'), { capture: true, passive: true });
+      });
+      button.addEventListener('click', () => button.classList.add('is-highlighted'));
+      document.addEventListener('pointerdown', event => {
+        if (!button.contains(event.target)) button.classList.remove('is-highlighted');
+      });
     })();
   </script>
 </body>

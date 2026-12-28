@@ -26,6 +26,16 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
   assert.doesNotMatch(sidebar, /Social Platforms|Contact|Sponsor|About|scrollToTop/);
 });
 
+test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css"/);
+  assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button">Example<\/button>/);
+  const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
+  assert.match(buttonStyles, /bottom: 36px/);
+  assert.match(buttonStyles, /bottom: calc\(36px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(page, /classList\.add\('is-touch-pressed'\)/);
+  assert.match(page, /classList\.add\('is-highlighted'\)/);
+});
+
 test('Sponsor navbar restores a keyboard-accessible account avatar menu linking to the account centre', () => {
   assert.match(page, /id="siteAccountAvatarFallback"/);
   assert.match(page, /id="siteAccountAvatar"/);
