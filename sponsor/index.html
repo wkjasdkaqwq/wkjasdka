@@ -652,6 +652,7 @@
           details.setAttribute('aria-hidden', 'false');
           if (buttonLabel) {
             buttonLabel.textContent = '继续';
+            void buttonLabel.offsetWidth;
             buttonLabel.classList.remove('is-fading');
           }
         }, delay);
