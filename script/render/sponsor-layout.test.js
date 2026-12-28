@@ -67,9 +67,12 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /window\.addEventListener\('blur', startPaymentFocusLossTimer\)/);
   assert.match(page, /const waitForTwoSeconds = \(\) => \{[\s\S]*?2000 - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForTwoSeconds, 2000\)/);
   assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
-  assert.match(page, /if \(hasShownPaymentMethods\) \{\s*showPurchaseComplete\(\);\s*return;/);
+  assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);\s*return;\s*\}\s*showPurchaseComplete\(\);\s*return;/);
   assert.match(page, /title\.textContent = '你已完成购买'/);
   assert.match(page, /year\.textContent = '2026 赞助者'/);
+  assert.match(page, /buttonLabel\.textContent = '去查看'/);
+  assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
+  assert.match(page, /fadeIn\.addEventListener\('finish', \(\) => \{ button\.disabled = false; \}/);
   assert.match(page, /const fadeOut = details\.animate\([\s\S]*?renderCompletion\(\);[\s\S]*?details\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /\.sponsor-purchase-complete-badge \{[^}]*margin-top: 96px/);
   assert.match(page, /\.sponsor-purchase-complete-year \{[^}]*color: #f28c28/);

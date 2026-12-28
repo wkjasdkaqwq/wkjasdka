@@ -805,6 +805,21 @@ function assertOnlyRequests(harness, expectedPaths) {
 
 const listRequest = 'GET /community-api/posts';
 
+test('the /community/profile/me alias resolves to the current viewer community profile', async () => {
+    const harness = createHarness('https://example.test/community/profile/me?tag=description&from=sponsor#profile', {
+        viewerUsername: 'account-user', viewerHandle: 'community-handle', feedPosts: []
+    });
+    await waitFor(() => new URL(harness.window.location.href).pathname === '/community/profile/@community-handle',
+        'the self-profile alias should resolve using the authenticated viewer handle');
+    assert.equal(new URL(harness.window.location.href).search, '?tag=description&from=sponsor');
+    assert.equal(new URL(harness.window.location.href).hash, '#profile');
+    assert.ok(harness.runTimer(0), 'the resolved route should trigger the existing profile renderer');
+    await waitFor(() => Boolean(harness.main.querySelector('.community-profile-layout'))
+        && harness.requests.some(request => request.path === '/community-api/posts/profile/community-handle'),
+    'the current viewer profile should load after resolving the alias');
+    assert.ok(harness.historyCalls.includes('replaceState'), 'resolving the alias should not add a duplicate history entry');
+});
+
 test('the notification bell navigates in-page to tab=notification and renders friend events as text', async () => {
     const unsafeName = '<img src=x onerror=alert(1)> & Alice';
     const harness = createHarness('https://example.test/community?tab=friend', {

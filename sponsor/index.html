@@ -747,12 +747,20 @@
           year.className = 'sponsor-purchase-complete-year';
           year.textContent = '2026 赞助者';
           completion.append(title, badge, year);
-          details.replaceChildren(completion);
           details.setAttribute('aria-live', 'polite');
+          details.replaceChildren(completion);
         };
         if (delay === 0) {
           renderCompletion();
+          if (buttonLabel) buttonLabel.textContent = '去查看';
+          button.disabled = false;
           return;
+        }
+        if (buttonLabel) {
+          buttonLabel.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
         }
         const fadeOut = details.animate(
           [{ opacity: 1 }, { opacity: 0 }],
@@ -760,10 +768,18 @@
         );
         fadeOut.addEventListener('finish', () => {
           renderCompletion();
-          details.animate(
+          if (buttonLabel) {
+            buttonLabel.textContent = '去查看';
+            buttonLabel.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: delay, easing: 'ease', fill: 'forwards' }
+            );
+          }
+          const fadeIn = details.animate(
             [{ opacity: 0 }, { opacity: 1 }],
             { duration: delay, easing: 'ease', fill: 'forwards' }
           );
+          fadeIn.addEventListener('finish', () => { button.disabled = false; }, { once: true });
         }, { once: true });
       };
       function loadPaymentImage(payment) {
@@ -812,6 +828,10 @@
         if (!intro || !details) return;
         if (hasSwitchedContent) {
           if (hasShownPaymentMethods) {
+            if (hasCompletedPurchase) {
+              window.location.assign('https://liuyanlin.wkjasdka.net/community/profile/me');
+              return;
+            }
             showPurchaseComplete();
             return;
           }

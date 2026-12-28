@@ -2188,6 +2188,7 @@
             currentViewer = clearedProfileAvatars.some(profile => sameIdentity(viewer, profile))
                 ? { ...viewer, avatarUrl: null } : viewer;
         }
+        resolveOwnProfileRoute(currentViewer);
     }
 
     function renderedRoots() {
@@ -5169,6 +5170,27 @@
 
     function isCommunityProfilePath(pathname) {
         return /^\/community\/profile\/@[^/]+\/?$/.test(pathname);
+    }
+
+    function resolveOwnProfileRoute(viewer) {
+        if (window.location.pathname !== '/community/profile/me' || !viewer || typeof viewer !== 'object') return false;
+        const rawHandle = typeof viewer.handle === 'string' && viewer.handle.trim()
+            ? viewer.handle : viewer.username;
+        const handle = typeof rawHandle === 'string' ? rawHandle.trim().replace(/^@+/, '') : '';
+        if (!handle) return false;
+        const destination = new URL(window.location.href);
+        destination.pathname = `/community/profile/@${encodeURIComponent(handle)}`;
+        const destinationUrl = `${destination.pathname}${destination.search}${destination.hash}`;
+        try {
+            window.history.replaceState(window.history.state, '', destinationUrl);
+        } catch (_) {
+            window.location.assign(destination.href);
+            return true;
+        }
+        window.setTimeout(() => {
+            if (window.location.pathname === destination.pathname) syncCommunityRouteWithLocation();
+        }, 0);
+        return true;
     }
 
     let pendingLegacyProfileTraversal = null;
