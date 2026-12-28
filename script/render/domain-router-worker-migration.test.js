@@ -250,6 +250,7 @@ test("enabled migration does not affect static pages, assets, other origins, or 
         ["https://liuyanlin.wkjasdka.net/community-api?x=1", "https://liuyanlin.wkjasdka.net/community-api?x=1", null],
         ["https://liuyanlin.wkjasdka.net/api/other?x=1", "https://liuyanlin.wkjasdka.net/api/other?x=1", null],
         ["https://liuyanlin.wkjasdka.net/community/profile/@name?x=1", "https://liuyanlin.wkjasdka.net/community?x=1", null],
+        ["https://liuyanlin.wkjasdka.net/community/profile/me?x=1", "https://liuyanlin.wkjasdka.net/community?x=1", null],
         ["https://about.wkjasdka.net/?x=1", "https://liuyanlin.wkjasdka.net/about.html?x=1", null],
         ["https://account.specialgo.net/security?x=1", "https://liuyanlin.wkjasdka.net/specialgo-accountcentre.html?x=1", "1"],
         ["https://connect.specialgo.net/resource/language/en.json?x=1", "https://liuyanlin.wkjasdka.net/resource/language/en.json?x=1", "1"],

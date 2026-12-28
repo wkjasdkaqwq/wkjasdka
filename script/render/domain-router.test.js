@@ -86,19 +86,25 @@ test("canonical Community tabs are served without redirecting", async t => {
     ]);
 });
 
-test("Community profile routes internally serve the Community shell and preserve the profile URL", async t => {
+test("Community profile routes, including the self-profile alias, internally serve the Community shell", async t => {
     const worker = await loadWorker();
-    let proxiedRequest;
+    const proxiedRequests = [];
     t.mock.method(globalThis, "fetch", async request => {
-        proxiedRequest = request;
+        proxiedRequests.push(request);
         return new Response("community shell", { status: 200 });
     });
 
-    const response = await worker.fetch(new Request("https://liuyanlin.wkjasdka.net/community/profile/@preview?from=avatar"));
-    assert.equal(response.status, 200);
-    assert.equal(await response.text(), "community shell");
-    assert.equal(new URL(proxiedRequest.url).pathname, "/community");
-    assert.equal(new URL(proxiedRequest.url).searchParams.get("from"), "avatar");
+    for (const [path, query] of [
+        ["/community/profile/@preview", "from=avatar"],
+        ["/community/profile/me", "tag=description&from=account"],
+    ]) {
+        const response = await worker.fetch(new Request(`https://liuyanlin.wkjasdka.net${path}?${query}`));
+        assert.equal(response.status, 200, path);
+        assert.equal(await response.text(), "community shell", path);
+        const proxiedUrl = new URL(proxiedRequests.at(-1).url);
+        assert.equal(proxiedUrl.pathname, "/community", path);
+        assert.equal(proxiedUrl.search, `?${query}`, path);
+    }
 });
 
 test("legacy /scripts asset URLs redirect permanently to /script on supported hosts", async () => {

@@ -296,7 +296,7 @@ export default {
         return Response.redirect(destination.toString(), 301);
       }
 
-      if (/^\/community\/profile\/@[^/]+\/?$/.test(incoming.pathname)) {
+      if (/^\/community\/profile\/(?:@[^/]+|me)\/?$/.test(incoming.pathname)) {
         const destination = new URL(incoming.href);
         destination.pathname = "/community";
         return fetch(new Request(destination.toString(), request));
