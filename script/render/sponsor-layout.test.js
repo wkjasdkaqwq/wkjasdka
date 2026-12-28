@@ -69,13 +69,15 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
   assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);\s*return;\s*\}\s*showPurchaseComplete\(\);\s*return;/);
   assert.match(page, /title\.textContent = '你已完成购买'/);
+  assert.match(page, /status\.textContent = '核对购买状态中\.\.\.'/);
   assert.match(page, /year\.textContent = '2026 赞助者'/);
   assert.match(page, /buttonLabel\.textContent = '去查看'/);
-  assert.match(page, /dots\.className = 'sponsor-purchase-complete-dots';[\s\S]*?for \(let index = 0; index < 8; index\+\+\) \{[\s\S]*?dot\.className = 'sponsor-purchase-complete-dot';[\s\S]*?dot\.style\.setProperty\('--sponsor-dot-angle', `\$\{index \* 45\}deg`\);[\s\S]*?dots\.append\(dot\);[\s\S]*?completion\.append\(title, dots, badge, year\);/);
+  assert.match(page, /dots\.className = 'sponsor-purchase-complete-dots';[\s\S]*?for \(let index = 0; index < 8; index\+\+\) \{[\s\S]*?dot\.className = 'sponsor-purchase-complete-dot';[\s\S]*?dot\.style\.setProperty\('--sponsor-dot-angle', `\$\{index \* 45\}deg`\);[\s\S]*?dots\.append\(dot\);[\s\S]*?status\.className = 'sponsor-purchase-complete-status';[\s\S]*?status\.textContent = '核对购买状态中\.\.\.';[\s\S]*?completion\.append\(title, dots, status, badge, year\);/);
   assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
   assert.match(page, /fadeIn\.addEventListener\('finish', \(\) => \{ button\.disabled = false; \}/);
   assert.match(page, /const fadeOut = details\.animate\([\s\S]*?renderCompletion\(\);[\s\S]*?details\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /\.sponsor-purchase-complete-dots \{[^}]*animation: sponsor-purchase-complete-spin 1\.714286s linear infinite/);
+  assert.match(page, /\.sponsor-purchase-complete-status \{[^}]*margin: 12px 0 0/);
   assert.match(page, /\.sponsor-purchase-complete-dot \{[^}]*mask: url\("\/resource\/icon\/bootstrap-icons\/dot\.svg"\)/);
   assert.match(page, /transform: translate\(-50%, -50%\) rotate\(var\(--sponsor-dot-angle\)\) translateY\(-24px\)/);
   assert.match(page, /@keyframes sponsor-purchase-complete-spin \{\s*to \{ transform: rotate\(360deg\); \}\s*\}/);

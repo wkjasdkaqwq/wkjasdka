@@ -183,9 +183,11 @@
     .sponsor-purchase-complete-dot { position: absolute; top: 50%; left: 50%; display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; transform: translate(-50%, -50%) rotate(var(--sponsor-dot-angle)) translateY(-24px); }
     @keyframes sponsor-purchase-complete-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .sponsor-purchase-complete-dots { animation: none; } }
+    .sponsor-purchase-complete-status { margin: 12px 0 0; color: #777; font-size: .95rem; line-height: 1.4; }
     .sponsor-purchase-complete-badge { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; margin-top: 24px; }
     .sponsor-purchase-complete-year { margin-top: 8px; color: #f28c28; font-size: 1rem; font-weight: 600; line-height: 1.4; }
     .dark-mode .sponsor-purchase-complete-title { color: #e0e0e0; }
+    .dark-mode .sponsor-purchase-complete-status { color: #aab4be; }
     .dark-mode .sponsor-detail-caption { color: #e0e0e0; }
     .sponsor-arrow-icon { display: inline-block; flex: 0 0 1.2em; width: 1.2em; height: 1.2em; background-color: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; }
     .sponsor-detail-year { color: #f28c28; }
@@ -749,6 +751,9 @@
             dot.style.setProperty('--sponsor-dot-angle', `${index * 45}deg`);
             dots.append(dot);
           }
+          const status = document.createElement('p');
+          status.className = 'sponsor-purchase-complete-status';
+          status.textContent = '核对购买状态中...';
           const badge = document.createElement('span');
           badge.className = 'sponsor-purchase-complete-badge';
           badge.setAttribute('role', 'img');
@@ -760,7 +765,7 @@
           const year = document.createElement('span');
           year.className = 'sponsor-purchase-complete-year';
           year.textContent = '2026 赞助者';
-          completion.append(title, dots, badge, year);
+          completion.append(title, dots, status, badge, year);
           details.setAttribute('aria-live', 'polite');
           details.replaceChildren(completion);
         };
