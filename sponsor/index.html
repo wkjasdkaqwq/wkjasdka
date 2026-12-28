@@ -779,6 +779,12 @@
         paymentFocusTimer = null;
         paymentFocusLostAt = null;
       };
+      const schedulePaymentCompletionFallback = () => {
+        window.setTimeout(() => {
+          if (!hasEnteredPaymentStep || hasCompletedPurchase || !button.disabled) return;
+          if (document.visibilityState !== 'hidden') enablePaymentCompletionButton();
+        }, 2000);
+      };
       window.addEventListener('blur', startPaymentFocusLossTimer);
       window.addEventListener('focus', handlePaymentFocusReturn);
       document.addEventListener('visibilitychange', () => {
@@ -1060,6 +1066,7 @@
               return item;
             }));
             detailCaption.classList.add('is-payment-methods');
+            schedulePaymentCompletionFallback();
           };
           if (delay === 0) {
             showPaymentMethods();

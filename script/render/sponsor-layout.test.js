@@ -70,6 +70,8 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /window\.addEventListener\('blur', startPaymentFocusLossTimer\)/);
   assert.match(page, /const waitForTwoSeconds = \(\) => \{[\s\S]*?2000 - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForTwoSeconds, 2000\)/);
   assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
+  assert.match(page, /const schedulePaymentCompletionFallback = \(\) => \{\s*window\.setTimeout\(\(\) => \{\s*if \(!hasEnteredPaymentStep \|\| hasCompletedPurchase \|\| !button\.disabled\) return;\s*if \(document\.visibilityState !== 'hidden'\) enablePaymentCompletionButton\(\);\s*\}, 2000\);\s*\};/);
+  assert.match(page, /detailCaption\.classList\.add\('is-payment-methods'\);\s*schedulePaymentCompletionFallback\(\);/);
   assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);\s*return;\s*\}\s*showPurchaseComplete\(\);\s*return;/);
   assert.match(page, /title\.textContent = '你已完成购买'/);
   assert.match(page, /status\.textContent = '核对购买状态中\.\.\.'/);
