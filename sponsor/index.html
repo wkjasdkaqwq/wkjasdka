@@ -41,7 +41,7 @@
   background: #E67E22;
   color: #fff;
 }
-    :root { font-family: system-ui, sans-serif; }
+    :root { --sponsor-navbar-height: 4.125rem; font-family: system-ui, sans-serif; }
     button, input, select, textarea { font-family: inherit; }
     .navbar { position: fixed; top: 0; left: 0; width: 100%; background-color: #d7d7d7; height: 4.125rem; box-sizing: border-box; padding: 0; z-index: 9000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.4s ease-out; }
     .navbar.hidden { transform: translateY(-100%); }
@@ -90,6 +90,7 @@
     .sidebar.open { transform: translateX(0); }
     .sidebar.dragging { transform: translate3d(var(--sidebar-drag-offset, 100%), 0, 0); transition: none !important; }
     @media (max-width: 600px) {
+      :root { --sponsor-navbar-height: 3.75rem; }
       .navbar { height: 3.75rem; }
       .sidebar { width: 85vw; padding-top: 3.75rem; font-size: 1rem; }
       .navbar-logo { margin-left: 1rem; font-size: 1.1rem; }
@@ -156,8 +157,8 @@
     .loading-footer-image { display: block; width: 5.85rem; max-width: 54vw; max-height: 2.6625rem; height: auto; object-fit: contain; }
     html.dark-mode .loading-footer-image { filter: invert(1); }
     #mainContent { display: none; }
-    .content { min-height: auto; min-height: calc(100vh - 5rem); margin-top: 5rem; padding: 1.8rem; text-align: center; box-sizing: border-box; }
-    .sponsor-message { margin: clamp(4rem, 18vh, 11rem) auto 0; padding: 0 1rem; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; letter-spacing: .02em; }
+    .content { position: relative; min-height: auto; min-height: calc(100vh - 5rem); margin-top: 5rem; padding: 1.8rem; text-align: center; box-sizing: border-box; }
+    .sponsor-message { position: absolute; top: calc(var(--sponsor-navbar-height) + 16px - 5rem); left: 0; width: 100%; box-sizing: border-box; margin: 0; padding: 0 1rem; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; letter-spacing: .02em; }
     .dark-mode .sponsor-message { color: #e0e0e0; }
     .content h1 { font-size: 3rem; font-weight: 750; letter-spacing: 0.9px; }
     .cards-wrapper { display: flex; justify-content: space-around; margin: 2rem auto; max-width: 1200px; gap: 1.6rem; }
