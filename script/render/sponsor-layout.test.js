@@ -85,8 +85,11 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(purchaseCompletionFlow, /const animateButtonLabel = \(from, to\) => \{[\s\S]*?duration: delay, easing: 'ease', fill: 'forwards'/);
   assert.match(purchaseCompletionFlow, /animateButtonLabel\(1, 0\);\s*const fadeOut = details\.animate/);
   assert.match(purchaseCompletionFlow, /animateButtonLabel\(0, 1\);\s*const verificationFadeIn = details\.animate/);
-  assert.match(purchaseCompletionFlow, /animateButtonLabel\(1, 0\);\s*verificationFadeOut\.addEventListener/);
-  assert.match(purchaseCompletionFlow, /button\.classList\.add\('is-completion-revealing'\);\s*animateButtonLabel\(0, 1\);\s*const fadeIn = details\.animate/);
+  assert.match(purchaseCompletionFlow, /const enterVerification = \(\) => \{\s*renderVerification\(\);[\s\S]*?buttonLabel\.textContent = '去查看';\s*buttonLabel\.style\.opacity = delay === 0 \? '1' : '0';[\s\S]*?animateButtonLabel\(0, 1\);\s*const verificationFadeIn/);
+  assert.doesNotMatch(purchaseCompletionFlow, /verificationFadeOut[\s\S]{0,250}animateButtonLabel/);
+  assert.match(purchaseCompletionFlow, /button\.classList\.add\('is-completion-revealing'\);\s*const fadeIn = details\.animate/);
+  const finalPanelReveal = purchaseCompletionFlow.match(/const showFinalPanel = \(\) => \{([\s\S]*?)\n          \};/)[1];
+  assert.doesNotMatch(finalPanelReveal, /animateButtonLabel/);
   assert.match(purchaseCompletionFlow, /fadeIn\.addEventListener\('finish', \(\) => \{\s*button\.classList\.remove\('is-completion-revealing'\);\s*button\.disabled = false;/);
   assert.match(purchaseCompletionFlow, /button\.style\.removeProperty\('--sponsor-button-state-duration'\)/);
   assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);

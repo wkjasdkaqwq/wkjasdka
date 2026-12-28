@@ -737,10 +737,6 @@
         if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
         paymentFocusTimer = null;
         paymentFocusLostAt = null;
-        if (buttonLabel) {
-          buttonLabel.textContent = '去查看';
-          buttonLabel.style.opacity = '1';
-        }
         const animateButtonLabel = (from, to) => {
           if (!buttonLabel) return;
           if (delay === 0) {
@@ -803,7 +799,6 @@
               return;
             }
             button.classList.add('is-completion-revealing');
-            animateButtonLabel(0, 1);
             const fadeIn = details.animate(
               [{ opacity: 0 }, { opacity: 1 }],
               { duration: delay, easing: 'ease', fill: 'forwards' }
@@ -822,11 +817,14 @@
             [{ opacity: 1 }, { opacity: 0 }],
             { duration: delay, easing: 'ease', fill: 'forwards' }
           );
-          animateButtonLabel(1, 0);
           verificationFadeOut.addEventListener('finish', showFinalPanel, { once: true });
         };
         const enterVerification = () => {
           renderVerification();
+          if (buttonLabel) {
+            buttonLabel.textContent = '去查看';
+            buttonLabel.style.opacity = delay === 0 ? '1' : '0';
+          }
           const beginVerificationTimer = () => window.setTimeout(enterCompletion, verificationDuration);
           if (delay === 0) {
             details.style.opacity = '1';
