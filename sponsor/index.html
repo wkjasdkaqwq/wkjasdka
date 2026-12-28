@@ -736,6 +736,10 @@
         if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
         paymentFocusTimer = null;
         paymentFocusLostAt = null;
+        if (buttonLabel) {
+          buttonLabel.textContent = '去查看';
+          buttonLabel.style.opacity = '1';
+        }
         const renderVerification = () => {
           const verification = document.createElement('div');
           verification.className = 'sponsor-purchase-complete';
@@ -780,17 +784,6 @@
         const enterCompletion = () => {
           const showFinalPanel = () => {
             renderCompletion();
-            if (buttonLabel) {
-              buttonLabel.textContent = '去查看';
-              if (delay > 0) {
-                buttonLabel.animate(
-                  [{ opacity: 0 }, { opacity: 1 }],
-                  { duration: delay, easing: 'ease', fill: 'forwards' }
-                );
-              } else {
-                buttonLabel.style.opacity = '1';
-              }
-            }
             if (delay === 0) {
               details.style.opacity = '1';
               button.disabled = false;
@@ -814,17 +807,6 @@
         };
         const enterVerification = () => {
           renderVerification();
-          if (buttonLabel) {
-            buttonLabel.textContent = '核对中...';
-            if (delay > 0) {
-              buttonLabel.animate(
-                [{ opacity: 0 }, { opacity: 1 }],
-                { duration: delay, easing: 'ease', fill: 'forwards' }
-              );
-            } else {
-              buttonLabel.style.opacity = '1';
-            }
-          }
           const beginVerificationTimer = () => window.setTimeout(enterCompletion, verificationDuration);
           if (delay === 0) {
             details.style.opacity = '1';
@@ -840,12 +822,6 @@
         if (delay === 0) {
           enterVerification();
           return;
-        }
-        if (buttonLabel) {
-          buttonLabel.animate(
-            [{ opacity: 1 }, { opacity: 0 }],
-            { duration: delay, easing: 'ease', fill: 'forwards' }
-          );
         }
         const fadeOut = details.animate(
           [{ opacity: 1 }, { opacity: 0 }],

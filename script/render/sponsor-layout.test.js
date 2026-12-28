@@ -78,7 +78,10 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /verificationFadeIn\.addEventListener\('finish', beginVerificationTimer/);
   assert.match(page, /setTimeout\(enterCompletion, verificationDuration\)/);
   assert.match(page, /const verificationFadeOut = details\.animate\([\s\S]*?verificationFadeOut\.addEventListener\('finish', showFinalPanel/);
-  assert.match(page, /button\.disabled = true;[\s\S]*?buttonLabel\.textContent = '核对中\.\.\.'/);
+  const purchaseCompletionFlow = page.match(/const showPurchaseComplete = \(\) => \{([\s\S]*?)\n      \};\n      function loadPaymentImage/)[1];
+  assert.match(purchaseCompletionFlow, /buttonLabel\.textContent = '去查看'/);
+  assert.doesNotMatch(purchaseCompletionFlow, /buttonLabel\.textContent = '核对中\.\.\.'/);
+  assert.doesNotMatch(purchaseCompletionFlow, /buttonLabel\.animate/);
   assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
   assert.match(page, /fadeIn\.addEventListener\('finish', \(\) => \{ button\.disabled = false; \}/);
   assert.match(page, /\.sponsor-purchase-complete-dots \{[^}]*animation: sponsor-purchase-complete-spin 1\.8s linear infinite/);
