@@ -220,3 +220,57 @@ test("Community authorization pages can load their language scripts and locale d
         assert.equal(request.headers.get("x-specialgo-origin-proxy"), "1");
     }
 });
+
+test("sponsor origin gets credentialed CORS only for the account avatar preferences read", async () => {
+    const worker = await loadWorker();
+    const apiRequests = [];
+    const env = {
+        API_WORKER_ENABLED: "true",
+        API_WORKER: {
+            fetch: async request => {
+                apiRequests.push(request);
+                return new Response('{"success":true,"connected":true,"avatarUrl":"https://api.specialgo.net/avatar"}', {
+                    status: 200,
+                    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+                });
+            },
+        },
+    };
+
+    const response = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1",
+        { headers: { Origin: "https://sponsor.wkjasdka.net", Cookie: "wkjasdka_language_sync=redacted" } },
+    ), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://sponsor.wkjasdka.net");
+    assert.equal(response.headers.get("access-control-allow-credentials"), "true");
+    assert.match(response.headers.get("vary") || "", /Origin/i);
+    assert.equal(apiRequests.length, 1);
+    assert.equal(apiRequests[0].headers.get("origin"), "https://sponsor.wkjasdka.net");
+
+    const preflight = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1",
+        { method: "OPTIONS", headers: { Origin: "https://sponsor.wkjasdka.net", "Access-Control-Request-Method": "GET" } },
+    ), env);
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-methods"), "GET");
+    assert.equal(apiRequests.length, 1, "preflight is handled at the edge without reaching the API worker");
+
+    const languagePreferences = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences",
+        { headers: { Origin: "https://sponsor.wkjasdka.net" } },
+    ), env);
+    assert.equal(languagePreferences.headers.get("access-control-allow-origin"), null);
+
+    const otherRoute = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync",
+        { headers: { Origin: "https://sponsor.wkjasdka.net" } },
+    ), env);
+    assert.equal(otherRoute.headers.get("access-control-allow-origin"), null);
+
+    const otherOrigin = await worker.fetch(new Request(
+        "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1",
+        { headers: { Origin: "https://evil.example" } },
+    ), env);
+    assert.equal(otherOrigin.headers.get("access-control-allow-origin"), null);
+});

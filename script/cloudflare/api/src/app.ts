@@ -38,6 +38,8 @@ export const ALLOWED_ORIGINS = [
     "https://specialgo.net",
     "https://account.specialgo.net"
 ];
+const SPONSOR_AVATAR_ORIGIN = "https://sponsor.wkjasdka.net";
+const AVATAR_PREFERENCES_PATH = "/api/wkjasdka-language-sync/preferences";
 
 export interface CreateAppOptions {
     db: D1Database;
@@ -76,12 +78,25 @@ export function createApp({ db: d1, env = {}, now, sendEmail, logger = console, 
     app.disable("x-powered-by");
     app.set("trust proxy", 1);
     app.use(express.json({ limit: "64kb" }));
-    app.use(cors({
+    const standardCors = cors({
         origin: ALLOWED_ORIGINS,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
         credentials: true
-    }));
+    });
+    const sponsorAvatarCors = cors({
+        origin: SPONSOR_AVATAR_ORIGIN,
+        methods: ["GET"],
+        allowedHeaders: ["Accept"],
+        credentials: true
+    });
+    app.use((req, res, next) => {
+        if (req.method === "GET" && req.path === AVATAR_PREFERENCES_PATH
+            && req.query.includeAvatar === "1" && req.get("Origin") === SPONSOR_AVATAR_ORIGIN) {
+            return sponsorAvatarCors(req, res, next);
+        }
+        return standardCors(req, res, next);
+    });
 
     const avatarSigner = avatarSignerFromEnv(env);
     const avatarReadUrl = getAvatarReadUrl ?? createGetAvatarReadUrl({ signer: avatarSigner, baseUrl: avatarBaseUrl, now: clock });

@@ -84,6 +84,24 @@ async function createS256Challenge(verifier) {
 }
 
 function fetchApi(request, env) {
+  const incoming = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  const sponsorAvatarRead = incoming.pathname === "/api/wkjasdka-language-sync/preferences"
+    && incoming.searchParams.get("includeAvatar") === "1"
+    && origin === "https://sponsor.wkjasdka.net";
+  if (sponsorAvatarRead && request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Methods": "GET",
+        "Access-Control-Allow-Headers": "Accept",
+        "Vary": "Origin",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   if (env?.API_WORKER_ENABLED === "true") {
     if (typeof env.API_WORKER?.fetch !== "function") {
       return new Response("API Worker unavailable", {
@@ -91,7 +109,17 @@ function fetchApi(request, env) {
         headers: { "Cache-Control": "no-store" },
       });
     }
-    return env.API_WORKER.fetch(request);
+    return env.API_WORKER.fetch(request).then(response => {
+      if (!sponsorAvatarRead || request.method !== "GET") return response;
+      const headers = new Headers(response.headers);
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Access-Control-Allow-Credentials", "true");
+      const vary = (headers.get("Vary") || "").split(",").map(value => value.trim()).filter(Boolean);
+      if (!vary.some(value => value.toLowerCase() === "origin")) vary.push("Origin");
+      headers.set("Vary", vary.join(", "));
+      headers.set("Cache-Control", "no-store");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    });
   }
   return fetch(request);
 }

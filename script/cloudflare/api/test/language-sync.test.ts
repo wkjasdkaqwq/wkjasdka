@@ -237,3 +237,23 @@ test("language sync: codes expire and unauthenticated preference reads stay anon
         assert.equal(junk.json!.connected, false);
     });
 });
+
+test("CORS: sponsor origin can read only the credentialed avatar preferences endpoint", async () => {
+    await withServer(async ctx => {
+        const sponsor = "https://sponsor.wkjasdka.net";
+        const preferences = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { origin: sponsor });
+        assert.equal(preferences.status, 200);
+        assert.equal(preferences.headers.get("access-control-allow-origin"), sponsor);
+        assert.equal(preferences.headers.get("access-control-allow-credentials"), "true");
+        assert.match(preferences.headers.get("vary") || "", /Origin/i);
+
+        const languagePreferences = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences", { origin: sponsor });
+        assert.equal(languagePreferences.headers.get("access-control-allow-origin"), null);
+
+        const otherApi = await call(ctx, "GET", "/api/health", { origin: sponsor });
+        assert.equal(otherApi.headers.get("access-control-allow-origin"), null);
+
+        const community = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { origin: COMMUNITY_ORIGIN });
+        assert.equal(community.headers.get("access-control-allow-origin"), COMMUNITY_ORIGIN);
+    });
+});
