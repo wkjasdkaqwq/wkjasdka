@@ -27,12 +27,7 @@
 }
 
 .sponsor-button-label {
-  color: #333;
   opacity: 1;
-}
-
-html.dark-mode .sponsor-button-label {
-  color: #e0e0e0;
 }
 
 .animated-btn:hover {
