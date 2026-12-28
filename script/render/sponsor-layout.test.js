@@ -42,7 +42,7 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 });
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
-  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v5"/);
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v6"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button"><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
