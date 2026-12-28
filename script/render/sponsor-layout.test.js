@@ -12,6 +12,14 @@ test('Sponsor page keeps navigation while leaving the content area empty', () =>
   assert.doesNotMatch(page, /getElementById\('infoCard|cardContainer/);
 });
 
+test('Sponsor sidebar keeps only the home link and separate settings button', () => {
+  const sidebar = page.match(/<div class="sidebar" id="sidebar"[\s\S]*?<\/div>\s*<div class="overlay"/)[0];
+  assert.match(sidebar, /href="https:\/\/liuyanlin\.wkjasdka\.net\/" class="sidebar-link" id="sidebarHomeBtn"[^>]*>[\s\S]*?主页/);
+  assert.match(sidebar, /class="sidebar-settings" href="https:\/\/specialgo\.net\/preferences"/);
+  assert.equal((sidebar.match(/class="sidebar-link"/g) || []).length, 1);
+  assert.doesNotMatch(sidebar, /Social Platforms|Contact|Sponsor|About|scrollToTop/);
+});
+
 test('Sponsor navbar restores a keyboard-accessible account avatar menu linking to the account centre', () => {
   assert.match(page, /id="siteAccountAvatarFallback"/);
   assert.match(page, /id="siteAccountAvatar"/);
