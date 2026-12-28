@@ -52,6 +52,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /fadeOut\.addEventListener\('finish'[\s\S]*?buttonLabel\.textContent = '继续';[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /\{ label: '微信支付', icon: 'wechat\.svg' \}[\s\S]*\{ label: '支付宝', icon: 'alipay\.svg' \}[\s\S]*\{ label: '信用卡', icon: 'credit-card-fill\.svg' \}/);
   assert.match(page, /image\.src = `\/resource\/icon\/bootstrap-icons\/\$\{icon\}`/);
+  assert.match(page, /const item = document\.createElement\('button'\);\s*item\.type = 'button';\s*item\.className = 'sponsor-payment-option'/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /captionFadeIn\.addEventListener\('finish'[\s\S]*?querySelectorAll\('\.sponsor-payment-icon'\)[\s\S]*?\}, 500\);/);
@@ -60,6 +61,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /\}, index \* 350\)/);
   assert.match(page, /\.sponsor-detail-caption\.is-payment-methods \{[^}]*gap: 30px/);
   assert.match(page, /\.sponsor-payment-option \{[^}]*flex-direction: column/);
+  assert.match(page, /\.sponsor-payment-option:active \{\s*transform: translate\(2px, 2px\)/);
   for (const icon of ['credit-card-fill.svg', 'alipay.svg', 'wechat.svg']) {
     assert.ok(fs.existsSync(path.resolve(__dirname, '../../resource/icon/bootstrap-icons', icon)), `${icon} should exist`);
   }

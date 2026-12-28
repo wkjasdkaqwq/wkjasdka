@@ -166,7 +166,9 @@
     .sponsor-details-row { display: inline-flex; align-items: center; justify-content: center; gap: clamp(.45rem, 2vw, .8rem); color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; white-space: nowrap; }
     .sponsor-detail-caption { max-width: 100%; margin: 32px 0 0; color: #333; font-size: 1rem; font-weight: 600; line-height: 1.45; text-align: center; }
     .sponsor-detail-caption.is-payment-methods { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; }
-    .sponsor-payment-option { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+    .sponsor-payment-option { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+    .sponsor-payment-option:active { transform: translate(2px, 2px); }
+    .sponsor-payment-option:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
     .sponsor-payment-icon { display: block; width: 24px; height: 24px; object-fit: contain; }
     .dark-mode .sponsor-payment-icon { filter: invert(1); }
     .dark-mode .sponsor-detail-caption { color: #e0e0e0; }
@@ -679,7 +681,8 @@
               { label: '信用卡', icon: 'credit-card-fill.svg' }
             ];
             detailCaption.replaceChildren(...paymentMethods.map(({ label, icon }) => {
-              const item = document.createElement('span');
+              const item = document.createElement('button');
+              item.type = 'button';
               item.className = 'sponsor-payment-option';
               const image = document.createElement('img');
               image.className = 'sponsor-payment-icon';
