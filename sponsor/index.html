@@ -5,7 +5,7 @@
   <title data-i18n="documentTitle">W.K.Jasdka Welcomes you!</title>
   <link rel="icon" href="/resource/echo logo.png" type="image/x-icon">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <link rel="stylesheet" href="/resource/template/sponsor-button.css?v=20261228-payment-complete-sync-v3">
+  <link rel="stylesheet" href="/resource/template/sponsor-button.css?v=20261228-payment-complete-sync-v4">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
   <script>
     (() => {
@@ -179,7 +179,11 @@
     .sponsor-payment-retry:active { transform: translate(2px, 2px); }
     .sponsor-purchase-complete { display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
     .sponsor-purchase-complete-title { margin: 0; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; }
-    .sponsor-purchase-complete-badge { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; margin-top: 96px; }
+    .sponsor-purchase-complete-dots { position: relative; display: block; width: 64px; height: 64px; margin-top: 20px; color: #f28c28; animation: sponsor-purchase-complete-spin 1.2s linear infinite; }
+    .sponsor-purchase-complete-dot { position: absolute; top: 50%; left: 50%; display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; transform: translate(-50%, -50%) rotate(calc(var(--sponsor-dot-index) * 60deg)) translateY(-24px); }
+    @keyframes sponsor-purchase-complete-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .sponsor-purchase-complete-dots { animation: none; } }
+    .sponsor-purchase-complete-badge { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; margin-top: 24px; }
     .sponsor-purchase-complete-year { margin-top: 8px; color: #f28c28; font-size: 1rem; font-weight: 600; line-height: 1.4; }
     .dark-mode .sponsor-purchase-complete-title { color: #e0e0e0; }
     .dark-mode .sponsor-detail-caption { color: #e0e0e0; }
@@ -597,7 +601,8 @@
         '/resource/icon/fontawesome/hand-holding-heart.svg',
         '/resource/icon/bootstrap-icons/wechat.svg',
         '/resource/icon/bootstrap-icons/alipay.svg',
-        '/resource/icon/bootstrap-icons/credit-card-fill.svg'
+        '/resource/icon/bootstrap-icons/credit-card-fill.svg',
+        '/resource/icon/bootstrap-icons/dot.svg'
       ];
       const iconPreloadsReady = Promise.all(iconPreloadSources.map(source => {
         const icon = new Image();
@@ -735,6 +740,15 @@
           const title = document.createElement('p');
           title.className = 'sponsor-purchase-complete-title';
           title.textContent = '你已完成购买';
+          const dots = document.createElement('span');
+          dots.className = 'sponsor-purchase-complete-dots';
+          dots.setAttribute('aria-hidden', 'true');
+          for (let index = 0; index < 6; index++) {
+            const dot = document.createElement('span');
+            dot.className = 'sponsor-purchase-complete-dot';
+            dot.style.setProperty('--sponsor-dot-index', index);
+            dots.append(dot);
+          }
           const badge = document.createElement('span');
           badge.className = 'sponsor-purchase-complete-badge';
           badge.setAttribute('role', 'img');
@@ -746,7 +760,7 @@
           const year = document.createElement('span');
           year.className = 'sponsor-purchase-complete-year';
           year.textContent = '2026 赞助者';
-          completion.append(title, badge, year);
+          completion.append(title, dots, badge, year);
           details.setAttribute('aria-live', 'polite');
           details.replaceChildren(completion);
         };

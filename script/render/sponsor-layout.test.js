@@ -9,7 +9,7 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /<nav class="navbar" id="navbar">/);
   assert.match(page, /id="sponsorIntro"[^>]*>你可以通过赞助获得这个徽章[\s\S]*?2026 赞助者<\/span><\/p>/);
   assert.match(page, /id="sponsorDetails" aria-hidden="true"><div class="sponsor-details-row"><span>RMB 0\.01<\/span><span class="sponsor-arrow-icon" aria-hidden="true"><\/span><span class="sponsor-inline-badge" role="img" aria-label="赞助者徽章">[\s\S]*?2026 赞助者<\/span>/);
-  assert.match(page, /const iconPreloadSources = \[[\s\S]*?'\/resource\/icon\/bootstrap-icons\/arrow-right\.svg'[\s\S]*?'\/resource\/icon\/fontawesome\/hand-holding-heart\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/wechat\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/alipay\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/credit-card-fill\.svg'[\s\S]*?\];/);
+  assert.match(page, /const iconPreloadSources = \[[\s\S]*?'\/resource\/icon\/bootstrap-icons\/arrow-right\.svg'[\s\S]*?'\/resource\/icon\/fontawesome\/hand-holding-heart\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/wechat\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/alipay\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/credit-card-fill\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/dot\.svg'[\s\S]*?\];/);
   assert.match(page, /await Promise\.all\(\[[\s\S]*?iconPreloadsReady,[\s\S]*?iconFontsReady[\s\S]*?\]\);[\s\S]*?if \(loading\) loading\.style\.display = 'none'/);
   assert.match(page, /<p class="sponsor-detail-caption" id="sponsorDetailCaption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
   assert.match(page, /id="sponsorPaymentImageStage" aria-live="polite" hidden/);
@@ -42,7 +42,7 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 });
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
-  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v3"/);
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v4"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button"><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
@@ -71,10 +71,15 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /title\.textContent = '你已完成购买'/);
   assert.match(page, /year\.textContent = '2026 赞助者'/);
   assert.match(page, /buttonLabel\.textContent = '去查看'/);
+  assert.match(page, /dots\.className = 'sponsor-purchase-complete-dots';[\s\S]*?for \(let index = 0; index < 6; index\+\+\) \{[\s\S]*?dot\.className = 'sponsor-purchase-complete-dot';[\s\S]*?dot\.style\.setProperty\('--sponsor-dot-index', index\);[\s\S]*?dots\.append\(dot\);[\s\S]*?completion\.append\(title, dots, badge, year\);/);
   assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
   assert.match(page, /fadeIn\.addEventListener\('finish', \(\) => \{ button\.disabled = false; \}/);
   assert.match(page, /const fadeOut = details\.animate\([\s\S]*?renderCompletion\(\);[\s\S]*?details\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /\.sponsor-purchase-complete-badge \{[^}]*margin-top: 96px/);
+  assert.match(page, /\.sponsor-purchase-complete-dots \{[^}]*animation: sponsor-purchase-complete-spin 1\.2s linear infinite/);
+  assert.match(page, /\.sponsor-purchase-complete-dot \{[^}]*mask: url\("\/resource\/icon\/bootstrap-icons\/dot\.svg"\)/);
+  assert.match(page, /@keyframes sponsor-purchase-complete-spin \{\s*to \{ transform: rotate\(360deg\); \}\s*\}/);
+  assert.match(page, /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.sponsor-purchase-complete-dots \{ animation: none; \}/);
+  assert.match(page, /\.sponsor-purchase-complete-badge \{[^}]*margin-top: 24px/);
   assert.match(page, /\.sponsor-purchase-complete-year \{[^}]*color: #f28c28/);
   assert.match(page, /captionFadeIn\.addEventListener\('finish'[\s\S]*?querySelectorAll\('\.sponsor-payment-icon'\)[\s\S]*?\}, 500\);/);
   assert.match(page, /transform: 'translateY\(-8px\)'/);
