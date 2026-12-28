@@ -12,6 +12,7 @@ test('Sponsor page displays the badge sponsorship message without adding unrelat
   assert.match(page, /const iconPreloadSources = \[[\s\S]*?'\/resource\/icon\/bootstrap-icons\/arrow-right\.svg'[\s\S]*?'\/resource\/icon\/fontawesome\/hand-holding-heart\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/wechat\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/alipay\.svg'[\s\S]*?'\/resource\/icon\/bootstrap-icons\/credit-card-fill\.svg'[\s\S]*?\];/);
   assert.match(page, /await Promise\.all\(\[[\s\S]*?iconPreloadsReady,[\s\S]*?iconFontsReady[\s\S]*?\]\);[\s\S]*?if \(loading\) loading\.style\.display = 'none'/);
   assert.match(page, /<p class="sponsor-detail-caption" id="sponsorDetailCaption">仅需 RMB 0\.01，即可获得此徽章！<\/p>/);
+  assert.match(page, /id="sponsorPaymentImageStage" aria-live="polite" hidden/);
   assert.match(page, /\.sponsor-details \{[^}]*flex-direction: column;[^}]*align-items: center/);
   assert.match(page, /\.sponsor-detail-caption \{[^}]*margin: 32px 0 0/);
   assert.match(page, /\.sponsor-details-row \{[^}]*font-size: clamp\(1\.35rem, 3\.5vw, 2\.25rem\); font-weight: 650/);
@@ -50,8 +51,12 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /classList\.add\('is-highlighted'\)/);
   assert.match(page, /buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?\{ duration: delay, easing: 'ease', fill: 'forwards' \}/);
   assert.match(page, /fadeOut\.addEventListener\('finish'[\s\S]*?buttonLabel\.textContent = '继续';[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
-  assert.match(page, /\{ label: '微信支付', icon: 'wechat\.svg' \}[\s\S]*\{ label: '支付宝', icon: 'alipay\.svg' \}[\s\S]*\{ label: '信用卡', icon: 'credit-card-fill\.svg' \}/);
+  assert.match(page, /\{ label: '微信支付', icon: 'wechat\.svg', image: '\/sponsor\/wechat-pay\.jpeg' \}[\s\S]*\{ label: '支付宝', icon: 'alipay\.svg', image: '\/sponsor\/alipay\.jpeg' \}[\s\S]*\{ label: '信用卡', icon: 'credit-card-fill\.svg' \}/);
   assert.match(page, /image\.src = `\/resource\/icon\/bootstrap-icons\/\$\{icon\}`/);
+  assert.match(page, /image\.alt = `\$\{payment\.label\}二维码`/);
+  assert.match(page, /retry\.textContent = '重试'/);
+  assert.match(page, /image\.src = attempts === 0 \? payment\.image : `\$\{payment\.image\}\?retry=\$\{attempts\}`/);
+  assert.match(page, /image\.addEventListener\('error'[\s\S]*?图片加载失败，请重试。[\s\S]*?retry\.hidden = false/);
   assert.match(page, /const item = document\.createElement\('button'\);\s*item\.type = 'button';\s*item\.className = 'sponsor-payment-option'/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
