@@ -724,6 +724,8 @@
           if (hasShownPaymentMethods || !detailCaption) return;
           hasShownPaymentMethods = true;
           const showPaymentMethods = () => {
+            button.disabled = true;
+            button.classList.remove('is-highlighted', 'is-touch-pressed');
             const paymentMethods = [
               { label: '微信支付', icon: 'wechat.svg', image: '/sponsor/wechat-pay.jpeg' },
               { label: '支付宝', icon: 'alipay.svg', image: '/sponsor/alipay.jpeg' },

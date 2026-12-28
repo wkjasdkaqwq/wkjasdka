@@ -60,6 +60,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /const item = document\.createElement\('button'\);\s*item\.type = 'button';\s*item\.className = 'sponsor-payment-option'/);
   assert.match(page, /item\.append\(image, text\)/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
+  assert.match(page, /const showPaymentMethods = \(\) => \{\s*button\.disabled = true;\s*button\.classList\.remove\('is-highlighted', 'is-touch-pressed'\);/);
   assert.match(page, /captionFadeIn\.addEventListener\('finish'[\s\S]*?querySelectorAll\('\.sponsor-payment-icon'\)[\s\S]*?\}, 500\);/);
   assert.match(page, /transform: 'translateY\(-8px\)'/);
   assert.match(page, /duration: 500, easing: 'ease-in-out'/);
@@ -74,6 +75,8 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.doesNotMatch(buttonStyles, /\.sponsor-button-label[^}]*color:/);
   assert.match(buttonStyles, /\.animated-btn \{[\s\S]*?color: #E67E22/);
   assert.match(buttonStyles, /html\.dark-mode \.animated-btn \{[\s\S]*?color: #ffc08a/);
+  assert.match(buttonStyles, /\.animated-btn:disabled[\s\S]*?background-color: #d9d9d9 !important;[\s\S]*?color: #737373 !important;[\s\S]*?pointer-events: none/);
+  assert.match(buttonStyles, /html\.dark-mode \.animated-btn:disabled[\s\S]*?background-color: #414141 !important;[\s\S]*?color: #aaa !important/);
 });
 
 test('Sponsor navbar restores a keyboard-accessible account avatar menu linking to the account centre', () => {
