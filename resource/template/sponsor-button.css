@@ -149,7 +149,7 @@ html.dark-mode .animated-btn {
   background-color: #d9d9d9 !important;
   border-color: #b8b8b8 !important;
   color: #737373 !important;
-  transition: background-color 0.75s ease, border-color 0.75s ease, color 0.75s ease !important;
+  transition: background-color var(--sponsor-button-state-duration, 0.75s) ease, border-color var(--sponsor-button-state-duration, 0.75s) ease, color var(--sponsor-button-state-duration, 0.75s) ease !important;
   box-shadow: none !important;
   cursor: not-allowed;
   pointer-events: none;
@@ -165,4 +165,20 @@ html.dark-mode .animated-btn:disabled.is-highlighted:active {
   background-color: #414141 !important;
   border-color: #595959 !important;
   color: #aaa !important;
+}
+
+.animated-btn:disabled.is-completion-revealing,
+.animated-btn:disabled.is-completion-revealing:hover,
+.animated-btn:disabled.is-completion-revealing:active {
+  background-color: #FFDAB9 !important;
+  border-color: #FFB380 !important;
+  color: #E67E22 !important;
+}
+
+html.dark-mode .animated-btn:disabled.is-completion-revealing,
+html.dark-mode .animated-btn:disabled.is-completion-revealing:hover,
+html.dark-mode .animated-btn:disabled.is-completion-revealing:active {
+  background-color: #3b3028 !important;
+  border-color: #a66a3d !important;
+  color: #ffc08a !important;
 }

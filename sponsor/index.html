@@ -5,7 +5,7 @@
   <title data-i18n="documentTitle">W.K.Jasdka Welcomes you!</title>
   <link rel="icon" href="/resource/echo logo.png" type="image/x-icon">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <link rel="stylesheet" href="/resource/template/sponsor-button.css?v=20261228-payment-complete-sync-v4">
+  <link rel="stylesheet" href="/resource/template/sponsor-button.css?v=20261228-payment-complete-sync-v5">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
   <script>
     (() => {
@@ -731,6 +731,7 @@
         if (hasCompletedPurchase || button.disabled) return;
         hasCompletedPurchase = true;
         hasEnteredPaymentStep = false;
+        button.style.setProperty('--sponsor-button-state-duration', `${delay}ms`);
         button.disabled = true;
         button.classList.remove('is-highlighted', 'is-touch-pressed');
         if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
@@ -740,6 +741,17 @@
           buttonLabel.textContent = '去查看';
           buttonLabel.style.opacity = '1';
         }
+        const animateButtonLabel = (from, to) => {
+          if (!buttonLabel) return;
+          if (delay === 0) {
+            buttonLabel.style.opacity = String(to);
+            return;
+          }
+          buttonLabel.animate(
+            [{ opacity: from }, { opacity: to }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
+        };
         const renderVerification = () => {
           const verification = document.createElement('div');
           verification.className = 'sponsor-purchase-complete';
@@ -787,13 +799,20 @@
             if (delay === 0) {
               details.style.opacity = '1';
               button.disabled = false;
+              button.style.removeProperty('--sponsor-button-state-duration');
               return;
             }
+            button.classList.add('is-completion-revealing');
+            animateButtonLabel(0, 1);
             const fadeIn = details.animate(
               [{ opacity: 0 }, { opacity: 1 }],
               { duration: delay, easing: 'ease', fill: 'forwards' }
             );
-            fadeIn.addEventListener('finish', () => { button.disabled = false; }, { once: true });
+            fadeIn.addEventListener('finish', () => {
+              button.classList.remove('is-completion-revealing');
+              button.disabled = false;
+              button.style.removeProperty('--sponsor-button-state-duration');
+            }, { once: true });
           };
           if (delay === 0) {
             showFinalPanel();
@@ -803,6 +822,7 @@
             [{ opacity: 1 }, { opacity: 0 }],
             { duration: delay, easing: 'ease', fill: 'forwards' }
           );
+          animateButtonLabel(1, 0);
           verificationFadeOut.addEventListener('finish', showFinalPanel, { once: true });
         };
         const enterVerification = () => {
@@ -813,6 +833,7 @@
             beginVerificationTimer();
             return;
           }
+          animateButtonLabel(0, 1);
           const verificationFadeIn = details.animate(
             [{ opacity: 0 }, { opacity: 1 }],
             { duration: delay, easing: 'ease', fill: 'forwards' }
@@ -823,6 +844,7 @@
           enterVerification();
           return;
         }
+        animateButtonLabel(1, 0);
         const fadeOut = details.animate(
           [{ opacity: 1 }, { opacity: 0 }],
           { duration: delay, easing: 'ease', fill: 'forwards' }

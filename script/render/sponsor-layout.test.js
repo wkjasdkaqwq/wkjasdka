@@ -42,7 +42,7 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 });
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
-  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v4"/);
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v5"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button"><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
@@ -80,10 +80,16 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /const verificationFadeOut = details\.animate\([\s\S]*?verificationFadeOut\.addEventListener\('finish', showFinalPanel/);
   const purchaseCompletionFlow = page.match(/const showPurchaseComplete = \(\) => \{([\s\S]*?)\n      \};\n      function loadPaymentImage/)[1];
   assert.match(purchaseCompletionFlow, /buttonLabel\.textContent = '去查看'/);
+  assert.match(purchaseCompletionFlow, /button\.style\.setProperty\('--sponsor-button-state-duration', `\$\{delay\}ms`\);\s*button\.disabled = true;/);
   assert.doesNotMatch(purchaseCompletionFlow, /buttonLabel\.textContent = '核对中\.\.\.'/);
-  assert.doesNotMatch(purchaseCompletionFlow, /buttonLabel\.animate/);
+  assert.match(purchaseCompletionFlow, /const animateButtonLabel = \(from, to\) => \{[\s\S]*?duration: delay, easing: 'ease', fill: 'forwards'/);
+  assert.match(purchaseCompletionFlow, /animateButtonLabel\(1, 0\);\s*const fadeOut = details\.animate/);
+  assert.match(purchaseCompletionFlow, /animateButtonLabel\(0, 1\);\s*const verificationFadeIn = details\.animate/);
+  assert.match(purchaseCompletionFlow, /animateButtonLabel\(1, 0\);\s*verificationFadeOut\.addEventListener/);
+  assert.match(purchaseCompletionFlow, /button\.classList\.add\('is-completion-revealing'\);\s*animateButtonLabel\(0, 1\);\s*const fadeIn = details\.animate/);
+  assert.match(purchaseCompletionFlow, /fadeIn\.addEventListener\('finish', \(\) => \{\s*button\.classList\.remove\('is-completion-revealing'\);\s*button\.disabled = false;/);
+  assert.match(purchaseCompletionFlow, /button\.style\.removeProperty\('--sponsor-button-state-duration'\)/);
   assert.match(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
-  assert.match(page, /fadeIn\.addEventListener\('finish', \(\) => \{ button\.disabled = false; \}/);
   assert.match(page, /\.sponsor-purchase-complete-dots \{[^}]*animation: sponsor-purchase-complete-spin 1\.8s linear infinite/);
   assert.match(page, /\.sponsor-purchase-complete-status \{[^}]*margin: 12px 0 0/);
   assert.match(page, /\.sponsor-purchase-complete-dot \{[^}]*mask: url\("\/resource\/icon\/bootstrap-icons\/dot\.svg"\)/);
@@ -107,8 +113,10 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(buttonStyles, /\.animated-btn \{[\s\S]*?color: #E67E22/);
   assert.match(buttonStyles, /html\.dark-mode \.animated-btn \{[\s\S]*?color: #ffc08a/);
   assert.match(buttonStyles, /\.animated-btn:disabled[\s\S]*?background-color: #d9d9d9 !important;[\s\S]*?color: #737373 !important;[\s\S]*?pointer-events: none/);
-  assert.match(buttonStyles, /transition: background-color 0\.75s ease, border-color 0\.75s ease, color 0\.75s ease !important/);
+  assert.match(buttonStyles, /transition: background-color var\(--sponsor-button-state-duration, 0\.75s\) ease, border-color var\(--sponsor-button-state-duration, 0\.75s\) ease, color var\(--sponsor-button-state-duration, 0\.75s\) ease !important/);
   assert.match(buttonStyles, /html\.dark-mode \.animated-btn:disabled[\s\S]*?background-color: #414141 !important;[\s\S]*?color: #aaa !important/);
+  assert.match(buttonStyles, /\.animated-btn:disabled\.is-completion-revealing[\s\S]*?background-color: #FFDAB9 !important;[\s\S]*?color: #E67E22 !important/);
+  assert.match(buttonStyles, /html\.dark-mode \.animated-btn:disabled\.is-completion-revealing[\s\S]*?background-color: #3b3028 !important;[\s\S]*?color: #ffc08a !important/);
 });
 
 test('Sponsor navbar restores a keyboard-accessible account avatar menu linking to the account centre', () => {
