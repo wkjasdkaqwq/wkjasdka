@@ -177,6 +177,11 @@
     .sponsor-payment-image-status { margin: 0; }
     .sponsor-payment-retry { padding: 8px 18px; border: 0; border-radius: 999px; background: #E67E22; color: #fff; font: inherit; cursor: pointer; }
     .sponsor-payment-retry:active { transform: translate(2px, 2px); }
+    .sponsor-purchase-complete { display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
+    .sponsor-purchase-complete-title { margin: 0; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; }
+    .sponsor-purchase-complete-badge { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; margin-top: 96px; }
+    .sponsor-purchase-complete-year { margin-top: 8px; color: #f28c28; font-size: 1rem; font-weight: 600; line-height: 1.4; }
+    .dark-mode .sponsor-purchase-complete-title { color: #e0e0e0; }
     .dark-mode .sponsor-detail-caption { color: #e0e0e0; }
     .sponsor-arrow-icon { display: inline-block; flex: 0 0 1.2em; width: 1.2em; height: 1.2em; background-color: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/arrow-right.svg") center / contain no-repeat; }
     .sponsor-detail-year { color: #f28c28; }
@@ -676,6 +681,7 @@
       let hasSwitchedContent = false;
       let hasShownPaymentMethods = false;
       let hasEnteredPaymentStep = false;
+      let hasCompletedPurchase = false;
       let paymentFocusLostAt = null;
       let paymentFocusTimer = null;
       const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750;
@@ -714,6 +720,52 @@
         if (document.visibilityState === 'hidden') startPaymentFocusLossTimer();
         else handlePaymentFocusReturn();
       });
+      const showPurchaseComplete = () => {
+        if (hasCompletedPurchase || button.disabled) return;
+        hasCompletedPurchase = true;
+        hasEnteredPaymentStep = false;
+        button.disabled = true;
+        button.classList.remove('is-highlighted', 'is-touch-pressed');
+        if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
+        paymentFocusTimer = null;
+        paymentFocusLostAt = null;
+        const renderCompletion = () => {
+          const completion = document.createElement('div');
+          completion.className = 'sponsor-purchase-complete';
+          const title = document.createElement('p');
+          title.className = 'sponsor-purchase-complete-title';
+          title.textContent = '你已完成购买';
+          const badge = document.createElement('span');
+          badge.className = 'sponsor-purchase-complete-badge';
+          badge.setAttribute('role', 'img');
+          badge.setAttribute('aria-label', '赞助者徽章');
+          const badgeIcon = document.createElement('span');
+          badgeIcon.className = 'sponsor-supporter-badge-icon';
+          badgeIcon.setAttribute('aria-hidden', 'true');
+          badge.append(badgeIcon);
+          const year = document.createElement('span');
+          year.className = 'sponsor-purchase-complete-year';
+          year.textContent = '2026 赞助者';
+          completion.append(title, badge, year);
+          details.replaceChildren(completion);
+          details.setAttribute('aria-live', 'polite');
+        };
+        if (delay === 0) {
+          renderCompletion();
+          return;
+        }
+        const fadeOut = details.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: delay, easing: 'ease', fill: 'forwards' }
+        );
+        fadeOut.addEventListener('finish', () => {
+          renderCompletion();
+          details.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
+        }, { once: true });
+      };
       function loadPaymentImage(payment) {
         if (!paymentImageStage) return;
         paymentImageStage.hidden = false;
@@ -759,7 +811,11 @@
       button.addEventListener('click', () => {
         if (!intro || !details) return;
         if (hasSwitchedContent) {
-          if (hasShownPaymentMethods || !detailCaption) return;
+          if (hasShownPaymentMethods) {
+            showPurchaseComplete();
+            return;
+          }
+          if (!detailCaption) return;
           hasShownPaymentMethods = true;
           hasEnteredPaymentStep = true;
           button.disabled = true;
