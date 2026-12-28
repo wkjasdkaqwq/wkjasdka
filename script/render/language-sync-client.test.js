@@ -57,6 +57,7 @@ function createClient({
   const sessionStorage = createStorage();
   const location = {
         get href() { return currentUrl.href; },
+        get origin() { return currentUrl.origin; },
         get hostname() { return currentUrl.hostname; },
         get pathname() { return currentUrl.pathname; },
         get search() { return currentUrl.search; },
@@ -132,6 +133,15 @@ test("automatically starts one top-level sync without requiring any visible UI",
     assert.ok(client.calls[0].url.endsWith("/preferences"));
     assert.equal(client.calls[0].options.credentials, "include");
     assert.equal(client.calls[0].url, "https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences");
+});
+
+test("automatic language connection never navigates non-main subdomains to a missing endpoint", async () => {
+    for (const url of ["https://sponsor.wkjasdka.net/", "https://about.wkjasdka.net/", "https://future.wkjasdka.net/new-page", "https://nested.future.wkjasdka.net/"]) {
+        const client = createClient({ url, autoConnect: true });
+        await client.ready;
+        assert.deepEqual(client.window.location.assigned, [], url);
+        assert.equal(client.window.location.href, url);
+    }
 });
 
 test("signed-out visitors never start the language sync", async () => {
@@ -293,7 +303,7 @@ test("the home page loads language-sync in the head to clear callback URL data e
 
 test("the home page cache-busts the head-loaded sync script so updated cleanup logic is fetched", () => {
     const head = homepage.slice(0, homepage.indexOf("</head>"));
-    assert.match(head, /language-sync\.js\?v=20261225-account-locale-v1" data-auto-connect="false"/);
+    assert.match(head, /language-sync\.js\?v=20261228-origin-sync-v2" data-auto-connect="false"/);
     assert.doesNotMatch(head, /__wkjasdkaLanguageSyncSkippedReturn/);
 });
 

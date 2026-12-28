@@ -986,7 +986,7 @@ test("Community refresh initializes language from the saved Community locale sna
 test("homepage carries its generic page metadata and theme/i18n bootstrap", () => {
     assert.match(home, /<meta name="theme-color" content="#ffffff">/);
     assert.match(home, /<title>Liuyanlin Community<\/title>/);
-    assert.match(home, /script\/language-sync\.js\?v=20261225-account-locale-v1/);
+    assert.match(home, /script\/language-sync\.js\?v=20261228-origin-sync-v2/);
     assert.match(home, /script\/i18n\.js\?v=20261221-community-push-setup-v1/);
     assert.doesNotMatch(home, /Semi-rounded Corner on Liuyanlin Community|Liuyanlin Community 上的 Semi-rounded Corner/);
     assert.doesNotMatch(home, /communityRegistrationPanel|community-api\/register|community-message-panel/);

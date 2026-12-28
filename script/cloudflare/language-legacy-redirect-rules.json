@@ -1,0 +1,53 @@
+{
+  "phase": "http_request_dynamic_redirect",
+  "rules": [
+    {
+      "ref": "language_legacy_with_query",
+      "description": "Legacy language check: return path with query",
+      "enabled": true,
+      "expression": "(ends_with(lower(http.host), \".wkjasdka.net\") and lower(http.host) ne \"liuyanlin.wkjasdka.net\" and http.request.uri.path eq \"/language/sync/start\" and http.request.method in {\"GET\" \"HEAD\"}) and (((url_decode(http.request.uri.args[\"return\"][0]) eq \"/\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/index.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/index.html?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/about.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/about.html?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/community\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/community?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/community.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/community.html?\"))) and not (url_decode(http.request.uri.args[\"return\"][0]) contains \"\\\\\") and not (url_decode(http.request.uri.args[\"return\"][0]) contains \"#\") and not (lower(url_decode(http.request.uri.args[\"return\"][0])) contains \"wkjasdka_language_sync=\") and len(url_decode(http.request.uri.args[\"return\"][0])) le 1024 and not (lower(http.request.uri.query) contains \"%0\") and not (lower(http.request.uri.query) contains \"%1\") and not (lower(http.request.uri.query) contains \"%7f\")) and (url_decode(http.request.uri.args[\"return\"][0]) contains \"?\")",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "preserve_query_string": false,
+          "status_code": 302,
+          "target_url": {
+            "expression": "concat(\"https://\", http.host, url_decode(http.request.uri.args[\"return\"][0]), \"&wkjasdka_language_sync=skipped#\")"
+          }
+        }
+      }
+    },
+    {
+      "ref": "language_legacy_no_query",
+      "description": "Legacy language check: return path without query",
+      "enabled": true,
+      "expression": "(ends_with(lower(http.host), \".wkjasdka.net\") and lower(http.host) ne \"liuyanlin.wkjasdka.net\" and http.request.uri.path eq \"/language/sync/start\" and http.request.method in {\"GET\" \"HEAD\"}) and (((url_decode(http.request.uri.args[\"return\"][0]) eq \"/\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/index.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/index.html?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/about.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/about.html?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/community\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/community?\")) or (url_decode(http.request.uri.args[\"return\"][0]) eq \"/community.html\" or starts_with(url_decode(http.request.uri.args[\"return\"][0]), \"/community.html?\"))) and not (url_decode(http.request.uri.args[\"return\"][0]) contains \"\\\\\") and not (url_decode(http.request.uri.args[\"return\"][0]) contains \"#\") and not (lower(url_decode(http.request.uri.args[\"return\"][0])) contains \"wkjasdka_language_sync=\") and len(url_decode(http.request.uri.args[\"return\"][0])) le 1024 and not (lower(http.request.uri.query) contains \"%0\") and not (lower(http.request.uri.query) contains \"%1\") and not (lower(http.request.uri.query) contains \"%7f\")) and not (url_decode(http.request.uri.args[\"return\"][0]) contains \"?\")",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "preserve_query_string": false,
+          "status_code": 302,
+          "target_url": {
+            "expression": "concat(\"https://\", http.host, url_decode(http.request.uri.args[\"return\"][0]), \"?wkjasdka_language_sync=skipped#\")"
+          }
+        }
+      }
+    },
+    {
+      "ref": "language_legacy_fallback",
+      "description": "Legacy language check: safe homepage fallback",
+      "enabled": true,
+      "expression": "(ends_with(lower(http.host), \".wkjasdka.net\") and lower(http.host) ne \"liuyanlin.wkjasdka.net\" and http.request.uri.path eq \"/language/sync/start\" and http.request.method in {\"GET\" \"HEAD\"})",
+      "action": "redirect",
+      "action_parameters": {
+        "from_value": {
+          "preserve_query_string": false,
+          "status_code": 302,
+          "target_url": {
+            "expression": "concat(\"https://\", http.host, \"/?wkjasdka_language_sync=skipped#\")"
+          }
+        }
+      }
+    }
+  ]
+}

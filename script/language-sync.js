@@ -278,9 +278,10 @@
       primaryLocale = null;
     }
 
-    // Only signed-in visitors start the account language sync; signed-out
-    // visitors keep the current (stored or default) language without a redirect.
-    if (preferencesLoaded && autoConnect && !connected && signedIn && !callbackReceived && !signedOutReturn) {
+    // Only the main origin hosts the language-sync endpoint and OAuth callback.
+    // Other subdomains may read an existing connection but must not navigate to
+    // a non-existent same-origin endpoint, including on future subdomains.
+    if (window.location.origin === MAIN_SITE_ORIGIN && preferencesLoaded && autoConnect && !connected && signedIn && !callbackReceived && !signedOutReturn) {
       window.location.assign('/language/sync/start');
     }
     await initializeAccountLocale();
