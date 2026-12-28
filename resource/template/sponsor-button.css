@@ -149,6 +149,7 @@ html.dark-mode .animated-btn {
   background-color: #d9d9d9 !important;
   border-color: #b8b8b8 !important;
   color: #737373 !important;
+  transition: background-color 0.75s ease, border-color 0.75s ease, color 0.75s ease !important;
   box-shadow: none !important;
   cursor: not-allowed;
   pointer-events: none;

@@ -42,7 +42,7 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 });
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
-  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-label-crossfade-v2"/);
+  assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-payment-complete-sync-v3"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button"><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
@@ -62,6 +62,8 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?detailCaption\.animate\([\s\S]*?\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /const showPaymentMethods = \(\) => \{\s*hasEnteredPaymentStep = true;\s*button\.disabled = true;\s*button\.classList\.remove\('is-highlighted', 'is-touch-pressed'\);/);
   assert.match(page, /buttonLabel\.textContent = '已完成付款'/);
+  assert.match(page, /hasShownPaymentMethods = true;\s*hasEnteredPaymentStep = true;\s*button\.disabled = true;[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?captionFadeOut = detailCaption\.animate/);
+  assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /window\.addEventListener\('blur', startPaymentFocusLossTimer\)/);
   assert.match(page, /const waitForTwoSeconds = \(\) => \{[\s\S]*?2000 - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForTwoSeconds, 2000\)/);
   assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
@@ -80,6 +82,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(buttonStyles, /\.animated-btn \{[\s\S]*?color: #E67E22/);
   assert.match(buttonStyles, /html\.dark-mode \.animated-btn \{[\s\S]*?color: #ffc08a/);
   assert.match(buttonStyles, /\.animated-btn:disabled[\s\S]*?background-color: #d9d9d9 !important;[\s\S]*?color: #737373 !important;[\s\S]*?pointer-events: none/);
+  assert.match(buttonStyles, /transition: background-color 0\.75s ease, border-color 0\.75s ease, color 0\.75s ease !important/);
   assert.match(buttonStyles, /html\.dark-mode \.animated-btn:disabled[\s\S]*?background-color: #414141 !important;[\s\S]*?color: #aaa !important/);
 });
 
