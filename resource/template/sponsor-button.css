@@ -29,11 +29,6 @@
 .sponsor-button-label {
   color: #333;
   opacity: 1;
-  transition: opacity .75s ease, color .75s ease;
-}
-
-.sponsor-button-label.is-fading {
-  opacity: 0;
 }
 
 html.dark-mode .sponsor-button-label {

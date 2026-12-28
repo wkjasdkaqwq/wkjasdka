@@ -5,7 +5,7 @@
   <title data-i18n="documentTitle">W.K.Jasdka Welcomes you!</title>
   <link rel="icon" href="/resource/echo logo.png" type="image/x-icon">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <link rel="stylesheet" href="/resource/template/sponsor-button.css">
+  <link rel="stylesheet" href="/resource/template/sponsor-button.css?v=20261228-label-crossfade-v1">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
   <script>
     (() => {
@@ -645,17 +645,28 @@
         hasSwitchedContent = true;
         intro.classList.add('is-hidden');
         intro.setAttribute('aria-hidden', 'true');
-        if (buttonLabel) buttonLabel.classList.add('is-fading');
         const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750;
-        window.setTimeout(() => {
+        const showDetails = () => {
           details.classList.add('is-active');
           details.setAttribute('aria-hidden', 'false');
-          if (buttonLabel) {
+        };
+        if (buttonLabel && delay > 0) {
+          const fadeOut = buttonLabel.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: delay, easing: 'ease', fill: 'forwards' }
+          );
+          fadeOut.addEventListener('finish', () => {
             buttonLabel.textContent = '继续';
-            void buttonLabel.offsetWidth;
-            buttonLabel.classList.remove('is-fading');
-          }
-        }, delay);
+            showDetails();
+            buttonLabel.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: delay, easing: 'ease', fill: 'forwards' }
+            );
+          }, { once: true });
+        } else {
+          if (buttonLabel) buttonLabel.textContent = '继续';
+          window.setTimeout(showDetails, delay);
+        }
       });
     })();
   </script>
