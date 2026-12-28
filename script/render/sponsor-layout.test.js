@@ -34,12 +34,16 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
   assert.match(page, /href="\/resource\/template\/sponsor-button\.css"/);
-  assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button">Example<\/button>/);
+  assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button"><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   const buttonStyles = fs.readFileSync(path.resolve(__dirname, '../../resource/template/sponsor-button.css'), 'utf8');
   assert.match(buttonStyles, /bottom: 36px/);
   assert.match(buttonStyles, /bottom: calc\(36px \+ env\(safe-area-inset-bottom, 0px\)\)/);
   assert.match(page, /classList\.add\('is-touch-pressed'\)/);
   assert.match(page, /classList\.add\('is-highlighted'\)/);
+  assert.match(page, /buttonLabel\.textContent = '继续'/);
+  assert.match(page, /buttonLabel\.classList\.add\('is-fading'\)[\s\S]*buttonLabel\.classList\.remove\('is-fading'\)/);
+  assert.match(buttonStyles, /\.sponsor-button-label \{[\s\S]*?color: #333;[\s\S]*?opacity: 1;[\s\S]*?transition: opacity \.75s ease, color \.75s ease/);
+  assert.match(buttonStyles, /\.sponsor-button-label\.is-fading \{\s*opacity: 0/);
 });
 
 test('Sponsor navbar restores a keyboard-accessible account avatar menu linking to the account centre', () => {
