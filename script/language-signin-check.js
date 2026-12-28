@@ -48,6 +48,9 @@
   }
 
   try {
+    // The SSO endpoint and callback only exist on the main origin. Other
+    // subdomains may still read existing preferences via language-sync.js.
+    if (location.origin !== 'https://liuyanlin.wkjasdka.net') return;
     if (!CHECKABLE_PATHS.has(location.pathname)) return;
 
     // Never re-check on our own redirect results (sign-in code or signed-out marker).

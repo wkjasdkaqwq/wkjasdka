@@ -299,12 +299,12 @@ test("the home page cache-busts the head-loaded sync script so updated cleanup l
 
 const signInCheckSource = fs.readFileSync(path.join(__dirname, "../language-signin-check.js"), "utf8");
 
-function runSignInCheck({ pathname = "/", search = "", hash = "", referrer = "", userAgent = "Mozilla/5.0 (iPhone) CriOS/159",
+function runSignInCheck({ origin = "https://liuyanlin.wkjasdka.net", pathname = "/", search = "", hash = "", referrer = "", userAgent = "Mozilla/5.0 (iPhone) CriOS/159",
     cookieEnabled = true, stored = null, webdriver = false } = {}) {
     const values = new Map();
     if (stored !== null) values.set("wkjasdka-language-signin-check-v1", String(stored));
     const replaced = [];
-    const location = { pathname, search, hash, replace(url) { replaced.push(url); } };
+    const location = { origin, pathname, search, hash, replace(url) { replaced.push(url); } };
     const window = {
         location,
         localStorage: {
@@ -326,6 +326,16 @@ test("sign-in check redirects once through the first-party language SSO before t
     assert.deepEqual(community.replaced, ["/language/sync/start?check=1&return=%2Fcommunity%3Ftab%3Dfriend"]);
     const about = runSignInCheck({ pathname: "/about.html" });
     assert.deepEqual(about.replaced, ["/language/sync/start?check=1&return=%2Fabout.html"]);
+});
+
+test("non-main subdomains never start the main-origin sign-in check or write its throttle", () => {
+    for (const origin of ["https://sponsor.wkjasdka.net", "https://about.wkjasdka.net", "https://example.wkjasdka.net", "http://liuyanlin.wkjasdka.net"]) {
+        for (const pathname of ["/", "/index.html", "/about.html"]) {
+            const result = runSignInCheck({ origin, pathname, search: "?ref=test", referrer: "https://account.specialgo.net/" });
+            assert.deepEqual(result.replaced, [], `${origin}${pathname} must remain on its own page`);
+            assert.equal(result.values.has("wkjasdka-language-signin-check-v1"), false, `${origin} must not write a check timestamp`);
+        }
+    }
 });
 
 test("sign-in check is throttled, skipped for its own redirects, bots, and non-sync pages", () => {
