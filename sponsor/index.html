@@ -180,7 +180,7 @@
     .sponsor-purchase-complete { display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
     .sponsor-purchase-complete-title { margin: 0; color: #333; font-size: clamp(1.35rem, 3.5vw, 2.25rem); font-weight: 650; line-height: 1.45; }
     .sponsor-purchase-complete-dots { position: relative; display: block; width: 64px; height: 64px; margin-top: 20px; color: #f28c28; animation: sponsor-purchase-complete-spin 1.2s linear infinite; }
-    .sponsor-purchase-complete-dot { position: absolute; top: 50%; left: 50%; display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; transform: translate(-50%, -50%) rotate(calc(var(--sponsor-dot-index) * 60deg)) translateY(-24px); }
+    .sponsor-purchase-complete-dot { position: absolute; top: 50%; left: 50%; display: block; width: 32px; height: 32px; background: currentColor; -webkit-mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; mask: url("/resource/icon/bootstrap-icons/dot.svg") center / contain no-repeat; transform: translate(-50%, -50%) rotate(var(--sponsor-dot-angle)) translateY(-24px); }
     @keyframes sponsor-purchase-complete-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .sponsor-purchase-complete-dots { animation: none; } }
     .sponsor-purchase-complete-badge { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; margin-top: 24px; }
@@ -746,7 +746,7 @@
           for (let index = 0; index < 6; index++) {
             const dot = document.createElement('span');
             dot.className = 'sponsor-purchase-complete-dot';
-            dot.style.setProperty('--sponsor-dot-index', index);
+            dot.style.setProperty('--sponsor-dot-angle', `${index * 60}deg`);
             dots.append(dot);
           }
           const badge = document.createElement('span');
