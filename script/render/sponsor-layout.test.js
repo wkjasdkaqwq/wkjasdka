@@ -75,8 +75,8 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
   assert.match(page, /const schedulePaymentCompletionFallback = \(\) => \{\s*window\.setTimeout\(\(\) => \{\s*if \(!hasEnteredPaymentStep \|\| hasCompletedPurchase \|\| !button\.disabled\) return;\s*if \(document\.visibilityState !== 'hidden'\) enablePaymentCompletionButton\(\);\s*\}, 2000\);\s*\};/);
   assert.match(page, /detailCaption\.classList\.add\('is-payment-methods'\);\s*schedulePaymentCompletionFallback\(\);/);
-  assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase \|\| ownsSponsorBadge\) return;\s*showPurchaseComplete\(\);\s*return;/);
-  assert.doesNotMatch(page, /window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\)/);
+  assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase && ownsSponsorBadge\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);\s*return;\s*\}\s*if \(hasCompletedPurchase \|\| ownsSponsorBadge\) return;\s*showPurchaseComplete\(\);\s*return;/);
+  assert.match(page, /if \(hasCompletedPurchase && ownsSponsorBadge\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);/);
   assert.match(page, /title\.textContent = '你已完成购买'/);
   assert.match(page, /status\.textContent = '核对购买状态中\.\.\.'/);
   assert.match(page, /year\.textContent = '2026 赞助者'/);
@@ -110,9 +110,11 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(purchaseCompletionFlow, /button\.classList\.add\('is-completion-revealing'\);\s*const fadeIn = details\.animate/);
   const finalPanelReveal = purchaseCompletionFlow.match(/const showFinalPanel = \(\) => \{([\s\S]*?)\n          \};/)[1];
   assert.doesNotMatch(finalPanelReveal, /animateButtonLabel/);
-  assert.match(purchaseCompletionFlow, /fadeIn\.addEventListener\('finish', \(\) => \{\s*button\.classList\.remove\('is-completion-revealing'\);\s*button\.disabled = ownsSponsorBadge;/);
+  assert.match(purchaseCompletionFlow, /fadeIn\.addEventListener\('finish', \(\) => \{\s*button\.classList\.remove\('is-completion-revealing'\);\s*button\.disabled = ownsSponsorBadge && !canViewProfile;/);
   assert.match(purchaseCompletionFlow, /button\.style\.removeProperty\('--sponsor-button-state-duration'\)/);
   assert.match(purchaseCompletionFlow, /ownsSponsorBadge = true/);
+  assert.match(purchaseCompletionFlow, /const canViewProfile = hasCompletedPurchase && ownsSponsorBadge;\s*if \(buttonLabel\) buttonLabel\.textContent = ownsSponsorBadge && !canViewProfile \? '已获得' : '去查看';/);
+  assert.equal((finalPanelReveal.match(/button\.disabled = ownsSponsorBadge && !canViewProfile/g) || []).length, 2);
   assert.match(buttonStyles, /\.animated-btn:disabled[\s\S]*?background-color: #d9d9d9 !important/);
   assert.match(page, /\.sponsor-purchase-complete-dots \{[^}]*animation: sponsor-purchase-complete-spin 1\.8s linear infinite/);
   assert.match(page, /\.sponsor-purchase-complete-status \{[^}]*margin: 12px 0 0/);

@@ -892,10 +892,11 @@
         const enterCompletion = () => {
           const showFinalPanel = () => {
             renderCompletion();
-            if (ownsSponsorBadge && buttonLabel) buttonLabel.textContent = '已获得';
+            const canViewProfile = hasCompletedPurchase && ownsSponsorBadge;
+            if (buttonLabel) buttonLabel.textContent = ownsSponsorBadge && !canViewProfile ? '已获得' : '去查看';
             if (delay === 0) {
               details.style.opacity = '1';
-              button.disabled = ownsSponsorBadge;
+              button.disabled = ownsSponsorBadge && !canViewProfile;
               button.style.removeProperty('--sponsor-button-state-duration');
               return;
             }
@@ -906,7 +907,7 @@
             );
             fadeIn.addEventListener('finish', () => {
               button.classList.remove('is-completion-revealing');
-              button.disabled = ownsSponsorBadge;
+              button.disabled = ownsSponsorBadge && !canViewProfile;
               button.style.removeProperty('--sponsor-button-state-duration');
             }, { once: true });
           };
@@ -1043,6 +1044,10 @@
         if (!intro || !details) return;
         if (hasSwitchedContent) {
           if (hasShownPaymentMethods) {
+            if (hasCompletedPurchase && ownsSponsorBadge) {
+              window.location.assign('https://liuyanlin.wkjasdka.net/community/profile/me');
+              return;
+            }
             if (hasCompletedPurchase || ownsSponsorBadge) return;
             showPurchaseComplete();
             return;
