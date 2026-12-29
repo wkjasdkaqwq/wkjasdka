@@ -97,12 +97,13 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
           badgeDismissListeners.delete(listener);
           return removeDocumentListener(type, listener, options);
         };
+        window.sponsorBadgeByHandle = { wkjasdkaqwq: true, 'sponsor-test': true };
         window.fetch = async function(input) {
           const url = new URL(input, location.origin);
           const profileHandle = decodeURIComponent(url.pathname.split('/').pop() || '');
           const post = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A profile update', createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0, commentCount: 0, viewCount: 0 };
           const data = url.pathname.includes('/posts/profile/')
-            ? { success: true, username: profileHandle, handle: profileHandle, nickname: profileHandle, description: '', avatarUrl: null, hasSponsorBadge: profileHandle === 'sponsor-test' }
+            ? { success: true, username: profileHandle, handle: profileHandle, nickname: profileHandle, description: '', avatarUrl: null, hasSponsorBadge: window.sponsorBadgeByHandle[profileHandle] === true }
             : { success: true, posts: [post], viewer: { username: 'viewer', handle: 'viewer-community' }, nextCursor: null };
           return { ok: true, status: 200, json: async () => data };
         };
@@ -483,6 +484,31 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
               panelVisible: Boolean(sponsorBadge && !sponsorBadge.closest('.community-profile-badges-panel').hidden),
               opensDetails: sponsorBadge?.getAttribute('aria-expanded') === 'true'
             };
+            window.sponsorBadgeByHandle.wkjasdkaqwq = false;
+            history.pushState({}, '', '/community/profile/@wkjasdkaqwq?tag=badge');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            const legacyPanel = document.querySelector('.community-profile-badges-panel');
+            let legacyRow = legacyPanel?.querySelector('.community-profile-badges-community-row');
+            if (!legacyRow && legacyPanel) {
+              legacyRow = document.createElement('div');
+              legacyRow.className = 'community-profile-badges-community-row';
+              legacyPanel.append(legacyRow);
+            }
+            const legacyBadge = document.createElement('span');
+            legacyBadge.className = 'community-profile-badge community-profile-badge-community';
+            legacyBadge.dataset.badgeCategory = 'community';
+            legacyRow?.append(legacyBadge);
+            const legacyNameBadge = document.createElement('span');
+            legacyNameBadge.className = 'community-profile-badge community-profile-badge-community community-profile-badge-community-name';
+            document.querySelector('.community-profile-name-row')?.prepend(legacyNameBadge);
+            await new Promise(resolve => setTimeout(resolve, 50));
+            const legacyCacheCleanup = {
+              panelBadgeRemoved: !legacyBadge.isConnected,
+              nicknameBadgeRemoved: !legacyNameBadge.isConnected,
+              membershipPreserved: Boolean(legacyPanel?.querySelector('.community-profile-badge-membership')),
+              panelStillHasBadges: legacyPanel?.classList.contains('has-badges') === true
+            };
+            details.push({ kind: 'legacy-sponsor-cache-cleanup', ...legacyCacheCleanup });
             result.textContent = encodeURIComponent(JSON.stringify({ snapshots, details, sponsorBadge: sponsorBadgeResult }));
           } catch (error) { result.textContent = encodeURIComponent(JSON.stringify({ error: String(error.stack || error) })); }
         }
@@ -590,6 +616,8 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.deepEqual(data.details[12], { kind: 'hide-cleanup', closed: true, restored: true, listenersAfterHide: 0 });
         assert.deepEqual(data.details[13], { kind: 'spa-cleanup', removedOldPanel: true, cleanedOldPanel: true, listenersAfterLeaving: 0, rebuiltCanOpen: true, listenersAfterRebuiltHide: 0 });
         assert.deepEqual(data.sponsorBadge, { rendered: true, panelVisible: true, opensDetails: true }, 'async profile API sponsor status renders an interactive badge in the Badge panel');
+        assert.deepEqual(data.details[14], { kind: 'legacy-sponsor-cache-cleanup', panelBadgeRemoved: true, nicknameBadgeRemoved: true,
+            membershipPreserved: true, panelStillHasBadges: true }, 'a false profile API state removes legacy unmarked sponsor badges without removing membership badges');
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';
