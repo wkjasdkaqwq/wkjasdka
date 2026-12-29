@@ -358,7 +358,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-profile-badge-detail-background \{[^}]*animation: community-profile-badge-detail-in \.3s cubic-bezier\(\.2,\.8,\.2,1\) both;/);
     assert.match(home, /@keyframes community-profile-badge-detail-in \{ from \{ opacity: 0; clip-path:/);
     assert.match(home, /@keyframes community-profile-badge-detail-copy-in \{ from \{ opacity: 0; clip-path: inset\(0 var\(--badge-copy-start-right, 0px\) var\(--badge-copy-start-bottom, 0px\) 0\); \}/);
-    assert.match(feedScript, /communityProfileBadgeCommunityCare: 'Sponsor badge'/);
+    assert.match(feedScript, /communityProfileBadgeCommunityCare: '2026 Sponsor'/);
     assert.match(feedScript, /communityProfileBadgeMembership: 'Membership badge'/);
     assert.match(feedScript, /function initializeBadgeDetails\(panel\)/);
     assert.doesNotMatch(feedScript, /detailCreationTimer/);
@@ -852,14 +852,14 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-tw.json": "官方測試員徽章"
     };
     const expectedSponsorBadgeLabels = {
-        "de.json": "Sponsor-Abzeichen",
-        "en-gb.json": "Sponsor badge",
-        "fr.json": "Badge de sponsor",
-        "ru.json": "Значок спонсора",
-        "zh-cn.json": "赞助者徽章",
-        "zh-hk.json": "贊助者徽章",
-        "zh-mo.json": "贊助者徽章",
-        "zh-tw.json": "贊助者徽章"
+        "de.json": "2026 Sponsor",
+        "en-gb.json": "2026 Sponsor",
+        "fr.json": "2026 Sponsor",
+        "ru.json": "2026 Спонсор",
+        "zh-cn.json": "2026 赞助者",
+        "zh-hk.json": "2026 贊助者",
+        "zh-mo.json": "2026 贊助者",
+        "zh-tw.json": "2026 贊助者"
     };
     const expectedTesterTitles = {
         "de.json": "Tester",
@@ -872,14 +872,14 @@ test("all eight Community language resources include the dynamic composer and fe
         "zh-tw.json": "測試員"
     };
     const expectedSponsorTitles = {
-        "de.json": "Sponsor",
-        "en-gb.json": "Sponsor",
-        "fr.json": "Sponsor",
-        "ru.json": "Спонсор",
-        "zh-cn.json": "赞助者",
-        "zh-hk.json": "贊助者",
-        "zh-mo.json": "贊助者",
-        "zh-tw.json": "贊助者"
+        "de.json": "2026 Sponsor",
+        "en-gb.json": "2026 Sponsor",
+        "fr.json": "2026 Sponsor",
+        "ru.json": "2026 Спонсор",
+        "zh-cn.json": "2026 赞助者",
+        "zh-hk.json": "2026 贊助者",
+        "zh-mo.json": "2026 贊助者",
+        "zh-tw.json": "2026 贊助者"
     };
     assert.equal(locales.length, 8);
     for (const locale of locales) {

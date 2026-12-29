@@ -184,6 +184,21 @@ class Element extends EventTarget {
     click() { return this.disabled ? true : this.dispatchEvent({ type: 'click', bubbles: true, button: 0 }); }
 }
 
+class TextNode {
+    constructor(value) {
+        this.nodeType = 3;
+        this.textContent = String(value ?? '');
+        this.parentNode = null;
+        this.children = [];
+    }
+    matches() { return false; }
+    remove() {
+        if (!this.parentNode) return;
+        this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+        this.parentNode = null;
+    }
+}
+
 class Document extends EventTarget {
     constructor() {
         super();
@@ -197,6 +212,7 @@ class Document extends EventTarget {
         this.visibilityState = 'visible';
     }
     createElement(tag) { return new Element(tag, this); }
+    createTextNode(value) { return new TextNode(value); }
     getElementById(id) { return this.elements.get(id) || null; }
     querySelectorAll(selector) { return this.documentElement.querySelectorAll(selector); }
     querySelector(selector) { return this.documentElement.querySelector(selector); }
@@ -1898,9 +1914,9 @@ test('the bio remains under the profile identity and its empty prompt updates wh
     assert.equal(description.hidden, false);
 });
 
-test('only @wkjasdkaqwq receives its official and community badges in the Badge tab', async () => {
+test('profile Badge panel renders the API-authorized 2026 Sponsor badge with localized names', async () => {
     const verified = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=badge', {
-        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' }
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka', hasSponsorBadge: true }
     });
     const verifiedBadge = verified.main.querySelector('.community-profile-badge-official');
     assert.ok(verifiedBadge, 'the verified user should receive an official badge');
@@ -1951,7 +1967,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(communityBadge.dataset.badgeCategory, 'community');
     assert.equal(communityBadge.getAttribute('role'), 'button');
     assert.equal(communityBadge.getAttribute('tabindex'), '0');
-    assert.equal(communityBadge.getAttribute('aria-label'), 'Sponsor badge');
+    assert.equal(communityBadge.getAttribute('aria-label'), '2026 Sponsor');
     const communityBadgeIcon = communityBadge.querySelector('.community-profile-badge-community-icon');
     assert.ok(communityBadgeIcon, 'the community badge should contain the Font Awesome icon');
     assert.equal(communityBadgeIcon.style.maskImage, 'url("/resource/icon/fontawesome/hand-holding-heart.svg")');
@@ -1961,15 +1977,15 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
         locale: 'zh-cn',
         translate(key) {
             return key === 'communityProfileBadgeOfficialVerified' ? '官方认证'
-                : key === 'communityProfileBadgeCommunityCare' ? '赞助者徽章'
+                : key === 'communityProfileBadgeCommunityCare' ? '2026 赞助者'
                     : key === 'communityProfileBadgeMembership' ? '会员徽章' : key;
         }
     };
     verified.window.dispatchEvent({ type: 'site:languagechange' });
     assert.equal(verifiedBadge.getAttribute('aria-label'), '官方认证');
     assert.equal(verifiedBadge.title, '官方认证');
-    assert.equal(communityBadge.getAttribute('aria-label'), '赞助者徽章');
-    assert.equal(communityBadge.title, '赞助者徽章');
+    assert.equal(communityBadge.getAttribute('aria-label'), '2026 赞助者');
+    assert.equal(communityBadge.title, '2026 赞助者');
     assert.equal(membershipBadge.getAttribute('aria-label'), '会员徽章');
     assert.equal(membershipBadge.title, '会员徽章');
 
@@ -2016,7 +2032,7 @@ test('only @wkjasdkaqwq receives its official and community badges in the Badge 
     assert.equal(regularCard.querySelector('.community-inline-organization-badge'), null);
 
     const targetProfile = createHarness('https://example.test/community/profile/@wkjasdkaqwq?tag=feed', {
-        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka' },
+        profileResponse: { username: 'wkjasdkaqwq', nickname: 'cwkjasdka', hasSponsorBadge: true },
         profilePages: { wkjasdkaqwq: { '': profilePage([targetPost]) } }
     });
     await waitFor(() => targetProfile.profileIds().length === 1, 'the target account profile dynamic did not render');
