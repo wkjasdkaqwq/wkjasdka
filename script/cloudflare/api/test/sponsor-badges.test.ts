@@ -14,7 +14,8 @@ const parseReturn = (location: string | null): URLSearchParams => {
     const url = new URL(location);
     assert.equal(url.origin, SPONSOR_ORIGIN);
     assert.equal(url.pathname, "/");
-    assert.equal(url.search, "", "sensitive authorization parameters must stay out of request URLs");
+    assert.deepEqual([...url.searchParams.keys()], ["sponsor_return_version"], "only the cache-busting version may be in the request URL");
+    assert.equal(url.searchParams.get("sponsor_return_version"), "20261229-f21f065");
     return new URLSearchParams(url.hash.slice(1));
 };
 
