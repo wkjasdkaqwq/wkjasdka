@@ -93,7 +93,9 @@
     const currentHash = window.location.hash;
     if (!currentHash) return null;
     const params = new URLSearchParams(currentHash.slice(1));
-    if (!params.has('wkjasdka_language_code') && !params.has('state')) return null;
+    // A plain `state` field may belong to another page's callback (for example,
+    // the sponsor badge flow); only consume fragments carrying our OAuth code.
+    if (!params.has('wkjasdka_language_code')) return null;
 
     const code = params.get('wkjasdka_language_code') || '';
     const state = params.get('state') || '';

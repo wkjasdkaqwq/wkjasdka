@@ -410,6 +410,26 @@ test("exchanges the PKCE callback and returns the connected account primary loca
     assert.equal(client.calls.filter(call => call.url.endsWith("/preferences")).length, 1);
 });
 
+test("state-only callbacks owned by another page are preserved", async () => {
+    const state = "s".repeat(43);
+    const ticket = "a".repeat(64);
+    const fragments = [
+        `sponsor_badge_ticket=${ticket}&state=${state}`,
+        `sponsor_session=1&state=${state}`,
+        `sponsor_badge_auth=required&state=${state}`
+    ];
+    for (const fragment of fragments) {
+        const client = createClient({
+            url: `https://sponsor.wkjasdka.net/?sponsor_return_version=20261229-sponsor-state-fragment-v1#${fragment}`,
+            autoConnect: false
+        });
+        await client.ready;
+        assert.equal(client.window.location.hash, `#${fragment}`);
+        assert.equal(client.calls.some(call => call.url.endsWith("/exchange")), false);
+        assert.deepEqual(client.window.location.assigned, []);
+    }
+});
+
 test("a failed callback does not trigger a second redirect", async () => {
     const code = "c".repeat(64);
     const state = "d".repeat(43);

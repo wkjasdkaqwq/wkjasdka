@@ -43,6 +43,7 @@ test('Sponsor sidebar keeps only the home link and separate settings button', ()
 
 test('Sponsor page imports the repository button with a 36px bottom anchor and touch interactions', () => {
   assert.match(page, /href="\/resource\/template\/sponsor-button\.css\?v=20261228-sponsor-ticket-v1"/);
+  assert.match(page, /script\/language-sync\.js\?v=20261229-sponsor-state-fragment-v1" data-auto-connect="false"/);
   assert.match(page, /<button class="animated-btn" id="sponsorExampleButton" type="button" disabled><span class="sponsor-button-label" id="sponsorButtonLabel">获取<\/span><\/button>/);
   assert.match(page, /window\.fetch\('https:\/\/liuyanlin\.wkjasdka\.net\/api\/wkjasdka-language-sync\/preferences\?includeAvatar=1',\s*\{\s*credentials: 'include',\s*cache: 'no-store'/);
   assert.match(page, /account\.success === true && account\.signedIn === true\) button\.disabled = false/);
