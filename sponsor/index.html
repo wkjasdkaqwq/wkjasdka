@@ -661,8 +661,6 @@
       const sponsorStatePattern = /^[A-Za-z0-9_-]{43}$/;
       const sponsorApiOrigin = 'https://api.specialgo.net';
       const sponsorMainApiOrigin = 'https://liuyanlin.wkjasdka.net';
-      const claimStateKey = 'sponsorBadgeClaimState';
-      const sessionCheckStateKey = 'sponsorBadgeSessionCheckState';
       const makeSponsorState = () => {
         const bytes = crypto.getRandomValues(new Uint8Array(32));
         let binary = '';
@@ -674,31 +672,29 @@
       const returnState = returnParams.get('state');
       let authorizedClaimReturn = null;
       let sponsorAuthRequiredReturn = false;
+      let sponsorReturnError = false;
       let sponsorSessionReturn = null;
-      if (sponsorStatePattern.test(returnState || '') && returnParams.has('sponsor_badge_ticket')
-          && sessionStorage.getItem(claimStateKey) === returnState) {
+      if (sponsorStatePattern.test(returnState || '') && returnParams.has('sponsor_badge_ticket')) {
         const ticket = returnParams.get('sponsor_badge_ticket');
         if (/^[a-f0-9]{64}$/i.test(ticket || '')) authorizedClaimReturn = { ticket, state: returnState };
-        sessionStorage.removeItem(claimStateKey);
+        else sponsorReturnError = true;
         clearSponsorReturnQuery();
-      } else if (sponsorStatePattern.test(returnState || '') && returnParams.get('sponsor_badge_auth') === 'required'
-          && sessionStorage.getItem(claimStateKey) === returnState) {
-        sessionStorage.removeItem(claimStateKey);
+      } else if (sponsorStatePattern.test(returnState || '') && returnParams.get('sponsor_badge_auth') === 'required') {
         sponsorAuthRequiredReturn = true;
         clearSponsorReturnQuery();
       } else if (sponsorStatePattern.test(returnState || '') && /^[01]$/.test(returnParams.get('sponsor_session') || '')
-          && sessionStorage.getItem(sessionCheckStateKey) === returnState) {
-        sessionStorage.removeItem(sessionCheckStateKey);
+      ) {
         sponsorSessionReturn = returnParams.get('sponsor_session') === '1';
         clearSponsorReturnQuery();
       }
       const beginTopLevelSessionCheck = () => {
         const state = makeSponsorState();
-        sessionStorage.setItem(sessionCheckStateKey, state);
         window.location.assign(`${sponsorApiOrigin}/api/sponsor-badges/session-check?state=${encodeURIComponent(state)}`);
       };
       if (authorizedClaimReturn || sponsorAuthRequiredReturn) {
         button.disabled = true;
+      } else if (sponsorReturnError) {
+        button.disabled = false;
       } else if (sponsorSessionReturn !== null) {
         button.disabled = !sponsorSessionReturn;
       } else {
@@ -797,7 +793,6 @@
         hasEnteredPaymentStep = false;
         if (!authorizedReturn) {
           const state = makeSponsorState();
-          sessionStorage.setItem(claimStateKey, state);
           window.location.assign(`${sponsorApiOrigin}/api/sponsor-badges/authorize?state=${encodeURIComponent(state)}`);
           return;
         }
@@ -1021,6 +1016,16 @@
         accountLink.textContent = '打开账户中心';
         accountLink.style.color = 'inherit';
         details.replaceChildren(message, accountLink);
+      } else if (sponsorReturnError) {
+        intro.classList.add('is-hidden');
+        intro.setAttribute('aria-hidden', 'true');
+        details.classList.add('is-active');
+        details.setAttribute('aria-hidden', 'false');
+        const message = document.createElement('p');
+        message.className = 'sponsor-purchase-complete-status';
+        message.setAttribute('role', 'status');
+        message.textContent = '赞助授权信息无效，请返回并重新点击“我已付款”。';
+        details.replaceChildren(message);
       }
       button.addEventListener('click', () => {
         if (!intro || !details) return;

@@ -79,6 +79,10 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /buttonLabel\.textContent = '去查看'/);
   assert.match(page, /fetch\(`\$\{sponsorMainApiOrigin\}\/api\/sponsor-badges\/claim`[\s\S]*?method: 'POST'[\s\S]*?credentials: 'omit'[\s\S]*?ticket: authorizedReturn\.ticket, state: authorizedReturn\.state/);
   assert.match(page, /renderClaimError = \(\) => \{[\s\S]*?赞助者徽章发放失败，请重试。[\s\S]*?button\.disabled = false/);
+  assert.match(page, /if \(sponsorStatePattern\.test\(returnState \|\| ''\) && returnParams\.has\('sponsor_badge_ticket'\)\) \{\s*const ticket = returnParams\.get\('sponsor_badge_ticket'\);[\s\S]*?authorizedClaimReturn = \{ ticket, state: returnState \};/);
+  assert.match(page, /else if \(sponsorStatePattern\.test\(returnState \|\| ''\) && returnParams\.get\('sponsor_badge_auth'\) === 'required'\)/);
+  assert.match(page, /else sponsorReturnError = true;[\s\S]*?赞助授权信息无效，请返回并重新点击“我已付款”。/);
+  assert.doesNotMatch(page, /sessionStorage\.(?:getItem|setItem|removeItem)/);
   assert.match(page, /renderVerification = \(\) => \{[\s\S]*?dots\.className = 'sponsor-purchase-complete-dots';[\s\S]*?for \(let index = 0; index < 8; index\+\+\) \{[\s\S]*?dot\.className = 'sponsor-purchase-complete-dot';[\s\S]*?dot\.style\.setProperty\('--sponsor-dot-angle', `\$\{index \* 45\}deg`\);[\s\S]*?status\.textContent = '核对购买状态中\.\.\.';[\s\S]*?verification\.append\(dots, status\);/);
   assert.match(page, /renderCompletion = \(\) => \{[\s\S]*?title\.textContent = '你已完成购买';[\s\S]*?year\.textContent = '2026 赞助者';[\s\S]*?completion\.append\(title, badge, year\);/);
   assert.match(page, /const verificationDuration = 3000 \+ Math\.floor\(Math\.random\(\) \* 6001\)/);
@@ -86,7 +90,7 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /setTimeout\(enterCompletion, verificationDuration\)/);
   assert.match(page, /const verificationFadeOut = details\.animate\([\s\S]*?verificationFadeOut\.addEventListener\('finish', showFinalPanel/);
   assert.match(page, /const returnParams = new URLSearchParams\(location\.hash\.slice\(1\)\)/);
-  assert.match(page, /sessionStorage\.setItem\(claimStateKey, state\);\s*window\.location\.assign\(`\$\{sponsorApiOrigin\}\/api\/sponsor-badges\/authorize\?state=/);
+  assert.match(page, /window\.location\.assign\(`\$\{sponsorApiOrigin\}\/api\/sponsor-badges\/authorize\?state=/);
   const purchaseCompletionFlow = page.match(/const showPurchaseComplete = \(authorizedReturn = null\) => \{([\s\S]*?)\n      \};\n      function loadPaymentImage/)[1];
   assert.match(purchaseCompletionFlow, /buttonLabel\.textContent = '去查看'/);
   assert.match(purchaseCompletionFlow, /claimResult = fetch\(`\$\{sponsorMainApiOrigin\}\/api\/sponsor-badges\/claim`/);
