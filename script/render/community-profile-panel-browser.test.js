@@ -99,9 +99,10 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         };
         window.fetch = async function(input) {
           const url = new URL(input, location.origin);
+          const profileHandle = decodeURIComponent(url.pathname.split('/').pop() || '');
           const post = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', author: 'cwkjasdka', content: 'A profile update', createdAt: '2026-12-01T12:00:00Z', likeCount: 0, dislikeCount: 0, commentCount: 0, viewCount: 0 };
           const data = url.pathname.includes('/posts/profile/')
-            ? { success: true, username: 'wkjasdkaqwq', handle: 'wkjasdkaqwq', nickname: 'cwkjasdka', description: '', avatarUrl: null }
+            ? { success: true, username: profileHandle, handle: profileHandle, nickname: profileHandle, description: '', avatarUrl: null, hasSponsorBadge: profileHandle === 'sponsor-test' }
             : { success: true, posts: [post], viewer: { username: 'viewer', handle: 'viewer-community' }, nextCursor: null };
           return { ok: true, status: 200, json: async () => data };
         };
@@ -468,7 +469,21 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
             document.querySelector('[data-profile-tag="feed"]')?.click();
             details.push({ kind: 'spa-cleanup', removedOldPanel, cleanedOldPanel, listenersAfterLeaving, rebuiltCanOpen,
               listenersAfterRebuiltHide: badgeDismissListeners.size });
-            result.textContent = encodeURIComponent(JSON.stringify({ snapshots, details }));
+            history.pushState({}, '', '/community/profile/@sponsor-test?tag=badge');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            let sponsorBadge = null;
+            for (let attempt = 0; attempt < 50; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 10));
+              sponsorBadge = document.querySelector('.community-profile-badges-panel .community-profile-badge-community[data-sponsor-award="true"]');
+              if (sponsorBadge) break;
+            }
+            sponsorBadge?.click();
+            const sponsorBadgeResult = {
+              rendered: Boolean(sponsorBadge),
+              panelVisible: Boolean(sponsorBadge && !sponsorBadge.closest('.community-profile-badges-panel').hidden),
+              opensDetails: sponsorBadge?.getAttribute('aria-expanded') === 'true'
+            };
+            result.textContent = encodeURIComponent(JSON.stringify({ snapshots, details, sponsorBadge: sponsorBadgeResult }));
           } catch (error) { result.textContent = encodeURIComponent(JSON.stringify({ error: String(error.stack || error) })); }
         }
         setTimeout(verifyWhenLoaded, 50);
@@ -574,6 +589,7 @@ test('actual profile renderer keeps its Badge panel hidden on Feed after tab cli
         assert.deepEqual(data.details[11], { kind: 'pointer-switch', pointerSwitched: true, pointerFocusStayed: true, outsideCancelsPending: true, listenersAfterClose: 0 });
         assert.deepEqual(data.details[12], { kind: 'hide-cleanup', closed: true, restored: true, listenersAfterHide: 0 });
         assert.deepEqual(data.details[13], { kind: 'spa-cleanup', removedOldPanel: true, cleanedOldPanel: true, listenersAfterLeaving: 0, rebuiltCanOpen: true, listenersAfterRebuiltHide: 0 });
+        assert.deepEqual(data.sponsorBadge, { rendered: true, panelVisible: true, opensDetails: true }, 'async profile API sponsor status renders an interactive badge in the Badge panel');
         for (const snapshot of data.snapshots) {
             const isBadge = snapshot.tag === 'badge';
             const isFeed = snapshot.tag === 'feed';

@@ -136,6 +136,11 @@
         return badge;
     }
 
+    function markSponsorAwardBadge(badge) {
+        badge.dataset.sponsorAward = 'true';
+        return badge;
+    }
+
     function createCommunityMembershipBadge(extraClass = '') {
         const badge = document.createElement('span');
         badge.className = `community-profile-badge community-profile-badge-membership${extraClass ? ` ${extraClass}` : ''}`;
@@ -434,8 +439,10 @@
         if (hasCommunityMembershipBadge(username)) {
             badges.push(createCommunityMembershipBadge(profileIdentity ? 'community-profile-badge-membership-name' : 'community-inline-membership-badge'));
         }
-        if (hasEchoOrganizationBadge(username) || hasSponsorBadge) {
+        if (hasEchoOrganizationBadge(username)) {
             badges.push(createCommunityCareBadge(profileIdentity ? 'community-profile-badge-community-name' : 'community-inline-community-badge'));
+        } else if (hasSponsorBadge) {
+            badges.push(markSponsorAwardBadge(createCommunityCareBadge(profileIdentity ? 'community-profile-badge-community-name' : 'community-inline-community-badge')));
         }
         parent.append(...badges.slice(0, 2));
     }
@@ -668,7 +675,8 @@
             const communityBadgeRow = document.createElement('div');
             communityBadgeRow.className = 'community-profile-badges-community-row';
             if (hasMembershipBadge) communityBadgeRow.append(createCommunityMembershipBadge());
-            if (hasEchoBadge || cachedProfile.hasSponsorBadge === true) communityBadgeRow.append(createCommunityCareBadge());
+            if (hasEchoBadge) communityBadgeRow.append(createCommunityCareBadge());
+            else if (cachedProfile.hasSponsorBadge === true) communityBadgeRow.append(markSponsorAwardBadge(createCommunityCareBadge()));
             badgesPanel.append(communityBadgeRow);
         }
         initializeBadgeDetails(badgesPanel);
@@ -725,6 +733,61 @@
     let initialProfileUsername = initialProfileMatch ? initialProfileMatch[1] : '';
     try { initialProfileUsername = decodeURIComponent(initialProfileUsername); } catch (_) {}
 
+    function syncProfileSponsorBadges(profileMain, profile) {
+        if (!profileMain || !profile || typeof profile !== 'object') return;
+        const username = profile.handle || profile.username || '';
+        const shouldShowSponsorBadge = profile.hasSponsorBadge === true && !hasEchoOrganizationBadge(username);
+        const nameRow = profileMain.querySelector('.community-profile-name-row');
+        if (nameRow) {
+            nameRow.querySelectorAll('.community-profile-badge-community-name[data-sponsor-award="true"]')
+                .forEach(badge => { if (!shouldShowSponsorBadge) badge.remove(); });
+            if (shouldShowSponsorBadge && !nameRow.querySelector('.community-profile-badge-community-name')) {
+                const currentBadges = nameRow.querySelectorAll('.community-profile-organization-logo-container, .community-profile-badge-employee-name, .community-profile-badge-membership-name, .community-profile-badge-community-name');
+                if (currentBadges.length < 2) {
+                    const badge = markSponsorAwardBadge(createCommunityCareBadge('community-profile-badge-community-name'));
+                    badge.setAttribute('role', 'button');
+                    badge.setAttribute('tabindex', '0');
+                    badge.setAttribute('aria-expanded', 'false');
+                    nameRow.insertBefore(badge, nameRow.querySelector('.community-profile-name'));
+                }
+            }
+        }
+
+        const panel = profileMain.querySelector('.community-profile-badges-panel');
+        if (!panel) return;
+        panel.querySelectorAll('.community-profile-badge-community[data-sponsor-award="true"]')
+            .forEach(badge => { if (!shouldShowSponsorBadge) badge.remove(); });
+        if (shouldShowSponsorBadge && !panel.querySelector('.community-profile-badge-community')) {
+            panel.querySelector('.community-profile-badges-empty')?.remove();
+            let row = panel.querySelector('.community-profile-badges-community-row');
+            if (!row) {
+                row = document.createElement('div');
+                row.className = 'community-profile-badges-community-row';
+                panel.append(row);
+            }
+            const badge = markSponsorAwardBadge(createCommunityCareBadge());
+            badge.setAttribute('role', 'button');
+            badge.setAttribute('tabindex', '0');
+            badge.setAttribute('aria-expanded', 'false');
+            row.append(badge);
+        }
+        const communityRow = panel.querySelector('.community-profile-badges-community-row');
+        if (communityRow && !communityRow.querySelector('.community-profile-badge')) communityRow.remove();
+        if (panel.querySelector('.community-profile-badge')) {
+            panel.classList.add('has-badges');
+            panel.querySelector('.community-profile-badges-empty')?.remove();
+        } else {
+            panel.classList.remove('has-badges');
+            if (!panel.querySelector('.community-profile-badges-empty')) {
+                const emptyState = document.createElement('p');
+                emptyState.className = 'community-profile-badges-empty';
+                emptyState.setAttribute('data-i18n', 'communityProfileNoBadges');
+                emptyState.textContent = translate('communityProfileNoBadges');
+                panel.append(emptyState);
+            }
+        }
+    }
+
     function loadProfileAvatar(profileMain, username) {
         if (!username) return;
         const requestSequence = ++profileLoadSequence;
@@ -739,7 +802,10 @@
             let currentUsername = currentHandle[1];
             try { currentUsername = decodeURIComponent(currentUsername); } catch (_) {}
             if (currentUsername.toLocaleLowerCase() !== username.toLocaleLowerCase()) return;
-            if (ownProfileSnapshot && sameIdentity(data, ownProfileSnapshot)) data = ownProfileSnapshot;
+            if (ownProfileSnapshot && sameIdentity(data, ownProfileSnapshot)) {
+                const hasSponsorBadge = data.hasSponsorBadge === true;
+                data = { ...data, ...ownProfileSnapshot, hasSponsorBadge };
+            }
             const profileCover = profileMain.querySelector('.community-profile-cover');
             if (profileCover) {
                 profileCover.classList.toggle('is-own-profile', data.isOwnProfile === true);
@@ -773,6 +839,7 @@
             const descriptionElement = profileMain.querySelector('.community-profile-description');
             setProfileDescription(descriptionElement, data.description);
             setProfilePersonalInfo(profileMain.querySelector('.community-profile-info-panel'), data);
+            syncProfileSponsorBadges(profileMain, data);
             profileDataLoaded = true;
         }).catch(() => {});
     }
@@ -927,7 +994,8 @@
         if (!matchingPosts.length) {
             if (currentViewer && typeof currentViewer.handle === 'string'
                 && currentViewer.handle.trim().replace(/^@+/, '').toLocaleLowerCase() === normalizedUsername) {
-                return { username: currentViewer.username, handle: currentViewer.handle.trim().replace(/^@+/, ''), avatarUrl: currentViewer.avatarUrl };
+                return { username: currentViewer.username, handle: currentViewer.handle.trim().replace(/^@+/, ''), avatarUrl: currentViewer.avatarUrl,
+                    hasSponsorBadge: currentViewer.hasSponsorBadge === true };
             }
             return null;
         }
@@ -942,7 +1010,8 @@
         const author = typeof nicknamePost.author === 'string' ? nicknamePost.author.trim() : '';
         const nickname = author && author !== canonicalUsername ? author : '';
         const avatarPost = matchingPosts.find(post => safeAvatarUrl(post.avatarUrl)) || nicknamePost;
-        return { username: nicknamePost.username, handle: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl) };
+        return { username: nicknamePost.username, handle: canonicalUsername, nickname, avatarUrl: safeAvatarUrl(avatarPost.avatarUrl),
+            hasSponsorBadge: matchingPosts.some(post => post.hasSponsorBadge === true) };
     }
     let nextCursor = null;
     let currentViewer = null;

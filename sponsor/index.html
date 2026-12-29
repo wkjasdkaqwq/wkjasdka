@@ -674,6 +674,7 @@
       let sponsorAuthRequiredReturn = false;
       let sponsorReturnError = false;
       let sponsorSessionReturn = null;
+      let sponsorBadgeOwnedReturn = null;
       if (sponsorStatePattern.test(returnState || '') && returnParams.has('sponsor_badge_ticket')) {
         const ticket = returnParams.get('sponsor_badge_ticket');
         if (/^[a-f0-9]{64}$/i.test(ticket || '')) authorizedClaimReturn = { ticket, state: returnState };
@@ -682,9 +683,11 @@
       } else if (sponsorStatePattern.test(returnState || '') && returnParams.get('sponsor_badge_auth') === 'required') {
         sponsorAuthRequiredReturn = true;
         clearSponsorReturnQuery();
-      } else if (sponsorStatePattern.test(returnState || '') && /^[01]$/.test(returnParams.get('sponsor_session') || '')
-      ) {
+      } else if (sponsorStatePattern.test(returnState || '')
+        && /^[01]$/.test(returnParams.get('sponsor_session') || '')
+        && /^[01]$/.test(returnParams.get('sponsor_badge_owned') || '')) {
         sponsorSessionReturn = returnParams.get('sponsor_session') === '1';
+        sponsorBadgeOwnedReturn = returnParams.get('sponsor_badge_owned') === '1';
         clearSponsorReturnQuery();
       }
       const beginTopLevelSessionCheck = () => {
@@ -696,17 +699,22 @@
       } else if (sponsorReturnError) {
         button.disabled = false;
       } else if (sponsorSessionReturn !== null) {
-        button.disabled = !sponsorSessionReturn;
+        button.disabled = !sponsorSessionReturn || sponsorBadgeOwnedReturn === true;
+        if (sponsorBadgeOwnedReturn === true && buttonLabel) buttonLabel.textContent = '已获得';
       } else {
         window.fetch('https://liuyanlin.wkjasdka.net/api/wkjasdka-language-sync/preferences?includeAvatar=1', {
         credentials: 'include',
         cache: 'no-store',
         headers: { Accept: 'application/json' }
-      })
+        })
         .then(response => response.ok ? response.json() : null)
         .then(account => {
-          if (account && account.success === true && account.signedIn === true) button.disabled = false;
-          else beginTopLevelSessionCheck();
+          if (account && account.success === true && account.signedIn === true
+            && typeof account.hasSponsorBadge === 'boolean') {
+            sponsorBadgeOwnedReturn = account.hasSponsorBadge;
+            button.disabled = sponsorBadgeOwnedReturn;
+            if (sponsorBadgeOwnedReturn && buttonLabel) buttonLabel.textContent = '已获得';
+          } else beginTopLevelSessionCheck();
         })
         .catch(beginTopLevelSessionCheck);
       }
@@ -742,6 +750,7 @@
       let hasShownPaymentMethods = false;
       let hasEnteredPaymentStep = false;
       let hasCompletedPurchase = false;
+      let ownsSponsorBadge = sponsorBadgeOwnedReturn === true;
       let isClaimingSponsorBadge = false;
       let paymentFocusLostAt = null;
       let paymentFocusTimer = null;
@@ -883,9 +892,10 @@
         const enterCompletion = () => {
           const showFinalPanel = () => {
             renderCompletion();
+            if (ownsSponsorBadge && buttonLabel) buttonLabel.textContent = '已获得';
             if (delay === 0) {
               details.style.opacity = '1';
-              button.disabled = false;
+              button.disabled = ownsSponsorBadge;
               button.style.removeProperty('--sponsor-button-state-duration');
               return;
             }
@@ -896,7 +906,7 @@
             );
             fadeIn.addEventListener('finish', () => {
               button.classList.remove('is-completion-revealing');
-              button.disabled = false;
+              button.disabled = ownsSponsorBadge;
               button.style.removeProperty('--sponsor-button-state-duration');
             }, { once: true });
           };
@@ -922,6 +932,7 @@
             claimResult.then(success => {
               if (!success) return renderClaimError();
               hasCompletedPurchase = true;
+              ownsSponsorBadge = true;
               isClaimingSponsorBadge = false;
               beginVerificationTimer();
             });
@@ -936,6 +947,7 @@
             claimResult.then(success => {
               if (!success) return renderClaimError();
               hasCompletedPurchase = true;
+              ownsSponsorBadge = true;
               isClaimingSponsorBadge = false;
               beginVerificationTimer();
             });
@@ -1031,10 +1043,7 @@
         if (!intro || !details) return;
         if (hasSwitchedContent) {
           if (hasShownPaymentMethods) {
-            if (hasCompletedPurchase) {
-              window.location.assign('https://liuyanlin.wkjasdka.net/community/profile/me');
-              return;
-            }
+            if (hasCompletedPurchase || ownsSponsorBadge) return;
             showPurchaseComplete();
             return;
           }

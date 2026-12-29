@@ -177,6 +177,11 @@ test("language sync: exchange is origin-checked, PKCE-bound, single-use and sess
         assert.equal(withAvatar.json!.connected, true);
         assert.equal(withAvatar.json!.avatarInitial, "A");
         assert.equal(withAvatar.json!.avatarUrl, null);
+        assert.equal(withAvatar.json!.hasSponsorBadge, false);
+        ctx.d1._raw.prepare("INSERT INTO community_sponsor_badges (account_id, awarded_at, award_source) VALUES (?, ?, 'self_reported')")
+            .run(alice.accountId, new Date(ctx.clock.t).toISOString());
+        const withSponsorBadge = await call(ctx, "GET", "/api/wkjasdka-language-sync/preferences?includeAvatar=1", { cookie, origin: null });
+        assert.equal(withSponsorBadge.json!.hasSponsorBadge, true);
 
         // A language picked on liuyanlin becomes the account language.
         const primaryPath = "/api/wkjasdka-language-sync/primary";

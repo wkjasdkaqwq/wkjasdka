@@ -29,6 +29,7 @@ import {
     accountLanguageSyncCodes,
     accountLanguageSyncSessions,
     accountProfiles,
+    communitySponsorBadges,
     loginSessions,
     loginUsers
 } from "../db/schema.ts";
@@ -326,8 +327,12 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                 response.appearancePreference = appearance?.value || "system";
             }
             if (includeAvatar) {
-                const profile = await db.select({ uid: accountProfiles.uid, firstName: accountProfiles.firstName, lastName: accountProfiles.lastName, avatarKey: accountProfiles.avatarKey })
-                    .from(accountProfiles).where(eq(accountProfiles.accountId, connected.accountId)).limit(1).get();
+                const [profile, sponsorBadge] = await Promise.all([
+                    db.select({ uid: accountProfiles.uid, firstName: accountProfiles.firstName, lastName: accountProfiles.lastName, avatarKey: accountProfiles.avatarKey })
+                        .from(accountProfiles).where(eq(accountProfiles.accountId, connected.accountId)).limit(1).get(),
+                    db.select({ accountId: communitySponsorBadges.accountId })
+                        .from(communitySponsorBadges).where(eq(communitySponsorBadges.accountId, connected.accountId)).limit(1).get()
+                ]);
                 const firstName = typeof profile?.firstName === "string" ? profile.firstName.trim() : "";
                 const lastName = typeof profile?.lastName === "string" ? profile.lastName.trim() : "";
                 const accountName = firstName || lastName;
@@ -335,6 +340,7 @@ export function registerLanguageSyncRoutes(app: Express, deps: AppDeps, options:
                 response.avatarUrl = profile?.avatarKey && typeof options.getAvatarReadUrl === "function"
                     ? await options.getAvatarReadUrl(profile.avatarKey, profile.uid)
                     : null;
+                response.hasSponsorBadge = Boolean(sponsorBadge);
             }
             return res.json(response);
         } catch (error) {

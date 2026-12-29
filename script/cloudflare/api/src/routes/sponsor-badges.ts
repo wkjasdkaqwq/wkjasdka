@@ -16,7 +16,7 @@ export const SPONSOR_BADGE_CLAIM_PATH = "/api/sponsor-badges/claim";
 export const SPONSOR_BADGE_AUTHORIZE_PATH = "/api/sponsor-badges/authorize";
 export const SPONSOR_BADGE_SESSION_CHECK_PATH = "/api/sponsor-badges/session-check";
 const SPONSOR_ORIGIN = "https://sponsor.wkjasdka.net";
-const SPONSOR_RETURN_URL = `${SPONSOR_ORIGIN}/?sponsor_return_version=20261229-sponsor-state-fragment-v1`;
+const SPONSOR_RETURN_URL = `${SPONSOR_ORIGIN}/?sponsor_return_version=20261229-sponsor-owned-state-v1`;
 const STATE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
 const CLAIM_TICKET_TTL_MS = 2 * 60 * 1000;
@@ -74,7 +74,16 @@ export function registerSponsorBadgeRoutes(app: Express, deps: AppDeps): void {
         try {
             await ensureSchema();
             const account = await loadLiveAccount(req, now());
-            return res.redirect(302, sponsorReturn({ sponsor_session: account ? "1" : "0", state }));
+            const sponsorBadge = account ? await db.select({ accountId: communitySponsorBadges.accountId })
+                .from(communitySponsorBadges)
+                .where(eq(communitySponsorBadges.accountId, account.accountId))
+                .limit(1)
+                .get() : null;
+            return res.redirect(302, sponsorReturn({
+                sponsor_session: account ? "1" : "0",
+                sponsor_badge_owned: sponsorBadge ? "1" : "0",
+                state
+            }));
         } catch (error) {
             logger.error?.("Sponsor session check failed:", (error as Error).message);
             return res.status(503).json({ success: false, message: "Account status is temporarily unavailable." });

@@ -15,7 +15,7 @@ const parseReturn = (location: string | null): URLSearchParams => {
     assert.equal(url.origin, SPONSOR_ORIGIN);
     assert.equal(url.pathname, "/");
     assert.deepEqual([...url.searchParams.keys()], ["sponsor_return_version"], "only the cache-busting version may be in the request URL");
-    assert.equal(url.searchParams.get("sponsor_return_version"), "20261229-sponsor-state-fragment-v1");
+    assert.equal(url.searchParams.get("sponsor_return_version"), "20261229-sponsor-owned-state-v1");
     return new URLSearchParams(url.hash.slice(1));
 };
 
@@ -42,11 +42,13 @@ test("sponsor badge uses a live account-session authorization round trip and iss
         assert.equal(anonymousCheck.status, 302);
         const anonymousCheckParams = parseReturn(anonymousCheck.location);
         assert.equal(anonymousCheckParams.get("sponsor_session"), "0");
+        assert.equal(anonymousCheckParams.get("sponsor_badge_owned"), "0");
         assert.equal(anonymousCheckParams.get("state"), state);
 
         const signedInCheck = await call(ctx, "GET", `${SESSION_CHECK_PATH}?state=${state}`, { cookie: account.cookie, origin: null });
         assert.equal(signedInCheck.status, 302);
         assert.equal(parseReturn(signedInCheck.location).get("sponsor_session"), "1");
+        assert.equal(parseReturn(signedInCheck.location).get("sponsor_badge_owned"), "0");
 
         const badState = await call(ctx, "GET", `${AUTHORIZE_PATH}?state=invalid`, { cookie: account.cookie, origin: null });
         assert.equal(badState.status, 400);
@@ -100,6 +102,9 @@ test("sponsor badge uses a live account-session authorization round trip and iss
         assert.equal(first.json!.awarded, true);
         assert.equal(first.json!.alreadyAwarded, false);
         assert.equal(ctx.d1._raw.prepare("SELECT award_source FROM community_sponsor_badges WHERE account_id = ?").get(account.accountId)!.award_source, "self_reported");
+        const ownedCheck = await call(ctx, "GET", `${SESSION_CHECK_PATH}?state=${newState()}`, { cookie: account.cookie, origin: null });
+        assert.equal(ownedCheck.status, 302);
+        assert.equal(parseReturn(ownedCheck.location).get("sponsor_badge_owned"), "1");
 
         const replay = await claim(ctx, authorization.ticket, state);
         assert.equal(replay.status, 401);
