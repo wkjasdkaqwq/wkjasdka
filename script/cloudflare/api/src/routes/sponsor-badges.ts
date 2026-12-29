@@ -16,7 +16,7 @@ export const SPONSOR_BADGE_CLAIM_PATH = "/api/sponsor-badges/claim";
 export const SPONSOR_BADGE_AUTHORIZE_PATH = "/api/sponsor-badges/authorize";
 export const SPONSOR_BADGE_SESSION_CHECK_PATH = "/api/sponsor-badges/session-check";
 const SPONSOR_ORIGIN = "https://sponsor.wkjasdka.net";
-const SPONSOR_RETURN_URL = `${SPONSOR_ORIGIN}/?sponsor_return_version=20261229-f21f065`;
+const SPONSOR_RETURN_URL = `${SPONSOR_ORIGIN}/?sponsor_return_version=20261229-sponsor-state-fragment-v1`;
 const STATE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
 const CLAIM_TICKET_TTL_MS = 2 * 60 * 1000;

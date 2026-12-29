@@ -15,7 +15,7 @@ const parseReturn = (location: string | null): URLSearchParams => {
     assert.equal(url.origin, SPONSOR_ORIGIN);
     assert.equal(url.pathname, "/");
     assert.deepEqual([...url.searchParams.keys()], ["sponsor_return_version"], "only the cache-busting version may be in the request URL");
-    assert.equal(url.searchParams.get("sponsor_return_version"), "20261229-f21f065");
+    assert.equal(url.searchParams.get("sponsor_return_version"), "20261229-sponsor-state-fragment-v1");
     return new URLSearchParams(url.hash.slice(1));
 };
 
