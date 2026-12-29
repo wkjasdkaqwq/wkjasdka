@@ -73,10 +73,11 @@ test('Sponsor page imports the repository button with a 36px bottom anchor and t
   assert.match(page, /hasShownPaymentMethods = true;\s*hasEnteredPaymentStep = true;\s*button\.disabled = true;[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 1 \}, \{ opacity: 0 \}\][\s\S]*?captionFadeOut = detailCaption\.animate/);
   assert.match(page, /captionFadeOut\.addEventListener\('finish'[\s\S]*?showPaymentMethods\(\);[\s\S]*?buttonLabel\.animate\(\s*\[\{ opacity: 0 \}, \{ opacity: 1 \}\]/);
   assert.match(page, /window\.addEventListener\('blur', startPaymentFocusLossTimer\)/);
-  assert.match(page, /const waitForTwoSeconds = \(\) => \{[\s\S]*?2000 - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForTwoSeconds, 2000\)/);
-  assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= 2000[\s\S]*?enablePaymentCompletionButton\(\)/);
-  assert.match(page, /const schedulePaymentCompletionFallback = \(\) => \{\s*window\.setTimeout\(\(\) => \{\s*if \(!hasEnteredPaymentStep \|\| hasCompletedPurchase \|\| !button\.disabled\) return;\s*if \(document\.visibilityState !== 'hidden'\) enablePaymentCompletionButton\(\);\s*\}, 2000\);\s*\};/);
-  assert.match(page, /detailCaption\.classList\.add\('is-payment-methods'\);\s*schedulePaymentCompletionFallback\(\);/);
+  assert.match(page, /const paymentFocusLossDuration = 3000/);
+  assert.match(page, /const waitForThreeSeconds = \(\) => \{[\s\S]*?paymentFocusLossDuration - \(Date\.now\(\) - paymentFocusLostAt\)[\s\S]*?setTimeout\(waitForThreeSeconds, paymentFocusLossDuration\)/);
+  assert.match(page, /Date\.now\(\) - paymentFocusLostAt >= paymentFocusLossDuration[\s\S]*?enablePaymentCompletionButton\(\)/);
+  assert.doesNotMatch(page, /schedulePaymentCompletionFallback/);
+  assert.match(page, /detailCaption\.classList\.add\('is-payment-methods'\);/);
   assert.match(page, /button\.addEventListener\('click', \(\) => \{\s*if \(ownsSponsorBadge\) \{\s*window\.location\.assign\('https:\/\/liuyanlin\.wkjasdka\.net\/community\/profile\/me'\);\s*return;\s*\}\s*if \(!intro \|\| !details\) return;/);
   assert.match(page, /if \(hasShownPaymentMethods\) \{\s*if \(hasCompletedPurchase \|\| ownsSponsorBadge\) return;\s*showPurchaseComplete\(\);\s*return;/);
   assert.match(page, /title\.textContent = '你已完成购买'/);

@@ -755,6 +755,7 @@
       let isClaimingSponsorBadge = false;
       let paymentFocusLostAt = null;
       let paymentFocusTimer = null;
+      const paymentFocusLossDuration = 3000;
       const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 750;
       const enablePaymentCompletionButton = () => {
         button.disabled = false;
@@ -764,19 +765,19 @@
       const startPaymentFocusLossTimer = () => {
         if (!hasEnteredPaymentStep || !button.disabled || paymentFocusLostAt !== null) return;
         paymentFocusLostAt = Date.now();
-        const waitForTwoSeconds = () => {
-          const remaining = 2000 - (Date.now() - paymentFocusLostAt);
+        const waitForThreeSeconds = () => {
+          const remaining = paymentFocusLossDuration - (Date.now() - paymentFocusLostAt);
           if (remaining > 0) {
-            paymentFocusTimer = window.setTimeout(waitForTwoSeconds, remaining);
+            paymentFocusTimer = window.setTimeout(waitForThreeSeconds, remaining);
             return;
           }
           enablePaymentCompletionButton();
         };
-        paymentFocusTimer = window.setTimeout(waitForTwoSeconds, 2000);
+        paymentFocusTimer = window.setTimeout(waitForThreeSeconds, paymentFocusLossDuration);
       };
       const handlePaymentFocusReturn = () => {
         if (paymentFocusLostAt === null) return;
-        if (Date.now() - paymentFocusLostAt >= 2000) {
+        if (Date.now() - paymentFocusLostAt >= paymentFocusLossDuration) {
           if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
           enablePaymentCompletionButton();
           return;
@@ -784,12 +785,6 @@
         if (paymentFocusTimer !== null) window.clearTimeout(paymentFocusTimer);
         paymentFocusTimer = null;
         paymentFocusLostAt = null;
-      };
-      const schedulePaymentCompletionFallback = () => {
-        window.setTimeout(() => {
-          if (!hasEnteredPaymentStep || hasCompletedPurchase || !button.disabled) return;
-          if (document.visibilityState !== 'hidden') enablePaymentCompletionButton();
-        }, 2000);
       };
       window.addEventListener('blur', startPaymentFocusLossTimer);
       window.addEventListener('focus', handlePaymentFocusReturn);
@@ -1085,7 +1080,6 @@
               return item;
             }));
             detailCaption.classList.add('is-payment-methods');
-            schedulePaymentCompletionFallback();
           };
           if (delay === 0) {
             showPaymentMethods();
