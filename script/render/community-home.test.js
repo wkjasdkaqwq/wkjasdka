@@ -128,6 +128,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-posts \{ display: grid; gap: 30px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\); box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-posts \{ gap: 18px; \}[\s\S]*?\.community-home-post \{ padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba\(30,48,60,\.045\); \}/,
+        "desktop feed posts should use separate rounded cards");
+    assert.match(home, /html\.dark-mode \.community-home-post \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /\.community-home-post-header \{ position: relative;[^}]*padding-bottom: 6px; \}/);
     assert.match(home, /\.community-home-post-header::after \{ position: absolute; right: 0; bottom: -\.5px; left: 0; height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
     assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
