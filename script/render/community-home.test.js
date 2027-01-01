@@ -133,6 +133,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-home-post \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /\.community-home-post-header \{ position: relative;[^}]*padding-bottom: 6px; \}/);
     assert.match(home, /\.community-home-post-header::after \{ position: absolute; right: 0; bottom: -\.5px; left: 0; height: 2px; border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-post-header::after \{ right: -20px; left: -20px; \}/,
+        "the desktop header divider should extend across the card's inner padding");
     assert.match(home, /\.community-home-post-avatar-link \{[^}]*background: transparent;[^}]*-webkit-tap-highlight-color: transparent;/);
     assert.match(home, /\.community-home-post-avatar-link:active \{ transform: translate\(2px, 2px\); filter: brightness\(\.5\); background: transparent; \}/);
     assert.match(home, /#mainContent\.community-profile-view \{ justify-content: flex-start; padding: var\(--community-navbar-height\) 0 0; \}/);
