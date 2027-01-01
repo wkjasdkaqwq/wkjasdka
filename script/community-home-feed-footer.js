@@ -5430,7 +5430,7 @@
         const target = event.target;
         if (target instanceof Element && target.closest('a')) return;
         const content = target instanceof Element ? target.closest('.community-home-post-open') : null;
-        if (!content || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!content || event.defaultPrevented || event.button !== 0 || event.detail > 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const selection = window.getSelection && window.getSelection();
         if (selection && !selection.isCollapsed && content.contains(selection.anchorNode) && content.contains(selection.focusNode)) return;
         event.preventDefault();
@@ -6093,8 +6093,9 @@
             event.preventDefault();
             window.getSelection()?.removeAllRanges();
         };
-        // Never cancel mousedown: a normal press-and-drag (detail === 1) must remain selectable.
-        // Repeated mouseup and dblclick are where the browser creates its word/paragraph selection.
+        // Cancel only repeated presses before the browser paints its native word/paragraph selection.
+        // The first press (detail === 1) is untouched, so ordinary press-and-drag selection still works.
+        mainContent?.addEventListener('mousedown', suppressRepeatedClickSelection, true);
         mainContent?.addEventListener('mouseup', suppressRepeatedClickSelection, true);
         mainContent?.addEventListener('dblclick', suppressRepeatedClickSelection, true);
         mainContent?.addEventListener('click', handlePostContentNavigation);
