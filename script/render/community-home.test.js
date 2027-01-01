@@ -1306,8 +1306,8 @@ test("desktop navbar search is a display-only input and mobile navigation remain
     assert.match(home, /\.community-navbar-brand-group \{ display: contents; \}/, "the brand wrapper should not alter the mobile navbar layout");
     assert.match(home, /\.community-navbar-search-input \{ display: none; \}/, "the new input should be hidden outside the desktop fine-pointer media query");
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.community-navbar-brand-group \{ display: flex;/);
-    assert.match(home, /width: min\(420px, calc\(50vw - 292px\)\); min-width: 92px; height: calc\(var\(--community-navbar-height\) - 12px\);/,
-        "the desktop search field should grow horizontally and keep 6px top/bottom insets");
+    assert.match(home, /width: min\(410px, calc\(50vw - 302px\)\); min-width: 82px; height: calc\(var\(--community-navbar-height\) - 16px\);/,
+        "the desktop search field should be 10px shorter and keep 8px top/bottom insets");
     assert.match(home, /\.community-home-bottom-nav \{ width: min\(260px, calc\(100vw - 300px\)\); \}/);
     assert.match(home, /\.community-home-bottom-nav-item\[data-community-tab="search"\] \{ display: none; \}/, "the desktop search nav item should be replaced by the header input");
     assert.match(home, /href="\/community\?tab=search" data-community-tab="search"/, "the existing mobile search item should remain in markup");
