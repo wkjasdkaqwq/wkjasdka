@@ -1299,7 +1299,8 @@
             .community-home-bottom-nav .community-home-bottom-nav-inner { width: 100%; border-color: transparent; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
             .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }
             .community-home-bottom-nav-item[aria-current="page"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 999px; background: #e98232; content: ''; }
-            .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { opacity: .76; filter: none; }
+            .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img,
+            html.dark-mode .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { opacity: 1; filter: brightness(0) saturate(100%) invert(59%) sepia(78%) saturate(1050%) hue-rotate(346deg) brightness(96%) contrast(92%); }
             .community-home-nav-tooltip { position: fixed; top: 0; left: 0; z-index: 2147483647; display: block; box-sizing: border-box; padding: 6px 9px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #26343e; box-shadow: 0 5px 16px rgba(0,0,0,.18); color: #fff; font-size: .76rem; font-weight: 600; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translate(-50%, -3px); transition: left .24s cubic-bezier(.2,.8,.2,1), opacity .15s ease, transform .2s ease, visibility 0s linear .15s; visibility: hidden; pointer-events: none; will-change: left, opacity, transform; }
             .community-home-nav-tooltip.is-visible { opacity: 1; transform: translate(-50%, 0); transition-delay: 0s; visibility: visible; }
             .community-home-nav-tooltip-text { display: block; opacity: 1; transition: opacity .12s ease; }
@@ -1308,7 +1309,6 @@
                 .community-home-nav-tooltip, .community-home-nav-tooltip-text { transition: none; }
             }
             html.dark-mode .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }
-            html.dark-mode .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { filter: invert(.75); }
             html.dark-mode .community-home-bottom-nav { background: transparent; }
         }
     </style>

@@ -1109,6 +1109,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         'the enlarged image should remain centered in the unchanged 36px icon box');
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\.community-home-bottom-nav-item\[data-community-tab="feed"\] \.community-home-bottom-nav-icon img,\s*\.community-home-bottom-nav-item\[data-community-tab="friend"\] \.community-home-bottom-nav-icon img,\s*\.community-home-bottom-nav-item\[data-community-tab="group"\] \.community-home-bottom-nav-icon img \{ width: 24px; height: 24px; \}/,
         'only the three desktop navigation icons should be enlarged to 24px');
+    assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon img,\s*html\.dark-mode \.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon img \{ opacity: 1; filter: brightness\(0\) saturate\(100%\) invert\(59%\) sepia\(78%\) saturate\(1050%\) hue-rotate\(346deg\) brightness\(96%\) contrast\(92%\); \}/,
+        'only the selected desktop icon should become orange in both color schemes');
     assert.match(home, /\.community-home-bottom-nav \.community-home-bottom-nav-inner \{[^}]*border-color: transparent; background: transparent; box-shadow: none;/,
         'desktop navigation should not render the white pill backdrop');
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]::after \{[^}]*right: 0; bottom: 0; left: 0;[^}]*background: #e98232;/,
