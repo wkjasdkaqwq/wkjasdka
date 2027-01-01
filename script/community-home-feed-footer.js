@@ -1349,8 +1349,7 @@
     const pendingScrollRestores = new Map();
     let activeScrollEntryId = null;
     let activeScrollEntryEpoch = '0';
-    const profileDialogHomes = [visibilityConfirmationModal, deleteConfirmationModal]
-        .map(element => ({ element, parent: element.parentElement }));
+    const communityDialogElements = [composerModal, visibilityConfirmationModal, deleteConfirmationModal];
     const fallbackText = {
         communityCharacterCount: '{count} / 5,000',
         communityPostAction: 'Post',
@@ -5695,12 +5694,10 @@
         syncCommunityRouteWithLocation();
     }
 
-    function mountProfileDialogs() {
-        for (const { element } of profileDialogHomes) document.body.append(element);
-    }
-
-    function restoreProfileDialogs() {
-        for (const { element, parent } of profileDialogHomes) if (parent) parent.append(element);
+    function mountCommunityDialogs() {
+        for (const element of communityDialogElements) {
+            if (element && element.parentElement !== document.body) document.body.append(element);
+        }
     }
 
     function restoreBorrowedProfileAvatar() {
@@ -5741,7 +5738,7 @@
             if (!profileViewActive) savedFeedView = [...mainContent.childNodes];
             profileViewActive = true;
             mainContent.classList.add('community-profile-view');
-            mountProfileDialogs();
+            mountCommunityDialogs();
             if (suspendedProfileView && suspendedProfileView.username.toLocaleLowerCase() === username.toLocaleLowerCase()) {
                 const suspended = suspendedProfileView;
                 suspendedProfileView = null;
@@ -5799,7 +5796,6 @@
                 if (profilePostsObserver) profilePostsObserver.disconnect();
                 restoreBorrowedProfileAvatar();
             }
-            restoreProfileDialogs();
             mainContent.replaceChildren(...savedFeedView);
             savedFeedView = [];
             profileViewActive = false;
@@ -6243,6 +6239,7 @@
     initializeCommunityDesktopNavTooltip();
     initializeScrollEntry();
     trackActiveScrollEntry();
+    mountCommunityDialogs();
     bindUiEvents();
     initializeDislikeHint();
     initializeFriendRequestToast();
@@ -6250,7 +6247,7 @@
         ensureProfileTagInLocation();
         savedFeedView = [...mainContent.childNodes];
         mainContent.classList.add('community-profile-view');
-        mountProfileDialogs();
+        mountCommunityDialogs();
         mainContent.replaceChildren(createProfileLayout(initialProfileUsername, findCachedCommunityProfile(initialProfileUsername)));
         loadProfileAvatar(mainContent, initialProfileUsername);
         startProfilePosts(initialProfileUsername);

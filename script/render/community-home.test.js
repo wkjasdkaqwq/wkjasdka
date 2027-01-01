@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-repeat-click-select-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -61,10 +61,11 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
         "the composer modal remains anchored to the viewport");
-    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 8999; \}/,
-        "the scroll-locked content remains below the fixed header throughout the modal fade");
-    assert.match(home, /html\.community-post-dialog-open #navbar \{ pointer-events: none; \}/,
-        "the header stays visible while background navigation is inert");
+    assert.match(feedScript, /const communityDialogElements = \[composerModal, visibilityConfirmationModal, deleteConfirmationModal\]/);
+    assert.match(feedScript, /function mountCommunityDialogs\(\) \{[\s\S]*?document\.body\.append\(element\)/,
+        "Community dialogs are mounted at the document root so their backdrop spans the viewport");
+    assert.doesNotMatch(home, /html\.community-post-dialog-open #mainContent/,
+        "the dialog backdrop must not be trapped inside the main-content stacking layer");
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 18px; box-sizing: border-box; width: min\(100%, 760px\);/,
         "the original mobile feed sizing remains the default");
     assert.match(feedScript, /const sidebarProfileAvatar = document\.getElementById\('communitySidebarProfileAvatar'\)/);
@@ -360,8 +361,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-notification-retry, html\.dark-mode \.community-notification-accept, html\.dark-mode \.community-notification-reject/);
     assert.match(home, /html\.dark-mode \.community-friend-item \{ border-color: #2a4051; background: #11283a;/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.is-posting:disabled \{[^}]*background-color: #b5bbc0;[^}]*opacity: 1;/);
-    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 8999; \}/);
-    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: fixed; \}/);
+    assert.match(feedScript, /mountCommunityDialogs\(\);\s*bindUiEvents\(\)/,
+        "dialogs are portaled before interaction handlers are attached");
     assert.match(buttonExample, /border: 2px solid #FFB380/);
     assert.match(buttonExample, /background-color: #FFDAB9/);
     assert.match(buttonExample, /color: #E67E22/);
@@ -394,7 +395,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-repeat-click-select-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -527,7 +528,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(feedScript, /function syncCommunityRouteWithLocation\(\) \{\s*syncProfileViewWithLocation\(\);\s*ensureFeedLoaded\(\);\s*syncViewWithLocation\(\);/);
     assert.match(feedScript, /communityProfileReturnScroll: profileFeedScrollPosition/);
     assert.match(feedScript, /let profileViewActive = Boolean\(initialProfileMatch\)/);
-    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*ensureProfileTagInLocation\(\);\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mountProfileDialogs\(\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
+    assert.match(feedScript, /if \(initialProfileMatch\) \{\s*ensureProfileTagInLocation\(\);\s*savedFeedView = \[\.\.\.mainContent\.childNodes\];\s*mainContent\.classList\.add\('community-profile-view'\);\s*mountCommunityDialogs\(\);\s*mainContent\.replaceChildren\(createProfileLayout\(initialProfileUsername, findCachedCommunityProfile\(initialProfileUsername\)\)\);/);
     assert.match(feedScript, /syncCommunityRouteWithLocation\(\);/);
     assert.match(feedScript, /function createProfileLayout\(username, profile, sourceAvatar\)/);
     assert.match(feedScript, /coverEditIcon\.className = 'community-profile-cover-edit-icon'/);
@@ -1473,7 +1474,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-repeat-click-select-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);

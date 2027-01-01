@@ -12,7 +12,6 @@ const feedScript = fs.readFileSync(path.join(root, 'script/community-home-feed-f
 const languageCss = fs.readFileSync(path.join(root, 'script/language-picker.css'), 'utf8');
 const markerStyle = home.match(/\.community-time-period\s*\{[^}]+\}/)?.[0] || '';
 const postModalStyle = home.match(/\.community-home-post-modal\s*\{[^}]+\}/)?.[0] || '';
-const modalStackRule = home.match(/html\.community-post-dialog-open #mainContent \{[^}]+\}/)?.[0] || '';
 const browser = process.env.CHROMIUM_PATH || spawnSync('which', ['chromium'], { encoding: 'utf8' }).stdout?.trim() || '';
 
 test('live snapshots and display formats update the actual DOM without losing SPA state', { skip: !browser && 'Chromium is not installed', timeout: 30000 }, async () => {
@@ -20,9 +19,10 @@ test('live snapshots and display formats update the actual DOM without losing SP
     assert.ok(main, 'actual Community main markup is required');
     assert.ok(markerStyle, 'Chinese time-marker CSS is required');
     assert.ok(postModalStyle, 'actual Community post modal CSS is required');
-    assert.ok(modalStackRule, 'actual modal/main stacking rule is required');
+    assert.match(feedScript, /function mountCommunityDialogs\(\) \{[\s\S]*?document\.body\.append\(element\)/,
+        'actual Community dialogs must be portaled to the document root');
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'community-snapshot-browser-'));
-    const markup = `<!doctype html><html lang="en"><head><style>${languageCss}${postModalStyle}#mainContent{height:300px;overflow:auto}${markerStyle}${modalStackRule}#communityHideConfirmDialog,#communityDeleteConfirmDialog{transition:none!important}</style></head><body>${main}
+    const markup = `<!doctype html><html lang="en"><head><style>${languageCss}${postModalStyle}#mainContent{height:300px;overflow:auto}${markerStyle}#communityHideConfirmDialog,#communityDeleteConfirmDialog{transition:none!important}</style></head><body>${main}
     <pre id="result"></pre>
     <script>
       const own = {id:'11111111-1111-4111-8111-111111111111',username:'viewer',handle:'viewer',author:'Old Name',avatarUrl:'/old.svg',content:'Own post',createdAt:'2026-12-01T12:00:00Z'};
@@ -49,6 +49,12 @@ test('live snapshots and display formats update the actual DOM without losing SP
         const wait=async(fn,m)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,10))}throw Error(m)};
         const q=s=>document.querySelector(s);
         await wait(()=>document.querySelectorAll('#communityPosts .community-home-post').length===2,'feed did not load');
+        const composerDialog=q('#communityPostDialog');
+        check(composerDialog.parentElement===document.body,'composer dialog was not mounted in the document body');
+        const composerRect=composerDialog.getBoundingClientRect();
+        check(Math.abs(composerRect.top)<1 && Math.abs(composerRect.left)<1
+          && Math.abs(composerRect.width-innerWidth)<1 && Math.abs(composerRect.height-innerHeight)<1,
+          'composer backdrop does not cover the full viewport');
         await wait(()=>q('#communityPosts .community-home-post .community-home-avatar img'),'feed image did not load');
         const cards=[...document.querySelectorAll('#communityPosts .community-home-post')];
         const menu=cards[0].querySelector('.community-home-post-menu-toggle');
@@ -123,10 +129,11 @@ test('live snapshots and display formats update the actual DOM without losing SP
         const hideDialog=q('#communityHideConfirmDialog');
         await wait(()=>hideDialog.classList.contains('open'),'profile hide choice did not open its dialog');
         check(getComputedStyle(hideDialog).visibility==='visible','profile hide dialog visibility is '+getComputedStyle(hideDialog).visibility);
-        const dialogZIndex=Number(getComputedStyle(hideDialog).zIndex);
-        const contentZIndex=Number(getComputedStyle(q('#mainContent')).zIndex);
         check(hideDialog.isConnected && hideDialog.parentElement===document.body,'profile confirmation dialog was not mounted in the document body');
-        check(Number(getComputedStyle(hideDialog).opacity)>0 && dialogZIndex>contentZIndex,'profile confirmation dialog is behind the main content');
+        const hideRect=hideDialog.getBoundingClientRect();
+        check(Number(getComputedStyle(hideDialog).opacity)>0 && Math.abs(hideRect.top)<1 && Math.abs(hideRect.left)<1
+          && Math.abs(hideRect.width-innerWidth)<1 && Math.abs(hideRect.height-innerHeight)<1,
+          'profile confirmation backdrop does not cover the full viewport');
         q('#communityHideConfirmCancel').click();
         check(!hideDialog.classList.contains('open'),'profile confirmation dialog did not close');
         dispatch(snap({nickname:'',avatarUrl:null,gender:null,birthDate:null}));
