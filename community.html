@@ -1043,6 +1043,7 @@
         .community-notification-action-error { flex-basis: 100%; margin: 0; color: #a65313; font-size: .8rem; line-height: 1.4; }
         .community-notification-retry:focus-visible, .community-notification-accept:focus-visible, .community-notification-reject:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         .community-home-bottom-nav { position: fixed; z-index: 9000; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; box-sizing: border-box; padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, rgba(245,247,249,.72), rgba(245,247,249,0)); pointer-events: none; }
+        .community-home-nav-tooltip { display: none; }
         .community-home-bottom-nav-inner { display: flex; align-items: stretch; justify-content: space-around; gap: 5px; box-sizing: border-box; width: min(100%, 460px); padding: 4px 8px; border: 1px solid rgba(214,224,231,.9); border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 8px 30px rgba(28,48,62,.16), 0 1px 3px rgba(28,48,62,.08); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); pointer-events: auto; }
         .community-home-bottom-nav-item { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: #73828c; font: inherit; font-size: .72rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s ease, transform .14s ease; }
         .community-home-bottom-nav-item > span[data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; }
@@ -1296,13 +1297,17 @@
         @media (min-width: 768px) {
             .community-home-bottom-nav { top: calc(var(--community-navbar-height) / 2); right: auto; bottom: auto; left: 50%; width: min(440px, calc(100vw - 300px)); padding: 0; background: transparent; transform: translate(-50%, -50%); }
             .community-home-bottom-nav .community-home-bottom-nav-inner { width: 100%; border-color: transparent; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-            .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { position: relative; transform: none; background: transparent; box-shadow: none; }
-            .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon::after { position: absolute; right: 9px; bottom: -5px; left: 9px; height: 2px; border-radius: 999px; background: #e98232; content: ''; }
+            .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }
+            .community-home-bottom-nav-item[aria-current="page"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 999px; background: #e98232; content: ''; }
             .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { opacity: .76; filter: none; }
-            .community-home-bottom-nav-item > span[data-i18n] { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 2; box-sizing: border-box; width: max-content; max-width: 180px; height: auto; overflow: visible; padding: 6px 9px; clip: auto; clip-path: none; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #26343e; box-shadow: 0 5px 16px rgba(0,0,0,.18); color: #fff; font-size: .76rem; font-weight: 600; line-height: 1.25; opacity: 0; transform: translate(-50%, -3px); transition: opacity .16s ease, transform .16s ease, visibility 0s linear 0s; visibility: hidden; }
-            @media (hover: hover) and (pointer: fine) {
-                .community-home-bottom-nav-item:hover > span[data-i18n], .community-home-bottom-nav-item:focus-visible > span[data-i18n] { opacity: 1; transform: translate(-50%, 0); transition-delay: 1s; visibility: visible; }
+            .community-home-nav-tooltip { position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; display: block; box-sizing: border-box; padding: 6px 9px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #26343e; box-shadow: 0 5px 16px rgba(0,0,0,.18); color: #fff; font-size: .76rem; font-weight: 600; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translate(-50%, -3px); transition: left .24s cubic-bezier(.2,.8,.2,1), opacity .15s ease, transform .2s ease, visibility 0s linear .15s; visibility: hidden; pointer-events: none; will-change: left, opacity, transform; }
+            .community-home-nav-tooltip.is-visible { opacity: 1; transform: translate(-50%, 0); transition-delay: 0s; visibility: visible; }
+            .community-home-nav-tooltip-text { display: block; opacity: 1; transition: opacity .12s ease; }
+            .community-home-nav-tooltip-text.is-fading { opacity: 0; }
+            @media (prefers-reduced-motion: reduce) {
+                .community-home-nav-tooltip, .community-home-nav-tooltip-text { transition: none; }
             }
+            html.dark-mode .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }
             html.dark-mode .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { filter: invert(.75); }
             html.dark-mode .community-home-bottom-nav { background: transparent; }
         }
@@ -1559,7 +1564,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20261229-sponsor-badge-cache-cleanup-v2"></script>
+<script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {

@@ -927,6 +927,139 @@
     ]);
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
     const communityBottomTabViewSnapshots = new Map();
+
+    function initializeCommunityDesktopNavTooltip() {
+        const nav = document.querySelector('.community-home-bottom-nav');
+        if (!nav || typeof window.matchMedia !== 'function') return;
+        const desktopHoverQuery = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
+
+        const tooltip = document.createElement('div');
+        tooltip.className = 'community-home-nav-tooltip';
+        tooltip.setAttribute('aria-hidden', 'true');
+        const tooltipText = document.createElement('span');
+        tooltipText.className = 'community-home-nav-tooltip-text';
+        tooltip.append(tooltipText);
+        nav.append(tooltip);
+
+        let activeLink = null;
+        let isVisible = false;
+        let showTimer = 0;
+        let hideTimer = 0;
+        let textTimer = 0;
+        let textGeneration = 0;
+
+        const linkFromTarget = target => target instanceof Element
+            ? target.closest('.community-home-bottom-nav-item[data-community-tab]') : null;
+        const labelForLink = link => link.querySelector('span[data-i18n]')?.textContent.trim()
+            || link.getAttribute('aria-label') || '';
+
+        function positionTooltip(link) {
+            const navRect = nav.getBoundingClientRect();
+            const linkRect = link.getBoundingClientRect();
+            tooltip.style.left = `${linkRect.left + linkRect.width / 2 - navRect.left}px`;
+        }
+
+        function setTooltipText(label, animate) {
+            if (tooltipText.textContent === label) return;
+            window.clearTimeout(textTimer);
+            const generation = ++textGeneration;
+            if (!animate || !isVisible || !tooltipText.textContent) {
+                tooltipText.textContent = label;
+                tooltipText.classList.remove('is-fading');
+                return;
+            }
+            tooltipText.classList.add('is-fading');
+            textTimer = window.setTimeout(() => {
+                if (generation !== textGeneration) return;
+                tooltipText.textContent = label;
+                const reveal = () => {
+                    if (generation === textGeneration) tooltipText.classList.remove('is-fading');
+                };
+                if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reveal);
+                else window.setTimeout(reveal, 0);
+            }, 90);
+        }
+
+        function activateLink(link) {
+            if (!link) return;
+            window.clearTimeout(hideTimer);
+            hideTimer = 0;
+            if (activeLink === link) return;
+            activeLink = link;
+            positionTooltip(link);
+            if (isVisible) {
+                setTooltipText(labelForLink(link), true);
+                return;
+            }
+            window.clearTimeout(showTimer);
+            showTimer = window.setTimeout(() => {
+                if (activeLink !== link) return;
+                positionTooltip(link);
+                setTooltipText(labelForLink(link), false);
+                isVisible = true;
+                tooltip.classList.add('is-visible');
+            }, 1000);
+        }
+
+        function scheduleTooltipHide() {
+            window.clearTimeout(showTimer);
+            showTimer = 0;
+            activeLink = null;
+            window.clearTimeout(hideTimer);
+            hideTimer = window.setTimeout(() => {
+                if (activeLink) return;
+                tooltip.classList.remove('is-visible');
+                isVisible = false;
+            }, 120);
+        }
+
+        nav.addEventListener('pointerover', event => {
+            if (!desktopHoverQuery.matches || event.pointerType !== 'mouse') return;
+            const link = linkFromTarget(event.target);
+            if (link) activateLink(link);
+        });
+        nav.addEventListener('pointerout', event => {
+            if (!desktopHoverQuery.matches || event.pointerType !== 'mouse') return;
+            const currentLink = linkFromTarget(event.target);
+            if (!currentLink) return;
+            const nextLink = linkFromTarget(event.relatedTarget);
+            if (nextLink) {
+                if (nextLink !== currentLink) activateLink(nextLink);
+                return;
+            }
+            scheduleTooltipHide();
+        });
+        nav.addEventListener('focusin', event => {
+            if (!desktopHoverQuery.matches) return;
+            const link = linkFromTarget(event.target);
+            if (link) activateLink(link);
+        });
+        nav.addEventListener('focusout', event => {
+            if (!desktopHoverQuery.matches) return;
+            const nextLink = linkFromTarget(event.relatedTarget);
+            if (nextLink) activateLink(nextLink);
+            else scheduleTooltipHide();
+        });
+        window.addEventListener('resize', () => {
+            if (isVisible && activeLink) positionTooltip(activeLink);
+        });
+        window.addEventListener('site:languagechange', () => {
+            if (isVisible && activeLink) setTooltipText(labelForLink(activeLink), true);
+        });
+        const handleDesktopHoverModeChange = event => {
+            if (event.matches) return;
+            window.clearTimeout(showTimer);
+            window.clearTimeout(hideTimer);
+            window.clearTimeout(textTimer);
+            activeLink = null;
+            isVisible = false;
+            tooltip.classList.remove('is-visible');
+            tooltipText.classList.remove('is-fading');
+        };
+        if (typeof desktopHoverQuery.addEventListener === 'function') desktopHoverQuery.addEventListener('change', handleDesktopHoverModeChange);
+        else if (typeof desktopHoverQuery.addListener === 'function') desktopHoverQuery.addListener(handleDesktopHoverModeChange);
+    }
+
     const textarea = document.getElementById('communityPostContent');
     const composeTrigger = document.getElementById('communityComposeOpen');
     const composerModal = document.getElementById('communityPostDialog');
@@ -6029,6 +6162,7 @@
         if (firstStart) syncCommunityRouteWithLocation();
     }
 
+    initializeCommunityDesktopNavTooltip();
     initializeScrollEntry();
     trackActiveScrollEntry();
     bindUiEvents();
