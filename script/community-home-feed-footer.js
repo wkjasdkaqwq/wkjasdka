@@ -6086,6 +6086,22 @@
             setPostMetaTooltipOpen(metric, false, true);
         });
         form.addEventListener('submit', publishPost);
+        mainContent?.addEventListener('mousedown', event => {
+            if (event.button !== 0 || event.detail < 2) return;
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('a, button, input, textarea, select, [contenteditable="true"], [role="button"]')) return;
+            if (!document.caretPositionFromPoint && !document.caretRangeFromPoint) return;
+            const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+            const range = caret ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+            if (caret) {
+                range.setStart(caret.offsetNode, caret.offset);
+                range.collapse(true);
+            }
+            const textNode = range?.startContainer;
+            if (textNode?.nodeType === Node.TEXT_NODE && textNode.textContent.trim()) return;
+            event.preventDefault();
+            window.getSelection()?.removeAllRanges();
+        }, true);
         mainContent?.addEventListener('click', handlePostContentNavigation);
         mainContent?.addEventListener('keydown', handlePostContentKeydown);
         postDetailBack.addEventListener('click', handlePostDetailBack);

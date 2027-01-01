@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-empty-select-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -68,6 +68,13 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     assert.match(feedScript, /const displayName = nickname \|\| handle \|\| translate\('communitySidebarMe'\)/);
     assert.match(feedScript, /setAvatar\(sidebarProfileAvatar, displayName, currentViewer\.avatarUrl/);
     assert.match(feedScript, /sidebarProfileName\.textContent = displayName/);
+    const blankClickGuard = feedScript.slice(feedScript.indexOf("mainContent?.addEventListener('mousedown'"), feedScript.indexOf("mainContent?.addEventListener('click', handlePostContentNavigation"));
+    assert.match(blankClickGuard, /event\.button !== 0 \|\| event\.detail < 2/);
+    assert.match(blankClickGuard, /a, button, input, textarea, select, \[contenteditable="true"\], \[role="button"\]/);
+    assert.match(blankClickGuard, /textNode\?\.nodeType === Node\.TEXT_NODE && textNode\.textContent\.trim\(\)\) return/,
+        "actual text remains selectable while clicks on blank space are suppressed");
+    assert.match(blankClickGuard, /event\.preventDefault\(\);\s*window\.getSelection\(\)\?\.removeAllRanges\(\)/);
+    assert.doesNotThrow(() => new vm.Script(feedScript));
 
     const localeFiles = fs.readdirSync(path.join(root, "resource/language")).filter(file => file.endsWith(".json"));
     assert.equal(localeFiles.length, 8, "all eight shipped Community locales should be covered");
@@ -380,7 +387,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-empty-select-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1459,7 +1466,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-empty-select-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);
