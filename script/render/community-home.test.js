@@ -61,6 +61,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
         "the composer modal remains anchored to the viewport");
+    assert.match(home, /html\.community-post-dialog-open #navbar \{ z-index: 9502; pointer-events: none; \}/,
+        "the header stays visible above the scroll-locked content while background navigation is inert");
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 18px; box-sizing: border-box; width: min\(100%, 760px\);/,
         "the original mobile feed sizing remains the default");
     assert.match(feedScript, /const sidebarProfileAvatar = document\.getElementById\('communitySidebarProfileAvatar'\)/);
