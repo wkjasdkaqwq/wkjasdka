@@ -118,7 +118,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1;/);
     assert.match(home, /html\.dark-mode \.community-home-page \{ --community-home-divider-color: #193246;/);
     assert.match(home, /\.community-home-divider \{ position: relative; width: 100%; height: 1px; margin: 0; overflow: visible; border: 0; background: transparent; \}/);
-    assert.match(home, /\.community-home-divider::before \{ position: absolute; inset: -\.5px calc\(50% - 50vw\); border-radius: 999px; background: var\(--community-home-divider-color\); content: ''; pointer-events: none; \}/);
+    assert.doesNotMatch(home, /\.community-home-divider::before\s*\{/ ,
+        "the divider below the composer should not extend to the viewport edges");
     assert.match(home, /\.community-home-posts \{ display: grid; gap: 30px; min-width: 0; \}/);
     assert.match(home, /\.community-home-post \{ --community-home-post-content-offset: calc\(38px \+ 11px\); box-sizing: border-box; width: 100%; min-width: 0;/);
     assert.match(home, /\.community-home-post \{[^}]*padding: 0; border: 0; border-radius: 0; background: transparent; \}/);
