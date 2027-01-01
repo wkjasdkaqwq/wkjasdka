@@ -1316,12 +1316,14 @@ test("Community navbar places an accessible circular bell button beside the acco
 });
 
 test("desktop navbar search is a display-only input and mobile navigation remains unchanged", () => {
-    assert.match(home, /<div class="community-navbar-brand-group">\s*<a href="\/community" id="communityLogoLink"[\s\S]*?<\/a>\s*<input class="community-navbar-search-input" id="communityHeaderSearchInput" type="search" autocomplete="off"[^>]*data-i18n-placeholder="communityNavSearch"[^>]*>\s*<\/div>/);
+    assert.match(home, /<div class="community-navbar-brand-group">\s*<a href="\/community" id="communityLogoLink"[\s\S]*?<\/a>\s*<input class="community-navbar-search-input" id="communityHeaderSearchInput" type="search" autocomplete="off" placeholder="搜索 Liuyanlin Community" data-i18n-placeholder="communityNavSearchPlaceholder" aria-label="搜索" data-i18n-aria-label="communityNavSearch">\s*<\/div>/);
     assert.match(home, /\.community-navbar-brand-group \{ display: contents; \}/, "the brand wrapper should not alter the mobile navbar layout");
     assert.match(home, /\.community-navbar-search-input \{ display: none; \}/, "the new input should be hidden outside the desktop fine-pointer media query");
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.community-navbar-brand-group \{ display: flex;/);
     assert.match(home, /width: clamp\(64px, calc\(50vw - 302px\), 240px\); min-width: 64px; height: calc\(var\(--community-navbar-height\) - 16px\);/,
         "the desktop search field should resize responsively up to 240px and keep 8px top/bottom insets");
+    assert.match(home, /\.community-navbar-search-input::-webkit-search-cancel-button \{[^}]*filter: brightness\(0\) saturate\(100%\) invert\(59%\) sepia\(78%\) saturate\(1050%\) hue-rotate\(346deg\) brightness\(96%\) contrast\(92%\);/,
+        "the native search clear button should be orange");
     assert.match(home, /\.community-navbar-brand-group:has\(\.community-navbar-search-input:focus\) #communityLogoLink \{ transform: translateX\(calc\(-100% - 16px\)\); opacity: 0; pointer-events: none; \}/,
         "focusing the desktop search field should slide the logo off the left edge and hide it");
     assert.match(home, /\.community-navbar-brand-group:has\(\.community-navbar-search-input:focus\) \.community-navbar-search-input \{ width: calc\(clamp\(64px, calc\(50vw - 302px\), 240px\) \+ 146\.4093px\); transform: translateX\(-146\.4093px\); \}/,
@@ -1422,7 +1424,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     assert.match(footer, /communityNotificationPermissionSnoozeDuration = 7 \* 24 \* 60 \* 60 \* 1000/);
 });
 
-test("all eight Community locales provide notification and friend-request labels", () => {
+test("all eight Community locales provide notification, friend-request, and search placeholder labels", () => {
     const languageDirectory = path.join(root, "resource/language");
     const locales = fs.readdirSync(languageDirectory).filter(file => file.endsWith(".json"));
     const keys = [
@@ -1438,9 +1440,12 @@ test("all eight Community locales provide notification and friend-request labels
         "communityNotificationRetry",
         "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",
         "communityNotificationAcceptError", "communityNotificationDecline", "communityNotificationDeclineError",
-        "communityFriendLoading", "communityFriendLoadError"
+        "communityFriendLoading", "communityFriendLoadError", "communityNavSearchPlaceholder"
     ];
     assert.equal(locales.length, 8);
+    const simplifiedChinese = JSON.parse(fs.readFileSync(path.join(languageDirectory, "zh-cn.json"), "utf8")).community;
+    assert.equal(simplifiedChinese.communityNavSearchPlaceholder, "搜索 Liuyanlin Community");
+    assert.equal(simplifiedChinese.communityNavSearch, "搜索", "the mobile navigation label should remain short");
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
         for (const key of keys) {

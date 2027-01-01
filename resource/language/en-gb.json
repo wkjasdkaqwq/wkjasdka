@@ -289,6 +289,7 @@
     "communityFriendRequestsOption": "Friend requests",
     "communityNavGroups": "Groups",
     "communityNavSearch": "Search",
+    "communityNavSearchPlaceholder": "Search Liuyanlin Community",
     "communitySearchPageDescription": "Search for people and posts in the community.",
     "communityFriendLoading": "Loading friends…",
     "communityFriendLoadError": "Friends could not be loaded. Please try again.",

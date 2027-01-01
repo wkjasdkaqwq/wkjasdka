@@ -1346,6 +1346,7 @@
             /* The matched width and shift leave an 8px viewport inset while keeping the right edge fixed. */
             .community-navbar-brand-group:has(.community-navbar-search-input:focus) .community-navbar-search-input { width: calc(clamp(64px, calc(50vw - 302px), 240px) + 146.4093px); transform: translateX(-146.4093px); }
             .community-navbar-search-input::placeholder { color: #82909a; opacity: 1; }
+            .community-navbar-search-input::-webkit-search-cancel-button { cursor: pointer; filter: brightness(0) saturate(100%) invert(59%) sepia(78%) saturate(1050%) hue-rotate(346deg) brightness(96%) contrast(92%); }
             .community-navbar-search-input:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230,126,34,.13); }
             html.dark-mode .community-navbar-search-input { border-color: #365064; background: rgba(18,40,57,.88); color: #d7e2e8; }
             html.dark-mode .community-navbar-search-input::placeholder { color: #9dafbb; }
@@ -1394,7 +1395,7 @@
         <div class="navbar-container">
             <div class="community-navbar-brand-group">
                 <a href="/community" id="communityLogoLink" aria-label="Refresh community page"><img class="navbar-logo" src="/resource/community2.png" data-community-light-src="/resource/community2.png" data-community-dark-src="/resource/community%20dark.png" alt="W.K.Jasdka Community" data-i18n-alt="logoAlt"></a>
-                <input class="community-navbar-search-input" id="communityHeaderSearchInput" type="search" autocomplete="off" placeholder="搜索" data-i18n-placeholder="communityNavSearch" aria-label="搜索" data-i18n-aria-label="communityNavSearch">
+                <input class="community-navbar-search-input" id="communityHeaderSearchInput" type="search" autocomplete="off" placeholder="搜索 Liuyanlin Community" data-i18n-placeholder="communityNavSearchPlaceholder" aria-label="搜索" data-i18n-aria-label="communityNavSearch">
             </div>
             <ul class="navbar-menu"></ul>
         </div>

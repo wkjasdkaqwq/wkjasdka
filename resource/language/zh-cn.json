@@ -289,6 +289,7 @@
     "communityFriendRequestsOption": "好友申请",
     "communityNavGroups": "小组",
     "communityNavSearch": "搜索",
+    "communityNavSearchPlaceholder": "搜索 Liuyanlin Community",
     "communitySearchPageDescription": "搜索社区中的用户和帖子。",
     "communityFriendLoading": "正在加载好友…",
     "communityFriendLoadError": "无法加载好友列表，请重试。",
