@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -332,7 +332,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1106,7 +1106,17 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-home-bottom-nav \.community-home-bottom-nav-inner \{[^}]*border-color: transparent; background: transparent; box-shadow: none;/,
         'desktop navigation should not render the white pill backdrop');
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]::after \{[^}]*right: 0; bottom: 0; left: 0;[^}]*background: #e98232;/,
-        'desktop selected tabs should underline the full clickable item');
+        'the existing item underline should remain as a coarse-pointer fallback');
+    assert.match(home, /\.community-home-bottom-nav-inner::after \{[^}]*width: var\(--community-nav-underline-width, 0px\);[^}]*height: 2px;[^}]*transform: translateX\(var\(--community-nav-underline-x, 0px\)\);[^}]*transition: transform \.28s cubic-bezier\(\.2,\.8,\.2,1\), width \.28s cubic-bezier\(\.2,\.8,\.2,1\)/,
+        'fine-pointer desktop navigation should use a shared sliding underline');
+    assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]::after \{ display: none; \}/,
+        'the item underline should be replaced by the shared indicator on desktop');
+    assert.match(feedScript, /function updateCommunityBottomNavUnderline\(activeLink\) \{[\s\S]*?setProperty\('--community-nav-underline-x'/,
+        'the active item should position the shared underline');
+    assert.match(feedScript, /function setCommunityBottomTabCurrent\(tab\) \{[\s\S]*?updateCommunityBottomNavUnderline\(selectedLink\)/,
+        'tab changes should animate the underline to the newly selected item');
+    assert.match(feedScript, /window\.addEventListener\('resize', \(\) => updateCommunityBottomNavUnderline\(\), \{ passive: true \}\)/,
+        'the underline position should remain synchronized when the viewport resizes');
     assert.match(home, /\.community-home-nav-tooltip \{[^}]*transition: left \.24s cubic-bezier\(\.2,\.8,\.2,1\)/,
         'the shared desktop tooltip should smoothly follow the hovered item');
     assert.match(home, /\.community-home-nav-tooltip-text\.is-fading \{[^}]*opacity: 0;/,
@@ -1296,10 +1306,57 @@ test("desktop navbar search is a display-only input and mobile navigation remain
     assert.match(home, /\.community-navbar-brand-group \{ display: contents; \}/, "the brand wrapper should not alter the mobile navbar layout");
     assert.match(home, /\.community-navbar-search-input \{ display: none; \}/, "the new input should be hidden outside the desktop fine-pointer media query");
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.community-navbar-brand-group \{ display: flex;/);
+    assert.match(home, /width: min\(420px, calc\(50vw - 292px\)\); min-width: 92px; height: calc\(var\(--community-navbar-height\) - 12px\);/,
+        "the desktop search field should grow horizontally and keep 6px top/bottom insets");
     assert.match(home, /\.community-home-bottom-nav \{ width: min\(260px, calc\(100vw - 300px\)\); \}/);
     assert.match(home, /\.community-home-bottom-nav-item\[data-community-tab="search"\] \{ display: none; \}/, "the desktop search nav item should be replaced by the header input");
     assert.match(home, /href="\/community\?tab=search" data-community-tab="search"/, "the existing mobile search item should remain in markup");
     assert.doesNotMatch(feedScript, /communityHeaderSearchInput/, "the display-only input must not be connected to search logic");
+});
+
+test("desktop navigation underline follows the selected button geometry", () => {
+    const underlineSource = feedScript.match(/function updateCommunityBottomNavUnderline\(activeLink\) \{[\s\S]*?\n    \}/);
+    assert.ok(underlineSource, "the shared underline position updater should exist");
+    const properties = new Map();
+    const classes = new Set();
+    const navInner = {
+        style: { setProperty: (name, value) => properties.set(name, value) },
+        classList: {
+            add: name => classes.add(name),
+            remove: name => classes.delete(name)
+        },
+        getBoundingClientRect: () => ({ left: 100, width: 260 })
+    };
+    const makeLink = (left, width, display = "flex") => ({
+        getBoundingClientRect: () => ({ left, width }),
+        display
+    });
+    const feedLink = makeLink(108, 76);
+    const friendLink = makeLink(184, 76);
+    const searchLink = makeLink(0, 0, "none");
+    const mockWindow = { matchMedia: () => ({ matches: true }) };
+    const updateUnderline = vm.runInNewContext(`(${underlineSource[0]})`, {
+        communityBottomNavInner: navInner,
+        communityBottomTabLinks: [feedLink, friendLink, searchLink],
+        window: mockWindow,
+        getComputedStyle: link => ({ display: link.display })
+    });
+
+    updateUnderline(feedLink);
+    assert.equal(properties.get("--community-nav-underline-x"), "8px");
+    assert.equal(properties.get("--community-nav-underline-width"), "76px");
+    assert.ok(classes.has("has-community-nav-underline"));
+
+    updateUnderline(friendLink);
+    assert.equal(properties.get("--community-nav-underline-x"), "84px");
+    assert.equal(properties.get("--community-nav-underline-width"), "76px");
+
+    updateUnderline(searchLink);
+    assert.ok(!classes.has("has-community-nav-underline"), "the hidden desktop search item should not leave an underline visible");
+
+    mockWindow.matchMedia = () => ({ matches: false });
+    updateUnderline(friendLink);
+    assert.ok(!classes.has("has-community-nav-underline"), "mobile and coarse-pointer layouts should not enable the desktop underline");
 });
 
 test("the desktop Community page scrollbar reuses the template's draggable custom rail", () => {
@@ -1334,7 +1391,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);

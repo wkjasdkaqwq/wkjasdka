@@ -1333,7 +1333,7 @@
         .community-navbar-search-input { display: none; }
         @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
             .community-navbar-brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
-            .community-navbar-search-input { display: block; box-sizing: border-box; width: min(280px, calc(50vw - 292px)); min-width: 92px; height: 2.25rem; padding: 0 14px; border: 1px solid #d4dce1; border-radius: 999px; outline: none; background: rgba(255,255,255,.72); color: #34444f; font: inherit; font-size: .9rem; transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease; }
+            .community-navbar-search-input { display: block; box-sizing: border-box; width: min(420px, calc(50vw - 292px)); min-width: 92px; height: calc(var(--community-navbar-height) - 12px); padding: 0 14px; border: 1px solid #d4dce1; border-radius: 999px; outline: none; background: rgba(255,255,255,.72); color: #34444f; font: inherit; font-size: .9rem; transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease; }
             .community-navbar-search-input::placeholder { color: #82909a; opacity: 1; }
             .community-navbar-search-input:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230,126,34,.13); }
             html.dark-mode .community-navbar-search-input { border-color: #365064; background: rgba(18,40,57,.88); color: #d7e2e8; }
@@ -1341,6 +1341,13 @@
             html.dark-mode .community-navbar-search-input:focus { border-color: #e99a50; background: #102638; }
             .community-home-bottom-nav { width: min(260px, calc(100vw - 300px)); }
             .community-home-bottom-nav-item[data-community-tab="search"] { display: none; }
+            .community-home-bottom-nav-inner { position: relative; }
+            .community-home-bottom-nav-item[aria-current="page"]::after { display: none; }
+            .community-home-bottom-nav-inner::after { position: absolute; z-index: 1; right: auto; bottom: 4px; left: 0; width: var(--community-nav-underline-width, 0px); height: 2px; border-radius: 999px; background: #e98232; content: ''; opacity: 0; transform: translateX(var(--community-nav-underline-x, 0px)); transition: transform .28s cubic-bezier(.2,.8,.2,1), width .28s cubic-bezier(.2,.8,.2,1), opacity .14s ease; pointer-events: none; }
+            .community-home-bottom-nav-inner.has-community-nav-underline::after { opacity: 1; }
+            @media (prefers-reduced-motion: reduce) {
+                .community-home-bottom-nav-inner::after { transition: none; }
+            }
         }
     </style>
 </head>
@@ -1599,7 +1606,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v4"></script>
+<script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v5"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script src="/script/community-page-scrollbar.js?v=20270101-template-scrollbar-v1"></script>
 <script>

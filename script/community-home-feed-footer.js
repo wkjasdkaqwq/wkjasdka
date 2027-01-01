@@ -926,6 +926,7 @@
         'QuotaExceededError', 'SecurityError', 'TimeoutError', 'UnknownError'
     ]);
     const communityBottomTabLinks = Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'));
+    const communityBottomNavInner = document.querySelector('.community-home-bottom-nav-inner');
     const communityBottomTabViewSnapshots = new Map();
 
     function initializeCommunityDesktopNavTooltip() {
@@ -4496,12 +4497,41 @@
         }
     }
 
+    function updateCommunityBottomNavUnderline(activeLink) {
+        if (!communityBottomNavInner) return;
+        const selectedLink = activeLink === undefined
+            ? communityBottomTabLinks.find(link => link.getAttribute('aria-current') === 'page')
+            : activeLink;
+        const desktopFinePointer = typeof window.matchMedia === 'function'
+            && window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)').matches;
+        if (!desktopFinePointer || !selectedLink || getComputedStyle(selectedLink).display === 'none') {
+            communityBottomNavInner.classList.remove('has-community-nav-underline');
+            return;
+        }
+        const navBounds = communityBottomNavInner.getBoundingClientRect();
+        const linkBounds = selectedLink.getBoundingClientRect();
+        if (!navBounds.width || !linkBounds.width) {
+            communityBottomNavInner.classList.remove('has-community-nav-underline');
+            return;
+        }
+        communityBottomNavInner.style.setProperty('--community-nav-underline-x', `${linkBounds.left - navBounds.left}px`);
+        communityBottomNavInner.style.setProperty('--community-nav-underline-width', `${linkBounds.width}px`);
+        communityBottomNavInner.classList.add('has-community-nav-underline');
+    }
+
+    window.addEventListener('resize', () => updateCommunityBottomNavUnderline(), { passive: true });
+
     function setCommunityBottomTabCurrent(tab) {
+        let selectedLink = null;
         for (const link of communityBottomTabLinks) {
-            if (link.dataset.communityTab === tab) link.setAttribute('aria-current', 'page');
+            if (link.dataset.communityTab === tab) {
+                link.setAttribute('aria-current', 'page');
+                selectedLink = link;
+            }
             else link.removeAttribute('aria-current');
         }
         if (mainContent) mainContent.dataset.communityTab = tab;
+        updateCommunityBottomNavUnderline(selectedLink);
     }
 
     function communityFriendOptionFromLocation() {
