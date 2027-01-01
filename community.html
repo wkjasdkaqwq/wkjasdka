@@ -1313,15 +1313,19 @@
         }
     </style>
     <style>
+        .community-scrollbar { display: none; }
         @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-            html { scrollbar-color: #aebbc4 transparent; scrollbar-width: thin; }
-            html::-webkit-scrollbar { width: 10px; height: 10px; }
-            html::-webkit-scrollbar-track { background: transparent; }
-            html::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background-color: #aebbc4; background-clip: padding-box; }
-            html::-webkit-scrollbar-thumb:hover { background-color: #e98232; }
-            html.dark-mode { scrollbar-color: #536572 transparent; }
-            html.dark-mode::-webkit-scrollbar-thumb { background-color: #536572; }
-            html.dark-mode::-webkit-scrollbar-thumb:hover { background-color: #e98232; }
+            html.has-community-scrollbars, html.has-community-scrollbars body, html.has-community-scrollbars #mainContent { scrollbar-width: none; -ms-overflow-style: none; }
+            html.has-community-scrollbars::-webkit-scrollbar, html.has-community-scrollbars body::-webkit-scrollbar, html.has-community-scrollbars #mainContent::-webkit-scrollbar { display: none; width: 0; height: 0; }
+            .community-scrollbar { position: absolute; z-index: 1; top: 16px; right: 8px; bottom: 16px; display: block; width: 14px; visibility: hidden; border-radius: 999px; background: rgba(0, 0, 0, .07); cursor: pointer; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+            .community-scrollbar.is-scrollable { visibility: visible; pointer-events: auto; }
+            .community-scrollbar-thumb { position: absolute; top: 6px; right: 4px; left: 4px; border-radius: 999px; background: #a5a5a5; }
+            .community-scrollbar:hover .community-scrollbar-thumb, .community-scrollbar.is-dragging .community-scrollbar-thumb { background: #858585; }
+            html.dark-mode .community-scrollbar { background: rgba(255, 255, 255, .1); }
+            html.dark-mode .community-scrollbar-thumb { background: #7b8b98; }
+            html.dark-mode .community-scrollbar:hover .community-scrollbar-thumb, html.dark-mode .community-scrollbar.is-dragging .community-scrollbar-thumb { background: #a8b5bf; }
+            .community-page-scrollbar { position: fixed; z-index: 8999; top: calc(var(--community-navbar-height) + 16px); }
+            html.community-interaction-locked .community-page-scrollbar { visibility: hidden; pointer-events: none; }
         }
     </style>
 </head>
@@ -1572,12 +1576,14 @@
         <div class="account-avatar-preview-toolbar-track"><button class="account-avatar-preview-close" id="communityAvatarPreviewClose" type="button" aria-label="Close image preview" title="Close preview">&times;</button></div>
     </div>
 </dialog>
+<div class="community-scrollbar community-page-scrollbar" aria-hidden="true"><div class="community-scrollbar-thumb"></div></div>
 <script src="/script/community-account-menu.js?v=20261221-avatar-account-menu-v1"></script>
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
 <script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v4"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
+<script src="/script/community-page-scrollbar.js?v=20270101-template-scrollbar-v1"></script>
 <script>
     (function () {
         const button = document.getElementById('menuBtn');

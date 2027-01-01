@@ -1125,10 +1125,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
     assert.match(feedScript, /window\.addEventListener\('popstate', handleCommunityPopstate\)/);
-    assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*html \{ scrollbar-color: #[\da-f]{6} transparent; scrollbar-width: thin; \}/);
-    assert.match(home, /html::-webkit-scrollbar \{ width: 10px; height: 10px; \}/);
-    assert.match(home, /html::-webkit-scrollbar-thumb:hover \{ background-color: #e98232; \}/);
-    assert.match(home, /html\.dark-mode \{ scrollbar-color: #[\da-f]{6} transparent; \}/);
+    assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*html\.has-community-scrollbars, html\.has-community-scrollbars body, html\.has-community-scrollbars #mainContent \{ scrollbar-width: none; -ms-overflow-style: none; \}/);
+    assert.match(home, /\.community-scrollbar \{ position: absolute; z-index: 1; top: 16px; right: 8px; bottom: 16px; display: block; width: 14px;/);
 
     const routeSource = feedScript.match(/function communityTabFromLocation\(\) \{[\s\S]*?\n    \}/);
     assert.ok(routeSource, "tab route parser should exist");
@@ -1287,6 +1285,28 @@ test("Community navbar places an accessible circular bell button beside the acco
         assert.match(page, /html\.dark-mode \.community-notification-button\.is-active \{ background: #d9772b; \}/);
     }
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
+});
+
+test("the desktop Community page scrollbar reuses the template's draggable custom rail", () => {
+    const template = fs.readFileSync(path.join(root, "resource/template/semi-rounded-corner.html"), "utf8");
+    const scrollbarScript = fs.readFileSync(path.join(root, "script/community-page-scrollbar.js"), "utf8");
+    assert.match(home, /class="community-scrollbar community-page-scrollbar" aria-hidden="true"><div class="community-scrollbar-thumb"><\/div><\/div>/);
+    assert.match(home, /community-page-scrollbar\.js\?v=20270101-template-scrollbar-v1/);
+    assert.match(home, /\.community-page-scrollbar \{ position: fixed; z-index: 8999; top: calc\(var\(--community-navbar-height\) \+ 16px\); \}/);
+    for (const rule of [
+        ".community-scrollbar-thumb { position: absolute; top: 6px; right: 4px; left: 4px; border-radius: 999px; background: #a5a5a5; }",
+        ".community-scrollbar:hover .community-scrollbar-thumb, .community-scrollbar.is-dragging .community-scrollbar-thumb { background: #858585; }",
+        "html.dark-mode .community-scrollbar-thumb { background: #7b8b98; }"
+    ]) {
+        assert.ok(template.includes(rule), `template is missing ${rule}`);
+        assert.ok(home.includes(rule), `Community is missing the reused template rule ${rule}`);
+    }
+    assert.match(scrollbarScript, /window\.matchMedia\('\(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\)'\)/);
+    assert.match(scrollbarScript, /function createScrollbar\(/);
+    assert.match(scrollbarScript, /track\.addEventListener\('pointerdown'/);
+    assert.match(scrollbarScript, /track\.addEventListener\('wheel'/);
+    assert.match(scrollbarScript, /current\.scroller\.scrollTop = Math\.max\(0, Math\.min\(1, progress\)\) \* current\.range/);
+    assert.match(scrollbarScript, /document\.documentElement\.classList\.add\('has-community-scrollbars'\)/);
 });
 
 test("notification page loads the Web Push client and keeps the permission request user-initiated", () => {
