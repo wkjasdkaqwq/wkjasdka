@@ -112,6 +112,9 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /<main id="mainContent" inert aria-busy="true">[\s\S]*id="communityPostForm"[\s\S]*id="communityPosts"[\s\S]*<\/main>/);
     assert.match(home, /<section class="community-home-composer" aria-labelledby="communityComposeHeading">/);
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-composer \{ padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba\(30,48,60,\.045\); \}[\s\S]*?\.community-home-compose-avatar \{ width: 52px; height: 52px; \}[\s\S]*?\.community-home-button-secondary\.community-home-compose-trigger \{ min-height: 48px; padding-inline: 18px; font-size: \.94rem; \}/,
+        "desktop composer should be slightly larger and enclosed in a rounded card");
+    assert.match(home, /html\.dark-mode \.community-home-composer \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
     assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);
     assert.match(home, /\.community-home-page \{[^}]*grid-template-columns: minmax\(0, 1fr\);[^}]*min-width: 0;/);
@@ -1102,7 +1105,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /new URL\('\/community\?tab=notification', window\.location\.origin\)/);
     assert.match(feedScript, /function loadCommunityNotifications\(force = false\)/);
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
-    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-bottom-nav \{[^}]*top: calc\(var\(--community-navbar-height\) \/ 2\);[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);/,
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-bottom-nav \{[^}]*top: calc\(var\(--community-navbar-height\) \/ 2\);[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);/,
         'desktop navigation should be centered inside the top navbar');
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*border-radius: 50%; background: rgba\(115,130,140,\.09\);/,
         'the existing circular icon background should remain the mobile baseline');
