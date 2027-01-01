@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -328,7 +328,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1107,12 +1107,18 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         'the shared desktop tooltip should smoothly follow the hovered item');
     assert.match(home, /\.community-home-nav-tooltip-text\.is-fading \{[^}]*opacity: 0;/,
         'the shared tooltip label should fade while changing');
+    assert.match(home, /\.community-home-nav-tooltip \{ position: fixed; top: 0; left: 0; z-index: 2147483647;/,
+        'the desktop tooltip should sit above page buttons');
     assert.match(home, /\.community-home-nav-tooltip \{ display: none; \}/,
         'the shared tooltip should not affect mobile layout');
     assert.match(feedScript, /initializeCommunityDesktopNavTooltip\(\)/);
     assert.match(feedScript, /showTimer = window\.setTimeout\(\(\) => \{[\s\S]*?\}, 1000\)/,
         'the shared desktop tooltip should keep the one-second initial hover delay');
-    assert.match(feedScript, /tooltip\.style\.left = `\$\{linkRect\.left \+ linkRect\.width \/ 2 - navRect\.left\}px`/);
+    assert.match(feedScript, /document\.body\.append\(tooltip\)/);
+    assert.match(feedScript, /tooltip\.style\.left = `\$\{linkRect\.left \+ linkRect\.width \/ 2\}px`/);
+    assert.match(feedScript, /tooltip\.style\.top = `\$\{navRect\.bottom \+ 8\}px`/);
+    assert.match(feedScript, /nav\.addEventListener\('click', event => \{[\s\S]*?dismissTooltip\(\);[\s\S]*?\}, true\)/,
+        'clicking a navigation option should dismiss its tooltip');
     assert.match(feedScript, /tooltipText\.classList\.add\('is-fading'\)/);
     assert.match(home, /\.community-home-bottom-nav \{[^}]*bottom: 0;/,
         'the base/mobile navigation should remain fixed at the bottom');
@@ -1289,7 +1295,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v3/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v4/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);

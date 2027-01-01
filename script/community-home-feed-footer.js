@@ -939,7 +939,7 @@
         const tooltipText = document.createElement('span');
         tooltipText.className = 'community-home-nav-tooltip-text';
         tooltip.append(tooltipText);
-        nav.append(tooltip);
+        document.body.append(tooltip);
 
         let activeLink = null;
         let isVisible = false;
@@ -956,7 +956,8 @@
         function positionTooltip(link) {
             const navRect = nav.getBoundingClientRect();
             const linkRect = link.getBoundingClientRect();
-            tooltip.style.left = `${linkRect.left + linkRect.width / 2 - navRect.left}px`;
+            tooltip.style.left = `${linkRect.left + linkRect.width / 2}px`;
+            tooltip.style.top = `${navRect.bottom + 8}px`;
         }
 
         function setTooltipText(label, animate) {
@@ -1012,6 +1013,25 @@
                 isVisible = false;
             }, 120);
         }
+
+        function dismissTooltip() {
+            window.clearTimeout(showTimer);
+            window.clearTimeout(hideTimer);
+            window.clearTimeout(textTimer);
+            showTimer = 0;
+            hideTimer = 0;
+            textTimer = 0;
+            textGeneration += 1;
+            activeLink = null;
+            isVisible = false;
+            tooltip.classList.remove('is-visible');
+            tooltipText.classList.remove('is-fading');
+        }
+
+        nav.addEventListener('click', event => {
+            if (!desktopHoverQuery.matches || !linkFromTarget(event.target)) return;
+            dismissTooltip();
+        }, true);
 
         nav.addEventListener('pointerover', event => {
             if (!desktopHoverQuery.matches || event.pointerType !== 'mouse') return;

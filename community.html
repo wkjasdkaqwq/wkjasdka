@@ -1300,7 +1300,7 @@
             .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }
             .community-home-bottom-nav-item[aria-current="page"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 999px; background: #e98232; content: ''; }
             .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon img { opacity: .76; filter: none; }
-            .community-home-nav-tooltip { position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; display: block; box-sizing: border-box; padding: 6px 9px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #26343e; box-shadow: 0 5px 16px rgba(0,0,0,.18); color: #fff; font-size: .76rem; font-weight: 600; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translate(-50%, -3px); transition: left .24s cubic-bezier(.2,.8,.2,1), opacity .15s ease, transform .2s ease, visibility 0s linear .15s; visibility: hidden; pointer-events: none; will-change: left, opacity, transform; }
+            .community-home-nav-tooltip { position: fixed; top: 0; left: 0; z-index: 2147483647; display: block; box-sizing: border-box; padding: 6px 9px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #26343e; box-shadow: 0 5px 16px rgba(0,0,0,.18); color: #fff; font-size: .76rem; font-weight: 600; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translate(-50%, -3px); transition: left .24s cubic-bezier(.2,.8,.2,1), opacity .15s ease, transform .2s ease, visibility 0s linear .15s; visibility: hidden; pointer-events: none; will-change: left, opacity, transform; }
             .community-home-nav-tooltip.is-visible { opacity: 1; transform: translate(-50%, 0); transition-delay: 0s; visibility: visible; }
             .community-home-nav-tooltip-text { display: block; opacity: 1; transition: opacity .12s ease; }
             .community-home-nav-tooltip-text.is-fading { opacity: 0; }
@@ -1564,7 +1564,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v3"></script>
+<script src="/script/community-home-feed-footer.js?v=20270101-desktop-nav-tooltip-v4"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script>
     (function () {
