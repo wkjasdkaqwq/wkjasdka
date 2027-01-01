@@ -1099,6 +1099,12 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
     assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-bottom-nav \{[^}]*top: calc\(var\(--community-navbar-height\) \/ 2\);[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);/,
         'desktop navigation should be centered inside the top navbar');
+    assert.match(home, /\.community-home-bottom-nav \.community-home-bottom-nav-inner \{[^}]*border-color: transparent; background: transparent; box-shadow: none;/,
+        'desktop navigation should not render the white pill backdrop');
+    assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon::after \{[^}]*background: #e98232;/,
+        'desktop selected tabs should use an underline below the icon');
+    assert.match(home, /\.community-home-bottom-nav-item:hover > span\[data-i18n\][^}]*transition-delay: 1s;/,
+        'desktop navigation labels should appear after a one-second mouse hover');
     assert.match(home, /\.community-home-bottom-nav \{[^}]*bottom: 0;/,
         'the base/mobile navigation should remain fixed at the bottom');
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
