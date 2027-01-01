@@ -1097,6 +1097,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /new URL\('\/community\?tab=notification', window\.location\.origin\)/);
     assert.match(feedScript, /function loadCommunityNotifications\(force = false\)/);
     assert.match(home, /\.community-home-bottom-nav-inner \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(18px\)/);
+    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-bottom-nav \{[^}]*top: calc\(var\(--community-navbar-height\) \/ 2\);[^}]*left: 50%;[^}]*transform: translate\(-50%, -50%\);/,
+        'desktop navigation should be centered inside the top navbar');
+    assert.match(home, /\.community-home-bottom-nav \{[^}]*bottom: 0;/,
+        'the base/mobile navigation should remain fixed at the bottom');
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
     assert.match(feedScript, /window\.addEventListener\('popstate', handleCommunityPopstate\)/);

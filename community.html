@@ -1293,6 +1293,11 @@
         @media (prefers-reduced-motion: reduce) {
             .community-home-comment-input, .community-home-comment-submit { transition: none; }
         }
+        @media (min-width: 768px) {
+            .community-home-bottom-nav { top: calc(var(--community-navbar-height) / 2); right: auto; bottom: auto; left: 50%; width: min(440px, calc(100vw - 300px)); padding: 0; background: transparent; transform: translate(-50%, -50%); }
+            .community-home-bottom-nav-inner { width: 100%; }
+            html.dark-mode .community-home-bottom-nav { background: transparent; }
+        }
     </style>
 </head>
 <body>
