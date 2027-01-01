@@ -53,7 +53,7 @@ test("the resource empty-shell debug copy does not require the root Community se
     assert.match(home, /const apiUrl = '\/community-api\/session'/, "the root Community entry remains protected");
 });
 
-test("homepage loader markup, navbar markup, and loader styles are copied verbatim from protected Community", () => {
+test("homepage loader markup, shared navbar markup, and loader styles match protected Community", () => {
     const loaderStart = '<div class="loading-screen" id="loadingScreen">';
     const mainStart = '<main id="mainContent"';
     const navStart = '<nav class="navbar" id="navbar"';
@@ -68,9 +68,13 @@ test("homepage loader markup, navbar markup, and loader styles are copied verbat
     const protectedFirstStyle = extractBetween(protectedCommunity, styleStart, contentBoxStart);
     const homeLoaderRuntime = extractBetween(home, runtimeStart, '</script>');
     const protectedLoaderRuntime = extractBetween(protectedCommunity, runtimeStart, '</script>');
+    const homeNavbarWithoutDisplayOnlySearch = homeNavbar.replace(
+        /<div class="community-navbar-brand-group">\s*(<a href="\/community" id="communityLogoLink"[\s\S]*?<\/a>)\s*<input class="community-navbar-search-input"[^>]*>\s*<\/div>/,
+        "$1"
+    );
 
     assert.equal(homeLoaderMarkup, protectedLoaderMarkup);
-    assert.equal(homeNavbar, protectedNavbar);
+    assert.equal(homeNavbarWithoutDisplayOnlySearch, protectedNavbar);
     const normalizeStyle = style => style.slice(style.indexOf(">") + 1).replace(/<\/style>$/, "").replace(/^[ \t]*\.main-project-lower-divider \{ right: -30px; left: -30px; \}[ \t]*$/gm, "").replace(/\n[ \t]*html\.dark-mode,\n[ \t]*html\.dark-mode body \{ background: #07121C; \}(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").trim();
     assert.equal(normalizeStyle(homeFirstStyle), normalizeStyle(protectedFirstStyle));
     const normalizeLoaderRuntime = runtime => runtime
@@ -1285,6 +1289,17 @@ test("Community navbar places an accessible circular bell button beside the acco
         assert.match(page, /html\.dark-mode \.community-notification-button\.is-active \{ background: #d9772b; \}/);
     }
     assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons/bell.svg")), "the Bootstrap bell SVG should exist");
+});
+
+test("desktop navbar search is a display-only input and mobile navigation remains unchanged", () => {
+    assert.match(home, /<div class="community-navbar-brand-group">\s*<a href="\/community" id="communityLogoLink"[\s\S]*?<\/a>\s*<input class="community-navbar-search-input" id="communityHeaderSearchInput" type="search" autocomplete="off"[^>]*data-i18n-placeholder="communityNavSearch"[^>]*>\s*<\/div>/);
+    assert.match(home, /\.community-navbar-brand-group \{ display: contents; \}/, "the brand wrapper should not alter the mobile navbar layout");
+    assert.match(home, /\.community-navbar-search-input \{ display: none; \}/, "the new input should be hidden outside the desktop fine-pointer media query");
+    assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.community-navbar-brand-group \{ display: flex;/);
+    assert.match(home, /\.community-home-bottom-nav \{ width: min\(260px, calc\(100vw - 300px\)\); \}/);
+    assert.match(home, /\.community-home-bottom-nav-item\[data-community-tab="search"\] \{ display: none; \}/, "the desktop search nav item should be replaced by the header input");
+    assert.match(home, /href="\/community\?tab=search" data-community-tab="search"/, "the existing mobile search item should remain in markup");
+    assert.doesNotMatch(feedScript, /communityHeaderSearchInput/, "the display-only input must not be connected to search logic");
 });
 
 test("the desktop Community page scrollbar reuses the template's draggable custom rail", () => {
