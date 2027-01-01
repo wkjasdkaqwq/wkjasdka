@@ -536,6 +536,7 @@
         .community-home-page { --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; margin: 0 auto; padding-bottom: 104px; color: #23313d; }
         .community-home-composer { box-sizing: border-box; width: 100%; }
         .community-home-divider { position: relative; width: 100%; height: 1px; margin: 0; overflow: visible; border: 0; background: transparent; }
+        .community-home-divider::before { position: absolute; inset: -.5px calc(50% - 50vw); border-radius: 999px; background: var(--community-home-divider-color); content: ''; pointer-events: none; }
         .community-home-compose-row { display: flex; align-items: center; gap: 12px; width: 100%; }
         .community-home-compose-body { flex: 1 1 auto; min-width: 0; }
         .community-home-button-secondary.community-home-compose-trigger { flex: 1 1 auto; justify-content: flex-start; width: 100%; min-width: 0; color: #82909a; font-weight: 500; text-align: left; }
@@ -1294,6 +1295,7 @@
             .community-home-comment-input, .community-home-comment-submit { transition: none; }
         }
         @media (min-width: 768px) {
+            .community-home-divider::before { display: none; }
             .community-home-composer { padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.045); }
             .community-home-compose-row { gap: 14px; }
             .community-home-compose-avatar { width: 52px; height: 52px; }
