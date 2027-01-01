@@ -1104,6 +1104,8 @@
     const postRegistrationLink = document.getElementById('communityPostRegistrationLink');
     const dialogStatus = document.getElementById('communityPostDialogStatus');
     const viewerAvatar = document.getElementById('communityViewerAvatar');
+    const sidebarProfileAvatar = document.getElementById('communitySidebarProfileAvatar');
+    const sidebarProfileName = document.getElementById('communitySidebarProfileName');
     const postsElement = document.getElementById('communityPosts');
     const postsStatus = document.getElementById('communityPostsStatus');
     const postsStatusMessage = document.getElementById('communityPostsStatusMessage');
@@ -2331,6 +2333,20 @@
     }
 
     function renderViewer() {
+        if (currentViewer && typeof currentViewer.username === 'string') {
+            const handle = typeof currentViewer.handle === 'string' && currentViewer.handle.trim()
+                ? currentViewer.handle.trim().replace(/^@+/, '')
+                : currentViewer.username.trim().replace(/^@+/, '');
+            const nickname = typeof currentViewer.nickname === 'string' ? currentViewer.nickname.trim() : '';
+            const displayName = nickname || handle || translate('communitySidebarMe');
+            if (sidebarProfileName) {
+                if (nickname || handle) sidebarProfileName.removeAttribute('data-i18n');
+                else sidebarProfileName.setAttribute('data-i18n', 'communitySidebarMe');
+                sidebarProfileName.textContent = displayName;
+            }
+            if (sidebarProfileAvatar) setAvatar(sidebarProfileAvatar, displayName, currentViewer.avatarUrl,
+                { preserveExisting: Boolean(currentViewer.avatarUrl) });
+        }
         if (profileViewActive || suspendedProfileView) {
             viewerRenderPending = true;
             return;

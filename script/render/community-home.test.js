@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -44,6 +44,35 @@ test("Community homepage retains the existing session validation and sign-in red
     }
     assert.match(home, /await window\.communityAuthReady;\s*authenticationPassed = true;/);
     assert.match(home, /catch \(failure\) \{\s*if \(!authenticationPassed\) return;\s*logoAlpha = null;/);
+});
+
+test("desktop Community feed sidebar has the requested links, synced identity, and complete locale copy", () => {
+    const layout = extractBetween(home, '<div class="community-home-layout">', '<section class="community-tab-page" id="communityFriendTabView"');
+    assert.match(layout, /<aside class="community-home-sidebar"[\s\S]*<nav class="community-home-sidebar-nav"/);
+    assert.match(layout, /id="communitySidebarProfileLink" href="\/community\/profile\/me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
+    for (const [path, key] of [["event", "communitySidebarEvents"], ["collection", "communitySidebarCollection"], ["activity", "communitySidebarActivity"]]) {
+        assert.match(layout, new RegExp(`href="/community/${path}" data-i18n="${key}"`));
+    }
+    assert.match(layout, /<\/div>\s*$/);
+    assert.match(home, /\.community-home-sidebar \{ display: none; \}/, "the sidebar stays hidden at mobile widths");
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ width: 100%; margin: 0; transform: none; \}/,
+        "desktop places the sidebar and feed side by side while retaining the shared upward offset");
+    assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 18px; box-sizing: border-box; width: min\(100%, 760px\);/,
+        "the original mobile feed sizing remains the default");
+    assert.match(feedScript, /const sidebarProfileAvatar = document\.getElementById\('communitySidebarProfileAvatar'\)/);
+    assert.match(feedScript, /const sidebarProfileName = document\.getElementById\('communitySidebarProfileName'\)/);
+    assert.match(feedScript, /const displayName = nickname \|\| handle \|\| translate\('communitySidebarMe'\)/);
+    assert.match(feedScript, /setAvatar\(sidebarProfileAvatar, displayName, currentViewer\.avatarUrl/);
+    assert.match(feedScript, /sidebarProfileName\.textContent = displayName/);
+
+    const localeFiles = fs.readdirSync(path.join(root, "resource/language")).filter(file => file.endsWith(".json"));
+    assert.equal(localeFiles.length, 8, "all eight shipped Community locales should be covered");
+    const keys = ["communitySidebarLabel", "communitySidebarMe", "communitySidebarEvents", "communitySidebarCollection", "communitySidebarActivity"];
+    for (const file of localeFiles) {
+        const locale = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8")).community;
+        for (const key of keys) assert.equal(typeof locale[key], "string", `${file} should translate ${key}`);
+        for (const key of keys) assert.ok(locale[key].trim(), `${file} should not leave ${key} empty`);
+    }
 });
 
 test("the resource empty-shell debug copy does not require the root Community session", () => {
@@ -114,8 +143,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-composer \{ padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba\(30,48,60,\.045\); \}[\s\S]*?\.community-home-compose-avatar \{ width: 52px; height: 52px; \}[\s\S]*?\.community-home-button-secondary\.community-home-compose-trigger \{ min-height: 48px; padding-inline: 18px; font-size: \.94rem; \}/,
         "desktop composer should be slightly larger and enclosed in a rounded card");
-    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-page \{ transform: translateY\(-8px\); \}/,
-        "the desktop composer and feed area should move upward together by 8px");
+    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-layout \{ display: grid;[\s\S]*?transform: translateY\(-8px\); \}/,
+        "the desktop composer, feed, and sidebar should move upward together by 8px");
     assert.match(home, /html\.dark-mode \.community-home-composer \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
     assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);
@@ -347,7 +376,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1426,7 +1455,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270101-desktop-nav-tooltip-v5/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270101-community-sidebar-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);
