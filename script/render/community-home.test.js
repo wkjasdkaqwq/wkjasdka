@@ -61,8 +61,10 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
         "the composer modal remains anchored to the viewport");
-    assert.match(home, /html\.community-post-dialog-open #navbar \{ z-index: 9502; pointer-events: none; \}/,
-        "the header stays visible above the scroll-locked content while background navigation is inert");
+    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 8999; \}/,
+        "the scroll-locked content remains below the fixed header throughout the modal fade");
+    assert.match(home, /html\.community-post-dialog-open #navbar \{ pointer-events: none; \}/,
+        "the header stays visible while background navigation is inert");
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 18px; box-sizing: border-box; width: min\(100%, 760px\);/,
         "the original mobile feed sizing remains the default");
     assert.match(feedScript, /const sidebarProfileAvatar = document\.getElementById\('communitySidebarProfileAvatar'\)/);
@@ -358,7 +360,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.match(home, /html\.dark-mode \.community-notification-retry, html\.dark-mode \.community-notification-accept, html\.dark-mode \.community-notification-reject/);
     assert.match(home, /html\.dark-mode \.community-friend-item \{ border-color: #2a4051; background: #11283a;/);
     assert.match(home, /\.community-home-button\.community-home-example-button\.is-posting:disabled \{[^}]*background-color: #b5bbc0;[^}]*opacity: 1;/);
-    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 9501; \}/);
+    assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: relative; z-index: 8999; \}/);
     assert.match(home, /html\.community-post-dialog-open #mainContent \{ position: fixed; \}/);
     assert.match(buttonExample, /border: 2px solid #FFB380/);
     assert.match(buttonExample, /background-color: #FFDAB9/);

@@ -1200,8 +1200,9 @@
             .community-home-post-action-count { font-size: .66rem; }
             .community-home-comments-panel { padding: 9px 10px; }
         }
-        html.community-post-dialog-open #mainContent { position: relative; z-index: 9501; }
-        html.community-post-dialog-open #navbar { z-index: 9502; pointer-events: none; }
+        /* Keep the fixed header above the scroll-locked content for the full fade lifecycle. */
+        html.community-post-dialog-open #mainContent { position: relative; z-index: 8999; }
+        html.community-post-dialog-open #navbar { pointer-events: none; }
         @media (max-width: 600px) {
             html.community-post-dialog-open #mainContent { position: fixed; }
         }
