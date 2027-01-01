@@ -1296,6 +1296,12 @@
         }
         @media (min-width: 768px) {
             .community-home-bottom-nav { top: calc(var(--community-navbar-height) / 2); right: auto; bottom: auto; left: 50%; width: min(440px, calc(100vw - 300px)); padding: 0; background: transparent; transform: translate(-50%, -50%); }
+            .community-home-bottom-nav-item[data-community-tab="feed"] .community-home-bottom-nav-icon,
+            .community-home-bottom-nav-item[data-community-tab="friend"] .community-home-bottom-nav-icon,
+            .community-home-bottom-nav-item[data-community-tab="group"] .community-home-bottom-nav-icon,
+            .community-home-bottom-nav-item[data-community-tab="feed"][aria-current="page"] .community-home-bottom-nav-icon,
+            .community-home-bottom-nav-item[data-community-tab="friend"][aria-current="page"] .community-home-bottom-nav-icon,
+            .community-home-bottom-nav-item[data-community-tab="group"][aria-current="page"] .community-home-bottom-nav-icon { background: transparent; box-shadow: none; }
             .community-home-bottom-nav-item:not([aria-current="page"]) .community-home-bottom-nav-icon { background: transparent; }
             .community-home-bottom-nav .community-home-bottom-nav-inner { width: 100%; border-color: transparent; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
             .community-home-bottom-nav-item[aria-current="page"] .community-home-bottom-nav-icon { transform: none; background: transparent; box-shadow: none; }

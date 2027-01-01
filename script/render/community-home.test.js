@@ -1105,8 +1105,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         'desktop navigation should be centered inside the top navbar');
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*border-radius: 50%; background: rgba\(115,130,140,\.09\);/,
         'the existing circular icon background should remain the mobile baseline');
-    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-bottom-nav \{[^}]*\}\s*\.community-home-bottom-nav-item:not\(\[aria-current="page"\]\) \.community-home-bottom-nav-icon \{ background: transparent; \}/,
-        'unselected desktop navigation icons should not show a circular background');
+    assert.match(home, /\.community-home-bottom-nav-item\[data-community-tab="feed"\] \.community-home-bottom-nav-icon,[\s\S]*?\.community-home-bottom-nav-item\[data-community-tab="group"\]\[aria-current="page"\] \.community-home-bottom-nav-icon \{ background: transparent; box-shadow: none; \}/,
+        'all three desktop navigation icons should stay free of circular backgrounds, including the selected icon');
     assert.match(home, /\.community-home-bottom-nav-item \{[^}]*min-height: 48px; padding: 4px 8px;/,
         'enlarging the icons should not increase the navigation links’ hit area');
     assert.match(home, /\.community-home-bottom-nav-icon \{[^}]*place-items: center; width: 36px; height: 36px;/,
