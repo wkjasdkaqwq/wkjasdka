@@ -1316,6 +1316,10 @@ test("desktop navbar search is a display-only input and mobile navigation remain
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.community-navbar-brand-group \{ display: flex;/);
     assert.match(home, /width: clamp\(64px, calc\(50vw - 302px\), 240px\); min-width: 64px; height: calc\(var\(--community-navbar-height\) - 16px\);/,
         "the desktop search field should resize responsively up to 240px and keep 8px top/bottom insets");
+    assert.match(home, /\.community-navbar-brand-group:has\(\.community-navbar-search-input:focus\) #communityLogoLink \{ transform: translateX\(calc\(-100% - 16px\)\); opacity: 0; pointer-events: none; \}/,
+        "focusing the desktop search field should slide the logo off the left edge and hide it");
+    assert.match(home, /\.community-navbar-brand-group:has\(\.community-navbar-search-input:focus\) \.community-navbar-search-input \{ width: calc\(clamp\(64px, calc\(50vw - 302px\), 240px\) \+ 155px\); transform: translateX\(-155px\); \}/,
+        "the focused search field should grow left by the same amount it shifts, preserving its right edge");
     assert.match(home, /\.community-home-bottom-nav \{ width: min\(260px, calc\(100vw - 300px\)\); \}/);
     assert.match(home, /\.community-home-bottom-nav-item\[data-community-tab="search"\] \{ display: none; \}/, "the desktop search nav item should be replaced by the header input");
     assert.match(home, /href="\/community\?tab=search" data-community-tab="search"/, "the existing mobile search item should remain in markup");
