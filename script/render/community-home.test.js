@@ -1125,6 +1125,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityTabNavigation\)/);
     assert.match(feedScript, /window\.history\.pushState\(historyStateWith\(\{ communityView: tab, communityTab: tab/);
     assert.match(feedScript, /window\.addEventListener\('popstate', handleCommunityPopstate\)/);
+    assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*html \{ scrollbar-color: #[\da-f]{6} transparent; scrollbar-width: thin; \}/);
+    assert.match(home, /html::-webkit-scrollbar \{ width: 10px; height: 10px; \}/);
+    assert.match(home, /html::-webkit-scrollbar-thumb:hover \{ background-color: #e98232; \}/);
+    assert.match(home, /html\.dark-mode \{ scrollbar-color: #[\da-f]{6} transparent; \}/);
 
     const routeSource = feedScript.match(/function communityTabFromLocation\(\) \{[\s\S]*?\n    \}/);
     assert.ok(routeSource, "tab route parser should exist");

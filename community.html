@@ -1312,6 +1312,18 @@
             html.dark-mode .community-home-bottom-nav { background: transparent; }
         }
     </style>
+    <style>
+        @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+            html { scrollbar-color: #aebbc4 transparent; scrollbar-width: thin; }
+            html::-webkit-scrollbar { width: 10px; height: 10px; }
+            html::-webkit-scrollbar-track { background: transparent; }
+            html::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background-color: #aebbc4; background-clip: padding-box; }
+            html::-webkit-scrollbar-thumb:hover { background-color: #e98232; }
+            html.dark-mode { scrollbar-color: #536572 transparent; }
+            html.dark-mode::-webkit-scrollbar-thumb { background-color: #536572; }
+            html.dark-mode::-webkit-scrollbar-thumb:hover { background-color: #e98232; }
+        }
+    </style>
 </head>
 <body>
 <nav class="navbar" id="navbar" aria-label="Site header" inert>
