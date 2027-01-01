@@ -55,8 +55,12 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
     assert.match(layout, /<\/div>\s*$/);
     assert.match(home, /\.community-home-sidebar \{ display: none; \}/, "the sidebar stays hidden at mobile widths");
-    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ width: 100%; margin: 0; transform: none; \}/,
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ width: 100%; margin: 0; transform: none; \}/,
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
+    assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
+        "the desktop layout must not create a transformed containing block around fixed modals");
+    assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
+        "the composer modal remains anchored to the viewport");
     assert.match(home, /\.community-home-page \{ --community-home-divider-color: #e8edf1; display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 18px; box-sizing: border-box; width: min\(100%, 760px\);/,
         "the original mobile feed sizing remains the default");
     assert.match(feedScript, /const sidebarProfileAvatar = document\.getElementById\('communitySidebarProfileAvatar'\)/);
@@ -143,7 +147,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-composer \{ padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba\(30,48,60,\.045\); \}[\s\S]*?\.community-home-compose-avatar \{ width: 52px; height: 52px; \}[\s\S]*?\.community-home-button-secondary\.community-home-compose-trigger \{ min-height: 48px; padding-inline: 18px; font-size: \.94rem; \}/,
         "desktop composer should be slightly larger and enclosed in a rounded card");
-    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-layout \{ display: grid;[\s\S]*?transform: translateY\(-8px\); \}/,
+    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-layout \{ position: relative; top: -8px; display: grid;/,
         "the desktop composer, feed, and sidebar should move upward together by 8px");
     assert.match(home, /html\.dark-mode \.community-home-composer \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
