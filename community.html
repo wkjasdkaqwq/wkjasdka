@@ -1333,6 +1333,9 @@
         .community-navbar-search-input { display: none; }
         @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
             .community-navbar-brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
+            .community-home-bottom-nav-item[data-community-tab="feed"] .community-home-bottom-nav-icon img,
+            .community-home-bottom-nav-item[data-community-tab="friend"] .community-home-bottom-nav-icon img,
+            .community-home-bottom-nav-item[data-community-tab="group"] .community-home-bottom-nav-icon img { width: 24px; height: 24px; }
             .community-navbar-search-input { display: block; box-sizing: border-box; width: clamp(64px, calc(50vw - 302px), 240px); min-width: 64px; height: calc(var(--community-navbar-height) - 16px); padding: 0 14px; border: 1px solid #d4dce1; border-radius: 999px; outline: none; background: rgba(255,255,255,.72); color: #34444f; font: inherit; font-size: .9rem; transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease; }
             .community-navbar-search-input::placeholder { color: #82909a; opacity: 1; }
             .community-navbar-search-input:focus { border-color: #df7b27; background: #fff; box-shadow: 0 0 0 3px rgba(230,126,34,.13); }
