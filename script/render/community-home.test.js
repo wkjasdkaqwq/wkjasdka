@@ -1117,8 +1117,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         'desktop nav icon color filters should switch immediately without interpolating through intermediate hues');
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon img,\s*html\.dark-mode \.community-home-bottom-nav-item\[aria-current="page"\] \.community-home-bottom-nav-icon img \{ opacity: 1; filter: brightness\(0\) saturate\(100%\) invert\(59%\) sepia\(78%\) saturate\(1050%\) hue-rotate\(346deg\) brightness\(96%\) contrast\(92%\); \}/,
         'only the selected desktop icon should become orange in both color schemes');
-    assert.match(home, /\.community-home-bottom-nav \.community-home-bottom-nav-inner \{[^}]*border-color: transparent; background: transparent; box-shadow: none;/,
-        'desktop navigation should not render the white pill backdrop');
+    assert.match(home, /\.community-home-bottom-nav \.community-home-bottom-nav-inner \{[^}]*border-color: transparent !important; background: transparent !important; background-image: none !important; box-shadow: none !important;[^}]*backdrop-filter: none;/,
+        'desktop navigation should remove the entire connected pill backdrop while preserving the mobile baseline');
     assert.match(home, /\.community-home-bottom-nav-item\[aria-current="page"\]::after \{[^}]*right: 0; bottom: 0; left: 0;[^}]*background: #e98232;/,
         'the existing item underline should remain as a coarse-pointer fallback');
     assert.match(home, /\.community-home-bottom-nav-inner::after \{[^}]*width: var\(--community-nav-underline-width, 0px\);[^}]*height: 2px;[^}]*transform: translateX\(var\(--community-nav-underline-x, 0px\)\);[^}]*transition: transform \.28s cubic-bezier\(\.2,\.8,\.2,1\), width \.28s cubic-bezier\(\.2,\.8,\.2,1\)/,
