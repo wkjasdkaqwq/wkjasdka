@@ -175,8 +175,8 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "hovering or selecting the desktop settings control should highlight the gear without a circular background or shadow");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:hover:not\(:disabled\),[\s\S]*?\[data-community-friend-option="setting"\]\[aria-current="page"\] \{ background: transparent; color: #f4a261; box-shadow: none; \}/,
         "dark mode should preserve the orange gear highlight without a circular background");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:active:not\(:disabled\),[\s\S]*?\.is-touch-pressed:not\(:disabled\) \{ transform: translateY\(2px\); filter: none; \}/,
-        "pressing the desktop settings control should move it down 2px without scaling inward");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:active:not\(:disabled\),[\s\S]*?\.is-touch-pressed:not\(:disabled\) \{ transform: translate\(2px, 2px\); filter: none; \}/,
+        "pressing the desktop settings control should move it down and right by 2px without scaling inward");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-label \{ display: none; \}/,
         "the desktop settings button should display only its gear icon");
     assert.match(feedScript, /target\?\.closest\('\.community-friend-option-heading, a, button,/,
@@ -1251,6 +1251,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /\.community-friend-options, \.community-friend-option-link, \.community-friend-option-icon \{ -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; \}/);
     assert.match(home, /\.community-friend-option-icon \{[^}]*-webkit-mask-image: var\(--community-friend-option-icon-mask\); mask-image: var\(--community-friend-option-icon-mask\);/);
     assert.match(home, /\.community-profile-example-icon \{[^}]*background-color: currentColor;/);
+    assert.match(home, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:active:not\(:disabled\),\s*#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]\.is-touch-pressed:not\(:disabled\) \{ transform: translate\(2px, 2px\); filter: none; \}/);
     for (const [option, icon] of [["friend", "person-fill"], ["request", "envelope-fill"], ["search", "search"], ["setting", "gear-fill"]]) {
         assert.match(home, new RegExp(`href="\/community\\?tab=friend&amp;option=${option}" data-community-friend-option="${option}"`));
         assert.match(home, new RegExp(`class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url\\('\/resource\\/icon\\/bootstrap-icons\\/${icon}\\.svg'\\)" aria-hidden="true"`));
