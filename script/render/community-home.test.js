@@ -1267,6 +1267,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /data-i18n-aria-label="communityFriendRequestsOption"/);
     assert.match(home, /<div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>\s*<p data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请<\/p>\s*<\/div>/);
     assert.doesNotMatch(home, /data-i18n="communityFriendRequestsEmptyApplications"/);
+    assert.match(home, /#communityFriendTabView \.community-friend-requests-empty p \{[^}]*pointer-events: auto;[^}]*-webkit-user-select: text;[^}]*user-select: text;/);
     assert.match(home, /#communityFriendTabView \.community-friend-requests-empty \{ position: fixed; top: var\(--community-navbar-height\); right: 0; bottom: calc\(60px \+ env\(safe-area-inset-bottom, 0px\)\); left: 0;[^}]*display: grid; place-items: center;/);
     assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*#communityFriendTabView \{ isolation: isolate; \}\s*#communityFriendTabView \.community-friend-requests-empty \{ bottom: 0; left: 300px; \}/);
     assert.match(feedScript, /communityFriendRequestsEmpty\.hidden = list\.children\.length > 0/);
