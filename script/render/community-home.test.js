@@ -133,7 +133,7 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
 });
 
-test("desktop friend options match homepage sidebar positioning and retain their original button style", () => {
+test("desktop friend options use the 14f10cc vertical layout at the homepage sidebar screen inset", () => {
     const railRule = home.indexOf("#communityFriendTabView::before");
     const navbarRuleStart = home.lastIndexOf("@media (min-width: 768px) and (hover: hover) and (pointer: fine) {", railRule);
     const navbarRuleEnd = home.indexOf("\n        }", navbarRuleStart);
@@ -147,16 +147,16 @@ test("desktop friend options match homepage sidebar positioning and retain their
         "the homepage sidebar position is the alignment reference");
     assert.match(home, /\.community-home-sidebar-nav \{ display: grid; justify-items: start; align-content: start; gap: 4\.8px;/,
         "the homepage sidebar spacing is the alignment reference");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px; display: grid; justify-items: start; align-content: start; gap: 4\.8px;[^}]*width: clamp\(128px, calc\(50vw - 303px\), 360px\); max-width: 280px;/,
-        "the friend options should share the homepage sidebar coordinates and responsive width while staying in the rail");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{ align-self: start; margin-left: -10px; \}/,
-        "friend buttons should start at the same 14px visual edge as homepage sidebar links");
-    assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*max-width: 44px; height: 44px; min-width: 44px; min-height: 44px;[^}]*border-radius: 50%;/,
-        "the original circular friend option buttons should remain intact");
-    assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/,
-        "the original selected capsule expansion should remain intact");
-    assert.match(home, /\.community-friend-option-label \{ flex: 0 1 auto; min-width: 0; max-width: 0; overflow: hidden; opacity: 0;/,
-        "inactive option labels should retain their original collapsed state");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 14px; display: grid; justify-items: stretch; align-content: start; gap: 4\.8px;[^}]*width: 260px; max-width: 260px;/,
+        "the 14f10cc independent vertical layout should use the homepage sidebar's 14px screen inset");
+    assert.match(home, /\.community-home-sidebar \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px;/,
+        "the homepage sidebar is positioned 24px from the screen and its link inset is 10px");
+    assert.match(home, /\.community-home-sidebar-link \{[^}]*margin-left: -10px;/,
+        "the homepage sidebar links' visible left edge is 14px from the screen");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{[^}]*width: 260px; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px;[^}]*\}/,
+        "each 14f10cc friend option should remain an independent full-width vertical row");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
+        "the four labels should remain visible as in the 14f10cc layout");
     assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
         "the community's left-side shortcuts should be hidden on the desktop friend tab");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,
