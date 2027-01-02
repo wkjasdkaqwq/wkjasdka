@@ -29,7 +29,7 @@ const SECURITY_VERIFY_TARGETS = new Set([
 function canonicalCommunityTab(value) {
   if (value === "friends") return "friend";
   if (value === "groups") return "group";
-  return ["feed", "friend", "group", "notification", "search"].includes(value) ? value : "feed";
+  return ["feed", "friend", "group", "notification", "search", "event", "collection", "activity"].includes(value) ? value : "feed";
 }
 
 function redirectToHttps(url) {
@@ -40,7 +40,7 @@ function redirectToHttps(url) {
 }
 
 const LANGUAGE_SYNC_RETURN_PATHS = new Set(["/", "/community", "/community.html", "/about.html"]);
-const LANGUAGE_SYNC_RETURN_TABS = new Set(["feed", "friend", "group", "notification", "search"]);
+const LANGUAGE_SYNC_RETURN_TABS = new Set(["feed", "friend", "group", "notification", "search", "event", "collection", "activity"]);
 
 // Mirrors normalizeLanguageSyncReturn in the API Worker: only same-site page
 // paths are allowed as the post-sync destination.
