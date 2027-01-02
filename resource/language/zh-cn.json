@@ -292,6 +292,8 @@
     "communityFriendSearchPlaceholder": "输入用户名或昵称",
     "communityFriendOptionLabelSetting": "设置",
     "communityFriendRequestsOption": "好友申请",
+    "communityFriendRequestsEmptyApplications": "没有未决的申请",
+    "communityFriendRequestsEmptyInvitations": "没有未决的邀请",
     "communityNavGroups": "小组",
     "communityNavSearch": "搜索",
     "communityNavSearchPlaceholder": "搜索 Liuyanlin Community",

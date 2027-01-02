@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-request-empty-state-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -497,7 +497,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-request-empty-state-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1258,6 +1258,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityFriendOptionNavigation\)/);
     assert.match(feedScript, /communityView: 'friend', communityTab: 'friend', communityDetailPostId: null/);
     assert.match(home, /data-i18n-aria-label="communityFriendRequestsOption"/);
+    assert.match(home, /<div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>[\s\S]*?data-i18n="communityFriendRequestsEmptyApplications">没有未决的申请<\/p>[\s\S]*?data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请<\/p>/);
+    assert.match(home, /#communityFriendTabView \.community-friend-requests-empty \{ position: absolute; inset: 0 0 116px;[^}]*display: grid; place-content: center;/);
+    assert.match(feedScript, /communityFriendRequestsEmpty\.hidden = list\.children\.length > 0/);
+    assert.match(feedScript, /if \(communityFriendRequestsEmpty\) communityFriendRequestsEmpty\.hidden = true/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
     assert.match(home, /<section class="community-tab-page" id="communitySearchTabView" aria-labelledby="communitySearchTabHeading" hidden>[\s\S]*search\.svg[\s\S]*data-i18n="communityNavSearch"[\s\S]*data-i18n="communitySearchPageDescription"/);
     assert.match(feedScript, /communityBottomTabViewSnapshots = new Map\(\)/);
@@ -1353,7 +1357,8 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         "communityNotificationPermissionTitle", "communityNotificationPermissionDescription",
         "communityNotificationPermissionUnsupported", "communityNotificationPermissionBlocked",
         "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
-        "communityNotificationEmptyTitle", "communityNotificationEmptyDescription"
+        "communityNotificationEmptyTitle", "communityNotificationEmptyDescription",
+        "communityFriendRequestsEmptyApplications", "communityFriendRequestsEmptyInvitations"
     ];
     for (const file of localeFiles) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
@@ -1579,7 +1584,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-request-empty-state-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);
@@ -1608,11 +1613,13 @@ test("all eight Community locales provide notification, friend-request, and sear
         "communityNotificationRetry",
         "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",
         "communityNotificationAcceptError", "communityNotificationDecline", "communityNotificationDeclineError",
-        "communityFriendLoading", "communityFriendLoadError", "communityNavSearchPlaceholder"
+        "communityFriendLoading", "communityFriendLoadError", "communityNavSearchPlaceholder",
+        "communityFriendRequestsEmptyApplications", "communityFriendRequestsEmptyInvitations"
     ];
     assert.equal(locales.length, 8);
     const simplifiedChinese = JSON.parse(fs.readFileSync(path.join(languageDirectory, "zh-cn.json"), "utf8")).community;
     assert.equal(simplifiedChinese.communityNavSearchPlaceholder, "搜索 Liuyanlin Community");
+    assert.deepEqual([simplifiedChinese.communityFriendRequestsEmptyApplications, simplifiedChinese.communityFriendRequestsEmptyInvitations], ["没有未决的申请", "没有未决的邀请"]);
     assert.equal(simplifiedChinese.communityNavSearch, "搜索", "the mobile navigation label should remain short");
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;

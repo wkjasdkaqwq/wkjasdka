@@ -292,6 +292,8 @@
     "communityFriendSearchPlaceholder": "Введите имя пользователя или псевдоним",
     "communityFriendOptionLabelSetting": "Настройки",
     "communityFriendRequestsOption": "Запросы в друзья",
+    "communityFriendRequestsEmptyApplications": "Нет ожидающих запросов",
+    "communityFriendRequestsEmptyInvitations": "Нет ожидающих приглашений",
     "communityNavGroups": "Группы",
     "communityNavSearch": "Поиск",
     "communityNavSearchPlaceholder": "Поиск в Liuyanlin Community",

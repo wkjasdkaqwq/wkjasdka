@@ -292,6 +292,8 @@
     "communityFriendSearchPlaceholder": "Enter a username or nickname",
     "communityFriendOptionLabelSetting": "Setting",
     "communityFriendRequestsOption": "Friend requests",
+    "communityFriendRequestsEmptyApplications": "No pending requests",
+    "communityFriendRequestsEmptyInvitations": "No pending invitations",
     "communityNavGroups": "Groups",
     "communityNavSearch": "Search",
     "communityNavSearchPlaceholder": "Search Liuyanlin Community",

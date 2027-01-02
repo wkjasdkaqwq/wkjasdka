@@ -885,6 +885,7 @@
         });
     }
     const communityFriendRequestsList = document.getElementById('communityFriendRequestsList');
+    const communityFriendRequestsEmpty = document.getElementById('communityFriendRequestsEmpty');
     const communityFriendRequestsStatus = document.getElementById('communityFriendRequestsStatus');
     const communityFriendRequestsRetry = document.getElementById('communityFriendRequestsRetry');
     const communitySearchTabPage = document.getElementById('communitySearchTabView');
@@ -5278,6 +5279,9 @@
             }
             list.append(card);
         }
+        if (isRequestList && communityFriendRequestsEmpty) {
+            communityFriendRequestsEmpty.hidden = list.children.length > 0;
+        }
     }
 
     function renderCommunityNotifications() {
@@ -5417,6 +5421,7 @@
         if (communityFriendStatus) communityFriendStatus.hidden = true;
         if (communityFriendRetry) communityFriendRetry.hidden = true;
         communityFriendList?.setAttribute('aria-busy', 'true');
+        if (communityFriendRequestsEmpty) communityFriendRequestsEmpty.hidden = true;
         if (communityFriendRequestsStatus) communityFriendRequestsStatus.hidden = true;
         if (communityFriendRequestsRetry) communityFriendRequestsRetry.hidden = true;
         communityFriendRequestsList?.setAttribute('aria-busy', 'true');

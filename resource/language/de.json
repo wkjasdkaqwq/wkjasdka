@@ -292,6 +292,8 @@
     "communityFriendSearchPlaceholder": "Benutzernamen oder Spitznamen eingeben",
     "communityFriendOptionLabelSetting": "Einstellungen",
     "communityFriendRequestsOption": "Freundschaftsanfragen",
+    "communityFriendRequestsEmptyApplications": "Keine offenen Anfragen",
+    "communityFriendRequestsEmptyInvitations": "Keine offenen Einladungen",
     "communityNavGroups": "Gruppen",
     "communityNavSearch": "Suche",
     "communityNavSearchPlaceholder": "Liuyanlin Community durchsuchen",

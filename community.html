@@ -943,6 +943,9 @@
         .community-tab-page { display: grid; align-content: start; gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; min-height: min(560px, calc(100dvh - 220px)); margin: 0 auto; padding: 0 0 116px; color: #23313d; }
         .community-tab-page[hidden], .community-home-page[hidden] { display: none !important; }
         #communityFriendTabView { position: relative; }
+        #communityFriendTabView .community-friend-requests-empty { position: absolute; inset: 0 0 116px; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 6px; box-sizing: border-box; padding: 24px; color: #778691; text-align: center; pointer-events: none; }
+        #communityFriendTabView .community-friend-requests-empty[hidden] { display: none !important; }
+        #communityFriendTabView .community-friend-requests-empty p { margin: 0; color: inherit; font-size: .9rem; line-height: 1.45; }
         .community-friend-options { position: absolute; z-index: 9001; top: -4px; left: 50%; display: flex; align-items: center; justify-content: center; gap: 16px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 16px); margin: 0; padding: 8px 16px; transform: translate(-50%, -50%); }
         .community-home-button.community-friend-option-link { --community-friend-active-background: #FFC38D; --community-friend-active-border: #FF9C5A; --community-friend-active-color: #E67E22; --community-friend-active-shadow: 0 2px 6px rgba(255,218,185,.5); display: flex; flex: 0 1 auto; align-items: center; justify-content: center; box-sizing: border-box; width: max-content; max-width: 44px; height: 44px; min-width: 44px; min-height: 44px; gap: 0; padding: 0; border-radius: 50%; overflow: hidden; white-space: nowrap; text-decoration: none; touch-action: manipulation; transition: max-width .4s ease-in-out, gap .4s ease-in-out, padding .4s ease-in-out, border-radius .4s ease-in-out, transform .4s cubic-bezier(.34,1.56,.64,1), box-shadow .4s cubic-bezier(.34,1.56,.64,1), background-color .4s cubic-bezier(.34,1.56,.64,1), border-color .4s cubic-bezier(.34,1.56,.64,1), color .4s cubic-bezier(.34,1.56,.64,1); }
         .community-friend-options, .community-friend-option-link, .community-friend-option-icon { -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1138,6 +1141,7 @@
         html.dark-mode .community-tab-page-header-icon, html.dark-mode .community-tab-empty-icon { border-color: #5b4434; background: #34291f; }
         html.dark-mode .community-tab-page-header h1, html.dark-mode .community-tab-empty-state h2 { color: #e2eaf0; }
         html.dark-mode .community-tab-page-header p, html.dark-mode .community-tab-empty-state p { color: #9dafbb; }
+        html.dark-mode #communityFriendTabView .community-friend-requests-empty { color: #9dafbb; }
         html.dark-mode .community-notification-permission-card { border-color: #5b4434; background: #1a2e3c; }
         html.dark-mode .community-notification-permission-title { color: #e2eaf0; }
         html.dark-mode .community-notification-permission-card p { color: #9dafbb; }
@@ -1608,6 +1612,10 @@
             <div class="community-friend-list" id="communityFriendList" aria-live="polite" aria-busy="false"></div>
         </div>
         <div class="community-friend-list-panel" id="communityFriendRequestsPanel" hidden>
+            <div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>
+                <p data-i18n="communityFriendRequestsEmptyApplications">没有未决的申请</p>
+                <p data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请</p>
+            </div>
             <p class="community-notification-status" id="communityFriendRequestsStatus" role="status" aria-live="polite" hidden></p>
             <button class="community-notification-retry" id="communityFriendRequestsRetry" type="button" data-i18n="communityNotificationRetry" hidden>Retry</button>
             <div class="community-notification-list" id="communityFriendRequestsList" role="list" aria-live="polite" aria-busy="false"></div>
@@ -1714,7 +1722,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20270102-community-friend-title-end-icon-select-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20270102-community-friend-request-empty-state-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script src="/script/community-page-scrollbar.js?v=20270101-template-scrollbar-v1"></script>
 <script>

@@ -292,6 +292,8 @@
     "communityFriendSearchPlaceholder": "輸入使用者名稱或暱稱",
     "communityFriendOptionLabelSetting": "設定",
     "communityFriendRequestsOption": "好友請求",
+    "communityFriendRequestsEmptyApplications": "沒有未決的申請",
+    "communityFriendRequestsEmptyInvitations": "沒有未決的邀請",
     "communityNavGroups": "小組",
     "communityNavSearch": "搜尋",
     "communityNavSearchPlaceholder": "搜尋 Liuyanlin Community",
