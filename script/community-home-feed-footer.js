@@ -4323,8 +4323,6 @@
 
     function communityTabFromLocation() {
         const currentUrl = new URL(window.location.href);
-        const requestedSidebarView = currentUrl.searchParams.get('shortcut');
-        if (['me', 'event', 'collection', 'activity'].includes(requestedSidebarView)) return 'sidebar';
         const requestedTab = currentUrl.searchParams.get('tab');
         if (['event', 'collection', 'activity'].includes(requestedTab)) return 'sidebar';
         if (requestedTab && Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'))
@@ -4571,8 +4569,7 @@
         if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
         const activeTab = communityTabFromLocation();
         const currentUrl = new URL(window.location.href);
-        const requestedSidebarView = activeTab === 'sidebar'
-            ? (currentUrl.searchParams.get('shortcut') || currentUrl.searchParams.get('tab')) : '';
+        const requestedSidebarView = activeTab === 'sidebar' ? currentUrl.searchParams.get('tab') : '';
         const homeLayout = mainContent?.querySelector('.community-home-layout');
         if (homeLayout) {
             if (requestedSidebarView) homeLayout.dataset.communitySidebarView = requestedSidebarView;

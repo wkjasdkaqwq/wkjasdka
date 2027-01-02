@@ -87,6 +87,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "sidebar navigation should stay inside the Community SPA instead of requesting missing static pages");
     assert.match(feedScript, /\['event', 'collection', 'activity'\]\.includes\(requestedTab\)\) return 'sidebar'/,
         "event, collection, and activity query routes should restore their blank sidebar views");
+    assert.doesNotMatch(feedScript, /searchParams\.get\('shortcut'\)/,
+        "the removed shortcut query route must not remain as a legacy alias");
     assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
