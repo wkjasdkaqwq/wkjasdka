@@ -163,6 +163,8 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "the Friend control should not be clickable or visible on desktop");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{ display: flex;[^}]*min-height: 48px;/,
         "the desktop Friend label should be rendered as a static heading occupying the first sidebar row");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{[^}]*width: 260px; min-height: 48px; padding: 8px 12px;[^}]*font-size: 1\.35rem;/,
+        "the Friend heading font should be larger without changing its fixed sidebar row dimensions");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-option-heading \{ color: #e2eaf0; \}/,
         "the static heading should remain readable in dark mode");
     assert.match(desktopFriendRail, /#communityFriendTabView #communityFriendListPanel:not\(\[hidden\]\) \{ position: fixed; z-index: 20; top: calc\(var\(--community-navbar-height\) \+ 232px\); left: 14px; box-sizing: border-box; width: 260px; max-height: max\(120px, calc\(100dvh - var\(--community-navbar-height\) - 250px\)\); margin: 0; overflow-x: hidden; overflow-y: auto;/,
