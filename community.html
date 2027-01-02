@@ -953,6 +953,8 @@
         .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
+        .community-friend-heading-row { display: contents; }
+        .community-friend-heading-row .community-friend-option-link[data-community-friend-option="setting"] { order: 4; }
         .community-friend-option-heading { display: none; }
         .community-friend-option-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         @media (max-width: 600px) { #communityFriendTabView .community-friend-options { top: 8px; } }
@@ -1399,10 +1401,11 @@
             #communityFriendTabView .community-friend-option-icon { flex: 0 0 21.6px; width: 21.6px; height: 21.6px; }
             #communityFriendTabView .community-friend-option-label { flex: 0 1 auto; min-width: 0; max-width: none; opacity: 1; transform: none; color: inherit; font-size: 1.128rem; font-weight: 600; line-height: 1.3; }
             #communityFriendTabView .community-friend-options [data-community-friend-option="friend"] { display: none !important; }
+            #communityFriendTabView .community-friend-heading-row { position: relative; display: block; box-sizing: border-box; width: 260px; height: 48px; min-height: 48px; }
             #communityFriendTabView .community-friend-option-heading { display: flex; align-items: center; box-sizing: border-box; width: 260px; min-height: 48px; padding: 8px 12px; color: #283641; font-size: 1.35rem; font-weight: 600; line-height: 1.3; }
-            #communityFriendTabView .community-friend-option-link[data-community-friend-option="setting"] { position: absolute; top: 12px; right: 12px; z-index: 1; display: flex; flex: 0 0 24px; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; gap: 0; border-radius: 50%; }
-            #communityFriendTabView .community-friend-option-link[data-community-friend-option="setting"] .community-friend-option-icon { flex: 0 0 10.8px; width: 10.8px; height: 10.8px; }
-            #communityFriendTabView .community-friend-option-link[data-community-friend-option="setting"] .community-friend-option-label { display: none; }
+            #communityFriendTabView .community-friend-heading-row .community-friend-option-link[data-community-friend-option="setting"] { position: absolute; top: 12px; right: 12px; z-index: 1; display: flex; flex: 0 0 24px; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; gap: 0; border-radius: 50%; }
+            #communityFriendTabView .community-friend-heading-row .community-friend-option-link[data-community-friend-option="setting"] .community-friend-option-icon { flex: 0 0 10.8px; width: 10.8px; height: 10.8px; }
+            #communityFriendTabView .community-friend-heading-row .community-friend-option-link[data-community-friend-option="setting"] .community-friend-option-label { display: none; }
             html.dark-mode #communityFriendTabView .community-friend-option-link { color: #e2eaf0; }
             html.dark-mode #communityFriendTabView .community-friend-option-link:hover:not(:disabled) { background: #193246; }
             html.dark-mode #communityFriendTabView .community-friend-option-link[aria-current="page"] { color: #f4a261; background: rgba(244,162,97,.16); }
@@ -1591,11 +1594,13 @@
     </div>
     <section class="community-tab-page" id="communityFriendTabView" hidden>
         <nav class="community-friend-options" aria-label="Friends" data-i18n-aria-label="communityNavFriends">
-            <span class="community-friend-option-heading" data-i18n="communityFriendOptionLabelFriend">Friend</span>
+            <div class="community-friend-heading-row">
+                <span class="community-friend-option-heading" data-i18n="communityFriendOptionLabelFriend">Friend</span>
+                <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=setting" data-community-friend-option="setting" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/gear-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSetting" aria-hidden="true">Setting</span></a>
+            </div>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=friend" data-community-friend-option="friend" aria-current="page" aria-label="Friends" data-i18n-aria-label="communityNavFriends" title="Friends" data-i18n-title="communityNavFriends"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/person-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelFriend" aria-hidden="true">Friend</span></a>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=request" data-community-friend-option="request" aria-label="Friend requests" data-i18n-aria-label="communityFriendRequestsOption" title="Friend requests" data-i18n-title="communityFriendRequestsOption"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/envelope-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelRequest" aria-hidden="true">Request</span></a>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=search" data-community-friend-option="search" aria-label="Search" data-i18n-aria-label="communityNavSearch" title="Search" data-i18n-title="communityNavSearch"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/search.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSearch" aria-hidden="true">Search</span></a>
-            <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=setting" data-community-friend-option="setting" aria-label="Settings" data-i18n-aria-label="settingsLink" title="Settings" data-i18n-title="settingsLink"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/gear-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSetting" aria-hidden="true">Setting</span></a>
         </nav>
         <div class="community-friend-list-panel" id="communityFriendListPanel" hidden>
             <p class="community-notification-status" id="communityFriendStatus" role="status" aria-live="polite" hidden></p>
