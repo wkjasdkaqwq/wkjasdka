@@ -6191,7 +6191,7 @@
         const suppressRepeatedClickSelection = event => {
             if (event.button !== 0 || event.detail < 2) return;
             const target = event.target instanceof Element ? event.target : null;
-            if (target?.closest('a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="textbox"]')) return;
+            if (target?.closest('.community-friend-option-heading, a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="textbox"]')) return;
             event.preventDefault();
             window.getSelection()?.removeAllRanges();
         };

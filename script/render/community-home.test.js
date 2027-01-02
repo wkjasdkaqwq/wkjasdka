@@ -27,7 +27,7 @@ function extractBetween(source, startMarker, endMarker) {
 }
 
 test("Community homepage retains the existing session validation and sign-in redirect", () => {
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
     assert.match(home, /\.community-home-post-action \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /\.community-home-post-action \* \{[^}]*-webkit-user-select: none; user-select: none;/);
     assert.match(home, /fetch\(apiUrl,\s*\{[\s\S]*?credentials: 'include'/);
@@ -163,16 +163,18 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "the Friend control should not be clickable or visible on desktop");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{ display: flex;[^}]*min-height: 48px;/,
         "the desktop Friend label should be rendered as a static heading occupying the first sidebar row");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{[^}]*width: 260px; min-height: 48px; padding: 8px 12px;[^}]*font-size: 1\.35rem;/,
-        "the Friend heading font should be larger without changing its fixed sidebar row dimensions");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \{ position: relative; display: block; box-sizing: border-box; width: 260px; height: 48px; min-height: 48px; \}/,
-        "the heading row should provide the explicit positioning context for its settings icon");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: absolute; top: 12px; right: 12px;[^}]*width: 24px; min-width: 24px; height: 24px; min-height: 24px;/,
-        "the settings button should be positioned against the Friend title row itself at half size");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{[^}]*width: max-content; min-height: 48px; padding: 8px 0 8px 12px;[^}]*font-size: 1\.35rem;[^}]*-webkit-user-select: text;[^}]*user-select: text;/,
+        "the Friend heading should retain its larger font and allow selection while sizing to the translated text");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \{ position: relative; display: flex; align-items: flex-start; box-sizing: border-box; width: 260px; height: 48px; min-height: 48px; \}/,
+        "the title row should place the settings icon in flow after the localized title text");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: relative; top: auto; right: auto;[^}]*width: 24px; min-width: 24px; height: 24px; min-height: 24px; margin: 0 0 0 -6px;/,
+        "the settings button should sit at the upper-right of the final title character and remain half size");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 10\.8px; width: 10\.8px; height: 10\.8px; \}/,
         "the desktop settings gear should be half the original 21.6px icon size");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-label \{ display: none; \}/,
         "the desktop settings button should display only its gear icon");
+    assert.match(feedScript, /target\?\.closest\('\.community-friend-option-heading, a, button,/,
+        "double-click word selection should be allowed on the Friend heading");
     assert.match(home, /\.community-friend-heading-row \{ display: contents; \}[\s\S]*?\.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{ order: 4; \}/,
         "the nested settings link should retain its original last position in the mobile flex rail");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-option-heading \{ color: #e2eaf0; \}/,
@@ -495,7 +497,7 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityFeedHeading">/);
     assert.match(home, /id="communityPostsRegistrationLink"/);
     assert.match(home, /script\/community-home-feed-footer\.js/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \{ flex: 0 0 16px; width: 16px; height: 16px; transform: translateY\(3px\); \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
     assert.match(home, /\.community-profile-name-row > \.community-profile-badge-employee-name \.community-profile-badge-icon \{ width: 16px; height: 16px; \}/);
@@ -1577,7 +1579,7 @@ test("notification page loads the Web Push client and keeps the permission reque
     const pushClient = fs.readFileSync(path.join(root, "script/community-web-push.js"), "utf8");
     const serviceWorker = fs.readFileSync(path.join(root, "service-worker.js"), "utf8");
     assert.match(home, /community-web-push\.js\?v=20261222-android-readonly-inspect-v1/);
-    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-global-modal-v1/);
+    assert.match(home, /community-home-feed-footer\.js\?v=20270102-community-friend-title-end-icon-select-v1/);
     assert.match(footer, /contactLayout\.append\(communicationItems, alphabetNav\)/, "the alphabet rail should share the communication layout and scroll position");
     assert.doesNotMatch(footer, /syncCommunityFriendAlphabetBounds|communityFriendAlphabetCommunicationSection/, "alphabet positioning should not be recalculated during scroll");
     assert.match(footer, /CommunityWebPush/);
