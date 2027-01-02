@@ -143,12 +143,16 @@ test("desktop friend tab hides the left shortcuts and keeps a navbar-colored 300
         "the desktop friend rail should stay behind the centered friend content");
     assert.match(desktopFriendRail, /#communityFriendTabView::before \{[^}]*position: fixed; z-index: -1; top: var\(--community-navbar-height\); right: auto; bottom: 0; left: 0;[^}]*width: 300px;[^}]*background-color: #ebebeb;/,
         "the desktop friend page should have a fixed navbar-colored rail ending at 300px from the left edge");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 12px\); left: 150px; gap: 8px; max-width: 284px; padding-inline: 8px; transform: translateX\(-50%\); \}/,
+        "the four friend options should be horizontally centered inside the 300px desktop rail");
     assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
         "the community's left-side shortcuts should be hidden on the desktop friend tab");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,
         "the friend rail should match the navbar in dark mode");
     assert.match(home, /\.community-friend-options \{ position: absolute;[^}]*display: flex;/,
-        "the friend option controls remain available instead of being removed");
+        "the original friend option layout remains the default outside the desktop rail override");
+    assert.match(home, /@media \(max-width: 600px\) \{ #communityFriendTabView \.community-friend-options \{ top: 8px; \} \}/,
+        "the mobile friend option positioning remains unchanged");
 });
 
 test("the resource empty-shell debug copy does not require the root Community session", () => {
