@@ -66,10 +66,13 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     for (const browserZoom of [1.5, 1.75, 2]) {
         const viewportWidth = 1920 / browserZoom;
         const sidebarWidth = Math.max(128, Math.min(360, viewportWidth / 2 - 303));
-        const feedLeft = Math.max(0, (viewportWidth - 974) / 2) + 214;
-        const sidebarHitRight = 24 - 10 + sidebarWidth;
+        const feedWidth = Math.min(760, viewportWidth - 58 - 2 * sidebarWidth);
+        const feedLeft = (viewportWidth - feedWidth) / 2;
+        const sidebarHitRight = 14 + sidebarWidth;
         assert.ok(sidebarHitRight <= feedLeft - 15,
             `at ${browserZoom * 100}% zoom, sidebar hit area should leave a gap before the feed`);
+        assert.ok(Math.abs(feedLeft + feedWidth / 2 - viewportWidth / 2) < 0.001,
+            `at ${browserZoom * 100}% zoom, the desktop feed should remain centered`);
     }
     assert.match(home, /\.community-home-sidebar-link \{[^}]*gap: 12px;[^}]*font-size: 1\.128rem;/,
         "desktop shortcut labels and icon spacing should be 20% larger");
@@ -83,8 +86,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "the selected sidebar destination should be highlighted in orange");
     assert.match(home, /\.community-home-sidebar-link:active \{ transform: translate\(1px, 1px\); filter: brightness\(\.5\); \}/,
         "all sidebar options should dim to 50% brightness while pressed");
-    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ grid-column: 2; width: 100%; margin: 0; transform: none; \}/,
-        "desktop places the sidebar and feed side by side while retaining the shared upward offset");
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ --community-home-sidebar-clearance: clamp\(256px, calc\(100vw - 606px\), 720px\); position: relative; top: -8px; display: block; width: 100%; margin: 0 auto; \}[\s\S]*?\.community-home-page \{ width: min\(760px, calc\(100% - 58px - var\(--community-home-sidebar-clearance\)\)\); margin: 0 auto; transform: none; \}/,
+        "desktop centers the feed in the viewport while the fixed sidebar remains outside the flow");
     assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?communityView: 'sidebar',[\s\S]*?syncCommunityRouteWithLocation\(\)/,
         "sidebar navigation should stay inside the Community SPA instead of requesting missing static pages");
     assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?if \(view === 'me'\) \{[\s\S]*?history\.pushState\(stateForNewScrollEntry\([\s\S]*?resolveOwnProfileRoute\(currentViewer\)/,
@@ -198,8 +201,8 @@ test("homepage provides a localized composer and unframed community feed", () =>
     assert.doesNotMatch(home, /<section class="community-home-panel" aria-labelledby="communityComposeHeading">/);
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-composer \{ padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba\(30,48,60,\.045\); \}[\s\S]*?\.community-home-compose-avatar \{ width: 52px; height: 52px; \}[\s\S]*?\.community-home-button-secondary\.community-home-compose-trigger \{ min-height: 48px; padding-inline: 18px; font-size: \.94rem; \}/,
         "desktop composer should be slightly larger and enclosed in a rounded card");
-    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-layout \{ position: relative; top: -8px; display: grid;/,
-        "the desktop composer, feed, and sidebar should move upward together by 8px");
+    assert.match(home, /@media \(min-width: 768px\) \{\s*\.community-home-layout \{ --community-home-sidebar-clearance: clamp\(256px, calc\(100vw - 606px\), 720px\); position: relative; top: -8px; display: block;/,
+        "the desktop centered feed retains its shared upward offset");
     assert.match(home, /html\.dark-mode \.community-home-composer \{ border-color: #2a4051; background: #102638;/);
     assert.match(home, /<\/section>\s*<hr class="community-home-divider" aria-hidden="true">\s*<section class="community-home-feed"/);
     assert.match(home, /#mainContent \{ justify-content: center; overflow-x: hidden; \}/);

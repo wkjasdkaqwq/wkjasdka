@@ -1293,7 +1293,7 @@
             .community-home-comment-input, .community-home-comment-submit { transition: none; }
         }
         @media (min-width: 768px) {
-            .community-home-layout { position: relative; top: -8px; display: grid; grid-template-columns: minmax(144px, 190px) minmax(0, 1fr); align-items: start; justify-content: center; gap: 24px; width: min(100%, 974px); margin: 0 auto; }
+            .community-home-layout { --community-home-sidebar-clearance: clamp(256px, calc(100vw - 606px), 720px); position: relative; top: -8px; display: block; width: 100%; margin: 0 auto; }
             .community-home-sidebar { position: fixed; top: calc(var(--community-navbar-height) + 16px); left: 24px; z-index: 20; display: block; min-width: 0; color: #283641; }
             .community-home-sidebar-nav { display: grid; justify-items: start; align-content: start; gap: 4.8px; margin: 0; }
             .community-home-sidebar-link { display: flex; align-items: center; justify-content: flex-start; align-self: start; gap: 12px; box-sizing: border-box; width: clamp(128px, calc(50vw - 303px), 360px); max-width: none; min-width: 0; min-height: 48px; margin-left: -10px; padding: 8px 12px 8px 10px; border-radius: 14px; color: inherit; font-size: 1.128rem; font-weight: 600; line-height: 1.3; text-decoration: none; transition: background-color .14s ease, transform .12s ease, filter .12s ease; }
@@ -1309,7 +1309,7 @@
             .community-home-sidebar-icon-activity { -webkit-mask-image: url('/resource/icon/bootstrap-icons/stars.svg'); mask-image: url('/resource/icon/bootstrap-icons/stars.svg'); }
             .community-home-sidebar-avatar { width: 42px; height: 42px; font-size: .9rem; transform: scale(1.2); }
             .community-home-sidebar-profile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .community-home-page { grid-column: 2; width: 100%; margin: 0; transform: none; }
+            .community-home-page { width: min(760px, calc(100% - 58px - var(--community-home-sidebar-clearance))); margin: 0 auto; transform: none; }
             .community-home-divider::before { display: none; }
             .community-home-composer { padding: 18px 20px; border: 1px solid #e1e7ec; border-radius: 18px; background: #fff; box-shadow: 0 5px 18px rgba(30,48,60,.045); }
             .community-home-compose-row { gap: 14px; }
