@@ -133,6 +133,24 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
 });
 
+test("desktop friend tab replaces its option buttons with a navbar-colored 300px rail while mobile controls remain", () => {
+    const railRule = home.indexOf("#communityFriendTabView::before");
+    const navbarRuleStart = home.lastIndexOf("@media (min-width: 768px) and (hover: hover) and (pointer: fine) {", railRule);
+    const navbarRuleEnd = home.indexOf("\n        }", navbarRuleStart);
+    const desktopFriendRail = home.slice(navbarRuleStart, navbarRuleEnd);
+    assert.ok(navbarRuleStart >= 0 && navbarRuleEnd > navbarRuleStart, "desktop fine-pointer media query should be present");
+    assert.match(desktopFriendRail, /#communityFriendTabView \{ isolation: isolate; \}/,
+        "the desktop friend rail should stay behind the centered friend content");
+    assert.match(desktopFriendRail, /#communityFriendTabView::before \{[^}]*position: fixed; z-index: -1; top: var\(--community-navbar-height\); right: auto; bottom: 0; left: 0;[^}]*width: 300px;[^}]*background-color: #ebebeb;/,
+        "the desktop friend page should have a fixed navbar-colored rail ending at 300px from the left edge");
+    assert.match(desktopFriendRail, /\.community-friend-options \{ display: none; \}/,
+        "the friend option buttons should be removed on desktop only");
+    assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,
+        "the friend rail should match the navbar in dark mode");
+    assert.match(home, /\.community-friend-options \{ position: absolute;[^}]*display: flex;/,
+        "the original friend option controls remain available to mobile layouts");
+});
+
 test("the resource empty-shell debug copy does not require the root Community session", () => {
     assert.doesNotMatch(emptyCopy, /community-api\/session|communityAuthReady|community-auth-pending|specialgo\.html\?next=%2Fcommunity/);
     assert.match(emptyCopy, /const contentProgressStart = logoProgressShare/);
