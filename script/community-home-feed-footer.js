@@ -4656,9 +4656,34 @@
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const view = link.dataset.communitySidebarView;
         if (!['me', 'event', 'collection', 'activity'].includes(view)) return;
-        // The personal shortcut uses the existing profile-view navigation handler.
-        if (view === 'me') return;
         event.preventDefault();
+        if (view === 'me') {
+            const destination = new URL('/community/profile/me', window.location.origin);
+            if (destination.pathname === window.location.pathname) {
+                if (!resolveOwnProfileRoute(currentViewer)) syncCommunityRouteWithLocation();
+                return;
+            }
+            const fromFeed = !profileViewActive && window.location.pathname === '/community'
+                && communityTabFromLocation() === 'feed' && !postIdFromLocation();
+            let profileReturnScroll = null;
+            if (fromFeed) {
+                profileFeedScrollPosition = !isCurrentScrollEntryStale() && !pendingScrollRestores.has(currentScrollRestoreKey())
+                    ? captureFeedScrollPosition() : scrollPositionForNavigation();
+                profileReturnScroll = profileFeedScrollPosition;
+            }
+            rememberCurrentScroll();
+            try {
+                window.history.pushState(stateForNewScrollEntry({
+                    communityView: 'profile', communityProfileReturnScroll: profileReturnScroll,
+                    communityProfileScrollEpoch: scrollEpoch, communityProfileFromFeed: fromFeed
+                }), '', destination.pathname);
+                trackActiveScrollEntry();
+            } catch (_) {
+                return;
+            }
+            if (!resolveOwnProfileRoute(currentViewer)) syncCommunityRouteWithLocation();
+            return;
+        }
         const destination = new URL('/community', window.location.origin);
         destination.searchParams.set('tab', view);
         if (destination.pathname === window.location.pathname && destination.search === window.location.search) {

@@ -85,6 +85,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
     assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?communityView: 'sidebar',[\s\S]*?syncCommunityRouteWithLocation\(\)/,
         "sidebar navigation should stay inside the Community SPA instead of requesting missing static pages");
+    assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?if \(view === 'me'\) \{[\s\S]*?history\.pushState\(stateForNewScrollEntry\([\s\S]*?resolveOwnProfileRoute\(currentViewer\)/,
+        "the Me shortcut should be intercepted and routed to the self profile without a document reload");
     assert.match(feedScript, /\['event', 'collection', 'activity'\]\.includes\(requestedTab\)\) return 'sidebar'/,
         "event, collection, and activity query routes should restore their blank sidebar views");
     assert.doesNotMatch(feedScript, /searchParams\.get\('shortcut'\)/,
