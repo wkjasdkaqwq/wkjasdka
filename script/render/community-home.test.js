@@ -61,8 +61,16 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
     assert.match(layout, /<\/div>\s*$/);
     assert.match(home, /\.community-home-sidebar \{ display: none; \}/, "the sidebar stays hidden at mobile widths");
-    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-sidebar \{[^}]*position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px; z-index: 20;[\s\S]*?\.community-home-sidebar-nav \{ display: grid; justify-items: start; align-content: start; gap: 4px; margin: 0; \}[\s\S]*?\.community-home-sidebar-link \{[^}]*justify-content: flex-start; align-self: start;[^}]*width: clamp\(128px, 30vw, 360px\); max-width: none;[^}]*margin-left: -10px;[^}]*padding: 8px 12px 8px 10px;/,
-        "desktop sidebar hit areas should adapt to viewport zoom between 128px and 360px");
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-sidebar \{[^}]*position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px; z-index: 20;[\s\S]*?\.community-home-sidebar-nav \{ display: grid; justify-items: start; align-content: start; gap: 4px; margin: 0; \}[\s\S]*?\.community-home-sidebar-link \{[^}]*justify-content: flex-start; align-self: start;[^}]*width: clamp\(128px, calc\(50vw - 303px\), 360px\); max-width: none;[^}]*margin-left: -10px;[^}]*padding: 8px 12px 8px 10px;/,
+        "desktop sidebar hit areas should stay within the space before the feed as viewport zoom changes");
+    for (const browserZoom of [1.5, 1.75, 2]) {
+        const viewportWidth = 1920 / browserZoom;
+        const sidebarWidth = Math.max(128, Math.min(360, viewportWidth / 2 - 303));
+        const feedLeft = Math.max(0, (viewportWidth - 974) / 2) + 214;
+        const sidebarHitRight = 24 - 10 + sidebarWidth;
+        assert.ok(sidebarHitRight <= feedLeft - 15,
+            `at ${browserZoom * 100}% zoom, sidebar hit area should leave a gap before the feed`);
+    }
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ grid-column: 2; width: 100%; margin: 0; transform: none; \}/,
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
     assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
