@@ -156,7 +156,7 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{[^}]*width: 260px; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px;[^}]*\}/,
         "each 14f10cc friend option should remain an independent full-width vertical row");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
-        "the four labels should remain visible as in the 14f10cc layout");
+        "the request and search labels should remain visible in the 14f10cc layout");
     assert.match(home, /<span class="community-friend-option-heading" data-i18n="communityFriendOptionLabelFriend">Friend<\/span>\s*<a[^>]*data-community-friend-option="friend"/,
         "the desktop-only static Friend heading should precede the mobile Friend control");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \[data-community-friend-option="friend"\] \{ display: none !important; \}/,
@@ -165,10 +165,16 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "the desktop Friend label should be rendered as a static heading occupying the first sidebar row");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{[^}]*width: 260px; min-height: 48px; padding: 8px 12px;[^}]*font-size: 1\.35rem;/,
         "the Friend heading font should be larger without changing its fixed sidebar row dimensions");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: absolute; top: 12px; right: 12px;[^}]*width: 24px; min-width: 24px; height: 24px; min-height: 24px;/,
+        "the desktop settings button should sit at the top-right of the Friend heading at half size and outside the option stack");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 10\.8px; width: 10\.8px; height: 10\.8px; \}/,
+        "the desktop settings gear should be half the original 21.6px icon size");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-label \{ display: none; \}/,
+        "the desktop settings button should display only its gear icon");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-option-heading \{ color: #e2eaf0; \}/,
         "the static heading should remain readable in dark mode");
-    assert.match(desktopFriendRail, /#communityFriendTabView #communityFriendListPanel:not\(\[hidden\]\) \{ position: fixed; z-index: 20; top: calc\(var\(--community-navbar-height\) \+ 232px\); left: 14px; box-sizing: border-box; width: 260px; max-height: max\(120px, calc\(100dvh - var\(--community-navbar-height\) - 250px\)\); margin: 0; overflow-x: hidden; overflow-y: auto;/,
-        "the active friend list should appear directly below the left button stack and scroll within the rail");
+    assert.match(desktopFriendRail, /#communityFriendTabView #communityFriendListPanel:not\(\[hidden\]\) \{ position: fixed; z-index: 20; top: calc\(var\(--community-navbar-height\) \+ 180px\); left: 14px; box-sizing: border-box; width: 260px; max-height: max\(120px, calc\(100dvh - var\(--community-navbar-height\) - 198px\)\); margin: 0; overflow-x: hidden; overflow-y: auto;/,
+        "the active friend list should appear directly below the remaining option rows and scroll within the rail");
     assert.match(feedScript, /return \[mainContent, communityFriendListPanel, document\.scrollingElement\]\.some\(scroller =>/,
         "friend-list panel elastic overscroll should be tracked alongside existing scroll surfaces");
     assert.match(feedScript, /communityFriendListPanel\?\.addEventListener\('scroll', updateCommunityFriendAlphabetHeight/);
