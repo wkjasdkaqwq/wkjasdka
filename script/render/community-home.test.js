@@ -133,7 +133,7 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
 });
 
-test("desktop friend tab places four independent vertical options in a navbar-colored 300px rail", () => {
+test("desktop friend options align with the homepage sidebar inside the 300px rail", () => {
     const railRule = home.indexOf("#communityFriendTabView::before");
     const navbarRuleStart = home.lastIndexOf("@media (min-width: 768px) and (hover: hover) and (pointer: fine) {", railRule);
     const navbarRuleEnd = home.indexOf("\n        }", navbarRuleStart);
@@ -143,10 +143,14 @@ test("desktop friend tab places four independent vertical options in a navbar-co
         "the desktop friend rail should stay behind the centered friend content");
     assert.match(desktopFriendRail, /#communityFriendTabView::before \{[^}]*position: fixed; z-index: -1; top: var\(--community-navbar-height\); right: auto; bottom: 0; left: 0;[^}]*width: 300px;[^}]*background-color: #ebebeb;/,
         "the desktop friend page should have a fixed navbar-colored rail ending at 300px from the left edge");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 20px; display: grid; justify-items: stretch; align-content: start; gap: 4\.8px; box-sizing: border-box; width: 260px; max-width: 260px;/,
-        "the four friend options should form an independent vertical list inside the left rail");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{[^}]*width: 260px; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px;[^}]*\}/,
-        "each desktop friend option should occupy its own sidebar-style row");
+    assert.match(home, /\.community-home-sidebar \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px;/,
+        "the homepage sidebar position is the alignment reference");
+    assert.match(home, /\.community-home-sidebar-nav \{ display: grid; justify-items: start; align-content: start; gap: 4\.8px;/,
+        "the homepage sidebar spacing is the alignment reference");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px; display: grid; justify-items: start; align-content: start; gap: 4\.8px;[^}]*width: clamp\(128px, calc\(50vw - 303px\), 360px\); max-width: 280px;/,
+        "the friend options should share the homepage sidebar coordinates and responsive width while staying in the rail");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{[^}]*align-self: start;[^}]*width: 100%; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px; margin-left: -10px; padding: 8px 12px 8px 10px;/,
+        "each desktop friend option should use the homepage sidebar row dimensions and alignment");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
         "all four desktop rows should show their labels beside their icons");
     assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
