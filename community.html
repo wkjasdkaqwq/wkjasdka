@@ -1390,7 +1390,7 @@
         @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
             #communityFriendTabView { isolation: isolate; }
             #communityFriendTabView::before { position: fixed; z-index: -1; top: var(--community-navbar-height); right: auto; bottom: 0; left: 0; box-sizing: border-box; width: 300px; border-right: 1px solid rgba(0,0,0,.08); background-color: #ebebeb; content: ''; pointer-events: none; }
-            .community-friend-options { display: none; }
+            #mainContent:has(#communityFriendTabView:not([hidden])) .community-home-sidebar { display: none; }
             html.dark-mode #communityFriendTabView::before { border-right-color: rgba(255,255,255,.1); background-color: #243545; }
             .community-navbar-brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
             #communityLogoLink { transition: transform .28s ease, opacity .28s ease; }

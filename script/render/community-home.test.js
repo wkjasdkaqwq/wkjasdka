@@ -133,7 +133,7 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
 });
 
-test("desktop friend tab replaces its option buttons with a navbar-colored 300px rail while mobile controls remain", () => {
+test("desktop friend tab hides the left shortcuts and keeps a navbar-colored 300px rail while friend options remain", () => {
     const railRule = home.indexOf("#communityFriendTabView::before");
     const navbarRuleStart = home.lastIndexOf("@media (min-width: 768px) and (hover: hover) and (pointer: fine) {", railRule);
     const navbarRuleEnd = home.indexOf("\n        }", navbarRuleStart);
@@ -143,12 +143,12 @@ test("desktop friend tab replaces its option buttons with a navbar-colored 300px
         "the desktop friend rail should stay behind the centered friend content");
     assert.match(desktopFriendRail, /#communityFriendTabView::before \{[^}]*position: fixed; z-index: -1; top: var\(--community-navbar-height\); right: auto; bottom: 0; left: 0;[^}]*width: 300px;[^}]*background-color: #ebebeb;/,
         "the desktop friend page should have a fixed navbar-colored rail ending at 300px from the left edge");
-    assert.match(desktopFriendRail, /\.community-friend-options \{ display: none; \}/,
-        "the friend option buttons should be removed on desktop only");
+    assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
+        "the community's left-side shortcuts should be hidden on the desktop friend tab");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,
         "the friend rail should match the navbar in dark mode");
     assert.match(home, /\.community-friend-options \{ position: absolute;[^}]*display: flex;/,
-        "the original friend option controls remain available to mobile layouts");
+        "the friend option controls remain available instead of being removed");
 });
 
 test("the resource empty-shell debug copy does not require the root Community session", () => {
