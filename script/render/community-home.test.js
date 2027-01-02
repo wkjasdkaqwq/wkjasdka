@@ -157,6 +157,13 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "each 14f10cc friend option should remain an independent full-width vertical row");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
         "the four labels should remain visible as in the 14f10cc layout");
+    assert.match(desktopFriendRail, /#communityFriendTabView #communityFriendListPanel:not\(\[hidden\]\) \{ position: fixed; z-index: 20; top: calc\(var\(--community-navbar-height\) \+ 232px\); left: 14px; box-sizing: border-box; width: 260px; max-height: max\(120px, calc\(100dvh - var\(--community-navbar-height\) - 250px\)\); margin: 0; overflow-x: hidden; overflow-y: auto;/,
+        "the active friend list should appear directly below the left button stack and scroll within the rail");
+    assert.match(feedScript, /return \[mainContent, communityFriendListPanel, document\.scrollingElement\]\.some\(scroller =>/,
+        "friend-list panel elastic overscroll should be tracked alongside existing scroll surfaces");
+    assert.match(feedScript, /communityFriendListPanel\?\.addEventListener\('scroll', updateCommunityFriendAlphabetHeight/);
+    assert.match(feedScript, /communityFriendListPanel\?\.addEventListener\('scroll', updateCommunityFriendActiveLetter/);
+    assert.match(feedScript, /communityFriendListPanel\?\.addEventListener\('scrollend', updateCommunityFriendActiveLetter/);
     assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
         "the community's left-side shortcuts should be hidden on the desktop friend tab");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,

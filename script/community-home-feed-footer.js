@@ -4946,7 +4946,7 @@
     let communityFriendPendingActiveDeadline = 0;
     let communityFriendAlphabetOverscrolling = false;
     function isCommunityFriendScrollOverscrolling() {
-        return [mainContent, document.scrollingElement].some(scroller => {
+        return [mainContent, communityFriendListPanel, document.scrollingElement].some(scroller => {
             if (!scroller || !Number.isFinite(scroller.scrollTop)
                 || !Number.isFinite(scroller.scrollHeight) || !Number.isFinite(scroller.clientHeight)) return false;
             const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
@@ -5073,6 +5073,9 @@
     mainContent?.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
     mainContent?.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
     mainContent?.addEventListener('scrollend', updateCommunityFriendActiveLetter, { passive: true });
+    communityFriendListPanel?.addEventListener('scroll', updateCommunityFriendAlphabetHeight, { passive: true });
+    communityFriendListPanel?.addEventListener('scroll', updateCommunityFriendActiveLetter, { passive: true });
+    communityFriendListPanel?.addEventListener('scrollend', updateCommunityFriendActiveLetter, { passive: true });
 
     function renderCommunityFriends() {
         if (!communityFriendList) return;

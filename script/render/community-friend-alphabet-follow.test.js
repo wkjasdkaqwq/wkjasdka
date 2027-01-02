@@ -15,6 +15,7 @@ const tracking = source.slice(start, end);
 function fixture() {
     const frames = [];
     const mainContent = { scrollTop: 90, scrollHeight: 400, clientHeight: 300 };
+    const communityFriendListPanel = { scrollTop: 0, scrollHeight: 400, clientHeight: 300 };
     const documentScroller = { scrollTop: 0, scrollHeight: 800, clientHeight: 800 };
     const groups = [
         { id: 'a', top: 0, getBoundingClientRect() { return { top: this.top }; } },
@@ -52,10 +53,10 @@ function fixture() {
     };
     const document = { scrollingElement: documentScroller, querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 60 }) }) };
     const window = { requestAnimationFrame(callback) { frames.push(callback); return 1; } };
-    const context = { mainContent, communityFriendList, document, window };
+    const context = { mainContent, communityFriendListPanel, communityFriendList, document, window };
     vm.runInNewContext(`let communityFriendActiveLetterFrame=0,communityFriendPendingActiveGroupId='',communityFriendPendingActiveDeadline=0,communityFriendAlphabetOverscrolling=false;${tracking}\nthis.update = updateCommunityFriendActiveLetter;this.isOverscrolling = isCommunityFriendScrollOverscrolling;this.selectManually = setCommunityFriendActiveLetter;`, context);
     return {
-        mainContent, documentScroller, groups, buttons, buttonRects, scrollCalls, isOverscrolling: () => context.isOverscrolling(),
+        mainContent, communityFriendListPanel, documentScroller, groups, buttons, buttonRects, scrollCalls, isOverscrolling: () => context.isOverscrolling(),
         selectManually(index) { context.selectManually(buttons[index]); },
         update() { context.update(); const callback = frames.shift(); assert.ok(callback); callback(); },
         current: () => buttons.findIndex(button => button.getAttribute('aria-current') === 'location')
@@ -98,6 +99,16 @@ test('both top and bottom overscroll are detected on the active scroll surfaces'
     assert.equal(f.isOverscrolling(), true);
     f.documentScroller.scrollTop = 0;
     assert.equal(f.isOverscrolling(), false);
+});
+
+test('friend rail panel overscroll is detected when the left-column list is scrolled', () => {
+    const f = fixture();
+    f.communityFriendListPanel.scrollTop = -20;
+    assert.equal(f.isOverscrolling(), true);
+    f.communityFriendListPanel.scrollTop = 101;
+    assert.equal(f.isOverscrolling(), false, 'rounding at the panel scroll boundary is tolerated');
+    f.communityFriendListPanel.scrollTop = 102;
+    assert.equal(f.isOverscrolling(), true);
 });
 
 test('after bounce a clipped current letter becomes visible again with the normal three-row offset', () => {

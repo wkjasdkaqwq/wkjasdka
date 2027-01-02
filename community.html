@@ -1400,6 +1400,7 @@
             html.dark-mode #communityFriendTabView .community-friend-option-link { color: #e2eaf0; }
             html.dark-mode #communityFriendTabView .community-friend-option-link:hover:not(:disabled) { background: #193246; }
             html.dark-mode #communityFriendTabView .community-friend-option-link[aria-current="page"] { color: #f4a261; background: rgba(244,162,97,.16); }
+            #communityFriendTabView #communityFriendListPanel:not([hidden]) { position: fixed; z-index: 20; top: calc(var(--community-navbar-height) + 232px); left: 14px; box-sizing: border-box; width: 260px; max-height: max(120px, calc(100dvh - var(--community-navbar-height) - 250px)); margin: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
             #mainContent:has(#communityFriendTabView:not([hidden])) .community-home-sidebar { display: none; }
             html.dark-mode #communityFriendTabView::before { border-right-color: rgba(255,255,255,.1); background-color: #243545; }
             .community-navbar-brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
@@ -1700,7 +1701,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20270102-community-saved-posts-stay-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20270102-community-friend-rail-list-v1"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script src="/script/community-page-scrollbar.js?v=20270101-template-scrollbar-v1"></script>
 <script>
