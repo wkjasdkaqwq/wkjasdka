@@ -50,8 +50,14 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     const layout = extractBetween(home, '<div class="community-home-layout">', '<section class="community-tab-page" id="communityFriendTabView"');
     assert.match(layout, /<aside class="community-home-sidebar"[\s\S]*<nav class="community-home-sidebar-nav"/);
     assert.match(layout, /id="communitySidebarProfileLink" href="\/community\/profile\/me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
-    for (const [path, key] of [["event", "communitySidebarEvents"], ["collection", "communitySidebarCollection"], ["activity", "communitySidebarActivity"]]) {
-        assert.match(layout, new RegExp(`href="/community/${path}" data-i18n="${key}"`));
+    for (const [route, key, icon, label] of [
+        ["event", "communitySidebarEvents", "calendar-check", "事件"],
+        ["collection", "communitySidebarCollection", "star-fill", "收藏"],
+        ["activity", "communitySidebarActivity", "stars", "活动"]
+    ]) {
+        assert.match(layout, new RegExp(`<a class="community-home-sidebar-link" href="/community/${route}"><span class="community-home-sidebar-icon community-home-sidebar-icon-${route}" aria-hidden="true"><\/span><span data-i18n="${key}">${label}<\/span><\/a>`));
+        assert.match(home, new RegExp(`\\.community-home-sidebar-icon-${route} \\{[^}]*mask-image: url\\('/resource/icon/bootstrap-icons/${icon}\\.svg'\\);`));
+        assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons", `${icon}.svg`)), `missing Bootstrap icon asset: ${icon}.svg`);
     }
     assert.match(layout, /<\/div>\s*$/);
     assert.match(home, /\.community-home-sidebar \{ display: none; \}/, "the sidebar stays hidden at mobile widths");
