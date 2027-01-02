@@ -157,6 +157,14 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "each 14f10cc friend option should remain an independent full-width vertical row");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
         "the four labels should remain visible as in the 14f10cc layout");
+    assert.match(home, /<span class="community-friend-option-heading" data-i18n="communityFriendOptionLabelFriend">Friend<\/span>\s*<a[^>]*data-community-friend-option="friend"/,
+        "the desktop-only static Friend heading should precede the mobile Friend control");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \[data-community-friend-option="friend"\] \{ display: none !important; \}/,
+        "the Friend control should not be clickable or visible on desktop");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-heading \{ display: flex;[^}]*min-height: 48px;/,
+        "the desktop Friend label should be rendered as a static heading occupying the first sidebar row");
+    assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-option-heading \{ color: #e2eaf0; \}/,
+        "the static heading should remain readable in dark mode");
     assert.match(desktopFriendRail, /#communityFriendTabView #communityFriendListPanel:not\(\[hidden\]\) \{ position: fixed; z-index: 20; top: calc\(var\(--community-navbar-height\) \+ 232px\); left: 14px; box-sizing: border-box; width: 260px; max-height: max\(120px, calc\(100dvh - var\(--community-navbar-height\) - 250px\)\); margin: 0; overflow-x: hidden; overflow-y: auto;/,
         "the active friend list should appear directly below the left button stack and scroll within the rail");
     assert.match(feedScript, /return \[mainContent, communityFriendListPanel, document\.scrollingElement\]\.some\(scroller =>/,
@@ -1202,10 +1210,13 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(home, /html\.dark-mode \.community-friend-alphabet-link:hover:not\(:disabled\) \{ background: transparent; color: #ffd1ad; \}/);
     assert.match(home, /\.community-friend-avatar, \.community-friend-avatar \* \{ -webkit-touch-callout: none; -webkit-user-select: none; -moz-user-select: none; user-select: none; \}/, "friend avatars should not open text-selection callouts when pressed");
     assert.match(home, /\.community-friend-avatar-platform \{ border-color: #e0e7ec; border-radius: 50%; background: #fff; \}/, "the Echo Platforms support avatar container should be circular");
-    assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = selectedFriendOption !== 'friend';/);
+    assert.match(feedScript, /if \(communityFriendListPanel\) communityFriendListPanel\.hidden = activeTab !== 'friend';/,
+        "friend contacts should remain visible while switching among Friend sidebar options");
     assert.match(home, /#communityFriendTabView \{ position: relative; \}/);
     assert.match(home, /\.community-friend-options \{ position: absolute; z-index: 9001; top: -4px; left: 50%;[^}]*transform: translate\(-50%, -50%\); \}/, "friend option buttons should stay in their original spot while scrolling with the tab");
     assert.match(home, /@media \(max-width: 600px\) \{ #communityFriendTabView \.community-friend-options \{ top: 8px; \} \}/, "mobile friend option buttons should preserve their original offset");
+    assert.match(home, /\.community-friend-option-heading \{ display: none; \}/,
+        "the static Friend heading should stay hidden on mobile so the original Friend button remains");
     assert.match(home, /\.community-home-button\.community-home-example-button,\s*\.community-home-button\.community-home-button-secondary\.community-home-compose-trigger \{\s*border: 2px solid #FFB380; background-color: #FFDAB9; color: #E67E22;/);
     assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*display: flex; flex: 0 1 auto;[^}]*width: max-content; max-width: 44px; height: 44px; min-width: 44px; min-height: 44px; gap: 0; padding: 0; border-radius: 50%; overflow: hidden;[^}]*transition: max-width \.4s ease-in-out/);
     assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/);

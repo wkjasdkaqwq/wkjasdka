@@ -953,6 +953,7 @@
         .community-home-button.community-home-example-button.community-friend-option-link[aria-current="page"]:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link:active:not(:disabled),
         .community-home-button.community-home-example-button.community-friend-option-link.is-touch-pressed:not(:disabled) { border-color: var(--community-friend-active-border); background-color: var(--community-friend-active-background); color: var(--community-friend-active-color); box-shadow: var(--community-friend-active-shadow); }
+        .community-friend-option-heading { display: none; }
         .community-friend-option-link:focus-visible { outline: 2px solid #bd5c0d; outline-offset: 2px; }
         @media (max-width: 600px) { #communityFriendTabView .community-friend-options { top: 8px; } }
         @media (max-width: 360px) { .community-friend-options { gap: 10px; padding-inline: 8px; } }
@@ -1397,9 +1398,12 @@
             #communityFriendTabView .community-friend-option-link:active:not(:disabled) { transform: translate(1px,1px); filter: brightness(.5); }
             #communityFriendTabView .community-friend-option-icon { flex: 0 0 21.6px; width: 21.6px; height: 21.6px; }
             #communityFriendTabView .community-friend-option-label { flex: 0 1 auto; min-width: 0; max-width: none; opacity: 1; transform: none; color: inherit; font-size: 1.128rem; font-weight: 600; line-height: 1.3; }
+            #communityFriendTabView .community-friend-options [data-community-friend-option="friend"] { display: none !important; }
+            #communityFriendTabView .community-friend-option-heading { display: flex; align-items: center; box-sizing: border-box; width: 260px; min-height: 48px; padding: 8px 12px; color: #283641; font-size: 1.128rem; font-weight: 600; line-height: 1.3; }
             html.dark-mode #communityFriendTabView .community-friend-option-link { color: #e2eaf0; }
             html.dark-mode #communityFriendTabView .community-friend-option-link:hover:not(:disabled) { background: #193246; }
             html.dark-mode #communityFriendTabView .community-friend-option-link[aria-current="page"] { color: #f4a261; background: rgba(244,162,97,.16); }
+            html.dark-mode #communityFriendTabView .community-friend-option-heading { color: #e2eaf0; }
             #communityFriendTabView #communityFriendListPanel:not([hidden]) { position: fixed; z-index: 20; top: calc(var(--community-navbar-height) + 232px); left: 14px; box-sizing: border-box; width: 260px; max-height: max(120px, calc(100dvh - var(--community-navbar-height) - 250px)); margin: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
             #mainContent:has(#communityFriendTabView:not([hidden])) .community-home-sidebar { display: none; }
             html.dark-mode #communityFriendTabView::before { border-right-color: rgba(255,255,255,.1); background-color: #243545; }
@@ -1584,6 +1588,7 @@
     </div>
     <section class="community-tab-page" id="communityFriendTabView" hidden>
         <nav class="community-friend-options" aria-label="Friends" data-i18n-aria-label="communityNavFriends">
+            <span class="community-friend-option-heading" data-i18n="communityFriendOptionLabelFriend">Friend</span>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=friend" data-community-friend-option="friend" aria-current="page" aria-label="Friends" data-i18n-aria-label="communityNavFriends" title="Friends" data-i18n-title="communityNavFriends"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/person-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelFriend" aria-hidden="true">Friend</span></a>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=request" data-community-friend-option="request" aria-label="Friend requests" data-i18n-aria-label="communityFriendRequestsOption" title="Friend requests" data-i18n-title="communityFriendRequestsOption"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/envelope-fill.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelRequest" aria-hidden="true">Request</span></a>
             <a class="community-home-button community-home-example-button community-friend-option-link" href="/community?tab=friend&amp;option=search" data-community-friend-option="search" aria-label="Search" data-i18n-aria-label="communityNavSearch" title="Search" data-i18n-title="communityNavSearch"><span class="community-profile-example-icon community-friend-option-icon" style="--community-friend-option-icon-mask: url('/resource/icon/bootstrap-icons/search.svg')" aria-hidden="true"></span><span class="community-friend-option-label" data-i18n="communityFriendOptionLabelSearch" aria-hidden="true">Search</span></a>
@@ -1701,7 +1706,7 @@
 <script src="/script/community-avatar-preview.js?v=20261218-avatar-preview-v2"></script>
 <script src="/script/community-display-format.js?v=20261220-display-format-v2"></script>
 <script src="/script/community-web-push.js?v=20261222-android-readonly-inspect-v1"></script>
-<script src="/script/community-home-feed-footer.js?v=20270102-community-friend-rail-list-v1"></script>
+<script src="/script/community-home-feed-footer.js?v=20270102-community-friend-rail-title-persistent-v2"></script>
 <script src="/script/community-profile-refresh.js?v=20261220-manual-snapshot-v1"></script>
 <script src="/script/community-page-scrollbar.js?v=20270101-template-scrollbar-v1"></script>
 <script>

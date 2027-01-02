@@ -4611,7 +4611,7 @@
         if (communitySearchTabPage) communitySearchTabPage.hidden = activeTab !== 'search';
         const selectedFriendOption = activeTab === 'friend' ? communityFriendOptionFromLocation() : '';
         setCommunityFriendOptionCurrent(selectedFriendOption);
-        if (communityFriendListPanel) communityFriendListPanel.hidden = selectedFriendOption !== 'friend';
+        if (communityFriendListPanel) communityFriendListPanel.hidden = activeTab !== 'friend';
         if (communityFriendRequestsPanel) communityFriendRequestsPanel.hidden = selectedFriendOption !== 'request';
         if (communityFriendSearchPanel) communityFriendSearchPanel.hidden = selectedFriendOption !== 'search';
         communityNotificationButton?.classList.toggle('is-active', activeTab === 'notification');
