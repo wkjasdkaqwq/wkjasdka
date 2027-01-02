@@ -167,10 +167,10 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "the Friend heading should retain its larger font and allow selection while sizing to the translated text");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \{ position: relative; display: flex; align-items: flex-start; box-sizing: border-box; width: 260px; height: 48px; min-height: 48px; \}/,
         "the title row should place the settings icon in flow after the localized title text");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: relative; top: auto; right: auto;[^}]*width: 24px; min-width: 24px; height: 24px; min-height: 24px; margin: 0 0 0 -6px;/,
-        "the settings button should sit at the upper-right of the final title character and remain half size");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 10\.8px; width: 10\.8px; height: 10\.8px; \}/,
-        "the desktop settings gear should be half the original 21.6px icon size");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: relative; top: auto; right: auto;[^}]*width: 28\.8px; min-width: 28\.8px; height: 28\.8px; min-height: 28\.8px; margin: 0 0 0 -8px;/,
+        "the settings button should sit at the upper-right of the final title character and be enlarged by 20 percent");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 12\.96px; width: 12\.96px; height: 12\.96px; \}/,
+        "the desktop settings gear should be enlarged by 20 percent from its current size");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-label \{ display: none; \}/,
         "the desktop settings button should display only its gear icon");
     assert.match(feedScript, /target\?\.closest\('\.community-friend-option-heading, a, button,/,
