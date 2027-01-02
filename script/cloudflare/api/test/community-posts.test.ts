@@ -81,6 +81,15 @@ test("Community feed: posting, visibility, cursors, author filter, validation", 
         assert.equal(feed.json!.nextCursor, null);
         assert.deepEqual(feed.json!.viewer, { username: bob.username, handle: bob.username, avatarUrl: null });
 
+        const bookmarked = await call(ctx, "PUT", `/api/community/posts/${created.id}/bookmark`, { cookie: bobC, origin: C, body: { saved: true } });
+        assert.equal(bookmarked.status, 200);
+        const savedFeed = await call(ctx, "GET", "/api/community/posts?saved=true", { cookie: bobC, origin: null });
+        assert.deepEqual((savedFeed.json!.posts as Post[]).map(p => p.content), ["hello\nworld"]);
+        assert.equal((savedFeed.json!.posts as Post[])[0].isSaved, true);
+        const aliceSavedFeed = await call(ctx, "GET", "/api/community/posts?saved=true", { cookie: aliceC, origin: null });
+        assert.deepEqual(aliceSavedFeed.json!.posts, [], "saved posts must be scoped to the authenticated viewer");
+        assert.equal((await call(ctx, "GET", "/api/community/posts?saved=1", { cookie: bobC, origin: null })).status, 400);
+
         // Paging with limit=1 and cursors.
         const page1 = await call(ctx, "GET", "/api/community/posts?limit=1", { cookie: bobC, origin: null });
         assert.equal((page1.json!.posts as Post[]).length, 1);

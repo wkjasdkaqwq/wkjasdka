@@ -677,7 +677,10 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
                     };
                 }
             } else {
-                data = { success: true, posts: options.feedPosts || feed, nextCursor: null };
+                const sourcePosts = options.feedPosts || feed;
+                data = url.searchParams.get('saved') === 'true'
+                    ? { success: true, posts: options.savedFeedPosts || sourcePosts.filter(item => item.isSaved === true), nextCursor: options.savedNextCursor || null }
+                    : { success: true, posts: sourcePosts, nextCursor: null };
                 if (options.deferFeedResponses) data = await new Promise(resolve => pendingFeedResponses.push(resolve));
             }
             data = { viewer, ...data, posts: snapshotPosts(data.posts || []) };
@@ -836,7 +839,7 @@ test('the /community/profile/me alias resolves to the current viewer community p
     assert.ok(harness.historyCalls.includes('replaceState'), 'resolving the alias should not add a duplicate history entry');
 });
 
-for (const tab of ['event', 'collection', 'activity']) {
+for (const tab of ['event', 'activity']) {
     test(`refreshing /community?tab=${tab} restores the blank sidebar view without changing its URL`, async () => {
         const harness = createHarness(`https://example.test/community?tab=${tab}`, { feedPosts: [] });
         await waitFor(() => harness.main.dataset.communityTab === 'sidebar',
@@ -848,6 +851,20 @@ for (const tab of ['event', 'collection', 'activity']) {
         assert.equal(harness.main.dataset.communityTab, 'sidebar');
     });
 }
+
+test('the collection sidebar route renders only the viewer’s saved posts', async () => {
+    const savedPost = { ...post('a1111111-1111-4111-8111-111111111111', 'Saved post'), isSaved: true };
+    const unsavedPost = { ...post('b2222222-2222-4222-8222-222222222222', 'Unsaved post'), isSaved: false };
+    const harness = createHarness('https://example.test/community?tab=collection', {
+        feedPosts: [unsavedPost, savedPost], savedFeedPosts: [savedPost]
+    });
+
+    await waitFor(() => harness.feedIds().length === 1, 'the saved post should appear in the collection list');
+    assert.equal(harness.page.hidden, false, 'the collection route should show the posts area');
+    assert.deepEqual(harness.feedIds(), [savedPost.id]);
+    const request = harness.requests.find(item => item.path === '/community-api/posts' && item.method === 'GET');
+    assert.equal(request?.searchParams.get('saved'), 'true', 'the collection route should request only saved posts');
+});
 
 test('the notification bell navigates in-page to tab=notification and renders friend events as text', async () => {
     const unsafeName = '<img src=x onerror=alert(1)> & Alice';

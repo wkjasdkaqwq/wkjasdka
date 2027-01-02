@@ -1171,6 +1171,7 @@
             hasSponsorBadge: matchingPosts.some(post => post.hasSponsorBadge === true) };
     }
     let nextCursor = null;
+    let loadedPostMode = null;
     let currentViewer = null;
     let ownProfileSnapshot = null;
     const clearedProfileAvatars = [];
@@ -3052,15 +3053,21 @@
         if (state.bookmarkPending || !currentViewer || !post.id) return;
         state.bookmarkPending = true;
         state.actionStatusKey = null;
+        let removedFromCollection = false;
         syncPostFooter(post, postCardFor(post.id));
         try {
             const data = await requestPostAction(post, '/bookmark', 'PUT', { saved: post.isSaved !== true });
             applyInteractionStats(post, data);
+            if (requestedPostListMode() === 'collection' && post.isSaved !== true) {
+                posts = posts.filter(item => item.id !== post.id);
+                removedFromCollection = true;
+            }
         } catch (error) {
             state.actionStatusKey = postInteractionErrorKey(error, 'communityPostActionError');
         } finally {
             state.bookmarkPending = false;
-            syncPostFooter(post, postCardFor(post.id));
+            if (removedFromCollection) renderPosts();
+            else syncPostFooter(post, postCardFor(post.id));
         }
     }
 
@@ -3813,6 +3820,14 @@
         } else {
             for (const post of posts) postsElement.append(createPostCard(post));
         }
+        if (requestedPostListMode() === 'collection' && nextCursor) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'community-home-load-more';
+            more.textContent = translate('communityLoadMoreAction');
+            more.addEventListener('click', () => { void loadPosts({ append: true }); });
+            postsElement.append(more);
+        }
         postsElement.setAttribute('aria-busy', String(isLoading));
         observePostViews();
     }
@@ -4043,9 +4058,20 @@
         }
     }
 
+    function requestedPostListMode() {
+        const url = new URL(window.location.href);
+        if (!['/community', '/community.html'].includes(url.pathname)) return null;
+        const tab = url.searchParams.get('tab');
+        if (tab === 'collection') return 'collection';
+        if (communityTabFromLocation() === 'feed') return 'feed';
+        return null;
+    }
+
     async function loadPosts(options) {
         const settings = options || {};
         const append = settings.append === true;
+        const requestMode = requestedPostListMode();
+        if (!requestMode) return;
         if (isLoading || (append && !nextCursor)) return;
 
         isLoading = true;
@@ -4057,6 +4083,7 @@
         try {
             const url = new URL(endpoint, window.location.origin);
             url.searchParams.set('limit', String(pageSize));
+            if (requestMode === 'collection') url.searchParams.set('saved', 'true');
             if (append && nextCursor) url.searchParams.set('cursor', nextCursor);
             const response = await fetch(url.toString(), {
                 method: 'GET',
@@ -4065,6 +4092,7 @@
                 headers: { Accept: 'application/json' }
             });
             const data = await readResponse(response);
+            if (loadedPostMode !== requestMode) return;
             const incomingPosts = Array.isArray(data.posts) ? data.posts.map(reusePostObject) : [];
             if (append) {
                 const existingIds = new Set(posts.map(post => post.id));
@@ -4072,7 +4100,7 @@
             } else {
                 const incomingIds = new Set(incomingPosts.map(post => post.id));
                 for (const id of incomingIds) locallyPublishedPosts.delete(id);
-                const localPosts = Array.from(locallyPublishedPosts.values()).reverse();
+                const localPosts = requestMode === 'feed' ? Array.from(locallyPublishedPosts.values()).reverse() : [];
                 const localIds = new Set(localPosts.map(post => post.id));
                 posts = localPosts.concat(incomingPosts.filter(post => !localIds.has(post.id)));
             }
@@ -4086,6 +4114,7 @@
             setPostsStatus(null);
             renderPosts();
         } catch (error) {
+            if (loadedPostMode !== requestMode) return;
             if (redirectToCommunityConnectionIfRequired(error)) return;
             registrationRequired = Boolean(error && error.registrationRequired === true);
             textarea.disabled = registrationRequired;
@@ -4101,6 +4130,7 @@
                 profileFeedScrollPosition = null;
             }
             if (pendingScrollRestores.has(currentScrollRestoreKey())) restoreHistoryEntryScroll();
+            if (requestMode !== requestedPostListMode() && requestedPostListMode()) ensureFeedLoaded();
         }
     }
 
@@ -4579,7 +4609,7 @@
             if (link.dataset.communitySidebarView === requestedSidebarView) link.setAttribute('aria-current', 'page');
             else link.removeAttribute('aria-current');
         }
-        if (communityFeedPage) communityFeedPage.hidden = activeTab !== 'feed';
+        if (communityFeedPage) communityFeedPage.hidden = activeTab !== 'feed' && requestedSidebarView !== 'collection';
         if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
         if (communityNotificationPage) communityNotificationPage.hidden = activeTab !== 'notification';
@@ -4819,7 +4849,16 @@
     }
 
     function ensureFeedLoaded() {
-        if (profileViewActive || communityTabFromLocation() !== 'feed' || hasLoaded || isLoading) return;
+        const mode = requestedPostListMode();
+        if (profileViewActive || !mode) return;
+        if (loadedPostMode !== mode) {
+            loadedPostMode = mode;
+            posts = [];
+            nextCursor = null;
+            hasLoaded = false;
+            renderPosts();
+        }
+        if (hasLoaded || isLoading) return;
         loadPosts({ append: false }).then(() => {
             syncViewWithLocation();
             if (postIdFromLocation()) restoreHistoryEntryScroll();

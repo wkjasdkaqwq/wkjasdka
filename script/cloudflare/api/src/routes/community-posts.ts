@@ -296,12 +296,17 @@ export function registerCommunityPostRoutes(app: Express, deps: AppDeps, options
         if (limit === null) return jsonError(res, 400, `Choose a page size between 1 and ${COMMUNITY_POST_MAX_PAGE_SIZE}.`);
         const author = parseAuthor(req.query?.author);
         if (author === undefined) return jsonError(res, 400, "The author name is invalid.");
+        const savedOnly = req.query?.saved === "true";
+        if (req.query?.saved !== undefined && !savedOnly) return jsonError(res, 400, "The saved filter is invalid.");
         const cursor = parseCursor(req.query?.cursor);
         if (cursor === undefined) return jsonError(res, 400, "The feed cursor is invalid.");
 
         try {
             await ensureSchema();
             const conditions: SQL[] = [or(eq(communityPosts.isHidden, false), eq(communityPosts.accountId, session.account_id))!];
+            if (savedOnly) {
+                conditions.push(sql`EXISTS (SELECT 1 FROM ${communityPostBookmarks} WHERE ${communityPostBookmarks.postId} = ${communityPosts.id} AND ${communityPostBookmarks.accountId} = ${session.account_id})`);
+            }
             if (author !== null) {
                 // Render: post.username = (SELECT ... WHERE LOWER(community_username) = LOWER($author)).
                 // Unknown author → the subquery is NULL → empty feed.
