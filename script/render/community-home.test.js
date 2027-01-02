@@ -169,12 +169,14 @@ test("desktop friend options use the 14f10cc vertical layout at the homepage sid
         "the title row should place the settings icon in flow after the localized title text");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \{[^}]*position: relative; top: auto; right: auto;[^}]*width: 28\.8px; min-width: 28\.8px; height: 28\.8px; min-height: 28\.8px; margin: 0;/,
         "the settings button should sit at the upper-right of the final title character and be enlarged by 20 percent");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 28px; width: 28px; height: 28px; \}/,
-        "the desktop settings gear should be 28px");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-icon \{ flex: 0 0 12px; width: 12px; height: 12px; \}/,
+        "the desktop settings gear should be 12px");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:hover:not\(:disabled\),[\s\S]*?\[data-community-friend-option="setting"\]\[aria-current="page"\] \{ background: transparent; color: #d96f16; box-shadow: none; \}/,
         "hovering or selecting the desktop settings control should highlight the gear without a circular background or shadow");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:hover:not\(:disabled\),[\s\S]*?\[data-community-friend-option="setting"\]\[aria-current="page"\] \{ background: transparent; color: #f4a261; box-shadow: none; \}/,
         "dark mode should preserve the orange gear highlight without a circular background");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\]:active:not\(:disabled\),[\s\S]*?\.is-touch-pressed:not\(:disabled\) \{ transform: translateY\(2px\); filter: none; \}/,
+        "pressing the desktop settings control should move it down 2px without scaling inward");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-heading-row \.community-friend-option-link\[data-community-friend-option="setting"\] \.community-friend-option-label \{ display: none; \}/,
         "the desktop settings button should display only its gear icon");
     assert.match(feedScript, /target\?\.closest\('\.community-friend-option-heading, a, button,/,
