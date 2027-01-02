@@ -4322,7 +4322,10 @@
     }
 
     function communityTabFromLocation() {
-        const requestedTab = new URL(window.location.href).searchParams.get('tab');
+        const currentUrl = new URL(window.location.href);
+        const requestedSidebarView = currentUrl.searchParams.get('shortcut');
+        if (['me', 'event', 'collection', 'activity'].includes(requestedSidebarView)) return 'sidebar';
+        const requestedTab = currentUrl.searchParams.get('tab');
         if (requestedTab && Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'))
             .some(link => link.dataset.communityTab === requestedTab)) return requestedTab;
         if (requestedTab === 'notification') return 'notification';
@@ -4566,6 +4569,16 @@
     function syncCommunityTabViewWithLocation() {
         if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
         const activeTab = communityTabFromLocation();
+        const requestedSidebarView = activeTab === 'sidebar' ? new URL(window.location.href).searchParams.get('shortcut') : '';
+        const homeLayout = mainContent?.querySelector('.community-home-layout');
+        if (homeLayout) {
+            if (requestedSidebarView) homeLayout.dataset.communitySidebarView = requestedSidebarView;
+            else delete homeLayout.dataset.communitySidebarView;
+        }
+        for (const link of document.querySelectorAll('.community-home-sidebar-link[data-community-sidebar-view]')) {
+            if (link.dataset.communitySidebarView === requestedSidebarView) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        }
         if (communityFeedPage) communityFeedPage.hidden = activeTab !== 'feed';
         if (communityFriendTabPage) communityFriendTabPage.hidden = activeTab !== 'friend';
         if (communityGroupTabPage) communityGroupTabPage.hidden = activeTab !== 'group';
@@ -4628,6 +4641,34 @@
         try {
             rememberCurrentScroll();
             window.history.pushState(historyStateWith({ communityView: 'friend', communityTab: 'friend', communityDetailPostId: null, ...newScrollEntryState() }), '', `${destination.pathname}${destination.search}`);
+            trackActiveScrollEntry();
+        } catch (_) {
+            window.location.assign(destination.href);
+            return;
+        }
+        syncCommunityRouteWithLocation();
+        scrollToPageTop();
+    }
+
+    function handleCommunitySidebarNavigation(event) {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('.community-home-sidebar-link[data-community-sidebar-view]') : null;
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+        const view = link.dataset.communitySidebarView;
+        if (!['me', 'event', 'collection', 'activity'].includes(view)) return;
+        event.preventDefault();
+        const destination = new URL('/community', window.location.origin);
+        destination.searchParams.set('shortcut', view);
+        if (destination.pathname === window.location.pathname && destination.search === window.location.search) {
+            syncCommunityRouteWithLocation();
+            return;
+        }
+        try {
+            rememberCurrentScroll();
+            window.history.pushState(historyStateWith({
+                communityView: 'sidebar', communityTab: 'sidebar', communitySidebarView: view,
+                communityDetailPostId: null, ...newScrollEntryState()
+            }), '', `${destination.pathname}${destination.search}`);
             trackActiveScrollEntry();
         } catch (_) {
             window.location.assign(destination.href);
@@ -5996,6 +6037,7 @@
 
     function bindUiEvents() {
         communityFriendOptionLinks.forEach(bindExampleButtonFeedback);
+        document.addEventListener('click', handleCommunitySidebarNavigation);
         document.addEventListener('click', handleProfileNavigation);
         document.addEventListener('click', handleCommunityFriendOptionNavigation);
         document.addEventListener('click', handleCommunityTabNavigation);

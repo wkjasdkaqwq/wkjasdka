@@ -49,13 +49,13 @@ test("Community homepage retains the existing session validation and sign-in red
 test("desktop Community feed sidebar has the requested links, synced identity, and complete locale copy", () => {
     const layout = extractBetween(home, '<div class="community-home-layout">', '<section class="community-tab-page" id="communityFriendTabView"');
     assert.match(layout, /<aside class="community-home-sidebar"[\s\S]*<nav class="community-home-sidebar-nav"/);
-    assert.match(layout, /id="communitySidebarProfileLink" href="\/community\/profile\/me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
+    assert.match(layout, /id="communitySidebarProfileLink" href="\/community\?shortcut=me" data-community-sidebar-view="me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
     for (const [route, key, icon, label] of [
         ["event", "communitySidebarEvents", "calendar-check", "事件"],
         ["collection", "communitySidebarCollection", "star-fill", "收藏"],
         ["activity", "communitySidebarActivity", "stars", "活动"]
     ]) {
-        assert.match(layout, new RegExp(`<a class="community-home-sidebar-link" href="/community/${route}"><span class="community-home-sidebar-icon community-home-sidebar-icon-${route}" aria-hidden="true"><\/span><span data-i18n="${key}">${label}<\/span><\/a>`));
+        assert.match(layout, new RegExp(`<a class="community-home-sidebar-link" href="/community\\?shortcut=${route}" data-community-sidebar-view="${route}"><span class="community-home-sidebar-icon community-home-sidebar-icon-${route}" aria-hidden="true"><\/span><span data-i18n="${key}">${label}<\/span><\/a>`));
         assert.match(home, new RegExp(`\\.community-home-sidebar-icon-${route} \\{[^}]*mask-image: url\\('/resource/icon/bootstrap-icons/${icon}\\.svg'\\);`));
         assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons", `${icon}.svg`)), `missing Bootstrap icon asset: ${icon}.svg`);
     }
@@ -77,8 +77,16 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "desktop shortcut icons should be 20% larger");
     assert.match(home, /\.community-home-sidebar-avatar \{ width: 42px; height: 42px; font-size: \.9rem; transform: scale\(1\.2\); \}/,
         "the profile avatar should scale visually without changing the hit area layout size");
+    assert.match(home, /\.community-home-layout\[data-community-sidebar-view\] > :not\(\.community-home-sidebar\) \{ display: none !important; \}/,
+        "sidebar destinations should clear the main content area while keeping the sidebar visible");
+    assert.match(home, /\.community-home-sidebar-link\[aria-current="page"\] \{ color: #d96f16; background: rgba\(217, 111, 22, \.12\); \}/,
+        "the selected sidebar destination should be highlighted in orange");
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ grid-column: 2; width: 100%; margin: 0; transform: none; \}/,
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
+    assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?communityView: 'sidebar',[\s\S]*?syncCommunityRouteWithLocation\(\)/,
+        "sidebar navigation should stay inside the Community SPA instead of requesting missing static pages");
+    assert.match(feedScript, /requestedSidebarView = currentUrl\.searchParams\.get\('shortcut'\)[\s\S]*?return 'sidebar'/,
+        "sidebar destination state should be restored from its query route on reload and history navigation");
     assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,
