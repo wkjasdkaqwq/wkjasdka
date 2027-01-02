@@ -3053,21 +3053,15 @@
         if (state.bookmarkPending || !currentViewer || !post.id) return;
         state.bookmarkPending = true;
         state.actionStatusKey = null;
-        let removedFromCollection = false;
         syncPostFooter(post, postCardFor(post.id));
         try {
             const data = await requestPostAction(post, '/bookmark', 'PUT', { saved: post.isSaved !== true });
             applyInteractionStats(post, data);
-            if (requestedPostListMode() === 'collection' && post.isSaved !== true) {
-                posts = posts.filter(item => item.id !== post.id);
-                removedFromCollection = true;
-            }
         } catch (error) {
             state.actionStatusKey = postInteractionErrorKey(error, 'communityPostActionError');
         } finally {
             state.bookmarkPending = false;
-            if (removedFromCollection) renderPosts();
-            else syncPostFooter(post, postCardFor(post.id));
+            syncPostFooter(post, postCardFor(post.id));
         }
     }
 

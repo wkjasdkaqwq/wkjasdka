@@ -866,6 +866,38 @@ test('the collection sidebar route renders only the viewer’s saved posts', asy
     assert.equal(request?.searchParams.get('saved'), 'true', 'the collection route should request only saved posts');
 });
 
+test('un-saving a post keeps it visible in collection until leaving and returning', async () => {
+    const savedPost = { ...post('c3333333-3333-4333-8333-333333333333', 'Saved post'), isSaved: true };
+    const options = { feedPosts: [savedPost], savedFeedPosts: [savedPost] };
+    const harness = createHarness('https://example.test/community?tab=collection', options);
+    await waitFor(() => harness.feedIds().length === 1, 'the saved post should appear before un-saving');
+
+    const card = harness.postsElement.querySelector('.community-home-post');
+    const saveButton = card.querySelector('[data-post-action="save"]');
+    assert.ok(saveButton, 'expected a save action on the post');
+    saveButton.click();
+    await waitFor(() => harness.requests.some(request => request.path.endsWith('/bookmark') && request.method === 'PUT'),
+        'un-saving should send the bookmark request');
+    await waitFor(() => saveButton.disabled === false, 'the bookmark action should finish');
+    assert.deepEqual(harness.feedIds(), [savedPost.id], 'the card stays in the current collection view');
+
+    options.savedFeedPosts = [];
+    harness.tabLinks.feed.click();
+    await waitFor(() => new URL(harness.window.location.href).searchParams.get('tab') === 'feed',
+        'navigating to the feed should leave the collection view');
+    const collectionLink = harness.document.createElement('a');
+    collectionLink.className = 'community-home-sidebar-link';
+    collectionLink.dataset.communitySidebarView = 'collection';
+    collectionLink.href = '/community?tab=collection';
+    harness.document.body.append(collectionLink);
+    collectionLink.click();
+
+    await waitFor(() => harness.requests.filter(request => request.path === '/community-api/posts'
+        && request.searchParams.get('saved') === 'true').length === 2,
+    'returning to collection should request saved posts again');
+    await waitFor(() => harness.feedIds().length === 0, 'the post should disappear after returning without its bookmark');
+});
+
 test('the notification bell navigates in-page to tab=notification and renders friend events as text', async () => {
     const unsafeName = '<img src=x onerror=alert(1)> & Alice';
     const harness = createHarness('https://example.test/community?tab=friend', {
