@@ -81,6 +81,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "sidebar destinations should clear the main content area while keeping the sidebar visible");
     assert.match(home, /\.community-home-sidebar-link\[aria-current="page"\] \{ color: #d96f16; background: rgba\(217, 111, 22, \.12\); \}/,
         "the selected sidebar destination should be highlighted in orange");
+    assert.match(home, /\.community-home-sidebar-link:active \{ transform: translate\(1px, 1px\); filter: brightness\(\.5\); \}/,
+        "all sidebar options should dim to 50% brightness while pressed");
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ grid-column: 2; width: 100%; margin: 0; transform: none; \}/,
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
     assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?communityView: 'sidebar',[\s\S]*?syncCommunityRouteWithLocation\(\)/,
