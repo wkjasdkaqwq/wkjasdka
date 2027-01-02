@@ -4596,6 +4596,7 @@
         const requestedSidebarView = activeTab === 'sidebar' ? currentUrl.searchParams.get('tab') : '';
         const homeLayout = mainContent?.querySelector('.community-home-layout');
         if (homeLayout) {
+            homeLayout.classList.toggle('community-home-layout-secondary-tab', activeTab === 'friend' || activeTab === 'group');
             if (requestedSidebarView) homeLayout.dataset.communitySidebarView = requestedSidebarView;
             else delete homeLayout.dataset.communitySidebarView;
         }

@@ -268,7 +268,8 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     const loadingLogo = document.add('loadingLogo', loading, 'img');
     const notificationButton = document.add('communityNotificationsButton', document.body, 'button');
     const main = document.add('mainContent', document.body, 'main');
-    const page = document.add('testCommunityPage', main, 'div', 'community-home-page');
+    const homeLayout = document.add('testCommunityHomeLayout', main, 'div', 'community-home-layout');
+    const page = document.add('testCommunityPage', homeLayout, 'div', 'community-home-page');
     const friendPage = document.add('communityFriendTabView', main, 'section', 'community-tab-page');
     for (const option of ['friend', 'request', 'search', 'setting']) {
         const link = document.createElement('a');
@@ -720,7 +721,7 @@ function createHarness(initialUrl = 'https://example.test/community', options = 
     }
     const cardIds = container => container.querySelectorAll('.community-home-post').map(card => card.dataset.postId);
     return {
-        window, document, main, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
+        window, document, main, homeLayout, logo, logoImage, loading, loadingLogo, detail, back, postsElement, commentsSection,
         page, friendPage, friendPanel, friendRequestsPanel, friendSearchPanel, friendSearchInput, friendRequestsStatus, friendRequestsRetry,
         friendRequestsList, groupPage, friendStatus, friendRetry, friendList,
         notificationButton, notificationPage, notificationStatus, notificationRetry,
@@ -849,6 +850,23 @@ for (const tab of ['event', 'activity']) {
         assert.equal(currentUrl.pathname, '/community');
         assert.equal(currentUrl.search, `?tab=${tab}`);
         assert.equal(harness.main.dataset.communityTab, 'sidebar');
+    });
+}
+
+for (const tab of ['friend', 'group']) {
+    test(`${tab} tab releases the full-width home layout so its content can be centered`, async () => {
+        const harness = createHarness(`https://example.test/community?tab=${tab}`, { feedPosts: [] });
+        await waitFor(() => harness.main.dataset.communityTab === tab, `${tab} tab should become active`);
+        assert.equal(harness.homeLayout.classList.contains('community-home-layout-secondary-tab'), true,
+            'the wide feed wrapper should expand into its children while the secondary tab is active');
+        assert.equal(tab === 'friend' ? harness.friendPage.hidden : harness.groupPage.hidden, false,
+            'the selected secondary page should remain visible');
+
+        harness.tabLinks.feed.click();
+        await waitFor(() => new URL(harness.window.location.href).searchParams.get('tab') === 'feed',
+            'returning to the feed should navigate normally');
+        assert.equal(harness.homeLayout.classList.contains('community-home-layout-secondary-tab'), false,
+            'the normal home layout should be restored when leaving the secondary tab');
     });
 }
 
