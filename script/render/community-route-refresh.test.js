@@ -329,6 +329,25 @@ for (const [pageName, bootstrap] of authBootstraps) {
     }
 }
 
+for (const [pageName, bootstrap] of authBootstraps) {
+    for (const tab of ["event", "collection", "activity"]) {
+        test(`${pageName}: refreshing the ${tab} sidebar route is not overridden by a stale SSO continuation`, async () => {
+            const returningPage = runAuthPage({
+                href: `https://example.test/community?tab=${tab}`,
+                pendingReturnLocation: JSON.stringify({
+                    url: "/community?tab=feed",
+                    savedAt: Date.now()
+                }),
+                bootstrap
+            });
+
+            assert.equal(returningPage.href, `https://example.test/community?tab=${tab}`);
+            assert.equal(returningPage.pendingReturnLocation, null, "the stale continuation should be consumed without replacing the selected route");
+            await returningPage.window.communityAuthReady;
+        });
+    }
+}
+
 test("pending Community continuations reject cross-origin and SSO destinations", async () => {
     const externalContinuation = JSON.stringify({ url: "https://attacker.test/community/profile/@attacker", savedAt: Date.now() });
     const ssoContinuation = JSON.stringify({ url: "/community/sso/start?next=https://attacker.test", savedAt: Date.now() });

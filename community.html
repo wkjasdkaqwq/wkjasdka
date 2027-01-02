@@ -62,9 +62,11 @@
             function restorePendingCommunityLocation() {
                 if (!['/community', '/community.html'].includes(window.location.pathname)) return;
                 try {
+                    const currentUrl = new URL(window.location.href);
                     const raw = window.sessionStorage.getItem(pendingReturnLocationStorageKey);
                     window.sessionStorage.removeItem(pendingReturnLocationStorageKey);
                     if (!raw) return;
+                    if (['event', 'collection', 'activity'].includes(currentUrl.searchParams.get('tab'))) return;
                     const pending = JSON.parse(raw);
                     if (!pending || !Number.isFinite(pending.savedAt)
                         || Date.now() - pending.savedAt > pendingReturnLocationTtlMs) return;

@@ -836,6 +836,19 @@ test('the /community/profile/me alias resolves to the current viewer community p
     assert.ok(harness.historyCalls.includes('replaceState'), 'resolving the alias should not add a duplicate history entry');
 });
 
+for (const tab of ['event', 'collection', 'activity']) {
+    test(`refreshing /community?tab=${tab} restores the blank sidebar view without changing its URL`, async () => {
+        const harness = createHarness(`https://example.test/community?tab=${tab}`, { feedPosts: [] });
+        await waitFor(() => harness.main.dataset.communityTab === 'sidebar',
+            `the ${tab} route should resolve to the sidebar view on a fresh page load`);
+
+        const currentUrl = new URL(harness.window.location.href);
+        assert.equal(currentUrl.pathname, '/community');
+        assert.equal(currentUrl.search, `?tab=${tab}`);
+        assert.equal(harness.main.dataset.communityTab, 'sidebar');
+    });
+}
+
 test('the notification bell navigates in-page to tab=notification and renders friend events as text', async () => {
     const unsafeName = '<img src=x onerror=alert(1)> & Alice';
     const harness = createHarness('https://example.test/community?tab=friend', {
