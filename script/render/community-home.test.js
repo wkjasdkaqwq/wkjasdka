@@ -49,13 +49,13 @@ test("Community homepage retains the existing session validation and sign-in red
 test("desktop Community feed sidebar has the requested links, synced identity, and complete locale copy", () => {
     const layout = extractBetween(home, '<div class="community-home-layout">', '<section class="community-tab-page" id="communityFriendTabView"');
     assert.match(layout, /<aside class="community-home-sidebar"[\s\S]*<nav class="community-home-sidebar-nav"/);
-    assert.match(layout, /id="communitySidebarProfileLink" href="\/community\?shortcut=me" data-community-sidebar-view="me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
+    assert.match(layout, /id="communitySidebarProfileLink" href="\/community\/profile\/me" data-community-sidebar-view="me"[\s\S]*id="communitySidebarProfileAvatar"[\s\S]*id="communitySidebarProfileName"/);
     for (const [route, key, icon, label] of [
         ["event", "communitySidebarEvents", "calendar-check", "事件"],
         ["collection", "communitySidebarCollection", "star-fill", "收藏"],
         ["activity", "communitySidebarActivity", "stars", "活动"]
     ]) {
-        assert.match(layout, new RegExp(`<a class="community-home-sidebar-link" href="/community\\?shortcut=${route}" data-community-sidebar-view="${route}"><span class="community-home-sidebar-icon community-home-sidebar-icon-${route}" aria-hidden="true"><\/span><span data-i18n="${key}">${label}<\/span><\/a>`));
+        assert.match(layout, new RegExp(`<a class="community-home-sidebar-link" href="/community\\?tab=${route}" data-community-sidebar-view="${route}"><span class="community-home-sidebar-icon community-home-sidebar-icon-${route}" aria-hidden="true"><\/span><span data-i18n="${key}">${label}<\/span><\/a>`));
         assert.match(home, new RegExp(`\\.community-home-sidebar-icon-${route} \\{[^}]*mask-image: url\\('/resource/icon/bootstrap-icons/${icon}\\.svg'\\);`));
         assert.ok(fs.existsSync(path.join(root, "resource/icon/bootstrap-icons", `${icon}.svg`)), `missing Bootstrap icon asset: ${icon}.svg`);
     }
@@ -85,8 +85,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
     assert.match(feedScript, /function handleCommunitySidebarNavigation\(event\) \{[\s\S]*?communityView: 'sidebar',[\s\S]*?syncCommunityRouteWithLocation\(\)/,
         "sidebar navigation should stay inside the Community SPA instead of requesting missing static pages");
-    assert.match(feedScript, /requestedSidebarView = currentUrl\.searchParams\.get\('shortcut'\)[\s\S]*?return 'sidebar'/,
-        "sidebar destination state should be restored from its query route on reload and history navigation");
+    assert.match(feedScript, /\['event', 'collection', 'activity'\]\.includes\(requestedTab\)\) return 'sidebar'/,
+        "event, collection, and activity query routes should restore their blank sidebar views");
     assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
         "the desktop layout must not create a transformed containing block around fixed modals");
     assert.match(languagePickerStyles, /\.language-modal \{ position: fixed; inset: 0;/,

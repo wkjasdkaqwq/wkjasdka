@@ -4326,6 +4326,7 @@
         const requestedSidebarView = currentUrl.searchParams.get('shortcut');
         if (['me', 'event', 'collection', 'activity'].includes(requestedSidebarView)) return 'sidebar';
         const requestedTab = currentUrl.searchParams.get('tab');
+        if (['event', 'collection', 'activity'].includes(requestedTab)) return 'sidebar';
         if (requestedTab && Array.from(document.querySelectorAll('.community-home-bottom-nav-item[data-community-tab]'))
             .some(link => link.dataset.communityTab === requestedTab)) return requestedTab;
         if (requestedTab === 'notification') return 'notification';
@@ -4569,7 +4570,9 @@
     function syncCommunityTabViewWithLocation() {
         if (profileViewActive || isCommunityProfilePath(window.location.pathname)) return communityTabFromLocation();
         const activeTab = communityTabFromLocation();
-        const requestedSidebarView = activeTab === 'sidebar' ? new URL(window.location.href).searchParams.get('shortcut') : '';
+        const currentUrl = new URL(window.location.href);
+        const requestedSidebarView = activeTab === 'sidebar'
+            ? (currentUrl.searchParams.get('shortcut') || currentUrl.searchParams.get('tab')) : '';
         const homeLayout = mainContent?.querySelector('.community-home-layout');
         if (homeLayout) {
             if (requestedSidebarView) homeLayout.dataset.communitySidebarView = requestedSidebarView;
@@ -4656,9 +4659,11 @@
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const view = link.dataset.communitySidebarView;
         if (!['me', 'event', 'collection', 'activity'].includes(view)) return;
+        // The personal shortcut uses the existing profile-view navigation handler.
+        if (view === 'me') return;
         event.preventDefault();
         const destination = new URL('/community', window.location.origin);
-        destination.searchParams.set('shortcut', view);
+        destination.searchParams.set('tab', view);
         if (destination.pathname === window.location.pathname && destination.search === window.location.search) {
             syncCommunityRouteWithLocation();
             return;
@@ -4666,7 +4671,7 @@
         try {
             rememberCurrentScroll();
             window.history.pushState(historyStateWith({
-                communityView: 'sidebar', communityTab: 'sidebar', communitySidebarView: view,
+                communityView: 'sidebar', communityTab: view, communitySidebarView: view,
                 communityDetailPostId: null, ...newScrollEntryState()
             }), '', `${destination.pathname}${destination.search}`);
             trackActiveScrollEntry();
