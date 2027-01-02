@@ -943,7 +943,7 @@
         .community-tab-page { display: grid; align-content: start; gap: 18px; box-sizing: border-box; width: min(100%, 760px); min-width: 0; min-height: min(560px, calc(100dvh - 220px)); margin: 0 auto; padding: 0 0 116px; color: #23313d; }
         .community-tab-page[hidden], .community-home-page[hidden] { display: none !important; }
         #communityFriendTabView { position: relative; }
-        #communityFriendTabView .community-friend-requests-empty { position: absolute; inset: 0 0 116px; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 6px; box-sizing: border-box; padding: 24px; color: #778691; text-align: center; pointer-events: none; }
+        #communityFriendTabView .community-friend-requests-empty { position: fixed; top: var(--community-navbar-height); right: 0; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); left: 0; z-index: 1; display: grid; place-items: center; box-sizing: border-box; padding: 24px; color: #778691; text-align: center; pointer-events: none; }
         #communityFriendTabView .community-friend-requests-empty[hidden] { display: none !important; }
         #communityFriendTabView .community-friend-requests-empty p { margin: 0; color: inherit; font-size: .9rem; line-height: 1.45; }
         .community-friend-options { position: absolute; z-index: 9001; top: -4px; left: 50%; display: flex; align-items: center; justify-content: center; gap: 16px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 16px); margin: 0; padding: 8px 16px; transform: translate(-50%, -50%); }
@@ -1396,6 +1396,7 @@
         .community-navbar-search-input { display: none; }
         @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
             #communityFriendTabView { isolation: isolate; }
+            #communityFriendTabView .community-friend-requests-empty { bottom: 0; }
             #communityFriendTabView::before { position: fixed; z-index: -1; top: var(--community-navbar-height); right: auto; bottom: 0; left: 0; box-sizing: border-box; width: 300px; border-right: 1px solid rgba(0,0,0,.08); background-color: #ebebeb; content: ''; pointer-events: none; }
             #communityFriendTabView .community-friend-options { position: fixed; top: calc(var(--community-navbar-height) + 16px); left: 14px; display: grid; justify-items: stretch; align-content: start; gap: 4.8px; box-sizing: border-box; width: 260px; max-width: 260px; margin: 0; padding: 0; transform: none; }
             #communityFriendTabView .community-home-button.community-friend-option-link { display: flex; flex: 0 0 48px; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 260px; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px; padding: 8px 12px; border: 0; border-radius: 14px; overflow: visible; background: transparent; color: #283641; box-shadow: none; transform: none; transition: background-color .14s ease, transform .12s ease, filter .12s ease; }
@@ -1619,7 +1620,6 @@
         </div>
         <div class="community-friend-list-panel" id="communityFriendRequestsPanel" hidden>
             <div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>
-                <p data-i18n="communityFriendRequestsEmptyApplications">没有未决的申请</p>
                 <p data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请</p>
             </div>
             <p class="community-notification-status" id="communityFriendRequestsStatus" role="status" aria-live="polite" hidden></p>

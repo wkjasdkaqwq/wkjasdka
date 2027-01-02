@@ -1264,8 +1264,10 @@ test("Community feed, friend, group, notification, and search tabs have direct U
     assert.match(feedScript, /document\.addEventListener\('click', handleCommunityFriendOptionNavigation\)/);
     assert.match(feedScript, /communityView: 'friend', communityTab: 'friend', communityDetailPostId: null/);
     assert.match(home, /data-i18n-aria-label="communityFriendRequestsOption"/);
-    assert.match(home, /<div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>[\s\S]*?data-i18n="communityFriendRequestsEmptyApplications">没有未决的申请<\/p>[\s\S]*?data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请<\/p>/);
-    assert.match(home, /#communityFriendTabView \.community-friend-requests-empty \{ position: absolute; inset: 0 0 116px;[^}]*display: grid; place-content: center;/);
+    assert.match(home, /<div class="community-friend-requests-empty" id="communityFriendRequestsEmpty" role="status" aria-live="polite" hidden>\s*<p data-i18n="communityFriendRequestsEmptyInvitations">没有未决的邀请<\/p>\s*<\/div>/);
+    assert.doesNotMatch(home, /data-i18n="communityFriendRequestsEmptyApplications"/);
+    assert.match(home, /#communityFriendTabView \.community-friend-requests-empty \{ position: fixed; top: var\(--community-navbar-height\); right: 0; bottom: calc\(60px \+ env\(safe-area-inset-bottom, 0px\)\); left: 0;[^}]*display: grid; place-items: center;/);
+    assert.match(home, /@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*#communityFriendTabView \{ isolation: isolate; \}\s*#communityFriendTabView \.community-friend-requests-empty \{ bottom: 0; \}/);
     assert.match(feedScript, /communityFriendRequestsEmpty\.hidden = list\.children\.length > 0/);
     assert.match(feedScript, /if \(communityFriendRequestsEmpty\) communityFriendRequestsEmpty\.hidden = true/);
     assert.match(home, /<div class="community-tab-empty-state" id="communityNotificationEmpty" role="status" hidden>/);
@@ -1364,7 +1366,7 @@ test("Community feed, friend, group, notification, and search tabs have direct U
         "communityNotificationPermissionUnsupported", "communityNotificationPermissionBlocked",
         "communityNotificationPermissionAllow", "communityNotificationPermissionClose",
         "communityNotificationEmptyTitle", "communityNotificationEmptyDescription",
-        "communityFriendRequestsEmptyApplications", "communityFriendRequestsEmptyInvitations"
+        "communityFriendRequestsEmptyInvitations"
     ];
     for (const file of localeFiles) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(root, "resource/language", file), "utf8"));
@@ -1620,12 +1622,12 @@ test("all eight Community locales provide notification, friend-request, and sear
         "communityNotificationFriendRequest", "communityNotificationFriendAccepted", "communityNotificationAccepting",
         "communityNotificationAcceptError", "communityNotificationDecline", "communityNotificationDeclineError",
         "communityFriendLoading", "communityFriendLoadError", "communityNavSearchPlaceholder",
-        "communityFriendRequestsEmptyApplications", "communityFriendRequestsEmptyInvitations"
+        "communityFriendRequestsEmptyInvitations"
     ];
     assert.equal(locales.length, 8);
     const simplifiedChinese = JSON.parse(fs.readFileSync(path.join(languageDirectory, "zh-cn.json"), "utf8")).community;
     assert.equal(simplifiedChinese.communityNavSearchPlaceholder, "搜索 Liuyanlin Community");
-    assert.deepEqual([simplifiedChinese.communityFriendRequestsEmptyApplications, simplifiedChinese.communityFriendRequestsEmptyInvitations], ["没有未决的申请", "没有未决的邀请"]);
+    assert.equal(simplifiedChinese.communityFriendRequestsEmptyInvitations, "没有未决的邀请");
     assert.equal(simplifiedChinese.communityNavSearch, "搜索", "the mobile navigation label should remain short");
     for (const locale of locales) {
         const dictionary = JSON.parse(fs.readFileSync(path.join(languageDirectory, locale), "utf8")).community;
