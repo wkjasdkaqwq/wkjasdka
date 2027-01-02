@@ -55,6 +55,8 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
     assert.match(layout, /<\/div>\s*$/);
     assert.match(home, /\.community-home-sidebar \{ display: none; \}/, "the sidebar stays hidden at mobile widths");
+    assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-sidebar-nav \{ display: grid; justify-items: start; gap: 4px; \}[\s\S]*?\.community-home-sidebar-link \{[^}]*width: fit-content; max-width: 100%;/,
+        "desktop sidebar buttons should use content width and align to the left");
     assert.match(home, /@media \(min-width: 768px\) \{[\s\S]*?\.community-home-layout \{ position: relative; top: -8px; display: grid; grid-template-columns: minmax\(144px, 190px\) minmax\(0, 1fr\);[\s\S]*?\.community-home-page \{ width: 100%; margin: 0; transform: none; \}/,
         "desktop places the sidebar and feed side by side while retaining the shared upward offset");
     assert.doesNotMatch(home, /\.community-home-layout \{[^}]*transform:/,
