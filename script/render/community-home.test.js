@@ -133,7 +133,7 @@ test("desktop Community feed sidebar has the requested links, synced identity, a
     }
 });
 
-test("desktop friend options align with the homepage sidebar inside the 300px rail", () => {
+test("desktop friend options match homepage sidebar positioning and retain their original button style", () => {
     const railRule = home.indexOf("#communityFriendTabView::before");
     const navbarRuleStart = home.lastIndexOf("@media (min-width: 768px) and (hover: hover) and (pointer: fine) {", railRule);
     const navbarRuleEnd = home.indexOf("\n        }", navbarRuleStart);
@@ -149,10 +149,14 @@ test("desktop friend options align with the homepage sidebar inside the 300px ra
         "the homepage sidebar spacing is the alignment reference");
     assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-options \{ position: fixed; top: calc\(var\(--community-navbar-height\) \+ 16px\); left: 24px; display: grid; justify-items: start; align-content: start; gap: 4\.8px;[^}]*width: clamp\(128px, calc\(50vw - 303px\), 360px\); max-width: 280px;/,
         "the friend options should share the homepage sidebar coordinates and responsive width while staying in the rail");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{[^}]*align-self: start;[^}]*width: 100%; max-width: none; height: 48px; min-width: 0; min-height: 48px; gap: 12px; margin-left: -10px; padding: 8px 12px 8px 10px;/,
-        "each desktop friend option should use the homepage sidebar row dimensions and alignment");
-    assert.match(desktopFriendRail, /#communityFriendTabView \.community-friend-option-label \{[^}]*max-width: none; opacity: 1; transform: none;/,
-        "all four desktop rows should show their labels beside their icons");
+    assert.match(desktopFriendRail, /#communityFriendTabView \.community-home-button\.community-friend-option-link \{ align-self: start; margin-left: -10px; \}/,
+        "friend buttons should start at the same 14px visual edge as homepage sidebar links");
+    assert.match(home, /\.community-home-button\.community-friend-option-link \{[^}]*max-width: 44px; height: 44px; min-width: 44px; min-height: 44px;[^}]*border-radius: 50%;/,
+        "the original circular friend option buttons should remain intact");
+    assert.match(home, /\.community-home-button\.community-friend-option-link\[aria-current="page"\] \{ max-width: 160px; gap: 8px; justify-content: flex-start; padding-inline: 10px; border-radius: 999px; \}/,
+        "the original selected capsule expansion should remain intact");
+    assert.match(home, /\.community-friend-option-label \{ flex: 0 1 auto; min-width: 0; max-width: 0; overflow: hidden; opacity: 0;/,
+        "inactive option labels should retain their original collapsed state");
     assert.match(desktopFriendRail, /#mainContent:has\(#communityFriendTabView:not\(\[hidden\]\)\) \.community-home-sidebar \{ display: none; \}/,
         "the community's left-side shortcuts should be hidden on the desktop friend tab");
     assert.match(desktopFriendRail, /html\.dark-mode #communityFriendTabView::before \{[^}]*background-color: #243545;/,
